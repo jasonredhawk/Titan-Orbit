@@ -1,6 +1,5 @@
 using TitanOrbit.Core;
 using TitanOrbit.ECS;
-using TitanOrbit.Simulation;
 using Unity.Entities;
 using UnityEngine;
 using UnityEngine.UI;
@@ -71,7 +70,8 @@ namespace TitanOrbit.Game
                     {
                         planetLevel = planet.PlanetLevel;
                         planetGems = Mathf.RoundToInt(planet.CurrentGems);
-                        planetMax = Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(planet.PlanetLevel));
+                        planetMax = Mathf.RoundToInt(
+                            EcsGameBridge.GetPlanetLevelGemCap(orbit.OrbitPlanetId, planet.PlanetLevel));
                     }
 
                     if (gems != _shownGems || gemCap != _shownGemCap || planetLevel != _shownPlanetLevel ||

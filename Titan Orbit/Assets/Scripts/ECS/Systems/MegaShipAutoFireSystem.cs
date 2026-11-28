@@ -25,12 +25,12 @@ namespace TitanOrbit.ECS
     /// range. A closer rock never wins, and a rock the barrel already locked is
     /// dropped as soon as any enemy enters range. Heal mode aims at the nearest
     /// friendly ship. Cannon lasers also acquire asteroids (lowest priority) so a
-    /// destroyed rock does not leave the beam stuck. Projectile guns auto-aim
-    /// only when <see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/> is on
-    /// (GameManager → Mega Ships — Guns, default off). While it is off they stay
-    /// on the nose and fire forward. Rocks are a further subset, and only when
-    /// <see cref="TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids"/> is also on.
-    /// Both flags are published on the dedicated server (WebGL does not aim locally).
+    /// destroyed rock does not leave the beam stuck. Projectile guns track the
+    /// cursor in front of the nose while thrusting and while gliding, and park
+    /// forward when that point is behind. Asteroid locks for those guns still
+    /// require <see cref="TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids"/>, and
+    /// only on a hull that is not already tracking the cursor. That flag is
+    /// published on the dedicated server (WebGL does not aim locally).
     /// Gun, cannon, missile, and sniper mounts on every Titan hull share this order.
     /// <para>
     /// Each gun searches from its own muzzle when Fire is pressed. A projectile
@@ -54,9 +54,9 @@ namespace TitanOrbit.ECS
     /// locks hull heading and points every gun and cannon at the mouse
     /// world point (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>).
     /// Cannons in that cone use the same hysteresis as free aim.
-    /// With Shift up, releasing the move button uses the regular-ship rule for
-    /// projectile guns: they track that point while it is in front of the nose
-    /// (a glide still counts) and park forward when the cursor is behind.
+    /// With Shift up, projectile guns use the regular-ship point rule: they track
+    /// that point while it is in front of the nose, thrusting or gliding, and
+    /// park forward when the cursor is behind.
     /// Cannon lasers are the exception — they keep auto-aim while Fire is held,
     /// stopped or moving, and aim at the cursor only while Shift is held.
     /// Fire is still required to shoot.
@@ -142,8 +142,9 @@ namespace TitanOrbit.ECS
                     continue;
 
                 // Shift = heading lock + mouse-aim all MEGA guns (no overdrive on MEGAs).
-                // Move-button release tracks projectile guns at the cursor in front
-                // of the nose. Cannon lasers stay on auto-aim and are not part of that.
+                // With Shift up, projectile guns track the cursor in front of the
+                // nose while moving and while stopped. Cannon lasers stay on
+                // auto-aim and are not part of that.
                 bool ownerShift = IsOwnerShiftHeld(megas[i]);
                 bool wantsFire = OwnerWantsFire(megas[i]);
                 bool idleMouseAim = IsIdleMouseAim(megas[i]);
@@ -244,8 +245,9 @@ namespace TitanOrbit.ECS
                 }
                 else if (IsIdleMouseAim(mega))
                 {
-                    // Projectile guns use the regular-ship point rule. Cannon lasers
-                    // are left for the auto-aim pass below (or cleared when Fire is up).
+                    // Projectile guns track the cursor in front of the nose, moving or
+                    // stopped. Cannon lasers are left for the auto-aim pass below
+                    // (or cleared when Fire is up).
                     idleProjectiles = true;
                     ClearProjectileAimSlots(mega);
                     mounts = EntityManager.GetBuffer<ShipWeaponMountElement>(mega);
@@ -381,7 +383,7 @@ namespace TitanOrbit.ECS
                 for (int m = 0; m < mountCount; m++)
                 {
                     bool isCannon = ShipWeaponKind.IsCannonLaser(mounts[m], gunners, m);
-                    // Stopped hull: projectile guns already point at the cursor.
+                    // Projectile guns already point at the cursor, moving or stopped.
                     // Do not replace that with an auto-lock. Lasers still acquire.
                     if (idleProjectiles && !isCannon)
                         continue;
@@ -1401,15 +1403,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when Shift is up and the move button is released. The cursor may
-        /// still be behind the nose — callers park in that case.
+        /// True when Shift is up. Projectile guns may track the cursor while the
+        /// hull is thrusting or gliding. The cursor may still be behind the nose —
+        /// callers park in that case. Cannon lasers are not part of this.
         /// </summary>
         bool IsIdleMouseAim(Entity mega)
         {
             if (!EntityManager.HasComponent<ShipInput>(mega))
                 return false;
-            var input = EntityManager.GetComponentData<ShipInput>(mega);
-            return !input.Overdrive && MegaShipWeaponAim.AllowsPointWeaponAim(input.Thrust);
+            return !EntityManager.GetComponentData<ShipInput>(mega).Overdrive;
         }
 
         /// <summary>

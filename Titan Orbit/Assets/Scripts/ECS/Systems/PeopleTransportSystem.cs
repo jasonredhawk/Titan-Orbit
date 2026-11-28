@@ -74,8 +74,12 @@ namespace TitanOrbit.ECS
     /// </para>
     /// <para>
     /// [TITAN-ORBIT] When surplus above the 50% reserve is smaller than the full load chunk,
-    /// the ship still gets a partial transport (often +1). That lets several orbiting ships each
+    /// a player ship still gets a partial transport (often +1). That lets several orbiting ships each
     /// receive a trickle +1 instead of one high-level ship waiting until surplus covers +2…+6.
+    /// A hull with <see cref="BotShipBrain"/> whose <c>PausePartialLoad</c> flag is set
+    /// does not take that partial. It waits for spheres already in flight, then leaves
+    /// for a friendly world that can still fill one pack. With nowhere better to load,
+    /// the bot keeps the trickle.
     /// </para>
     /// </summary>
     // [ECS/DOTS] Drive is in PredictedFixedStepSimulationSystemGroup — UpdateAfter that type from
@@ -290,15 +294,26 @@ namespace TitanOrbit.ECS
                 {
                     // --- Packed load, capped by cargo space and deployable surplus ---
                     // [TITAN-ORBIT] Ideal size is loadChunk, but surplus or space may be
-                    // smaller — then we still send a partial sphere (often +1). That keeps
-                    // multi-ship orbits sharing trickle people near the 50% reserve instead
-                    // of one high-level ship blocking until a full +2…+6 surplus exists.
+                    // smaller — then a player ship still gets a partial sphere (often +1).
+                    // That keeps multi-ship orbits sharing trickle people near the 50% reserve
+                    // instead of one high-level ship blocking until a full +2…+6 surplus exists.
+                    // A bot with PausePartialLoad set skips that partial and hops to another world.
+                    // A bot with nowhere better to load keeps the trickle.
                     // Direction stays unload when this dwell was already dropping troops,
                     // including a friendly planet that just crossed 49%.
                     int space = shipState.ValueRO.PeopleCapacity - shipState.ValueRO.CurrentPeople -
                                 (int)transfer.PeopleInTransit;
                     int surplus = planetState.Population - halfCap;
-                    if (space > 0 && surplus > 0)
+                    // Set by the AI brain when this world can no longer pack a full sphere
+                    // and another friendly world still can. Skip the next partial so the
+                    // spheres already in flight can seat, then the hull leaves. A full
+                    // sphere still launches. A player ship, and a bot with nowhere better
+                    // to load, still takes the partial.
+                    int fullChunk = PeopleTransportMath.GetTransferChunk(shipLevel, planetLevel);
+                    bool pausePartial = surplus < fullChunk &&
+                        state.EntityManager.HasComponent<BotShipBrain>(shipEntity) &&
+                        state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad != 0;
+                    if (space > 0 && surplus > 0 && !pausePartial)
                     {
                         transfer.TransferDirection = PeopleTransferDirection.Load;
                         transfer.LoadAccumulator += loadStep;

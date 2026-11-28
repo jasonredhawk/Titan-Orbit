@@ -126,6 +126,7 @@ namespace TitanOrbit.ECS
                         ecb,
                         gemPrefab,
                         nose,
+                        transform.ValueRO.Position,
                         forward,
                         shipVel,
                         amount,

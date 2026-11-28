@@ -641,10 +641,10 @@ MonoBehaviour:
       healthRegenPerExtraLevel: 0
       energyCap: 18
       energyCapPerExtraLevel: 6
-      energyRegen: 5
-      energyRegenPerExtraLevel: 1.5
-      moveSpeed: 5
-      moveSpeedPerExtraLevel: 0.1
+      energyRegen: 6
+      energyRegenPerExtraLevel: 2
+      moveSpeed: 4
+      moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
       extraSpeedPercent: 0.4
@@ -688,10 +688,10 @@ MonoBehaviour:
       healthRegenPerExtraLevel: 0
       energyCap: 18
       energyCapPerExtraLevel: 6
-      energyRegen: 5
-      energyRegenPerExtraLevel: 1.5
-      moveSpeed: 5
-      moveSpeedPerExtraLevel: 0.1
+      energyRegen: 6
+      energyRegenPerExtraLevel: 2
+      moveSpeed: 4
+      moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
       extraSpeedPercent: 0.4
@@ -3068,13 +3068,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 9be5d958e9fb4f144b38782f752570a2, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 705.9976
-    powerScoreAtMaxLevel: 5100.104
+    powerScore: 707.45667
+    powerScoreAtMaxLevel: 5108.7656
     powerScoreBreakdown:
       offense: 102.585266
       defense: 222.23466
-      energy: 168.99709
-      mobility: 68.3928
+      energy: 170.04613
+      mobility: 67.75376
       capacity: 207.8916
       firePower: 18.12477
       bulletSpeed: 20.902742
@@ -3084,16 +3084,16 @@ MonoBehaviour:
       healthCap: 215.81169
       healthRegen: 6.4229665
       energyCap: 164.45128
-      energyRegen: 4.5458107
-      moveSpeed: 3.0317063
+      energyRegen: 5.594844
+      moveSpeed: 2.3926702
       turnSpeed: 57.837585
       gemCap: 154.32513
       peopleCap: 53.566475
     powerScoreBreakdownAtShipLevel:
       offense: 182.92566
       defense: 1091.6292
-      energy: 507.44537
-      mobility: 160.40694
+      energy: 510.2428
+      mobility: 159.54498
       capacity: 848.32336
       firePower: 43.653996
       bulletSpeed: 33.831158
@@ -3103,8 +3103,8 @@ MonoBehaviour:
       healthCap: 1060.0792
       healthRegen: 31.549976
       energyCap: 497.6544
-      energyRegen: 9.790977
-      moveSpeed: 3.3289323
+      energyRegen: 12.588398
+      moveSpeed: 2.4669764
       turnSpeed: 144.36298
       gemCap: 693.26666
       peopleCap: 155.05672

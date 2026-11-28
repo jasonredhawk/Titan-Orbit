@@ -27,6 +27,14 @@ namespace TitanOrbit.ECS
     /// all N drivers are maxed at the same fraction (sum of shares ≈ one full percent curve).
     /// </para>
     /// <para>
+    /// [TITAN-ORBIT] Gem Cap and Troop Cap are authored as a smaller percent of base than Health
+    /// (cockpit troops are 4/20, gems 10/20, health 6.3/6.3). Left alone, one Troop Cap purchase
+    /// was about +1% on the cockpit after 1/N sharing and the global dampener — easy to miss
+    /// next to Health. When the part actually authors that capacity stat, its mesh step is raised
+    /// to this part's Health step so the contributing cockpit and wings move the same amount.
+    /// Parts that do not author gems or troops (engines, hull fillers) stay at 0 for those drivers.
+    /// </para>
+    /// <para>
     /// [TITAN-ORBIT] Scale factors grow visuals <b>and</b> the ECS <c>PhysicsCollider</c> compound
     /// (same math on server + client). They must still never rewrite fire power / fire rate —
     /// those come from family Weapon catalog stats (via <c>ShipWeaponMountCombatLogic</c>)
@@ -146,13 +154,29 @@ namespace TitanOrbit.ECS
             rates.CockpitOffense = PerLevelFraction(cockpit.rammingPower, cockpit.rammingPowerPerExtraLevel);
             rates.CockpitHealth = PerLevelFraction(cockpit.healthCap, cockpit.healthCapPerExtraLevel);
             rates.CockpitHealthRegen = PerLevelFraction(cockpit.healthRegen, cockpit.healthRegenPerExtraLevel);
-            rates.CockpitGems = PerLevelFraction(cockpit.maxGems, cockpit.maxGemsPerExtraLevel);
-            rates.CockpitPeople = PerLevelFraction(cockpit.maxPeople, cockpit.maxPeoplePerExtraLevel);
+            // Capacity mesh step matches Health on this part. Cargo numbers stay as authored;
+            // only the visual (and matching collider) grow uses the larger step.
+            float cockpitHealthStep = Mathf.Max(rates.CockpitHealth, rates.CockpitHealthRegen);
+            rates.CockpitGems = MatchHealthMeshStep(
+                cockpit.maxGems,
+                PerLevelFraction(cockpit.maxGems, cockpit.maxGemsPerExtraLevel),
+                cockpitHealthStep);
+            rates.CockpitPeople = MatchHealthMeshStep(
+                cockpit.maxPeople,
+                PerLevelFraction(cockpit.maxPeople, cockpit.maxPeoplePerExtraLevel),
+                cockpitHealthStep);
 
             rates.WingHealth = PerLevelFraction(wing.healthCap, wing.healthCapPerExtraLevel);
             rates.WingHealthRegen = PerLevelFraction(wing.healthRegen, wing.healthRegenPerExtraLevel);
-            rates.WingGems = PerLevelFraction(wing.maxGems, wing.maxGemsPerExtraLevel);
-            rates.WingPeople = PerLevelFraction(wing.maxPeople, wing.maxPeoplePerExtraLevel);
+            float wingHealthStep = Mathf.Max(rates.WingHealth, rates.WingHealthRegen);
+            rates.WingGems = MatchHealthMeshStep(
+                wing.maxGems,
+                PerLevelFraction(wing.maxGems, wing.maxGemsPerExtraLevel),
+                wingHealthStep);
+            rates.WingPeople = MatchHealthMeshStep(
+                wing.maxPeople,
+                PerLevelFraction(wing.maxPeople, wing.maxPeoplePerExtraLevel),
+                wingHealthStep);
 
             // Engine: MovementSpeed + Energy Cap/Regen (power plant).
             rates.EngineMove = AverageFraction(
@@ -712,6 +736,31 @@ namespace TitanOrbit.ECS
             if (baseValue <= BaseEpsilon)
                 return 0f;
             return Mathf.Max(0f, perLevel) / baseValue;
+        }
+
+        /// <summary>
+        /// Mesh-grow fraction for Gem Cap or Troop Cap on a part that also has Health.
+        /// </summary>
+        /// <remarks>
+        /// Returns 0 when <paramref name="statBase"/> is ~0 — that part does not contribute
+        /// the stat, so buying Gem Cap must not swell an engine. When the part does contribute,
+        /// the step is at least <paramref name="healthStep"/> (this part's Health Cap / Health
+        /// Regen fraction). Authored cargo percents stay smaller than Health (troops ~20% of
+        /// base, gems ~50%, health 100%), which made one Troop Cap purchase about +1% after
+        /// 1/N sharing. Matching the Health step keeps cargo numbers unchanged and makes the
+        /// contributing cockpit and wings move as clearly as they do for Health.
+        /// A cargo percent that is already larger than Health is kept.
+        /// </remarks>
+        /// <param name="statBase">Catalog base for gems or troops. Zero means this part does not author it.</param>
+        /// <param name="authoredFraction"><c>perLevel / base</c> for that field.</param>
+        /// <param name="healthStep">Larger of this part's Health Cap and Health Regen fractions.</param>
+        static float MatchHealthMeshStep(float statBase, float authoredFraction, float healthStep)
+        {
+            if (statBase <= BaseEpsilon || authoredFraction <= BaseEpsilon)
+                return 0f;
+            if (healthStep <= BaseEpsilon)
+                return authoredFraction;
+            return Mathf.Max(authoredFraction, healthStep);
         }
 
         /// <summary>

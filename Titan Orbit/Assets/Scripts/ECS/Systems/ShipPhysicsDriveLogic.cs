@@ -39,8 +39,8 @@ namespace TitanOrbit.ECS
     /// put while the mouse moves) so guns can fire at the cursor. Regular hulls
     /// keep turning toward the cursor and still burst. Their guns follow
     /// Game Manager → Regular Ships — Guns: Forward stays on the nose, Point
-    /// ghosts the mouse point while the move button is released and that point
-    /// is in front of the hull, including a glide with the brakes off.
+    /// ghosts the mouse point while thrusting and while gliding, as long as that
+    /// point is in front of the hull.
     /// Live subtractive mass tax (<see cref="ShipMobilityResolution"/>) converts untaxed motor
     /// baselines into MaxSpeed / accel / turn from current gems/people + ComponentSize.
     /// While <see cref="ShipAsteroidContactState"/> reports contact from the previous physics
@@ -120,10 +120,10 @@ namespace TitanOrbit.ECS
         /// </param>
         /// <param name="shipPhysicsRadius">Live PhysX covering radius for moon-dock attach only.</param>
         /// <param name="pointGuns">
-        /// True when Game Manager regular-ship guns are Point. Holding the move
-        /// button still clears the ghosted aim point so barrels stay on the nose.
-        /// Releasing it writes the aim point so each muzzle can converge on the
-        /// cursor or bot target, including while the hull is still gliding.
+        /// True when Game Manager regular-ship guns are Point. Writes the aim
+        /// point so each muzzle can converge on the cursor or bot target while
+        /// thrusting and while gliding. A point behind the nose clears it so
+        /// barrels stay forward. False keeps barrels on the nose.
         /// </param>
         public static void Step(
             in ShipInput input,
@@ -501,11 +501,11 @@ namespace TitanOrbit.ECS
             physicsVelocity.Linear = vel;
             physicsVelocity.Angular = float3.zero;
 
-            // Nose while the move button is held. Releasing it ghosts the aim point
-            // (cursor, or the bot's target) even while the hull is still gliding, so
-            // wide barrels can meet on a small asteroid. mapW/mapH come from the drive tick.
-            if (isMegaShip || !pointGuns
-                || !MegaShipWeaponAim.AllowsPointWeaponAim(input.Thrust))
+            // Point mode ghosts the aim point (cursor, or the bot's target) while
+            // thrusting and while gliding, so wide barrels can meet on a small
+            // asteroid. A point behind the nose, Forward mode, and MEGA hulls
+            // clear it. mapW/mapH come from the drive tick.
+            if (isMegaShip || !pointGuns)
                 ClearManualAim(ref shipState);
             else if (MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in transform, in input, out float3 mousePoint)
                      && MegaShipWeaponAim.IsInFrontOfHull(in transform, mousePoint, mapW, mapH))

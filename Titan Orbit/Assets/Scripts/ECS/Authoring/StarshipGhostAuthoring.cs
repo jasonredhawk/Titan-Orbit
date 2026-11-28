@@ -155,6 +155,9 @@ namespace TitanOrbit.ECS.Authoring
                 // [NETCODE] AI hull skin copy. Inactive on player ships. Must bake so WebGL
                 // clients rebuild the mesh when a commander retasks a bot.
                 AddComponent(entity, new BotShipLook());
+                // [NETCODE] AI aim-line target. Must bake so GhostFields replicate.
+                // Player hulls stay empty. The server writes only when the target changes.
+                AddComponent(entity, new BotShipAim());
                 AddBuffer<MegaShipGunnerSlotElement>(entity);
                 AddComponent(entity, new ShipDepositIntent());
                 // [NETCODE] Server bumps BeatSequence each deposit chunk; clients play SFX/UI from it.

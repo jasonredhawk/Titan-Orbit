@@ -90,10 +90,9 @@ namespace TitanOrbit
         public static bool MegaShipsAutoFireAsteroids;
 
         /// <summary>
-        /// When true, Titan gun, missile, and sniper mounts auto-aim while Fire is held.
-        /// When false, those barrels stay on the nose while the move button is held
-        /// and shots leave along the hull. Releasing the move button still aims
-        /// projectile guns at the cursor in front of the nose. Cannon lasers always
+        /// Titan gun, missile, and sniper mounts aim at the cursor in front of the
+        /// nose while moving and while stopped. This flag no longer replaces that
+        /// with auto-aim while the move button is held. Cannon lasers always
         /// auto-aim, including while stopped, and mouse-aim only while Shift is held.
         /// Written by GameManager (<c>Mega Ships — Guns</c>). Honored on the dedicated server.
         /// </summary>
@@ -162,13 +161,13 @@ namespace TitanOrbit
         public static bool ShowMapSeamLines = true;
 
         /// <summary>
-        /// When true, a regular ship with the move button released aims guns and shots
-        /// at the cursor or bot target while that point is in front of the nose,
-        /// including while the hull is still gliding. When false, guns stay on
-        /// the nose. Holding the move button stays on the nose either way, and a
-        /// point behind the hull never flips the barrels. Written by GameManager
-        /// (<c>Regular Ships — Guns</c>). Honored on the dedicated server so client
-        /// meshes and server shots use the same mode. MEGA hulls ignore this.
+        /// When true, a regular ship aims guns and shots at the cursor or bot
+        /// target while that point is in front of the nose, including while
+        /// thrusting and while the hull is still gliding. When false, guns stay
+        /// on the nose. A point behind the hull never flips the barrels. Written
+        /// by GameManager (<c>Regular Ships — Guns</c>). Honored on the dedicated
+        /// server so client meshes and server shots use the same mode. MEGA hulls
+        /// ignore this.
         /// </summary>
         public static bool RegularShipGunsPoint;
 

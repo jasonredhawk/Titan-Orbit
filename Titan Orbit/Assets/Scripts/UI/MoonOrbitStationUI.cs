@@ -811,8 +811,8 @@ namespace TitanOrbit.UI
                 if (TryResolveMegaOccupancy(_storePlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
                 if (!EcsGameBridge.TryGetPlanetStateByPlanetId(_storePlanetId, out var planetBank)
-                    || !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                        planetBank.PlanetLevel, planetBank.CurrentGems))
+                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                        _storePlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
                     megaUnlockBlocked = true;
             }
 

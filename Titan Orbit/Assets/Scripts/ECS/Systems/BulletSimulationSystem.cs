@@ -477,13 +477,16 @@ namespace TitanOrbit.ECS
                                      shipState.ValueRO.Team, ghostOwner.ValueRO.NetworkId);
 
                 // --- Spawn each planned barrel with that mount’s own damage ---
-                // Holding the move button leaves the baked nose pose so wide barrels
-                // stay parallel. Releasing it yaws a spawn copy at the aim point
-                // (cursor, or the bot target) even while the hull is still gliding,
-                // and only while that point and the barrel sit in front of the nose.
-                // The mount buffer keeps its rest pose either way.
-                bool pointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint
-                                 && MegaShipWeaponAim.AllowsPointWeaponAim(input.ValueRO.Thrust);
+                // Point mode yaws a spawn copy at the aim point (cursor, or the bot
+                // target) while thrusting and while gliding, and only while that
+                // point and the barrel sit in front of the nose. Forward mode
+                // leaves the baked nose pose. The mount buffer keeps its rest pose either way.
+                bool pointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint;
+                // Bot (and theatrical) lead is solved for inherited velocity. A moving
+                // hull's world path is longer than the authored range, so the round
+                // has to be allowed to finish that intercept. A player's cursor aim
+                // stays on the short-gun cap.
+                bool botLead = state.EntityManager.HasComponent<BotShipBrain>(entity);
                 for (int shot = 0; shot < shotCount; shot++)
                 {
                     var planned = s_ShotScratch[shot];
@@ -537,7 +540,8 @@ namespace TitanOrbit.ECS
                         shipState.ValueRO.ShipLevel,
                         dt, gemPrefab, gemSpawnServerTime, mapW, mapH,
                         moonElapsed, serverElapsed,
-                        interceptDistance);
+                        interceptDistance,
+                        extendLeadForInheritedVelocity: botLead);
 
                     // The planner already spent the shot and restarted this barrel's delay.
                     _ = fireRateMul;
@@ -564,9 +568,10 @@ namespace TitanOrbit.ECS
         /// as regular hulls (barrel origin + barrel forward). Only the MEGA owner may fire.
         /// Owner Shift aims each muzzle at the mouse point here — not only in
         /// <see cref="MegaShipAutoFireSystem"/> — so tracers and damage stay on the
-        /// same ray when auto-aim is isolated. Releasing the move button does the
-        /// same when the cursor is in front of the nose (regular-ship point rule);
-        /// a shot that would leave backward falls back to the mount. The mouse yaw
+        /// same ray when auto-aim is isolated. With Shift up, projectile shots do
+        /// the same while thrusting and while gliding when the cursor is in front
+        /// of the nose; a shot that would leave backward falls back to the mount.
+        /// Cannon lasers are not retargeted here. The mouse yaw
         /// is applied to a spawn copy only (mount pose stays independent). A full pool walks gun,
         /// laser, missile, sniper and fires every ready projectile on its own
         /// rate. A short pool still burns lasers, but only the cursor
@@ -940,7 +945,8 @@ namespace TitanOrbit.ECS
             double moonElapsed,
             double serverElapsed,
             float interceptDistance = 0f,
-            float homingFlightSpeedOverride = 0f)
+            float homingFlightSpeedOverride = 0f,
+            bool extendLeadForInheritedVelocity = false)
         {
             float fallbackRefDamage = weaponCfg.ReferenceBulletDamage > 0f
                 ? weaponCfg.ReferenceBulletDamage
@@ -1008,10 +1014,29 @@ namespace TitanOrbit.ECS
                 float engage = plan.MaxDistance;
                 float lead = PlanetaryDefenseAimMath.ComputeBulletMaxDistance(
                     engage, interceptDistance);
-                // MEGA volleys were flying to the lead point with no cap (48u+).
-                // Cap extra lead on short guns; never cut a longer barrel (sniper 40)
-                // or the shot dies short of a lock the auto-aim already accepted.
-                plan.MaxDistance = MegaShipCatalog.ClampInterceptTravel(engage, lead);
+                if (extendLeadForInheritedVelocity)
+                {
+                    // Relative aim distance is muzzleSpeed × time. The spawned velocity
+                    // is longer by the hull's own speed, and Traveled counts world units.
+                    // Capping at the authored range retired the round on the way to a
+                    // target the lead had already accepted — a miss only while moving.
+                    float muzzlePlanar = math.length(plan.Velocity - shipVel);
+                    float worldFlight = PlanetaryDefenseAimMath.ComputeInheritedVelocityTravel(
+                        interceptDistance, muzzlePlanar, math.length(plan.Velocity));
+                    lead = PlanetaryDefenseAimMath.ComputeBulletMaxDistance(engage, worldFlight);
+                    // Three times the barrel, or the barrel plus a short chase. Not a
+                    // map-wide tracer if the aim point is garbage.
+                    float ceiling = math.max(engage * 3f, engage + 24f);
+                    plan.MaxDistance = math.min(math.max(engage, lead), ceiling);
+                }
+                else
+                {
+                    // MEGA volleys were flying to the lead point with no cap (48u+).
+                    // Cap extra lead on short guns; never cut a longer barrel (sniper 40)
+                    // or the shot dies short of a lock the auto-aim already accepted.
+                    plan.MaxDistance = MegaShipCatalog.ClampInterceptTravel(engage, lead);
+                }
+
                 if (plan.MaxDistance > engage + 0.01f)
                 {
                     float planarMuzzleSpeed = math.length(plan.Velocity - shipVel);

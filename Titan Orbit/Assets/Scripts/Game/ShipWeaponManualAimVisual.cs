@@ -12,21 +12,21 @@ namespace TitanOrbit.Game
 {
     /// <summary>
     /// Yaws regular-ship weapon meshes onto the owner's aim point when Game Manager
-    /// → Regular Ships — Guns is Point, the move button is released, and that point
-    /// is in front of the nose. A gliding hull still tracks. Holding the move button,
-    /// a cursor behind the ship, and <see cref="GameManager.ParkLandedWeapons"/> while
-    /// fully landed all restore the authored forward pose. Boosters stay parented to
-    /// the hull. MEGA hulls keep <see cref="MegaShipWeaponVisualSync"/>.
+    /// → Regular Ships — Guns is Point and that point is in front of the nose.
+    /// Tracking stays on while thrusting and while gliding. A cursor behind the
+    /// ship, and <see cref="GameManager.ParkLandedWeapons"/> while fully landed,
+    /// restore the authored forward pose. Boosters stay parented to the hull.
+    /// MEGA hulls keep <see cref="MegaShipWeaponVisualSync"/>.
     /// </summary>
     public static class ShipWeaponManualAimVisual
     {
         /// <summary>
         /// True when this regular hull's weapon meshes should point at the aim point.
-        /// Local owners read <see cref="ShipInput"/> and only while the move button
-        /// is released, including while the hull is still gliding. Remotes read ghosted
-        /// <see cref="ShipState.ManualAimActive"/>, which the server sets on that same
-        /// release. Forward mode, thrust, and a cursor behind the nose return false so
-        /// tracers leave along the ship.
+        /// Local owners read <see cref="ShipInput"/> while thrusting and while gliding.
+        /// Idle theatrical clears that command aim, so the local hull reads the same
+        /// ghosted <see cref="ShipState.ManualAimActive"/> point remotes use — the
+        /// server bot target. Forward mode and a point behind the nose return false
+        /// so tracers leave along the ship.
         /// </summary>
         public static bool IsMouseTracking(EntityManager em, Entity shipEntity)
         {
@@ -35,8 +35,8 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Aims each live weapon assembly at the cursor. Restores authored local
-        /// rotation when the hull is a MEGA, guns are Forward, the move button is
-        /// held, the cursor is behind the nose, or the aim sample is missing.
+        /// rotation when the hull is a MEGA, guns are Forward, the cursor is
+        /// behind the nose, or the aim sample is missing.
         /// </summary>
         public static void Apply(EntityManager em, Entity shipEntity, GameObject proxy)
         {
@@ -75,8 +75,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Owner or ghosted aim point, and only when guns are Point, the move
-        /// button is released, and that point is in front of the nose.
+        /// Owner or ghosted aim point, and only when guns are Point and that
+        /// point is in front of the nose. Thrust does not park the barrels.
         /// </summary>
         static bool TryGetTrackedAimPoint(EntityManager em, Entity shipEntity, out float3 aimPoint)
         {
@@ -88,19 +88,6 @@ namespace TitanOrbit.Game
             if (!em.HasComponent<LocalTransform>(shipEntity))
                 return false;
 
-            // The local owner reads the live cursor every frame. Holding the move
-            // button keeps the meshes on the nose even if the hull is still gliding.
-            // Remotes follow ManualAimActive, already cleared by the server while
-            // thrust is held.
-            if (em.HasComponent<LocalPlayerShipTag>(shipEntity))
-            {
-                if (!em.HasComponent<ShipInput>(shipEntity))
-                    return false;
-                var input = em.GetComponentData<ShipInput>(shipEntity);
-                if (!MegaShipWeaponAim.AllowsPointWeaponAim(input.Thrust))
-                    return false;
-            }
-
             var hull = em.GetComponentData<LocalTransform>(shipEntity);
             ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH);
             if (!MegaShipWeaponAim.IsInFrontOfHull(in hull, aimPoint, mapW, mapH))
@@ -108,7 +95,12 @@ namespace TitanOrbit.Game
             return true;
         }
 
-        /// <summary>Owner mouse point, or the ghosted point on a remote regular hull.</summary>
+        /// <summary>
+        /// Owner mouse point, the ghosted bot target while this hull is in idle
+        /// theatrical autopilot, or the ghosted point on a remote regular hull.
+        /// Theatrical commands carry no aim distance, so reading <see cref="ShipInput"/>
+        /// there left every barrel on the nose and the volley parallel.
+        /// </summary>
         static bool TryGetAimPoint(EntityManager em, Entity shipEntity, out float3 aimPoint)
         {
             aimPoint = default;
@@ -124,9 +116,12 @@ namespace TitanOrbit.Game
                 && em.HasComponent<ShipInput>(shipEntity)
                 && em.HasComponent<LocalTransform>(shipEntity))
             {
-                var hull = em.GetComponentData<LocalTransform>(shipEntity);
                 var input = em.GetComponentData<ShipInput>(shipEntity);
-                return MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint);
+                if (!input.TheatricalAutopilot)
+                {
+                    var hull = em.GetComponentData<LocalTransform>(shipEntity);
+                    return MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint);
+                }
             }
 
             if (!em.HasComponent<ShipState>(shipEntity))

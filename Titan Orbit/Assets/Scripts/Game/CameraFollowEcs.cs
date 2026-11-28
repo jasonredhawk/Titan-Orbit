@@ -45,8 +45,12 @@ namespace TitanOrbit.Game
     /// <para>
     /// Idle theatrical mode: after the local ship sits still in space (no thrust / fire /
     /// hull turn, low drift) the camera leaves top-down follow and rides a random
-    /// Catmull-Rom orbit from <see cref="CameraTheatricalOrbit"/>. Thrust exits; mouse
-    /// aim does not. Never starts on a gem-moon landing. Gameplay height / look-ahead
+    /// Catmull-Rom orbit from <see cref="CameraTheatricalOrbit"/>. The path stays
+    /// world-up, so the hull can yaw without spinning the shot. The thrust button
+    /// exits; AI flight, coasting, and mouse aim do not. Never starts on a gem-moon
+    /// landing or on a planetary defense pad (in the pad zone or on the gun). The
+    /// orbit ring already stays above the idle speed, so it never sits still long
+    /// enough to start. Gameplay height / look-ahead
     /// keep ticking so exit has a live target.
     /// <para>
     /// On local death the same idle theatrical starts, with the look-at swapped from
@@ -150,6 +154,14 @@ namespace TitanOrbit.Game
         /// Planet / moon world labels read this so they can face the tilted camera.
         /// </summary>
         public bool IsTheatricalEngaged => _theatricalModeActive && !_theatricalReturning;
+
+        /// <summary>
+        /// True while the living idle cinematic is up, not the death orbit and not the
+        /// exit blend. <see cref="ShipInputBridge"/> copies this onto
+        /// <see cref="ShipInput.TheatricalAutopilot"/> so the server flies the hull.
+        /// </summary>
+        public bool IsIdleTheatricalAutopilot =>
+            _theatricalModeActive && !_theatricalReturning && !_deathTheatricalActive;
 
         /// <summary>
         /// True for the whole cinematic take, including the exit blend back to top-down.
@@ -638,11 +650,13 @@ namespace TitanOrbit.Game
             Quaternion gameplayRotation = Quaternion.Euler(90f, 0f, 0f);
             float gameplayFov = profile.gameplayFieldOfView;
 
-            bool playerThrusting = IsPlayerThrustingOrCoasting(shipPos, dt);
+            bool thrustHeld = IsThrustButtonHeld();
+            bool coastingFast = IsCoastingAboveIdleSpeed(shipPos, dt);
             bool playerFiring = IsPlayerFiringWeapons();
             bool playerTurning = IsShipStillTurning(dt);
             UpdateTheatricalModeState(
-                playerThrusting,
+                thrustHeld,
+                coastingFast,
                 playerFiring,
                 playerTurning,
                 isMoonDockOverride,
@@ -677,27 +691,29 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True while the local player is thrusting or still coasting above the idle
-        /// speed cap. Moon dock is handled as a suppress, not as "idle in space."
+        /// True while the thrust button is held. This is the only exit from an
+        /// idle cinematic — the AI's own thrust must not end the shot.
         /// </summary>
-        /// <param name="shipPos">Current follow target (for planar-speed fallback).</param>
-        /// <param name="dt">Frame delta in seconds.</param>
-        bool IsPlayerThrustingOrCoasting(Vector3 shipPos, float dt)
+        bool IsThrustButtonHeld()
         {
             if (_cachedInput == null)
                 _cachedInput = FindAnyObjectByType<PlayerInputHandler>();
 
             if (_cachedInput != null)
-            {
-                if (_cachedInput.MoveForwardPressed)
-                    return true;
-            }
-            else if (ShipPendingInput.HasValue)
-            {
-                if (ShipPendingInput.Latest.Thrust)
-                    return true;
-            }
+                return _cachedInput.MoveForwardPressed;
 
+            return ShipPendingInput.HasValue && ShipPendingInput.Latest.Thrust;
+        }
+
+        /// <summary>
+        /// True while the hull is still drifting faster than the idle cap.
+        /// Blocks the countdown into theatrical. Does not end a cinematic that
+        /// is already up — that hull may be under the bot brain.
+        /// </summary>
+        /// <param name="shipPos">Current follow target.</param>
+        /// <param name="dt">Frame delta in seconds.</param>
+        bool IsCoastingAboveIdleSpeed(Vector3 shipPos, float dt)
+        {
             Vector3 planarVel = ResolvePlanarVelocity(shipPos, dt);
             planarVel.y = 0f;
             return planarVel.magnitude > theatricalIdleMaxPlanarSpeed;
@@ -774,13 +790,15 @@ namespace TitanOrbit.Game
         /// Idle timer, death theatrical enter, turret / moon / join-settle suppress, and exit on thrust.
         /// Does not write the camera pose — <see cref="ApplyTheatricalOrReturnCamera"/> does that.
         /// </summary>
-        /// <param name="playerThrusting">True when thrust / coasting should exit cinematic.</param>
+        /// <param name="thrustHeld">True when the thrust button should exit the cinematic.</param>
+        /// <param name="coastingFast">True when drift should block entering idle theatrical.</param>
         /// <param name="playerFiring">True when fire should delay enter (not exit).</param>
         /// <param name="playerTurning">True when hull yaw should delay enter (not exit).</param>
         /// <param name="isMoonDockOverride">True when the moon-dock cinematic owns the follow target.</param>
         /// <param name="shipPos">This-frame follow target (after MEGA offset) for path focus.</param>
         void UpdateTheatricalModeState(
-            bool playerThrusting,
+            bool thrustHeld,
+            bool coastingFast,
             bool playerFiring,
             bool playerTurning,
             bool isMoonDockOverride,
@@ -791,12 +809,21 @@ namespace TitanOrbit.Game
             bool justRespawned = !isDead && _wasLocalShipDead;
             _wasLocalShipDead = isDead;
 
-            // --- Suppress: turret, moon landing, join Instantiates ---
-            // [TITAN-ORBIT] Theatrical is space-idle only. Moon dock already has its
-            // own camera. Join settle has no reliable idle signal (velocity reads fail).
+            // --- Suppress: turret pad, moon landing, join Instantiates ---
+            // [TITAN-ORBIT] Theatrical is space-idle only. The orbit ring keeps the
+            // hull above the idle speed. A defense pad stops it, so the zone and the
+            // gun are explicit. Moon dock already has its own camera. Join settle has
+            // no reliable idle signal (velocity reads fail).
+            // Once the bot brain is flying this cinematic, a moon landing is its
+            // deposit stop. Ending the shot there handed the hull back and opened
+            // the Orbit Menu. Crossing a pad zone while that brain is flying does
+            // not end it either. Taking the gun does.
+            bool aiFlyingCinematic =
+                _theatricalModeActive && !_theatricalReturning && !_deathTheatricalActive;
+            bool onDefensePad = PlanetaryDefenseTurretClientState.IsControlling ||
+                                PlanetaryDefenseTurretClientState.CanTakeControl;
             bool suppressShared =
-                isMoonDockOverride ||
-                IsLocalShipLandedOnMoon() ||
+                (!aiFlyingCinematic && (isMoonDockOverride || IsLocalShipLandedOnMoon() || onDefensePad)) ||
                 PlanetaryDefenseTurretClientState.IsControlling ||
                 ClientJoinSettleCache.ShouldSkipShipEntityQueries;
             bool suppressIdle = !theatricalModeEnabled || suppressShared;
@@ -824,22 +851,39 @@ namespace TitanOrbit.Game
             if (suppressIdle)
             {
                 _theatricalIdleTimer = 0f;
-                if (_theatricalModeActive)
+                // The pad camera has to own this frame. A return blend would keep the
+                // cinematic over the gun for the whole exit.
+                if (PlanetaryDefenseTurretClientState.IsControlling)
+                {
+                    if (_theatricalModeActive || _theatricalReturning)
+                        ResetTheatricalState();
+                }
+                else if (_theatricalModeActive)
                     BeginTheatricalReturn();
                 return;
             }
 
-            // Thrust (or coasting above the idle cap) is the only gameplay exit.
-            // Mouse aim does not leave cinematic and does not yaw the hull there.
-            if (playerThrusting)
+            // The shot is already up. The bot brain is flying, so speed and yaw
+            // stay in frame. Only the thrust button hands the hull back.
+            if (_theatricalModeActive && !_theatricalReturning)
+            {
+                if (thrustHeld)
+                {
+                    _theatricalIdleTimer = 0f;
+                    BeginTheatricalReturn();
+                }
+
+                return;
+            }
+
+            // Not in yet, or blending back: thrust or leftover drift blocks a new countdown.
+            if (thrustHeld || coastingFast)
             {
                 _theatricalIdleTimer = 0f;
-                if (_theatricalModeActive && !_theatricalReturning)
-                    BeginTheatricalReturn();
                 return;
             }
 
-            if (_theatricalModeActive || _theatricalReturning)
+            if (_theatricalReturning)
                 return;
 
             // Still top-down: fire or hull turn means the player is busy — wait for
@@ -971,14 +1015,14 @@ namespace TitanOrbit.Game
             finalRotation = gameplayRotation;
             finalFov = gameplayFov;
 
-            ResolveTheatricalFocus(shipPos, out Vector3 focus, out float radius, out Quaternion shipRot);
+            ResolveTheatricalFocus(shipPos, out Vector3 focus, out float radius, out _);
             _theatricalOrbit.SetCharacteristicRadius(radius);
 
             if (_theatricalModeActive && !_theatricalReturning)
             {
                 if (_theatricalIntroActive)
                 {
-                    ApplyTheatricalIntroCrane(focus, shipRot, dt, out finalPosition, out finalRotation, out finalFov);
+                    ApplyTheatricalIntroCrane(focus, dt, out finalPosition, out finalRotation, out finalFov);
                     return;
                 }
 
@@ -988,11 +1032,12 @@ namespace TitanOrbit.Game
                 float rotSmooth = theatricalRotationSmoothTime > 1f ? 0.28f : theatricalRotationSmoothTime;
                 float fovSmooth = theatricalFovSmoothTime > 1.2f ? 0.55f : theatricalFovSmoothTime;
 
-                _theatricalOrbit.Advance(dt, focus, shipRot);
+                // Orbit is a world-up offset from the focus. Passing hull rotation
+                // here swung the whole shot around the ship on every AI turn.
+                _theatricalOrbit.Advance(dt, focus);
 
                 _theatricalOrbit.Sample(
                     focus,
-                    shipRot,
                     out Vector3 orbitPosition,
                     out Vector3 lookTarget,
                     out float zoomT);
@@ -1455,7 +1500,6 @@ namespace TitanOrbit.Game
         /// </summary>
         void ApplyTheatricalIntroCrane(
             Vector3 focus,
-            Quaternion shipRot,
             float dt,
             out Vector3 finalPosition,
             out Quaternion finalRotation,
@@ -1502,7 +1546,7 @@ namespace TitanOrbit.Game
                 return;
 
             _theatricalIntroActive = false;
-            _theatricalOrbit.BeginPathFromCamera(finalPosition, focus, shipRot, pullBackFirstWaypoint: false);
+            _theatricalOrbit.BeginPathFromCamera(finalPosition, focus, pullBackFirstWaypoint: false);
         }
 
         /// <summary>

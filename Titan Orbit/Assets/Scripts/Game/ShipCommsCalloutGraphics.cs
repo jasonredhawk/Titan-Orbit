@@ -48,6 +48,12 @@ namespace TitanOrbit.Game
         public const int MaxTaggedPlayers = 16;
 
         /// <summary>
+        /// Chip row lifetime. Paths are full rank width with the travel pulse for this long.
+        /// Commander orders then linger as a quieter ghost.
+        /// </summary>
+        public const float CalloutChipLifetimeSeconds = 4f;
+
+        /// <summary>
         /// After the chip row fades, commander-keyword paths stay this many more seconds
         /// as a thin ghost so the order remains readable without covering the fight.
         /// </summary>
@@ -70,6 +76,12 @@ namespace TitanOrbit.Game
 
         /// <summary>Smallest linger core in screen pixels.</summary>
         public const float PathLineLingerMinPixels = 1.15f;
+
+        /// <summary>
+        /// Capture verb tint. Shared with the local "full of troops" guide so that
+        /// hint uses the same color as a Comms Matrix Capture order.
+        /// </summary>
+        public static readonly Color CaptureActionColor = new Color(0.92f, 0.28f, 0.62f, 1f);
 
         /// <summary>Line grows from source to dest, then repeats so direction is readable.</summary>
         const float PathTravelOnSeconds = 0.55f;
@@ -698,6 +710,10 @@ namespace TitanOrbit.Game
         {
             if (callout.Count < 1)
                 return false;
+            // AI self-orders use the team channel (no gold echo) and still keep the
+            // path up after the chips fade, same window as a commander sentence.
+            if (callout.SelfOrder != 0)
+                return true;
             if (TeamCommanderRules.Sanitize(callout.TeamOnly) != ShipCommsChannel.Commander)
                 return false;
 
@@ -831,6 +847,217 @@ namespace TitanOrbit.Game
             // only the path stroke stays.
             if (age < lifetime)
                 DrawNodes(in callout, in words, color, alpha, pathCount);
+        }
+
+        /// <summary>
+        /// Local coaching path: this hull → nearest planet to capture. Same schedule as a
+        /// commander order: full stroke and travel pulse for <see cref="CalloutChipLifetimeSeconds"/>,
+        /// then a thinner ghost for <see cref="CommanderPathLingerSeconds"/>, then it fades out.
+        /// The destination ring does not linger. Must run inside an existing Shapes <c>Draw.Command</c>.
+        /// </summary>
+        /// <param name="shipWorld">Local hull position.</param>
+        /// <param name="planetWorld">Target planet position.</param>
+        /// <param name="planetRadius">Planet body radius. The stroke stops at the visual ring.</param>
+        /// <param name="age">Seconds since this hint appeared.</param>
+        public static void DrawLocalCaptureGuide(
+            Vector3 shipWorld,
+            Vector3 planetWorld,
+            float planetRadius,
+            float age)
+        {
+            if (!TryResolvePathPresentation(
+                    age,
+                    CalloutChipLifetimeSeconds,
+                    CommanderPathLingerSeconds,
+                    out float strokeScale,
+                    out float lineAlpha,
+                    out bool useTravelPulse))
+                return;
+
+            int localId = EcsGameBridge.GetLocalNetworkId();
+            ResolveLineStroke(localId, forMinimap: false, out float corePx, out float outlinePx, out Color outline);
+            if (strokeScale < 0.999f)
+                ApplyLingerStroke(ref corePx, ref outlinePx);
+
+            Vector3 from = Lift(shipWorld);
+            Vector3 to = Lift(UnwrapToward(shipWorld, planetWorld));
+            // Same visual rings a Capture order uses: the stroke stops on the ring, not the collider.
+            float bodyR = Mathf.Max(0.5f, planetRadius);
+            float fromR = VisualRingRadius(HullRadius(localId));
+            float toR = VisualRingRadius(bodyR);
+            if (!TryTrimToRings(from, to, fromR, toR, out Vector3 a, out Vector3 b))
+                return;
+
+            bool drawStroke = true;
+            float travelT = 1f;
+            if (useTravelPulse)
+                drawStroke = TryGetTravelT(age, out travelT);
+            if (drawStroke && TryTravelSegment(a, b, travelT, out Vector3 sa, out Vector3 sb))
+            {
+                Color line = CaptureActionColor;
+                line.a = lineAlpha;
+                Draw.ThicknessSpace = ThicknessSpace.Pixels;
+                Draw.LineGeometry = LineGeometry.Billboard;
+                if (outlinePx > corePx)
+                {
+                    Color ghostOutline = outline;
+                    ghostOutline.a *= lineAlpha / PathLineLiveAlpha;
+                    Draw.Line(sa, sb, outlinePx, LineEndCap.None, ghostOutline);
+                }
+
+                Draw.Line(sa, sb, corePx, LineEndCap.None, line);
+            }
+
+            // Ring is part of the live hint. The ghost is stroke only, same as a commander order.
+            if (age < CalloutChipLifetimeSeconds)
+            {
+                Color ring = CaptureActionColor;
+                ring.a = PathLineLiveAlpha;
+                DrawHollowRing(to, bodyR, ring, 0, RingThicknessPixels);
+            }
+        }
+
+        /// <summary>
+        /// Persistent semi-transparent aim line from each AI ship to its current
+        /// target. Same Shapes stroke as a lingering Comms Matrix path: billboard,
+        /// pixel thickness, ring-trimmed, shortest torus path. No travel pulse and
+        /// no fade. Only the local viewer's team is drawn — enemy bots stay blank.
+        /// Hulls in <paramref name="skipNetworkIds"/> are omitted while their self-order
+        /// path is still up, so the two strokes are not drawn on top of each other.
+        /// Must run inside an existing Shapes <c>Draw.Command</c>.
+        /// Map size comes from <see cref="ToroidalMap"/> via <see cref="UnwrapToward"/>.
+        /// </summary>
+        /// <param name="skipNetworkIds">
+        /// Hulls whose self-order path is still drawing. Pass null when nothing should be skipped.
+        /// </param>
+        /// <param name="skipCount">How many ids in <paramref name="skipNetworkIds"/> are live.</param>
+        public static void DrawTeamBotAims(int[] skipNetworkIds, int skipCount)
+        {
+            int count = BotShipAimLines.Count;
+            if (count <= 0)
+                return;
+
+            TeamId local = ClientTeamFlowState.ResolvePresentationTeam(TeamId.None);
+            if (local == TeamId.None)
+                return;
+
+            Draw.ThicknessSpace = ThicknessSpace.Pixels;
+            Draw.LineGeometry = LineGeometry.Billboard;
+
+            int n = count < BotShipAimLines.Max ? count : BotShipAimLines.Max;
+            for (int i = 0; i < n; i++)
+            {
+                BotShipAimLine line = BotShipAimLines.Slots[i];
+                if (line.Team != local || line.NetworkId <= 0 || line.Task == 0)
+                    continue;
+                if (IsSelfOrderSpeaking(line.NetworkId, skipNetworkIds, skipCount))
+                    continue;
+                if (!TryHullPos(line.NetworkId, out Vector3 shipPos))
+                    continue;
+                if (!TryBotAimEnd(in line, out Vector3 target, out float targetRadius))
+                    continue;
+
+                Vector3 from = Lift(shipPos);
+                Vector3 to = Lift(UnwrapToward(shipPos, target));
+                float fromR = VisualRingRadius(HullRadius(line.NetworkId));
+                float toR = VisualRingRadius(targetRadius);
+                if (!TryTrimToRings(from, to, fromR, toR, out Vector3 a, out Vector3 b))
+                    continue;
+
+                ResolveLineStroke(line.NetworkId, forMinimap: false, out float corePx, out float outlinePx, out _);
+                ApplyLingerStroke(ref corePx, ref outlinePx);
+                Color color = BotTaskLineColor((BotTaskKind)line.Task);
+                color.a = PathLineLingerAlpha;
+                Draw.Line(a, b, corePx, LineEndCap.None, color);
+            }
+        }
+
+        static bool IsSelfOrderSpeaking(int networkId, int[] skipNetworkIds, int skipCount)
+        {
+            if (skipNetworkIds == null || skipCount <= 0)
+                return false;
+            int n = skipCount < skipNetworkIds.Length ? skipCount : skipNetworkIds.Length;
+            for (int i = 0; i < n; i++)
+            {
+                if (skipNetworkIds[i] == networkId)
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Action-word tint for an AI task, matching Comms Matrix verb colors.</summary>
+        public static Color BotTaskLineColor(BotTaskKind task)
+        {
+            switch (task)
+            {
+                case BotTaskKind.Attack:
+                    return new Color(0.92f, 0.18f, 0.16f, 1f);
+                case BotTaskKind.Defend:
+                    return new Color(0.22f, 0.45f, 0.95f, 1f);
+                case BotTaskKind.Follow:
+                    return new Color(0.55f, 0.82f, 1f, 1f);
+                case BotTaskKind.Hold:
+                    return new Color(0.16f, 0.30f, 0.72f, 1f);
+                case BotTaskKind.Mine:
+                case BotTaskKind.Collect:
+                    return new Color(0.95f, 0.55f, 0.12f, 1f);
+                case BotTaskKind.Deposit:
+                case BotTaskKind.Upgrade:
+                    return new Color(0.95f, 0.78f, 0.22f, 1f);
+                case BotTaskKind.LoadTroops:
+                case BotTaskKind.UnloadTroops:
+                case BotTaskKind.Transport:
+                    return CaptureActionColor;
+                case BotTaskKind.Advance:
+                    return new Color(0.70f, 0.72f, 0.78f, 1f);
+                default:
+                    return new Color(0.88f, 0.92f, 0.98f, 1f);
+            }
+        }
+
+        static bool TryBotAimEnd(in BotShipAimLine line, out Vector3 pos, out float radius)
+        {
+            pos = default;
+            radius = NodeRadius;
+            switch (line.End)
+            {
+                case BotShipAimLogic.EndShip:
+                    if (line.TargetNetworkId <= 0 || !TryHullPos(line.TargetNetworkId, out pos))
+                        return false;
+                    radius = HullRadius(line.TargetNetworkId);
+                    return true;
+                case BotShipAimLogic.EndPlanet:
+                    return TryPlanetBody(line.PlanetId, out pos, out radius);
+                case BotShipAimLogic.EndMoon:
+                    if (line.PlanetId <= 0
+                        || !PlanetGemMoonVisualRegistry.TryGetMoon(line.PlanetId, out var moon)
+                        || moon == null)
+                        return false;
+                    pos = moon.MoonWorldPosition;
+                    radius = Mathf.Max(0.15f, moon.MoonBodyRadiusWorld);
+                    return true;
+                case BotShipAimLogic.EndPoint:
+                    pos = new Vector3(line.PointX, 0f, line.PointZ);
+                    radius = Mathf.Max(0.35f, line.PointRadius);
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        static bool TryPlanetBody(int planetId, out Vector3 pos, out float radius)
+        {
+            pos = default;
+            radius = NodeRadius;
+            if (planetId <= 0)
+                return false;
+            EcsWorldVisualizer viz = EcsWorldVisualizer.Active;
+            if (viz == null || !viz.TryGetPlanetWorldPosition(planetId, out pos))
+                return false;
+            if (!viz.TryGetPlanetColliderRadius(planetId, out radius))
+                radius = NodeRadius;
+            return true;
         }
 
         /// <summary>Compose-time pointer on a locked "You" hull.</summary>
@@ -2281,7 +2508,7 @@ namespace TitanOrbit.Game
             if (Eq(label, "Push")) { color = new Color(1f, 0.34f, 0.12f); return true; }
             if (Eq(label, "Incoming")) { color = new Color(1f, 0.42f, 0.10f); return true; }
             if (Eq(label, "Heal")) { color = new Color(0.20f, 0.85f, 0.32f); return true; }
-            if (Eq(label, "Capture")) { color = new Color(0.92f, 0.28f, 0.62f); return true; }
+            if (Eq(label, "Capture")) { color = CaptureActionColor; return true; }
             if (Eq(label, "Kill")) { color = new Color(0.70f, 0.07f, 0.12f); return true; }
             if (Eq(label, "Mining")) { color = new Color(0.95f, 0.55f, 0.12f); return true; }
             if (Eq(label, "Transport")) { color = new Color(0.38f, 0.72f, 0.98f); return true; }

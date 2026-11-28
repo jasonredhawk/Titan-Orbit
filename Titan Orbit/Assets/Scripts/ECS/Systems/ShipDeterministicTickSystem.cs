@@ -202,6 +202,7 @@ namespace TitanOrbit.ECS
             var asteroidContactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             var remoteMotorLookup = SystemAPI.GetComponentLookup<ShipRemoteMotorState>(false);
             var remoteHistoryLookup = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false);
+            var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
 
             _bodies.Clear();
             foreach (var (transform, velocity, shipState, entity) in SystemAPI
@@ -223,10 +224,13 @@ namespace TitanOrbit.ECS
                     ? ownerLookup[entity].NetworkId
                     : entity.Index;
 
-                // Client bots that still have a physics body must take their half of the
-                // bounce. Leaving them unwritable made an equal-mass AI hull plow through.
+                // Client bots, and the owner while idle theatrical lets the server fly,
+                // still have a physics body and must take their half of the bounce.
+                // Leaving them unwritable made an equal-mass hull plow through.
                 // A remote motor, when present, is the pose the next step continues from.
-                if (isClient && BotShipIds.IsBot(networkId))
+                bool theatricalAutopilot = inputLookup.HasComponent(entity)
+                                           && inputLookup[entity].TheatricalAutopilot;
+                if (isClient && (BotShipIds.IsBot(networkId) || theatricalAutopilot))
                 {
                     if (!forwardTick)
                         continue;

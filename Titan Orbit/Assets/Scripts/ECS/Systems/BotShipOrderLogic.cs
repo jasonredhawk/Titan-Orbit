@@ -15,7 +15,11 @@ namespace TitanOrbit.ECS
     /// </summary>
     public static class BotShipOrderLogic
     {
-        /// <summary>How long a Comms Matrix sentence keeps retasking the team. 3 minutes.</summary>
+        /// <summary>
+        /// How long a Comms Matrix sentence keeps retasking the team. 3 minutes.
+        /// A hull that has already finished the objective leaves early
+        /// (<see cref="BotShipBrainSystem"/> marks <c>FinishedOrderExpireTime</c>).
+        /// </summary>
         public const float OrderLifetimeSeconds = 180f;
 
         public static void EnsureSingleton(EntityManager em)
@@ -32,8 +36,9 @@ namespace TitanOrbit.ECS
         /// Writes the speaker's team order when the sentence contains a task verb.
         /// A sentence with no task verb leaves the current order in place.
         /// Follow and Escort only stick when the subject hull is on the speaker's team.
-        /// <c>You</c> and <c>Us</c> retask only the bots the speaker actually circled.
-        /// If those words locked nobody, the sentence does not become a team-wide order.
+        /// <c>You</c> and <c>Us</c> retask only the bots, or theatrical autopilot hulls,
+        /// the speaker actually circled. If those words locked nobody, the sentence
+        /// does not become a team-wide order.
         /// </summary>
         public static void TryApply(
             EntityManager em,
@@ -116,8 +121,9 @@ namespace TitanOrbit.ECS
                 limitAudience = 1;
             else if (namesYouOrUs)
             {
-                // [TITAN-ORBIT] You / Us with no circled bot is an empty address,
-                // not "everyone". Far hulls that never got a ring must not retask.
+                // [TITAN-ORBIT] You / Us with no circled bot or theatrical hull is an
+                // empty address, not "everyone". Far hulls that never got a ring
+                // must not retask.
                 return false;
             }
             else if (mayOrderAll && (!circledSomeone || sentence.Everyone != 0))
@@ -125,10 +131,12 @@ namespace TitanOrbit.ECS
             else
                 return false;
 
-            bool youIsBot = hasYou && BotShipIds.IsBot(sentence.YouNetworkId);
+            // A theatrical hull is the audience, same as a bot. A living player who is
+            // still flying stays the Follow / Escort subject.
+            bool youIsCommandable = hasYou && IsCommandableHull(em, sentence.YouNetworkId);
 
             int subject = speakerNetworkId;
-            if (hasYou && !youIsBot && sentence.YouNetworkId > 0)
+            if (hasYou && !youIsCommandable && sentence.YouNetworkId > 0)
                 subject = sentence.YouNetworkId;
 
             if ((task == BotTaskKind.Follow || task == BotTaskKind.Defend) &&
@@ -193,7 +201,7 @@ namespace TitanOrbit.ECS
             ref int extraC,
             ref int extraD)
         {
-            if (count >= 5 || !BotShipIds.IsBot(networkId) || !IsLivingTeammate(em, networkId, team))
+            if (count >= 5 || !IsCommandableHull(em, networkId) || !IsLivingTeammate(em, networkId, team))
                 return;
             if (networkId == audience || networkId == extraA || networkId == extraB
                 || networkId == extraC || networkId == extraD)
@@ -221,6 +229,31 @@ namespace TitanOrbit.ECS
                 case 3: return sentence.K3;
                 default: return sentence.K4;
             }
+        }
+
+        /// <summary>
+        /// Spawned bots, and player hulls the server is flying because their owner
+        /// is in idle theatrical mode. An active human is not commandable.
+        /// </summary>
+        static bool IsCommandableHull(EntityManager em, int networkId)
+        {
+            if (networkId <= 0)
+                return false;
+            if (BotShipIds.IsBot(networkId))
+                return true;
+
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<ShipTag>(),
+                ComponentType.ReadOnly<GhostOwner>(),
+                ComponentType.ReadOnly<TheatricalAutopilotTag>());
+            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            for (int i = 0; i < owners.Length; i++)
+            {
+                if (owners[i].NetworkId == networkId)
+                    return true;
+            }
+
+            return false;
         }
 
         static bool IsLivingTeammate(EntityManager em, int networkId, TeamId team)

@@ -20,6 +20,9 @@ namespace TitanOrbit.ECS
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     public partial struct ShipRemoteMotorEnsureSystem : ISystem
     {
+        /// <summary>Last frame the local owner asked the server to fly. A rising edge re-acquires the sample.</summary>
+        bool _wasLocalAutopilot;
+
         /// <summary>Require a flight sample before looking for hulls.</summary>
         public void OnCreate(ref SystemState state)
         {
@@ -40,10 +43,9 @@ namespace TitanOrbit.ECS
                          .WithNone<ShipRemoteMotorState, Prefab>()
                          .WithEntityAccess())
             {
-                if (em.HasComponent<LocalPlayerShipTag>(entity))
-                    continue;
-                if (em.HasComponent<GhostOwnerIsLocal>(entity) &&
-                    em.IsComponentEnabled<GhostOwnerIsLocal>(entity))
+                // The owner is predicted, except while idle theatrical hands the hull
+                // to the server. Then this motor is how the camera follows that sample.
+                if (SkipLocalOwnerUnlessAutopilot(em, entity))
                     continue;
                 missing.Add(entity);
             }
@@ -69,10 +71,7 @@ namespace TitanOrbit.ECS
                          .WithNone<ShipRemoteMotorHistoryElement, Prefab>()
                          .WithEntityAccess())
             {
-                if (em.HasComponent<LocalPlayerShipTag>(entity))
-                    continue;
-                if (em.HasComponent<GhostOwnerIsLocal>(entity) &&
-                    em.IsComponentEnabled<GhostOwnerIsLocal>(entity))
+                if (SkipLocalOwnerUnlessAutopilot(em, entity))
                     continue;
                 missing.Add(entity);
             }
@@ -81,6 +80,50 @@ namespace TitanOrbit.ECS
                 SeedHistory(em, missing[i]);
 
             missing.Dispose();
+
+            // The motor is left on the owner after thrust so the next cinematic does
+            // not take a structural change. Its pose is from the last time the AI
+            // flew. Clear it so this entry sits on the current sample.
+            bool autopilot = ShipPendingInput.HasValue && ShipPendingInput.Latest.TheatricalAutopilot;
+            if (autopilot && !_wasLocalAutopilot)
+                InvalidateLocalMotor(em);
+            _wasLocalAutopilot = autopilot;
+        }
+
+        /// <summary>Local hull only. Remotes keep the pose they are already integrating.</summary>
+        static void InvalidateLocalMotor(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadWrite<ShipRemoteMotorState>(),
+                ComponentType.ReadOnly<ShipTag>());
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                Entity entity = entities[i];
+                bool local = em.HasComponent<LocalPlayerShipTag>(entity)
+                             || (em.HasComponent<GhostOwnerIsLocal>(entity) &&
+                                 em.IsComponentEnabled<GhostOwnerIsLocal>(entity));
+                if (!local)
+                    continue;
+                ShipRemoteMotorState motor = em.GetComponentData<ShipRemoteMotorState>(entity);
+                motor.Valid = 0;
+                em.SetComponentData(entity, motor);
+            }
+        }
+
+        /// <summary>
+        /// Owner prediction stays on unless this frame's command asked the server to fly.
+        /// <see cref="ShipPendingInput"/> is the bridge write from Update, before this
+        /// system, so the motor exists on the first cinematic tick.
+        /// </summary>
+        static bool SkipLocalOwnerUnlessAutopilot(EntityManager em, Entity entity)
+        {
+            bool local = em.HasComponent<LocalPlayerShipTag>(entity)
+                         || (em.HasComponent<GhostOwnerIsLocal>(entity) &&
+                             em.IsComponentEnabled<GhostOwnerIsLocal>(entity));
+            if (!local)
+                return false;
+            return !ShipPendingInput.HasValue || !ShipPendingInput.Latest.TheatricalAutopilot;
         }
 
         /// <summary>Empty 16-tick ring. Kept inline so a snapshot correction does not allocate.</summary>
@@ -220,6 +263,7 @@ namespace TitanOrbit.ECS
             var megas = SystemAPI.GetComponentLookup<MegaShipState>(true);
             var localPlayers = SystemAPI.GetComponentLookup<LocalPlayerShipTag>(true);
             var localOwners = SystemAPI.GetComponentLookup<GhostOwnerIsLocal>(true);
+            var inputs = SystemAPI.GetComponentLookup<ShipInput>(true);
             var kinematics = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var asteroidContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(true);
 
@@ -231,7 +275,10 @@ namespace TitanOrbit.ECS
                          .WithNone<Prefab>()
                          .WithEntityAccess())
             {
-                if (IsLocalOwner(localPlayers, localOwners, entity))
+                // Predicted owner, unless idle theatrical is letting the server fly.
+                // That tick follows the flight sample the same way a bot does.
+                bool theatricalAutopilot = inputs.HasComponent(entity) && inputs[entity].TheatricalAutopilot;
+                if (IsLocalOwner(localPlayers, localOwners, entity) && !theatricalAutopilot)
                     continue;
                 if (!sample.ValueRO.HasSample)
                     continue;

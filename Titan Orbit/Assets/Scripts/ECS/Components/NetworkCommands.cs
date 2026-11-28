@@ -1123,7 +1123,7 @@ namespace TitanOrbit.ECS
         /// <summary>Extra world velocity (usually ship velocity on V-dump).</summary>
         public float3 AddVelocity;
 
-        /// <summary>Burst / nudge speed multiplier (V-dump uses 2).</summary>
+        /// <summary>Burst / nudge speed multiplier. V-dump suppresses this; throw speed is in AddVelocity.</summary>
         public float LaunchSpeedMul;
     }
 

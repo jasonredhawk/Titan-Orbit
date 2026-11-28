@@ -215,8 +215,8 @@ namespace TitanOrbit.UI
             bool megaOpen = false;
             if (store != null &&
                 EcsGameBridge.TryGetPlanetStateByPlanetId(store.PlanetId, out var planetBank))
-                megaOpen = MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                    planetBank.PlanetLevel, planetBank.CurrentGems);
+                megaOpen = EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                    store.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems);
 
             unchecked
             {
@@ -530,8 +530,8 @@ namespace TitanOrbit.UI
                         storePlanet.PlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
                 if (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var planetBank)
-                    || !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                        planetBank.PlanetLevel, planetBank.CurrentGems))
+                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                        storePlanet.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
                     megaUnlockBlocked = true;
             }
 

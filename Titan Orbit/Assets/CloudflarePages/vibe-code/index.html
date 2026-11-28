@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Vibe Code a Unity game with Jason — Titan Orbit</title>
-  <meta name="description" content="Jason teaches you to vibe code a Unity game on a live Zoom call. A 3-hour starter session is $450. After that, $150 an hour. Titan Orbit is the game he built this way.">
+  <meta name="description" content="A free Zoom consultation, then a 3-hour starter session for $450 and follow-up hours at $150. Jason teaches you to vibe code a Unity game you can keep building yourself. Titan Orbit is the game he shipped.">
   <link rel="preload" as="image" href="/vibe-code-media/field.jpg">
   <style>
     :root {
@@ -20,7 +20,7 @@
     body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI", "Helvetica Neue", sans-serif; }
     a { color: var(--ice); }
     img { max-width: 100%; display: block; }
-    .wrap { max-width: 68rem; margin: 0 auto; padding: 0 1.4rem; }
+    .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.4rem; }
     .hero {
       background:
         linear-gradient(105deg, rgba(7,11,18,0.97) 0%, rgba(7,11,18,0.9) 36%, rgba(7,11,18,0.42) 70%, rgba(7,11,18,0.55) 100%),
@@ -29,27 +29,17 @@
     }
     .top {
       display: flex; justify-content: space-between; align-items: center; gap: 1rem;
-      padding: 1.15rem 0 0.4rem; font-size: 0.92rem;
+      padding: 1rem 0 0.2rem; font-size: 0.92rem;
     }
-    .brand { color: var(--white); text-decoration: none; font-weight: 650; letter-spacing: 0.04em; }
-    .top nav { display: flex; gap: 1.1rem; }
+    .brand { display: block; line-height: 0; }
+    .brand img { width: 210px; height: auto; }
+    .top nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
     .top nav a { color: var(--ice); text-decoration: none; }
-    .hero-copy { max-width: 38rem; padding: 2.6rem 0 3.2rem; }
+    .hero-copy { max-width: 40rem; padding: 1.2rem 0 3rem; }
     .kicker { margin: 0 0 0.7rem; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); }
-    h1 { margin: 0 0 0.9rem; font-size: 2.7rem; line-height: 1.12; letter-spacing: -0.02em; color: var(--white); font-weight: 650; }
+    h1 { margin: 0 0 0.9rem; font-size: 2.65rem; line-height: 1.12; letter-spacing: -0.02em; color: var(--white); font-weight: 650; }
     .lead { margin: 0; font-size: 1.12rem; color: #e4edf6; }
-    .prices { display: grid; grid-template-columns: 1fr 1fr; gap: 0.8rem; margin: 1.6rem 0 1.2rem; }
-    .price {
-      background: rgba(12, 20, 32, 0.88);
-      border: 1px solid var(--line);
-      border-radius: 8px;
-      padding: 1rem 1.05rem 0.95rem;
-    }
-    .price.featured { border-color: #3d6f9e; box-shadow: inset 0 2px 0 #7eb6e8; }
-    .price .kicker { margin-bottom: 0.35rem; }
-    .amount { margin: 0; font-size: 2.15rem; line-height: 1; color: var(--white); font-weight: 650; }
-    .price p { margin: 0.4rem 0 0; color: var(--muted); font-size: 0.95rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.3rem; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.3rem; }
     .play, .book {
       display: inline-block; padding: 0.7rem 1rem; border-radius: 6px;
       text-decoration: none; font-weight: 600;
@@ -57,27 +47,46 @@
     .play { background: #1a4f7a; color: var(--white); }
     .play:hover { background: #22608f; }
     .book { background: #121a26; color: var(--muted); border: 1px solid #2a3d52; cursor: default; }
+    .cal-frame { margin-top: 1.2rem; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; height: 1120px; }
+    .cal-frame iframe { width: 100%; height: 100%; border: 0; }
     section { padding: 3.2rem 0; }
     section + section { border-top: 1px solid #142433; }
     h2 { margin: 0 0 0.7rem; font-size: 1.7rem; line-height: 1.2; color: var(--white); font-weight: 650; }
-    .intro { max-width: 40rem; margin-top: 0; }
-    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; margin-top: 1.4rem; }
-    .step { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 1.05rem 1rem 1.1rem; }
-    .num { display: block; margin-bottom: 0.45rem; color: var(--ice); font-size: 0.8rem; letter-spacing: 0.12em; }
-    .step h3 { margin: 0 0 0.35rem; color: var(--white); font-size: 1.05rem; }
-    .step p { margin: 0; color: var(--text); font-size: 0.98rem; }
-    .gallery { display: grid; grid-template-columns: 1.2fr 1fr; gap: 0.75rem; margin-top: 1.4rem; }
+    .intro { max-width: 42rem; margin-top: 0; }
+    .packages { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.85rem; margin-top: 1.5rem; align-items: stretch; }
+    .package {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1.15rem 1.1rem 1.25rem;
+      display: flex;
+      flex-direction: column;
+    }
+    .package.free { border-color: #2c6b52; box-shadow: inset 0 3px 0 #7dcea0; }
+    .package.featured { border-color: #3d6f9e; box-shadow: inset 0 3px 0 #7eb6e8; }
+    .package .kicker { margin-bottom: 0.4rem; }
+    .amount { margin: 0; font-size: 2.05rem; line-height: 1; color: var(--white); font-weight: 650; }
+    .amount span { font-size: 1rem; font-weight: 550; color: var(--muted); }
+    .package .blurb { margin: 0.7rem 0 0; color: var(--text); }
+    .package h3 { margin: 1rem 0 0.35rem; color: var(--white); font-size: 0.95rem; letter-spacing: 0.04em; text-transform: uppercase; }
+    .package ul { margin: 0; padding-left: 1.1rem; }
+    .package li { margin: 0.38rem 0; font-size: 0.96rem; }
+    .build-steps { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-top: 1.4rem; }
+    .build-step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 1.05rem 1.05rem 1.15rem; }
+    .build-step h3 { margin: 0.2rem 0 0.35rem; color: var(--white); font-size: 1.05rem; }
+    .build-step p { margin: 0; font-size: 0.98rem; }
+    .num { display: block; color: var(--ice); font-size: 0.78rem; letter-spacing: 0.12em; }
+    .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1.4rem; }
     .shot { margin: 0; background: #05080e; border: 1px solid #1b3146; border-radius: 8px; overflow: hidden; }
     .shot.wide { grid-column: 1 / -1; }
     .shot img { width: 100%; height: auto; aspect-ratio: 1600 / 780; object-fit: cover; }
     figcaption { padding: 0.55rem 0.75rem 0.7rem; color: var(--muted); font-size: 0.88rem; }
-    .ships { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.65rem; margin-top: 0.75rem; }
-    .ship { margin: 0; background: #0a1018; border: 1px solid #1b3146; border-radius: 8px; overflow: hidden; }
-    .ship img { width: 100%; height: auto; aspect-ratio: 1; object-fit: cover; background: #0a1018; }
-    .ship figcaption { text-align: center; padding: 0.4rem 0.3rem 0.6rem; font-size: 0.78rem; }
     .closing { display: flex; justify-content: space-between; gap: 1.5rem; align-items: end; }
     .foot { padding: 0.2rem 0 2.4rem; color: var(--muted); font-size: 0.92rem; }
     .foot nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+    @media (max-width: 980px) {
+      .packages, .build-steps { grid-template-columns: 1fr; }
+    }
     @media (max-width: 860px) {
       h1 { font-size: 2.05rem; }
       .hero {
@@ -85,134 +94,156 @@
           linear-gradient(180deg, rgba(7,11,18,0.72) 0%, rgba(7,11,18,0.94) 58%),
           url("/vibe-code-media/field.jpg") center 30% / cover no-repeat;
       }
-      .prices, .steps, .gallery, .ships { grid-template-columns: 1fr 1fr; }
-      .ships { grid-template-columns: repeat(3, 1fr); }
+      .gallery { grid-template-columns: 1fr; }
       .closing { flex-direction: column; align-items: start; }
-      .top { flex-direction: column; align-items: flex-start; }
+      .cal-frame { height: 920px; }
     }
     @media (max-width: 560px) {
-      .prices, .steps, .gallery { grid-template-columns: 1fr; }
+      .gallery { grid-template-columns: 1fr; }
       .shot.wide { grid-column: auto; }
     }
   </style>
 </head>
 <body>
-  <!-- BOOKING_URL: when the scheduler is ready, replace span.book with
-       <a class="play" href="https://...">Book the starter session</a> -->
+  <!-- Booking page: https://calendar.app.google/mWiz32bvZ4xgUkQX8 -->
   <header class="hero">
     <div class="wrap">
       <div class="top">
-        <a class="brand" href="https://titanorbit.io/">TITAN ORBIT</a>
+        <a class="brand" href="https://titanorbit.io/">
+          <img src="/vibe-code-media/logo.png" width="640" height="474" alt="Titan Orbit">
+        </a>
         <nav>
-          <a href="#session">Starter session</a>
-          <a href="#game">The game</a>
+          <a href="#book">Book</a>
+          <a href="#together">Work with me</a>
+          <a href="#build">The build</a>
           <a href="https://titanorbit.io/home">About</a>
         </nav>
       </div>
       <div class="hero-copy">
         <p class="kicker">Live on Zoom · Unity · Cursor</p>
         <h1>Learn to vibe code a Unity game you can keep building yourself.</h1>
-        <p class="lead">I am Jason. I built Titan Orbit this way: a real multiplayer game, in Unity, with Cursor beside me. I will sit with you on a Zoom call, set up your tools, and teach you the same working habit so the next stretch of the game is yours.</p>
-        <div class="prices">
-          <article class="price featured">
-            <p class="kicker">First session</p>
-            <p class="amount">$450</p>
-            <p>3 hours on Zoom. We install the software, plan your game, and get something playable running while I am with you.</p>
-          </article>
-          <article class="price">
-            <p class="kicker">After that</p>
-            <p class="amount">$150</p>
-            <p>per hour. The starter is three hours at this rate. Book an hour when you want help through a roadblock, then go back to building on your own.</p>
-          </article>
-        </div>
+        <p class="lead">Titan Orbit is a real multiplayer game I built in Unity, with Cursor beside me. Start with a free consultation. If the game is a fit, we set up your tools, write the plan, and get a first piece running while I am on the call. After that, the project is yours, and I am an hour away when you want a guide.</p>
         <div class="actions">
-          <span class="book">Booking link coming soon</span>
+          <a class="play" href="https://calendar.app.google/mWiz32bvZ4xgUkQX8">Book a 30-minute call</a>
           <a class="play" href="https://titanorbit.io/">Play Titan Orbit</a>
         </div>
       </div>
     </div>
   </header>
 
-  <section id="session">
+  <section id="together">
     <div class="wrap">
-      <p class="kicker">The 3-hour start</p>
-      <h2>You leave able to continue without me in the room.</h2>
-      <p class="intro">This is a working session, you and me on Zoom the whole time. I hold the plan with you. You drive the tools. By the end of the three hours, the project is on your machine and you know the next move.</p>
-      <div class="steps">
-        <article class="step">
+      <p class="kicker">How we work together</p>
+      <h2>Three ways to work with me. You choose how far we go.</h2>
+      <p class="intro">The only time you book online is a free 30-minute call. Pick an open time on the booking page, and leave your name, email, and a short description of the game. The 3-hour starter and later hours are set on that call, and I block them so those times come off the page.</p>
+      <div class="packages">
+        <article class="package free">
+          <p class="kicker">Start here</p>
+          <p class="amount">Free</p>
+          <p class="blurb">A 30-minute call to see if your game, and this way of building it, are a fit. This is the one appointment you book yourself. No payment, and no commitment to book a working session.</p>
+          <h3>On the call</h3>
+          <ul>
+            <li>Single player or multiplayer, and what that choice means for the tools, the server, and the first weeks of work.</li>
+            <li>The genre: arcade, puzzle, RPG, a 3D shooter, or something else, and the one thing the player must be able to do first.</li>
+            <li>UI and theme: the look we lock in early and keep on every screen as the game grows.</li>
+            <li>Expectations and timeline: how the sessions work, and a realistic first milestone.</li>
+            <li>You leave with a clear picture of the path. If you want to continue, the starter session is the next step.</li>
+          </ul>
+          <p class="actions"><a class="play" href="https://calendar.app.google/mWiz32bvZ4xgUkQX8">Book the 30-minute call</a></p>
+        </article>
+        <article class="package featured">
+          <p class="kicker">First working session</p>
+          <p class="amount">$450 <span>/ 3 hours</span></p>
+          <p class="blurb">Three hours at the $150 hourly rate. We pick this time on the free call, and I block it on the calendar so it stays yours. We install your tools, make the plan, and get a first playable piece running on your machine.</p>
+          <h3>In the three hours</h3>
+          <ul>
+            <li>Install Unity, GitHub, and Cursor with you, and Google Cloud when your game needs a server. You watch each account and folder get created.</li>
+            <li>Create the project, the GitHub repo, and the first commit, so the game lives on your machine from the start.</li>
+            <li>Write the plan from those decisions: who plays, the genre, the theme, the slice we build in this session, and what you build next.</li>
+            <li>Build that first slice live. You describe it. Cursor writes with you. I stay until it runs.</li>
+            <li>The Unity Asset Store is an extra cost, paid separately from the session. It is a great resource. Art, tools, and systems you can buy there mean there is no need to recreate the wheel.</li>
+            <li>You make the last change yourself before we hang up, so the next session of work is one you already know how to start.</li>
+          </ul>
+        </article>
+        <article class="package">
+          <p class="kicker">After the starter</p>
+          <p class="amount">$150 <span>/ hour</span></p>
+          <p class="blurb">When you want a guide, we set an hour the same way and I block it on the calendar. You keep building between calls. I come in for the wall you cannot get over alone.</p>
+          <h3>What an hour covers</h3>
+          <ul>
+            <li>A roadblock you bring in: a Unity error, a Cursor change that went sideways, a feature you want to describe, or a deploy you have not done before.</li>
+            <li>We find the cause on the call and get the game moving again before we hang up.</li>
+            <li>I show you the prompt and the check, so the same kind of wall is easier the next time you hit it alone.</li>
+            <li>If the build is healthy, we review what you made since last time and set the next milestone.</li>
+            <li>You leave owning the project. The hour is support, and the days between hours are your build.</li>
+          </ul>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="book">
+    <div class="wrap">
+      <p class="kicker">Book a call</p>
+      <h2>Book the 30-minute call.</h2>
+      <p class="intro">Pick an open time. The page asks for your name, email, and a short description of the game. Google sends the confirmation and holds that time. <a href="https://calendar.app.google/mWiz32bvZ4xgUkQX8">Open the booking page</a>.</p>
+      <!-- Google Calendar Appointment Scheduling begin -->
+      <div class="cal-frame">
+        <iframe title="Book a 30-minute vibe code call" src="https://calendar.google.com/calendar/appointments/schedules/AcZssZ3qOM8a0B24vCZvu1NQoexLrsfCQgqieJCEEfS5V8G_4OJdA8CqSGm3ZDE3S2TKKzr3iDlAUuL6?gv=true" style="border: 0" width="100%" height="1120" frameborder="0"></iframe>
+      </div>
+      <!-- end Google Calendar Appointment Scheduling -->
+    </div>
+  </section>
+
+  <section id="build">
+    <div class="wrap">
+      <p class="kicker">How a game gets built</p>
+      <h2>We get the game clear, then we build something you can play.</h2>
+      <p class="intro">We talk through who it is for, what kind of game it is, and how it should look. Then we build the first piece you can actually play, and keep going from there. Titan Orbit went through this. It is a multiplayer arcade game you play in the browser. Yours might be single player, a puzzle, an RPG, or a 3D shooter. You do the building. I stay with you until you can continue on your own.</p>
+      <div class="build-steps">
+        <article class="build-step">
           <span class="num">01</span>
-          <h3>The machine is ready</h3>
-          <p>We install Unity, GitHub, and Cursor together, plus Google Cloud when your game needs a server. You see each account and each folder get created, so setup is not a mystery later.</p>
+          <h3>Single player or multiplayer</h3>
+          <p>This choice comes before the tools. Multiplayer needs a shared match and, when you are ready to put it online, a server. Single player lives on one machine. Titan Orbit is multiplayer, so a dedicated server on Google Cloud was part of the build early. Your game only takes that step if it needs it.</p>
         </article>
-        <article class="step">
+        <article class="build-step">
           <span class="num">02</span>
-          <h3>The game has a plan</h3>
-          <p>We decide what the player does, what we build in this session, and what you build next. A small plan you can follow beats a giant idea you cannot start.</p>
+          <h3>The genre</h3>
+          <p>Arcade, puzzle, RPG, 3D shooter, or another kind of game. The genre names the first thing the player must be able to do. An arcade game needs movement you can feel. A puzzle needs one rule you can solve. An RPG needs a character and a reason to continue. We build that before the rest of the game exists.</p>
         </article>
-        <article class="step">
+        <article class="build-step">
           <span class="num">03</span>
-          <h3>A first piece is playable</h3>
-          <p>You describe what you want. Cursor writes with you. I stay on the call until that first piece runs and you can ask for the change after it yourself.</p>
+          <h3>UI and theme, from the start</h3>
+          <p>The look is chosen before the screens multiply. Menus, the view while you play, and later panels all stay in one theme, so the game feels like one piece as it grows. Every new screen is checked against that theme. It is part of the build, from the first playable slice through the last one.</p>
+        </article>
+        <article class="build-step">
+          <span class="num">04</span>
+          <h3>A loop you can play</h3>
+          <p>Unity, GitHub, and Cursor go on your machine. Google Cloud joins only if the game is multiplayer. Then we build the smallest slice of the genre that you can open and play. That slice is the proof the plan is real, and the base you add to next.</p>
+        </article>
+        <article class="build-step">
+          <span class="num">05</span>
+          <h3>The rest, one system at a time</h3>
+          <p>Each new part is added onto a game that already runs. The theme stays. The interface stays. When a piece already exists on the Unity Asset Store, we use it. That purchase is an extra cost, and it is worth it. You do this stretch on your own. When a system gets stuck, an hour on Zoom gets it moving, and you take the next system yourself.</p>
+        </article>
+        <article class="build-step">
+          <span class="num">06</span>
+          <h3>A build someone else can open</h3>
+          <p>The last step is a build you can hand to a person. For Titan Orbit, that is the browser game, with the server behind it. For your game, it is whatever “someone else can play this” means for the genre you chose.</p>
         </article>
       </div>
-    </div>
-  </section>
-
-  <section>
-    <div class="wrap">
-      <p class="kicker">How the hours work</p>
-      <h2>You build it. I am there when the work gets stuck.</h2>
-      <p class="intro">After the starter session, the game is your project. You keep vibe coding on your own. When a wall shows up — a Unity error, a Cursor change that went sideways, a deploy you have not done before — book an hour at $150. We clear that wall on Zoom, and you take the next stretch alone again.</p>
-    </div>
-  </section>
-
-  <section id="game">
-    <div class="wrap">
-      <p class="kicker">The standard</p>
-      <h2>Titan Orbit is the game I built this way.</h2>
-      <p class="intro">Open it and play. You fly a ship, mine, upgrade, fight, and take planets on a map that wraps around itself. It runs in the browser. A dedicated server on Google Cloud runs the match. That is the level of work I will help you learn to make. You remain the one who builds yours.</p>
       <div class="gallery">
-        <figure class="shot wide">
-          <img src="/vibe-code-media/territory.jpg" width="1600" height="780" alt="A ship flying along a red territory line beside an asteroid field in Titan Orbit">
-          <figcaption>Territory lines, asteroids, and a ship in the same match.</figcaption>
+        <figure class="shot">
+          <img src="/vibe-code-media/flight.jpg" width="1600" height="780" alt="A ship in flight in Titan Orbit, the first playable loop of the game">
+          <figcaption>The first playable loop. For this arcade game, that is a ship you can fly.</figcaption>
         </figure>
         <figure class="shot">
-          <img src="/vibe-code-media/flight.jpg" width="1600" height="780" alt="A red player ship flying near a large asteroid in Titan Orbit">
-          <figcaption>Your ship, up close, in flight.</figcaption>
-        </figure>
-        <figure class="shot">
-          <img src="/vibe-code-media/rings.jpg" width="1600" height="780" alt="A ship approaching a ringed planet in Titan Orbit">
-          <figcaption>Planets, rings, and the orbit around them.</figcaption>
+          <img src="/vibe-code-media/rings.jpg" width="1600" height="780" alt="A planet and its rings in Titan Orbit">
+          <figcaption>The world the genre asked for, built after that loop already ran.</figcaption>
         </figure>
         <figure class="shot wide">
-          <img src="/vibe-code-media/upgrades.jpg" width="1800" height="878" alt="The Titan Orbit ship upgrade tree, from a level 1 Hawk through later hulls">
-          <figcaption>The ship upgrade tree: a full progression, built in the same project.</figcaption>
-        </figure>
-      </div>
-      <div class="ships">
-        <figure class="ship">
-          <img src="/vibe-code-media/astro-eagle.jpg" width="480" height="480" alt="Astro Eagle, a red Titan Orbit ship">
-          <figcaption>Astro Eagle</figcaption>
-        </figure>
-        <figure class="ship">
-          <img src="/vibe-code-media/hyper-falcon.jpg" width="480" height="480" alt="Hyper Falcon, a red and grey Titan Orbit ship">
-          <figcaption>Hyper Falcon</figcaption>
-        </figure>
-        <figure class="ship">
-          <img src="/vibe-code-media/galaxy-raptor.jpg" width="480" height="480" alt="Galaxy Raptor, a Titan Orbit ship">
-          <figcaption>Galaxy Raptor</figcaption>
-        </figure>
-        <figure class="ship">
-          <img src="/vibe-code-media/night-aye.jpg" width="480" height="480" alt="Night Aye, a Titan Orbit ship">
-          <figcaption>Night Aye</figcaption>
-        </figure>
-        <figure class="ship">
-          <img src="/vibe-code-media/cosmic-shark.jpg" width="480" height="480" alt="Cosmic Shark, a Titan Orbit ship">
-          <figcaption>Cosmic Shark</figcaption>
-        </figure>
-        <figure class="ship">
-          <img src="/vibe-code-media/meteor-mantis.jpg" width="480" height="480" alt="Meteor Mantis, a Titan Orbit ship">
-          <figcaption>Meteor Mantis</figcaption>
+          <img src="/vibe-code-media/upgrades.jpg" width="1800" height="878" alt="A game interface in Titan Orbit, using the same dark space theme as the rest of the game">
+          <figcaption>The interface, still in the same theme after the game grew.</figcaption>
         </figure>
       </div>
       <div class="actions" style="margin-top:1.4rem;">
@@ -225,7 +256,7 @@
     <div class="wrap closing">
       <div>
         <p class="kicker">Book when you are ready</p>
-        <p>The first session is 3 hours for $450. After that, time is $150 an hour. The booking link will go here when the scheduler is ready.</p>
+        <p>Book the free 30-minute call above. The 3-hour starter is $450. Later time is $150 an hour. We set those longer blocks on the call.</p>
       </div>
       <nav>
         <a href="https://titanorbit.io/">Play</a>

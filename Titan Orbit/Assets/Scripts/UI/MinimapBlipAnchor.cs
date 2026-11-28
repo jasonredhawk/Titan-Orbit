@@ -78,7 +78,7 @@ namespace TitanOrbit.UI
         /// Ships: cargo in the hold (<c>ShipState.CurrentGems</c>).
         /// Planets and home worlds: the surface reservoir (<c>PlanetState.CurrentGems</c>),
         /// which the leaderboard gem bar reads. The cap is not stored here — it comes from
-        /// <see cref="PlanetLevel"/> via <c>PlanetEconomyMath.GetMaxGemsForLevel</c>.
+        /// this world's level and body scale via <c>EcsGameBridge.GetPlanetLevelGemCap</c>.
         /// </summary>
         public float CurrentGems;
 

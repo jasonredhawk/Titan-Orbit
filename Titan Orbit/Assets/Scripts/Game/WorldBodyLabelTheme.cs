@@ -7,7 +7,9 @@ namespace TitanOrbit.Game
 {
     /// <summary>
     /// Shared space-HUD look for world-space planet and moon labels.
-    /// Client presentation only — fonts, captions, and overlay TMP materials. No ECS reads.
+    /// Client presentation only — fonts, captions, and overlay TMP materials.
+    /// Gem costs ask <see cref="EcsGameBridge"/> for the live home-planet size;
+    /// this type does not query entities itself.
     /// <para>
     /// [TITAN-ORBIT] LiberationSans made every line feel like the same spreadsheet cell.
     /// Shift Rajdhani is the cockpit face the rest of the HUD already uses. Titles go Bold,
@@ -167,28 +169,34 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Gems the planet must store to leave <paramref name="planetLevel"/>.
-        /// Level 1 is 200 and each level doubles, so level 5 is 3200.
+        /// A home-sized world is 200 at level 1 and doubles each level (level 5 is 3200).
+        /// Smaller worlds multiply that by their body scale divided by home-planet size.
         /// Returns 0 at <see cref="PlanetEconomyMath.MaxPlanetLevel"/> — there is no further level.
         /// </summary>
         /// <param name="planetLevel">Ghosted <c>PlanetState.PlanetLevel</c> (at least 1).</param>
-        public static int GemsRequiredToLevelUp(int planetLevel)
+        /// <param name="planetScale">This world's <c>LocalTransform.Scale</c>.</param>
+        public static int GemsRequiredToLevelUp(int planetLevel, float planetScale)
         {
             // --- Cap check ---
-            // [TITAN-ORBIT] Same curve the deposit sim uses to fill the planet bar.
+            // [TITAN-ORBIT] Same size-scaled curve the deposit sim uses to fill the planet bar.
             planetLevel = Mathf.Max(1, planetLevel);
             if (planetLevel >= PlanetEconomyMath.MaxPlanetLevel)
                 return 0;
 
-            return Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(planetLevel));
+            return Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(
+                planetLevel,
+                planetScale,
+                EcsGameBridge.ResolveLiveHomePlanetScale()));
         }
 
         /// <summary>
         /// Max half of the gem line: <c>NEXT  3200</c>, or <c>NEXT  MAX</c> on the last level.
         /// The live count sits beside this — stored gems over the cost to leave this level.
+        /// The number shrinks with <paramref name="planetScale"/> below home size.
         /// </summary>
-        public static string FormatNextLevelGemLine(int planetLevel)
+        public static string FormatNextLevelGemLine(int planetLevel, float planetScale)
         {
-            int gems = GemsRequiredToLevelUp(planetLevel);
+            int gems = GemsRequiredToLevelUp(planetLevel, planetScale);
             if (gems <= 0)
                 return PrefixLine(NextLevelGemCaption, "MAX");
 
@@ -196,14 +204,14 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// One line with both numbers: <c>NEXT  240 / 3200</c>.
+        /// One line with both numbers: <c>NEXT  240 / 3200</c> on a home world.
         /// <paramref name="current"/> is gems stored on the planet right now.
-        /// The right side is the cost to reach the next level.
+        /// The right side is the size-scaled cost to reach the next level.
         /// </summary>
-        public static string FormatGemProgressLine(int current, int planetLevel)
+        public static string FormatGemProgressLine(int current, int planetLevel, float planetScale)
         {
             int stored = Mathf.Max(0, current);
-            int required = GemsRequiredToLevelUp(planetLevel);
+            int required = GemsRequiredToLevelUp(planetLevel, planetScale);
             string max = required <= 0 ? "MAX" : required.ToString();
             return PrefixLine(NextLevelGemCaption, stored + " / " + max);
         }

@@ -256,10 +256,10 @@ MonoBehaviour:
       healthRegenPerExtraLevel: 0
       energyCap: 18
       energyCapPerExtraLevel: 6
-      energyRegen: 5
-      energyRegenPerExtraLevel: 1.5
-      moveSpeed: 5
-      moveSpeedPerExtraLevel: 0.1
+      energyRegen: 6
+      energyRegenPerExtraLevel: 2
+      moveSpeed: 4
+      moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
       extraSpeedPercent: 0.4
@@ -891,13 +891,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: c8144f4041aa1194c8c5f8a128e6ab49, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 227.38242
-    powerScoreAtMaxLevel: 307.4047
+    powerScore: 227.58904
+    powerScoreAtMaxLevel: 308.01474
     powerScoreBreakdown:
       offense: 25
       defense: 48.81136
-      energy: 30.009499
-      mobility: 22.781578
+      energy: 31.485376
+      mobility: 21.512323
       capacity: 107.53998
       firePower: 3
       bulletSpeed: 12
@@ -907,16 +907,16 @@ MonoBehaviour:
       healthCap: 46.84316
       healthRegen: 1.9681996
       energyCap: 23.614033
-      energyRegen: 6.395467
-      moveSpeed: 6.021579
+      energyRegen: 7.871344
+      moveSpeed: 4.752324
       turnSpeed: 14
       gemCap: 67.95179
       peopleCap: 39.588184
     powerScoreBreakdownAtShipLevel:
       offense: 25
       defense: 48.81136
-      energy: 30.009499
-      mobility: 22.781578
+      energy: 31.485376
+      mobility: 21.512323
       capacity: 107.53998
       firePower: 3
       bulletSpeed: 12
@@ -926,8 +926,8 @@ MonoBehaviour:
       healthCap: 46.84316
       healthRegen: 1.9681996
       energyCap: 23.614033
-      energyRegen: 6.395467
-      moveSpeed: 6.021579
+      energyRegen: 7.871344
+      moveSpeed: 4.752324
       turnSpeed: 14
       gemCap: 67.95179
       peopleCap: 39.588184
@@ -971,13 +971,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 2c8e435a8f36fa64e87f5131a685337b, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 234.37828
-    powerScoreAtMaxLevel: 452.0389
+    powerScore: 234.58829
+    powerScoreAtMaxLevel: 453.4789
     powerScoreBreakdown:
       offense: 25
       defense: 42.609795
-      energy: 30.5
-      mobility: 58.330284
+      energy: 32
+      mobility: 57.040283
       capacity: 89.326385
       firePower: 3
       bulletSpeed: 12
@@ -987,16 +987,16 @@ MonoBehaviour:
       healthCap: 40.89166
       healthRegen: 1.718137
       energyCap: 24
-      energyRegen: 6.5
-      moveSpeed: 6.1200004
+      energyRegen: 8
+      moveSpeed: 4.8300004
       turnSpeed: 44.822105
       gemCap: 54.884254
       peopleCap: 34.442127
     powerScoreBreakdownAtShipLevel:
       offense: 26
       defense: 71.20456
-      energy: 38
-      mobility: 66.43609
+      energy: 40
+      mobility: 65.05609
       capacity: 118.194824
       firePower: 3
       bulletSpeed: 12
@@ -1006,8 +1006,8 @@ MonoBehaviour:
       healthCap: 68.333405
       healthRegen: 2.8711512
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 52.292458
       gemCap: 77.17901
       peopleCap: 41.015816
@@ -1131,13 +1131,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: f3a1bdbd63e876a44b1cc23cadee12ec, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 262.5374
-    powerScoreAtMaxLevel: 675.44354
+    powerScore: 262.83072
+    powerScoreAtMaxLevel: 678.6
     powerScoreBreakdown:
       offense: 25
       defense: 45.099174
-      energy: 42.598587
-      mobility: 89.127655
+      energy: 44.6936
+      mobility: 87.32594
       capacity: 75.292
       firePower: 3
       bulletSpeed: 12
@@ -1147,16 +1147,16 @@ MonoBehaviour:
       healthCap: 43.28066
       healthRegen: 1.8185151
       energyCap: 33.5202
-      energyRegen: 9.078387
-      moveSpeed: 8.547651
+      energyRegen: 11.1734
+      moveSpeed: 6.7459407
       turnSpeed: 70
       gemCap: 45.33024
       peopleCap: 29.96176
     powerScoreBreakdownAtShipLevel:
       offense: 27
       defense: 109.05277
-      energy: 63.548714
-      mobility: 132.22285
+      energy: 67.0404
+      mobility: 130.16974
       capacity: 115.215515
       firePower: 3
       bulletSpeed: 12
@@ -1166,8 +1166,8 @@ MonoBehaviour:
       healthCap: 104.65549
       healthRegen: 4.3972883
       energyCap: 50.2803
-      energyRegen: 13.268413
-      moveSpeed: 8.8828535
+      energyRegen: 16.7601
+      moveSpeed: 6.829741
       turnSpeed: 110
       gemCap: 75.5504
       peopleCap: 39.66512
@@ -1211,13 +1211,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 88f31c8e7806c664e98c857131c532e9, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 269.9132
-    powerScoreAtMaxLevel: 778.50024
+    powerScore: 270.12323
+    powerScoreAtMaxLevel: 780.76025
     powerScoreBreakdown:
       offense: 26.5418
       defense: 50.37218
-      energy: 30.5
-      mobility: 50.489204
+      energy: 32
+      mobility: 49.199203
       capacity: 124.11321
       firePower: 3
       bulletSpeed: 12
@@ -1227,16 +1227,16 @@ MonoBehaviour:
       healthCap: 48.341045
       healthRegen: 2.031136
       energyCap: 24
-      energyRegen: 6.5
-      moveSpeed: 6.1200004
+      energyRegen: 8
+      moveSpeed: 4.8300004
       turnSpeed: 37.807827
       gemCap: 79.43007
       peopleCap: 44.683144
     powerScoreBreakdownAtShipLevel:
       offense: 30.812698
       defense: 120.88444
-      energy: 45.5
-      mobility: 58.077667
+      energy: 48
+      mobility: 56.60767
       capacity: 234.92162
       firePower: 3
       bulletSpeed: 12
@@ -1246,8 +1246,8 @@ MonoBehaviour:
       healthCap: 116.01006
       healthRegen: 4.8743715
       energyCap: 36
-      energyRegen: 9.5
-      moveSpeed: 6.3600006
+      energyRegen: 12
+      moveSpeed: 4.89
       turnSpeed: 44.681976
       gemCap: 163.58119
       peopleCap: 71.34042
@@ -1291,13 +1291,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 7240a82cb5c95cb4aa57840140b411b2, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 275.4694
-    powerScoreAtMaxLevel: 815.98834
+    powerScore: 275.74442
+    powerScoreAtMaxLevel: 818.94806
     powerScoreBreakdown:
       offense: 25
       defense: 58.706387
-      energy: 39.942802
-      mobility: 60.330555
+      energy: 41.9072
+      mobility: 58.64117
       capacity: 102.6138
       firePower: 3
       bulletSpeed: 12
@@ -1307,16 +1307,16 @@ MonoBehaviour:
       healthCap: 56.339195
       healthRegen: 2.367193
       energyCap: 31.4304
-      energyRegen: 8.5124
-      moveSpeed: 8.014752
+      energyRegen: 10.4768
+      moveSpeed: 6.3253684
       turnSpeed: 45.191658
       gemCap: 66.07916
       peopleCap: 36.534634
     powerScoreBreakdownAtShipLevel:
       offense: 27
       defense: 148.14159
-      energy: 59.5868
-      mobility: 82.78933
+      energy: 62.8608
+      mobility: 80.86422
       capacity: 188.71277
       firePower: 3
       bulletSpeed: 12
@@ -1326,8 +1326,8 @@ MonoBehaviour:
       healthCap: 142.16814
       healthRegen: 5.9734507
       energyCap: 47.1456
-      energyRegen: 12.4412
-      moveSpeed: 8.329056
+      energyRegen: 15.7152
+      moveSpeed: 6.403944
       turnSpeed: 65.906784
       gemCap: 134.15834
       peopleCap: 54.55443
@@ -1451,13 +1451,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 421b7de01ae2303468542727ca0c4393, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 318.05444
-    powerScoreAtMaxLevel: 1105.4149
+    powerScore: 319.749
+    powerScoreAtMaxLevel: 1120.9944
     powerScoreBreakdown:
       offense: 23.507908
       defense: 47.04404
-      energy: 69.52065
-      mobility: 105.8564
+      energy: 73.384674
+      mobility: 103.68693
       capacity: 88.48958
       firePower: 3
       bulletSpeed: 12
@@ -1467,16 +1467,16 @@ MonoBehaviour:
       healthCap: 45.147102
       healthRegen: 1.8969369
       energyCap: 55.0385
-      energyRegen: 14.482151
-      moveSpeed: 9.250853
+      energyRegen: 18.346169
+      moveSpeed: 7.0813775
       turnSpeed: 82.74933
       gemCap: 55.60532
       peopleCap: 32.884254
     powerScoreBreakdownAtShipLevel:
       offense: 25.86844
       defense: 145.11151
-      energy: 178.37416
-      mobility: 145.79355
+      energy: 189.49509
+      mobility: 142.31783
       capacity: 181.53702
       firePower: 3
       bulletSpeed: 12
@@ -1486,8 +1486,8 @@ MonoBehaviour:
       healthCap: 139.26024
       healthRegen: 5.8512716
       energyCap: 142.1213
-      energyRegen: 36.252853
-      moveSpeed: 10.992508
+      energyRegen: 47.37377
+      moveSpeed: 7.5167923
       turnSpeed: 118.47944
       gemCap: 127.21064
       peopleCap: 54.326385
@@ -1531,13 +1531,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 559127dd77cf2de4c8f35258683ab510, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 318.05444
-    powerScoreAtMaxLevel: 1105.4149
+    powerScore: 319.749
+    powerScoreAtMaxLevel: 1120.9944
     powerScoreBreakdown:
       offense: 23.507908
       defense: 47.04404
-      energy: 69.52065
-      mobility: 105.8564
+      energy: 73.384674
+      mobility: 103.68693
       capacity: 88.48958
       firePower: 3
       bulletSpeed: 12
@@ -1547,16 +1547,16 @@ MonoBehaviour:
       healthCap: 45.147102
       healthRegen: 1.8969369
       energyCap: 55.0385
-      energyRegen: 14.482151
-      moveSpeed: 9.250853
+      energyRegen: 18.346169
+      moveSpeed: 7.0813775
       turnSpeed: 82.74933
       gemCap: 55.60532
       peopleCap: 32.884254
     powerScoreBreakdownAtShipLevel:
       offense: 25.86844
       defense: 145.11151
-      energy: 178.37416
-      mobility: 145.79355
+      energy: 189.49509
+      mobility: 142.31783
       capacity: 181.53702
       firePower: 3
       bulletSpeed: 12
@@ -1566,8 +1566,8 @@ MonoBehaviour:
       healthCap: 139.26024
       healthRegen: 5.8512716
       energyCap: 142.1213
-      energyRegen: 36.252853
-      moveSpeed: 10.992508
+      energyRegen: 47.37377
+      moveSpeed: 7.5167923
       turnSpeed: 118.47944
       gemCap: 127.21064
       peopleCap: 54.326385
@@ -1611,13 +1611,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 7db27f705e1f52742acbc61087c07184, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 279.59738
-    powerScoreAtMaxLevel: 1114.8903
+    powerScore: 281.29144
+    powerScoreAtMaxLevel: 1119.0026
     powerScoreBreakdown:
       offense: 25
       defense: 67.33379
-      energy: 24.570004
-      mobility: 56.4166
+      energy: 25.863161
+      mobility: 55.524323
       capacity: 119.42602
       firePower: 3
       bulletSpeed: 12
@@ -1627,16 +1627,16 @@ MonoBehaviour:
       healthCap: 64.61872
       healthRegen: 2.7150717
       energyCap: 19.397371
-      energyRegen: 5.172632
-      moveSpeed: 4.034653
+      energyRegen: 6.4657903
+      moveSpeed: 3.1423743
       turnSpeed: 44.635635
       gemCap: 77.94081
       peopleCap: 41.485207
     powerScoreBreakdownAtShipLevel:
       offense: 28
       defense: 222.70227
-      energy: 53.66606
-      mobility: 69.895454
+      energy: 56.898956
+      mobility: 68.65402
       capacity: 279.7041
       firePower: 3
       bulletSpeed: 12
@@ -1646,8 +1646,8 @@ MonoBehaviour:
       healthCap: 213.72234
       healthRegen: 8.97993
       energyCap: 42.674217
-      energyRegen: 10.991844
-      moveSpeed: 4.5001903
+      energyRegen: 14.224739
+      moveSpeed: 3.2587585
       turnSpeed: 56.80899
       gemCap: 203.76328
       peopleCap: 75.94081
@@ -1691,13 +1691,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: d61fede143a78d64a9ddf8b670ccfc6c, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 291.74304
-    powerScoreAtMaxLevel: 1174.0825
+    powerScore: 292.36307
+    powerScoreAtMaxLevel: 1182.0825
     powerScoreBreakdown:
       offense: 25
       defense: 42.407997
-      energy: 38
-      mobility: 119.18285
+      energy: 40
+      mobility: 117.80285
       capacity: 86.2
       firePower: 3
       bulletSpeed: 12
@@ -1707,16 +1707,16 @@ MonoBehaviour:
       healthCap: 40.697998
       healthRegen: 1.7100002
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 97.89506
       gemCap: 52.399998
       peopleCap: 33.800003
     powerScoreBreakdownAtShipLevel:
       offense: 29
       defense: 158.47202
-      energy: 98
-      mobility: 230.38542
+      energy: 104
+      mobility: 228.28543
       capacity: 198.2
       firePower: 3
       bulletSpeed: 12
@@ -1726,8 +1726,8 @@ MonoBehaviour:
       healthCap: 152.08202
       healthRegen: 6.3900003
       energyCap: 78
-      energyRegen: 20
-      moveSpeed: 7.2000003
+      energyRegen: 26
+      moveSpeed: 5.1000004
       turnSpeed: 201.02188
       gemCap: 137.2
       peopleCap: 61
@@ -1771,13 +1771,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 6828c90cecb4a894286bef9922dd2d54, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 290.33234
-    powerScoreAtMaxLevel: 1311.8381
+    powerScore: 291.04535
+    powerScoreAtMaxLevel: 1321.0381
     powerScoreBreakdown:
       offense: 22.079376
       defense: 51.87698
-      energy: 43.7
-      mobility: 108.041565
+      energy: 46
+      mobility: 106.45457
       capacity: 79.16437
       firePower: 3
       bulletSpeed: 12
@@ -1787,16 +1787,16 @@ MonoBehaviour:
       healthCap: 49.785168
       healthRegen: 2.0918136
       energyCap: 34.5
-      energyRegen: 9.2
-      moveSpeed: 7.1759996
+      energyRegen: 11.5
+      moveSpeed: 5.5889997
       turnSpeed: 87.41499
       gemCap: 52.05009
       peopleCap: 27.114273
     powerScoreBreakdownAtShipLevel:
       offense: 24.410448
       defense: 209.15096
-      energy: 112.7
-      mobility: 207.07666
+      energy: 119.6
+      mobility: 204.66165
       capacity: 214.17896
       firePower: 3
       bulletSpeed: 12
@@ -1806,8 +1806,8 @@ MonoBehaviour:
       healthCap: 200.71745
       healthRegen: 8.433505
       energyCap: 89.7
-      energyRegen: 23
-      moveSpeed: 8.28
+      energyRegen: 29.9
+      moveSpeed: 5.8650007
       turnSpeed: 179.025
       gemCap: 159.22903
       peopleCap: 54.94993
@@ -1851,13 +1851,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: af671e0985ee13a43b8053977dea693f, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 299.37274
-    powerScoreAtMaxLevel: 1359.8289
+    powerScore: 299.99274
+    powerScoreAtMaxLevel: 1367.8289
     powerScoreBreakdown:
       offense: 25
       defense: 56.601734
-      energy: 38
-      mobility: 79.90465
+      energy: 40
+      mobility: 78.52465
       capacity: 114
       firePower: 3
       bulletSpeed: 12
@@ -1867,16 +1867,16 @@ MonoBehaviour:
       healthCap: 54.319405
       healthRegen: 2.2823281
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 63.53101
       gemCap: 74
       peopleCap: 40
     powerScoreBreakdownAtShipLevel:
       offense: 29
       defense: 220.83154
-      energy: 98
-      mobility: 138.72325
+      energy: 104
+      mobility: 136.62325
       capacity: 306
       firePower: 3
       bulletSpeed: 12
@@ -1886,8 +1886,8 @@ MonoBehaviour:
       healthCap: 211.92705
       healthRegen: 8.904497
       energyCap: 78
-      energyRegen: 20
-      moveSpeed: 7.2000003
+      energyRegen: 26
+      moveSpeed: 5.1000004
       turnSpeed: 117.65505
       gemCap: 226
       peopleCap: 80
@@ -1931,13 +1931,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 2ffe0a0732120724eafa9fcff33dcab3, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 274.65985
-    powerScoreAtMaxLevel: 1336.8354
+    powerScore: 276.10086
+    powerScoreAtMaxLevel: 1341.2355
     powerScoreBreakdown:
       offense: 23.25
       defense: 57.415356
-      energy: 20.9
-      mobility: 83.49775
+      energy: 22
+      mobility: 82.73875
       capacity: 105.2
       firePower: 3
       bulletSpeed: 12
@@ -1947,16 +1947,16 @@ MonoBehaviour:
       healthCap: 55.10022
       healthRegen: 2.315135
       energyCap: 16.5
-      energyRegen: 4.4
-      moveSpeed: 3.4320004
+      energyRegen: 5.5
+      moveSpeed: 2.6730003
       turnSpeed: 69.25
       gemCap: 69.899994
       peopleCap: 35.3
     powerScoreBreakdownAtShipLevel:
       offense: 26.25
       defense: 231.03764
-      energy: 53.9
-      mobility: 155.64874
+      energy: 57.2
+      mobility: 154.49374
       capacity: 302
       firePower: 3
       bulletSpeed: 12
@@ -1966,8 +1966,8 @@ MonoBehaviour:
       healthCap: 221.7216
       healthRegen: 9.316033
       energyCap: 42.9
-      energyRegen: 11
-      moveSpeed: 3.9600003
+      energyRegen: 14.3
+      moveSpeed: 2.8049998
       turnSpeed: 136.25
       gemCap: 225.5
       peopleCap: 76.5
@@ -2011,13 +2011,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0e06eae78d759814b8d61fbc4c40c842, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 289.90973
-    powerScoreAtMaxLevel: 1365.7261
+    powerScore: 290.52972
+    powerScoreAtMaxLevel: 1373.7261
     powerScoreBreakdown:
       offense: 21.15
       defense: 58.669716
-      energy: 38
-      mobility: 103.511
+      energy: 40
+      mobility: 102.131
       capacity: 82
       firePower: 3
       bulletSpeed: 12
@@ -2027,16 +2027,16 @@ MonoBehaviour:
       healthCap: 56.304
       healthRegen: 2.3657146
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 84
       gemCap: 55.899998
       peopleCap: 26.1
     powerScoreBreakdownAtShipLevel:
       offense: 22.95
       defense: 242.65028
-      energy: 98
-      mobility: 185.715
+      energy: 104
+      mobility: 183.61499
       capacity: 239.2
       firePower: 3
       bulletSpeed: 12
@@ -2046,8 +2046,8 @@ MonoBehaviour:
       healthCap: 232.866
       healthRegen: 9.7842865
       energyCap: 78
-      energyRegen: 20
-      moveSpeed: 7.2000003
+      energyRegen: 26
+      moveSpeed: 5.1000004
       turnSpeed: 160
       gemCap: 182.7
       peopleCap: 56.5
@@ -2171,13 +2171,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 04ae4a19eea5c4e43a8049f856716871, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 292.14017
-    powerScoreAtMaxLevel: 1576.2778
+    powerScore: 292.79266
+    powerScoreAtMaxLevel: 1583.5078
     powerScoreBreakdown:
       offense: 24.3
       defense: 56.134834
-      energy: 28.5
-      mobility: 96.94261
+      energy: 30
+      mobility: 95.90761
       capacity: 101.71562
       firePower: 3
       bulletSpeed: 12
@@ -2187,16 +2187,16 @@ MonoBehaviour:
       healthCap: 53.871334
       healthRegen: 2.2635014
       energyCap: 22.5
-      energyRegen: 6
-      moveSpeed: 4.6800003
+      energyRegen: 7.5
+      moveSpeed: 3.645
       turnSpeed: 80.29721
       gemCap: 65.099106
       peopleCap: 36.616516
     powerScoreBreakdownAtShipLevel:
       offense: 28.8
       defense: 261.87762
-      energy: 84.75
-      mobility: 228.41325
+      energy: 90
+      mobility: 226.70326
       capacity: 300.29373
       firePower: 3
       bulletSpeed: 12
@@ -2206,8 +2206,8 @@ MonoBehaviour:
       healthCap: 251.31804
       healthRegen: 10.55958
       energyCap: 67.5
-      energyRegen: 17.25
-      moveSpeed: 5.58
+      energyRegen: 22.5
+      moveSpeed: 3.8700001
       turnSpeed: 202.44
       gemCap: 220.59464
       peopleCap: 79.699104
@@ -2251,13 +2251,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: becda46fc9773534fafc7d4f1e2448b7, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 331.32574
-    powerScoreAtMaxLevel: 1941.6976
+    powerScore: 331.94574
+    powerScoreAtMaxLevel: 1951.3376
     powerScoreBreakdown:
       offense: 23.6
       defense: 65.96035
-      energy: 38
-      mobility: 110.7325
+      energy: 40
+      mobility: 109.3525
       capacity: 109.101074
       firePower: 3
       bulletSpeed: 12
@@ -2267,16 +2267,16 @@ MonoBehaviour:
       healthCap: 63.300655
       healthRegen: 2.6596913
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 91.02432
       gemCap: 72.640854
       peopleCap: 36.460217
     powerScoreBreakdownAtShipLevel:
       offense: 27.6
       defense: 323.62067
-      energy: 113
-      mobility: 264.395
+      energy: 120
+      mobility: 262.115
       capacity: 364.60638
       firePower: 3
       bulletSpeed: 12
@@ -2286,8 +2286,8 @@ MonoBehaviour:
       healthCap: 310.57144
       healthRegen: 13.04922
       energyCap: 90
-      energyRegen: 23
-      moveSpeed: 7.44
+      energyRegen: 30
+      moveSpeed: 5.1600003
       turnSpeed: 233.64594
       gemCap: 275.8451
       peopleCap: 88.76128
@@ -2331,13 +2331,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 83ff29d3623b65b498f7eb5f373d65c2, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 334.37744
-    powerScoreAtMaxLevel: 2044.5491
+    powerScore: 334.87344
+    powerScoreAtMaxLevel: 2052.2612
     powerScoreBreakdown:
       offense: 23.95
       defense: 68.23543
-      energy: 30.4
-      mobility: 106.76575
+      energy: 32
+      mobility: 105.66175
       capacity: 121.00001
       firePower: 3
       bulletSpeed: 12
@@ -2347,16 +2347,16 @@ MonoBehaviour:
       healthCap: 65.484
       healthRegen: 2.7514286
       energyCap: 24
-      energyRegen: 6.3999996
-      moveSpeed: 4.992
+      energyRegen: 8
+      moveSpeed: 3.8880002
       turnSpeed: 88.75
       gemCap: 81.3
       peopleCap: 39.700005
     powerScoreBreakdownAtShipLevel:
       offense: 28.2
       defense: 335.8762
-      energy: 90.4
-      mobility: 261.3945
+      energy: 96
+      mobility: 259.5705
       capacity: 426
       firePower: 3
       bulletSpeed: 12
@@ -2366,8 +2366,8 @@ MonoBehaviour:
       healthCap: 322.3328
       healthRegen: 13.543391
       energyCap: 72
-      energyRegen: 18.400002
-      moveSpeed: 5.952
+      energyRegen: 24
+      moveSpeed: 4.1280003
       turnSpeed: 232.5
       gemCap: 322.8
       peopleCap: 103.200005
@@ -2411,13 +2411,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: fd11f932d86c1a748b5bcbe9a39dc723, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 374.98175
-    powerScoreAtMaxLevel: 2368.7434
+    powerScore: 376.42276
+    powerScoreAtMaxLevel: 2374.0454
     powerScoreBreakdown:
       offense: 29.900002
       defense: 86.97892
-      energy: 20.9
-      mobility: 79.56332
+      energy: 22
+      mobility: 78.80431
       capacity: 179.10092
       firePower: 3
       bulletSpeed: 12
@@ -2427,16 +2427,16 @@ MonoBehaviour:
       healthCap: 83.4717
       healthRegen: 3.507214
       energyCap: 16.5
-      energyRegen: 4.4
-      moveSpeed: 3.4320004
+      energyRegen: 5.5
+      moveSpeed: 2.6730003
       turnSpeed: 66.10741
       gemCap: 117.97734
       peopleCap: 61.123585
     powerScoreBreakdownAtShipLevel:
       offense: 38.4
       defense: 426.13745
-      energy: 62.15
-      mobility: 179.67992
+      energy: 66
+      mobility: 178.42592
       capacity: 610.0972
       firePower: 3
       bulletSpeed: 12
@@ -2446,8 +2446,8 @@ MonoBehaviour:
       healthCap: 408.9545
       healthRegen: 17.18296
       energyCap: 49.5
-      energyRegen: 12.650001
-      moveSpeed: 4.092
+      energyRegen: 16.5
+      moveSpeed: 2.838
       turnSpeed: 159.14445
       gemCap: 461.24353
       peopleCap: 148.85371
@@ -2491,13 +2491,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 152456564f58c3746805a3bb5d297771, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 376.30563
-    powerScoreAtMaxLevel: 2371.203
+    powerScore: 376.92563
+    powerScoreAtMaxLevel: 2380.843
     powerScoreBreakdown:
       offense: 25
       defense: 82.28357
-      energy: 38
-      mobility: 112.213295
+      energy: 40
+      mobility: 110.8333
       capacity: 136.47011
       firePower: 3
       bulletSpeed: 12
@@ -2507,16 +2507,16 @@ MonoBehaviour:
       healthCap: 78.96568
       healthRegen: 3.3178852
       energyCap: 30
-      energyRegen: 8
-      moveSpeed: 6.2400002
+      energyRegen: 10
+      moveSpeed: 4.8600006
       turnSpeed: 92.31196
       gemCap: 91.97609
       peopleCap: 44.49402
     powerScoreBreakdownAtShipLevel:
       offense: 30
       defense: 415.98
-      energy: 113
-      mobility: 267.90997
+      energy: 120
+      mobility: 265.62997
       capacity: 488.82068
       firePower: 3
       bulletSpeed: 12
@@ -2526,8 +2526,8 @@ MonoBehaviour:
       healthCap: 399.20663
       healthRegen: 16.773386
       energyCap: 90
-      energyRegen: 23
-      moveSpeed: 7.44
+      energyRegen: 30
+      moveSpeed: 5.1600003
       turnSpeed: 236.83644
       gemCap: 371.85657
       peopleCap: 116.96413

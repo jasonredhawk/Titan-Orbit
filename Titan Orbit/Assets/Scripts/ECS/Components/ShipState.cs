@@ -115,9 +115,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Regular-ship weapon components are tracking the owner's aim point.
-        /// On only while Game Manager guns are Point, the move button is released,
-        /// and that point is in front of the nose. A glide with the brakes off still
-        /// counts. Forward, thrust, and a cursor behind the ship leave this false.
+        /// On while Game Manager guns are Point and that point is in front of the
+        /// nose, including while the move button is held and while the hull is
+        /// gliding. Forward and a cursor behind the ship leave this false.
         /// MEGA hulls leave this false and use gunner slots.
         /// Ghosted so remote clients can yaw the weapon meshes; <see cref="ShipInput"/>
         /// is not on other players' snapshots.

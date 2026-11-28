@@ -14,9 +14,9 @@ namespace TitanOrbit.Core
         Forward = 0,
 
         /// <summary>
-        /// Guns stay on the nose while the move button is held. When it is released, guns and
-        /// shots aim at the cursor (or an AI ship's target) while that point is in front
-        /// of the nose, including while the hull is still gliding. Behind the nose, they stay on Forward.
+        /// Guns and shots aim at the cursor (or an AI ship's target) while that point
+        /// is in front of the nose, whether the move button is held or the hull is
+        /// gliding. Behind the nose, they stay on Forward.
         /// </summary>
         Point = 1,
     }
@@ -53,13 +53,14 @@ namespace TitanOrbit.Core
     /// <see cref="ParkLandedWeapons"/> (default on) keeps guns facing forward while a hull
     /// is fully landed, including in that card.
     /// <see cref="RegularShipGuns"/> chooses whether a regular hull's guns stay on the
-    /// nose (<see cref="RegularShipWeaponAim.Forward"/>) or, while the move button is
-    /// released, track the cursor or an AI ship's target in front of the nose
-    /// (<see cref="RegularShipWeaponAim.Point"/>), including a glide with the brakes off.
-    /// Holding the move button always shoots along the nose. MEGA hulls ignore it.
-    /// <see cref="MegaShipProjectileAutoAim"/> (default off) is the switch that brings
-    /// sticky auto-aim back on Titan gun, missile, and sniper mounts. Cannon lasers
-    /// always auto-aim. Shift still points every Titan barrel at the cursor.
+    /// nose (<see cref="RegularShipWeaponAim.Forward"/>) or track the cursor or an
+    /// AI ship's target in front of the nose
+    /// (<see cref="RegularShipWeaponAim.Point"/>) while thrusting and while gliding.
+    /// A point behind the nose stays on the nose. MEGA hulls ignore it.
+    /// Titan gun, missile, and sniper mounts track the cursor in front of the nose
+    /// while thrusting and while gliding. Cannon lasers always auto-aim, and aim
+    /// at the cursor only while Shift is held. Shift still points every Titan barrel
+    /// at the cursor, including behind the nose.
     /// <see cref="ShowJoinGameClosesIn"/>
     /// hides the Join Game "closes in…" countdown (default off); flip it to show empty-lobby
     /// idle-kill time again. <see cref="EnableBetaFeedback"/> (default off) treats the
@@ -190,21 +191,20 @@ namespace TitanOrbit.Core
         [SerializeField] bool parkLandedWeapons = true;
 
         // [TITAN-ORBIT] Regular-ship guns. Forward is always the nose.
-        // Point keeps the nose while the move button is held, then aims at the
-        // cursor or bot target once it is released — including a glide — and
-        // only in the forward half. Titans use that same release rule on their
-        // own guns. Their projectile auto-aim is the checkbox below.
+        // Point aims at the cursor or bot target in the forward half while
+        // thrusting and while gliding. Titan projectile guns do the same.
+        // Titan lasers do not — they keep auto-aim until Shift is held.
         [Header("Regular Ships — Guns")]
-        [Tooltip("Forward: regular-ship guns stay on the nose and every shot leaves along the ship. Point: while the move button is held, guns stay on the nose. When it is released, guns and shots aim at the cursor (or an AI ship's target) if that point is in front of the ship, even while the hull is still gliding with the brakes off. A point behind the nose keeps the guns and the shot forward. Titan projectile guns use that release rule. Titan lasers do not.")]
+        [Tooltip("Forward: regular-ship guns stay on the nose and every shot leaves along the ship. Point: guns and shots aim at the cursor (or an AI ship's target) if that point is in front of the ship, while the move button is held and while the hull is gliding. A point behind the nose keeps the guns and the shot forward. Titan projectile guns use that same in-front rule while moving. Titan lasers do not.")]
         [SerializeField] RegularShipWeaponAim regularShipWeaponAim = RegularShipWeaponAim.Point;
 
-        // [TITAN-ORBIT] Titan projectile mounts. Lasers always auto-aim while Fire
-        // is held, including when the hull is stopped. This switch only brings
-        // back sticky auto-aim on gun, missile, and sniper while the move button
-        // is held. Releasing it aims those projectile guns at the cursor in front
-        // of the nose. Shift aims every barrel, lasers included, at the cursor.
+        // [TITAN-ORBIT] Titan projectile mounts track the cursor in front of the
+        // nose while moving and while stopped. This switch no longer replaces
+        // that with auto-aim while the move button is held. Lasers always
+        // auto-aim while Fire is held, stopped or moving, and aim at the cursor
+        // only while Shift is held. Shift aims every barrel, lasers included.
         [Header("Mega Ships — Guns")]
-        [Tooltip("ON: while the move button is held, gun, missile, and sniper mounts auto-aim the nearest valid target when Fire is held. OFF: those mounts stay on the nose and fire forward while moving. Releasing the move button aims those projectile guns at the cursor when it is in front of the nose. Cannon lasers always auto-aim, stopped or moving, and aim at the cursor only while Shift is held. Honored on the dedicated server.")]
+        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. This checkbox does not change that. Cannon lasers always auto-aim, stopped or moving, and aim at the cursor only while Shift is held. Honored on the dedicated server.")]
         [SerializeField] bool megaShipProjectileAutoAim;
 
         /// <summary>
@@ -353,23 +353,23 @@ namespace TitanOrbit.Core
         /// <summary>
         /// Regular-ship gun aim from the Inspector. <see cref="RegularShipWeaponAim.Forward"/>
         /// keeps barrels on the nose. <see cref="RegularShipWeaponAim.Point"/> tracks the
-        /// cursor or bot target while the move button is released and that point is in front,
-        /// including while the hull is still gliding.
+        /// cursor or bot target while that point is in front, including while thrusting
+        /// and while the hull is still gliding.
         /// </summary>
         public RegularShipWeaponAim RegularShipGuns => regularShipWeaponAim;
 
         /// <summary>
-        /// True when a regular ship with the move button released should track an aim
-        /// point in front of the nose. Holding the move button stays on the nose either way.
+        /// True when a regular ship should track an aim point in front of the nose
+        /// while thrusting and while gliding. A point behind the nose stays forward.
         /// </summary>
         public bool RegularShipGunsPoint => regularShipWeaponAim == RegularShipWeaponAim.Point;
 
         /// <summary>
-        /// True when Titan gun, missile, and sniper mounts auto-aim while Fire is held.
-        /// Off keeps those barrels on the nose while the move button is held.
-        /// Cannon lasers always auto-aim, including while the hull is stopped,
-        /// and aim at the cursor only while Shift is held. Releasing the move
-        /// button aims projectile guns at the cursor when it is in front of the nose.
+        /// Inspector flag for Titan projectile auto-aim. Projectile guns track the
+        /// cursor in front of the nose while thrusting and while gliding, so this
+        /// no longer steers them while flying. Cannon lasers always auto-aim,
+        /// including while the hull is stopped, and aim at the cursor only while
+        /// Shift is held.
         /// </summary>
         public bool MegaShipProjectileAutoAim => megaShipProjectileAutoAim;
 

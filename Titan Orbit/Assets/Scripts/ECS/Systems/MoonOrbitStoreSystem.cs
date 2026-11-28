@@ -8,6 +8,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
+using Unity.Transforms;
 using UnityEngine;
 
 namespace TitanOrbit.ECS
@@ -272,6 +273,24 @@ namespace TitanOrbit.ECS
 
             shipEntity = entities[newest];
             return true;
+        }
+
+        /// <summary>
+        /// Body scale homes were spawned at. Titan unlock and gem deposits both divide
+        /// by this so a home world stays on the 200 / 400 / 800 curve. Falls back to
+        /// the designer home size when no home has spawned yet.
+        /// </summary>
+        static float ResolveHomePlanetBodyScale(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(LocalTransform));
+            if (query.IsEmptyIgnoreFilter)
+                return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
+
+            using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            if (transforms.Length > 0 && transforms[0].Scale > 0.01f)
+                return transforms[0].Scale;
+
+            return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
         }
 
         /// <summary>Locates the home planet entity for a team (store purchases debit its contributed gems).</summary>
@@ -587,8 +606,13 @@ namespace TitanOrbit.ECS
                     // cannot tell us the planet is loaded. Moon hits pull gems out of
                     // PlanetState.CurrentGems. Titans stay locked until that bank is full,
                     // and lock again the moment damage drops it under the level-6 cap.
+                    // Same size-scaled bar deposits fill. A small moon unlocks below the home 6400.
+                    float planetScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
+                    if (em.HasComponent<LocalTransform>(storePlanetEntity))
+                        planetScale = math.max(0.25f, em.GetComponentData<LocalTransform>(storePlanetEntity).Scale);
+                    float referenceHomeScale = ResolveHomePlanetBodyScale(em);
                     if (!MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                            storePlanet.PlanetLevel, storePlanet.CurrentGems))
+                            storePlanet.PlanetLevel, storePlanet.CurrentGems, planetScale, referenceHomeScale))
                     {
                         message = "Titan locked — level 6 planet must be full of gems.";
                         return false;

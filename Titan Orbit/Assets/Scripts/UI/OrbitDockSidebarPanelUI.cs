@@ -1024,17 +1024,18 @@ namespace TitanOrbit.UI
         /// Skips TMP writes when the numbers have not changed.
         /// </summary>
         /// <param name="planetGems">Gems currently stored on the docked planet.</param>
-        /// <param name="planetLevel">Planet level (at least 1). Cap doubles each level from 100.</param>
+        /// <param name="planetLevel">Planet level (at least 1). Home size starts at 200 and doubles. Smaller worlds cost less.</param>
         void PaintDockedPlanetGemBar(float planetGems, int planetLevel)
         {
             if (_planetGemFill == null)
                 return;
 
             // --- Cap and fill ---
-            // [TITAN-ORBIT] Same math as the leaderboard: level 1 holds 100, each
-            // level doubles. The filled image clips that fraction from the left.
+            // [TITAN-ORBIT] Home size is 200 at level 1 and doubles. A smaller docked
+            // world uses body scale / home size. The filled image clips that fraction.
             planetLevel = Mathf.Max(1, planetLevel);
-            int cap = Mathf.Max(0, Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(planetLevel)));
+            int cap = Mathf.Max(0, Mathf.RoundToInt(
+                EcsGameBridge.GetPlanetLevelGemCap(_shownPlanetId, planetLevel)));
             int shown = Mathf.Clamp(Mathf.RoundToInt(planetGems), 0, cap);
             _planetGemFill.fillAmount = cap > 0 ? shown / (float)cap : 0f;
 

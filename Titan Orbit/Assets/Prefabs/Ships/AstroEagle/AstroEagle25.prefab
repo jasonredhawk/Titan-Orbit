@@ -107,7 +107,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23998099984984942, guid: bc8875a0735818d4886445d4270d067f, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -185,7 +185,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23659458876493202, guid: 153d5e65864db2245a2084c7fd694cde, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -263,7 +263,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23521007930277978, guid: d88532899691e4c42836028c17a3e3a7, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -329,7 +329,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23021750702544794, guid: bf665c3cba0926d40ac794162477c231, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -353,6 +353,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -394,8 +402,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -473,7 +485,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23721512723570660, guid: 7f6ddc7281cc97b43891e2ca4bbe3c4b, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -497,6 +509,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -538,8 +558,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -617,7 +641,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23342038936473184, guid: b58d12bb956e47642a14dfcd05fc8205, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -641,6 +665,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -682,8 +714,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -761,7 +797,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23342038936473184, guid: b58d12bb956e47642a14dfcd05fc8205, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -827,7 +863,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23998099984984942, guid: bc8875a0735818d4886445d4270d067f, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -905,7 +941,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23521007930277978, guid: d88532899691e4c42836028c17a3e3a7, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -929,6 +965,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -970,8 +1014,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -995,6 +1043,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1036,8 +1092,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1061,6 +1121,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1102,8 +1170,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1181,7 +1253,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23721512723570660, guid: 7f6ddc7281cc97b43891e2ca4bbe3c4b, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1259,7 +1331,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23521007930277978, guid: d88532899691e4c42836028c17a3e3a7, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1283,6 +1355,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1324,8 +1404,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1403,7 +1487,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23659458876493202, guid: 153d5e65864db2245a2084c7fd694cde, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1481,7 +1565,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23521007930277978, guid: d88532899691e4c42836028c17a3e3a7, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1559,7 +1643,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23521007930277978, guid: d88532899691e4c42836028c17a3e3a7, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1583,6 +1667,14 @@ PrefabInstance:
     - target: {fileID: 1412139169685416, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_Name
       value: AstroEagle_Engine_2
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.x
+      value: 1
+      objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_LocalScale.y
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
       propertyPath: m_LocalPosition.x
@@ -1624,8 +1716,12 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4752859832391740, guid: 334976f611dded84db43c0af99200d21, type: 3}
+      propertyPath: m_ConstrainProportionsScale
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 23101527239213708, guid: 334976f611dded84db43c0af99200d21, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []
@@ -1703,7 +1799,7 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 23659458876493202, guid: 153d5e65864db2245a2084c7fd694cde, type: 3}
-      propertyPath: m_Materials.Array.data[0]
+      propertyPath: 'm_Materials.Array.data[0]'
       value: 
       objectReference: {fileID: 2100000, guid: f75cfdfe0c8e0354789ceae7c69ebc15, type: 2}
     m_RemovedComponents: []

@@ -728,7 +728,7 @@ namespace TitanOrbit.UI
 
             // --- That world's reservoir ---
             int level = Mathf.Max(1, planet.PlanetLevel);
-            float max = PlanetEconomyMath.GetMaxGemsForLevel(level);
+            float max = EcsGameBridge.GetPlanetLevelGemCap(planet.PlanetId, level);
             float current = Mathf.Clamp(planet.CurrentGems, 0f, max);
             PaintPlanetGemBar(
                 ResolveWorldName(planet.PlanetId, planet.IsHomePlanet, planet.ShipFamilyConfigIndex),
@@ -1074,7 +1074,7 @@ namespace TitanOrbit.UI
                 return;
 
             int level = Mathf.Max(1, planet.PlanetLevel);
-            float max = PlanetEconomyMath.GetMaxGemsForLevel(level);
+            float max = EcsGameBridge.GetPlanetLevelGemCap(planet.PlanetId, level);
             int cap = Mathf.Max(0, Mathf.RoundToInt(max));
             int shown = Mathf.Clamp(Mathf.RoundToInt(planet.CurrentGems), 0, cap);
             bool rebound = row.PlanetId != planet.PlanetId || row.ShownLevel != level;

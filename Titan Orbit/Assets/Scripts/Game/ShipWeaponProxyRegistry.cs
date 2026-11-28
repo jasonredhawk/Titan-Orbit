@@ -23,6 +23,8 @@ namespace TitanOrbit.Game
             public float LiftFromPivot;
             public float XzRadius;
             public Vector3 LocalXzCenter;
+            /// <summary>Proxy <c>lossyScale.x</c> when <see cref="XzRadius"/> was measured.</summary>
+            public float MeasuredLossyScale;
             public bool Measured;
             public bool DeferredRetryDone;
         }
@@ -296,8 +298,9 @@ namespace TitanOrbit.Game
                 return false;
 
             EnsureMeasured(networkId, ref clearance);
-            liftFromPivot = clearance.LiftFromPivot;
-            xzRadius = clearance.XzRadius;
+            float grown = LiveScaleRatio(clearance.Hull, clearance.MeasuredLossyScale);
+            liftFromPivot = clearance.LiftFromPivot * grown;
+            xzRadius = clearance.XzRadius * grown;
             return xzRadius > 0.001f || liftFromPivot > 0.001f;
         }
 
@@ -332,7 +335,7 @@ namespace TitanOrbit.Game
                 return false;
 
             EnsureMeasured(networkId, ref clearance);
-            xzRadius = clearance.XzRadius;
+            xzRadius = ScaleClearanceToLiveProxy(clearance.Hull, clearance.XzRadius, clearance.MeasuredLossyScale);
             localXzCenter = clearance.LocalXzCenter;
             return xzRadius > 0.001f;
         }
@@ -357,6 +360,10 @@ namespace TitanOrbit.Game
             if (clearance.Hull == null)
                 return;
 
+            clearance.MeasuredLossyScale = clearance.Hull != null
+                ? Mathf.Max(0.0001f, clearance.Hull.lossyScale.x)
+                : 0f;
+
             float fallback = ResolveFallbackRadius(clearance.Hull);
             if (WorldBodyLabelLayout.TryMeasureBodyClearance(
                     clearance.Hull, out float lift, out float xz, out Vector3 localCenter) &&
@@ -371,6 +378,22 @@ namespace TitanOrbit.Game
 
             clearance.LiftFromPivot = Mathf.Max(clearance.LiftFromPivot, fallback);
             clearance.XzRadius = Mathf.Max(clearance.XzRadius, fallback);
+        }
+
+        /// <summary>
+        /// Hull snapshot is world-sized at measure time. The proxy scale grows with ship level
+        /// after that, so callers need the radius at the live scale.
+        /// </summary>
+        static float ScaleClearanceToLiveProxy(Transform hull, float measuredRadius, float measuredLossyScale)
+        {
+            return measuredRadius * LiveScaleRatio(hull, measuredLossyScale);
+        }
+
+        static float LiveScaleRatio(Transform hull, float measuredLossyScale)
+        {
+            if (hull == null || measuredLossyScale <= 0.0001f)
+                return 1f;
+            return Mathf.Max(0.0001f, hull.lossyScale.x) / measuredLossyScale;
         }
 
         static float ResolveFallbackRadius(Transform hull)

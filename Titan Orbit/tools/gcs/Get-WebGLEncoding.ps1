@@ -28,7 +28,7 @@ function Emit([string]$value) {
 if ($ext -eq ".js" -and $name -notlike "*.unityweb") {
     Emit ""
 }
-if ($ext -in ".html", ".css", ".ico", ".png", ".json") {
+if ($ext -in ".html", ".css", ".ico", ".png", ".jpg", ".jpeg", ".gif", ".webp", ".json") {
     Emit ""
 }
 
@@ -71,6 +71,13 @@ if ($text -match '^UnityWeb') {
 if ($bytes[0] -eq 0x1f -and $bytes[1] -eq 0x8b) {
     Emit "gzip"
 }
+
+# JPEG, PNG, and HTML are stored uncompressed. Extensionless site pages
+# (/home, /vibe-code) and .jpg stills used to fall through and get labeled br,
+# which made the browser fail to decode them.
+if ($bytes[0] -eq 0xFF -and $bytes[1] -eq 0xD8) { Emit "" }
+if ($bytes[0] -eq 0x89 -and $bytes[1] -eq 0x50) { Emit "" }
+if ($text.StartsWith("<")) { Emit "" }
 
 # .unityweb and other binary build blobs from Brotli builds are pre-compressed.
 Emit "br"

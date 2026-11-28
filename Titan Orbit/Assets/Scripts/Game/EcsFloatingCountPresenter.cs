@@ -103,6 +103,28 @@ namespace TitanOrbit.Game
         bool _primed;
 
         /// <summary>
+        /// Deaths waiting on <see cref="ShipDeathVfxState"/> — that ghost word can arrive a tick
+        /// after <see cref="ShipState.IsDead"/>. Dropped if the killer id never shows up.
+        /// </summary>
+        readonly List<PendingKillCredit> _pendingKillCredits = new List<PendingKillCredit>(4);
+
+        struct PendingKillCredit
+        {
+            public int VictimNetworkId;
+            public float GiveUpAt;
+            public uint BaselinePacked;
+            public int BaselineSource;
+            public byte BaselineKind;
+            public byte BaselineHasPos;
+        }
+
+        /// <summary>How long to wait for the killer id after the hull flips dead.</summary>
+        const float KillCreditResolveSeconds = 0.85f;
+
+        static readonly Color KillCreditKillerColor = new Color(1f, 0.93f, 0.62f, 1f);
+        static readonly Color KillCreditVictimColor = new Color(1f, 0.55f, 0.48f, 1f);
+
+        /// <summary>
         /// Last consumed <see cref="ShipDepositFeedback.BeatSequence"/> for the local ship.
         /// 0 means “not primed yet” — first observed sequence is latched without playing (join mid-deposit).
         /// </summary>
@@ -165,6 +187,7 @@ namespace TitanOrbit.Game
                 _localDepositBeatSequence = 0;
                 _localDepositBeatPrimed = false;
                 _cachedLocalGems = -1f;
+                _pendingKillCredits.Clear();
                 GemCollectSfxBuffer.Clear();
                 return;
             }
@@ -360,6 +383,7 @@ namespace TitanOrbit.Game
         void PrimeSnapshots(EntityManager em)
         {
             _ships.Clear();
+            _pendingKillCredits.Clear();
             _planetGems.Clear();
             _asteroidHealth.Clear();
             _asteroidOptimisticUntil.Clear();
@@ -460,12 +484,32 @@ namespace TitanOrbit.Game
 
                 var state = shipStates[i];
                 Entity shipEntity = shipEntities[i];
-                if (!TryGetShipAnchor(networkId, out Transform anchor))
+                bool hasAnchor = TryGetShipAnchor(networkId, out Transform anchor);
+                bool hadSnapshot = _ships.TryGetValue(networkId, out ShipSnapshot last);
+                bool justDied = hadSnapshot && !last.IsDead && state.IsDead;
+                bool justRespawned = hadSnapshot && last.IsDead && !state.IsDead;
+
+                if (justRespawned)
+                    ClearPendingKill(networkId);
+                if (state.IsDead && (justDied || IsPendingKill(networkId)))
+                    TryPresentKillCredit(em, shipEntity, networkId);
+
+                if (!hasAnchor)
+                {
+                    // Hull proxy can be missing on the death frame. Still latch IsDead so the
+                    // next poll does not treat the same death as a new edge.
+                    if (justDied)
+                    {
+                        last.IsDead = true;
+                        _ships[networkId] = last;
+                    }
+
                     continue;
+                }
 
                 ReadBurnTick(em, shipEntity, out uint burnSeq, out float burnTickDamage, out _, elapsed);
 
-                if (!_ships.TryGetValue(networkId, out ShipSnapshot last))
+                if (!hadSnapshot)
                 {
                     _ships[networkId] = new ShipSnapshot
                     {
@@ -481,9 +525,6 @@ namespace TitanOrbit.Game
 
                 var snap = last;
                 snap.ShipLevel = state.ShipLevel;
-
-                bool justDied = !last.IsDead && state.IsDead;
-                bool justRespawned = last.IsDead && !state.IsDead;
 
                 if (!state.IsDead && !justDied && !justRespawned)
                 {
@@ -1372,6 +1413,164 @@ namespace TitanOrbit.Game
         /// <summary>[HYBRID] Popup anchor is ship hull proxy transform from ShipWeaponProxyRegistry.</summary>
         static bool TryGetShipAnchor(int networkId, out Transform anchor) =>
             ShipWeaponProxyRegistry.TryGetHull(networkId, out anchor);
+
+        /// <summary>
+        /// Shows "I killed [name]" to the killer and "[name] killed me" to the victim.
+        /// Uses ghosted <see cref="ShipDeathVfxState.SourceNetworkId"/> (same stamp as kill credit).
+        /// Other clients see nothing. Asteroid / environment deaths have no player id and stay quiet.
+        /// </summary>
+        void TryPresentKillCredit(EntityManager em, Entity victim, int victimNetworkId)
+        {
+            if (!em.Exists(victim))
+            {
+                ClearPendingKill(victimNetworkId);
+                return;
+            }
+
+            bool haveVfx = em.HasComponent<ShipDeathVfxState>(victim);
+            ShipDeathVfxState vfx = haveVfx
+                ? em.GetComponentData<ShipDeathVfxState>(victim)
+                : default;
+            int pendingIndex = FindPendingKill(victimNetworkId);
+
+            if (!haveVfx)
+            {
+                if (pendingIndex < 0)
+                    QueuePendingKill(victimNetworkId, default);
+                else if (Time.unscaledTime >= _pendingKillCredits[pendingIndex].GiveUpAt)
+                    ClearPendingKill(victimNetworkId);
+                return;
+            }
+
+            if (pendingIndex < 0)
+            {
+                if (IsPlayerKiller(vfx, victimNetworkId))
+                {
+                    ShowKillCreditLine(victimNetworkId, vfx.SourceNetworkId);
+                    return;
+                }
+
+                // Stamp already says this was not a player (rock, turret pad with no owner, …).
+                // Self-kills also get no line.
+                if (IsEnvironmentDeath(vfx) || vfx.SourceNetworkId == victimNetworkId)
+                    return;
+
+                QueuePendingKill(victimNetworkId, vfx);
+                return;
+            }
+
+            PendingKillCredit pending = _pendingKillCredits[pendingIndex];
+            bool changed = vfx.Packed != pending.BaselinePacked
+                || vfx.SourceNetworkId != pending.BaselineSource
+                || vfx.SourceKind != pending.BaselineKind
+                || vfx.SourceHasPos != pending.BaselineHasPos;
+            if (!changed)
+            {
+                if (Time.unscaledTime >= pending.GiveUpAt)
+                    ClearPendingKill(victimNetworkId);
+                return;
+            }
+
+            ClearPendingKill(victimNetworkId);
+            if (IsPlayerKiller(vfx, victimNetworkId))
+                ShowKillCreditLine(victimNetworkId, vfx.SourceNetworkId);
+        }
+
+        static bool IsPlayerKiller(ShipDeathVfxState vfx, int victimNetworkId) =>
+            vfx.SourceNetworkId > 0 && vfx.SourceNetworkId != victimNetworkId;
+
+        static bool IsEnvironmentDeath(ShipDeathVfxState vfx) =>
+            vfx.SourceNetworkId <= 0 &&
+            (vfx.Packed != 0 || vfx.SourceKind != 0 || vfx.SourceHasPos != 0 || vfx.SourceGhostId != 0);
+
+        void ShowKillCreditLine(int victimNetworkId, int killerId)
+        {
+            int localId = EcsGameBridge.GetLocalNetworkId();
+            if (localId <= 0)
+                return;
+
+            bool iKilled = killerId == localId;
+            bool iDied = victimNetworkId == localId;
+            if (!iKilled && !iDied)
+                return;
+
+            if (WorldFloatingCountManager.Instance == null)
+                return;
+
+            EcsGameBridge.RefreshPlayerDisplayNameCache();
+            string otherName = EcsGameBridge.GetCachedPlayerDisplayName(iKilled ? victimNetworkId : killerId);
+            string message = iKilled ? "You killed " + otherName : otherName + " killed me";
+            Color color = iKilled ? KillCreditKillerColor : KillCreditVictimColor;
+
+            // Both lines sit on the local hull. The killer reads "You killed …" over their own
+            // ship; the victim reads who killed them over their own wreck.
+            if (!TryGetLocalKillCreditPose(out Transform park, out Vector3 worldPos))
+                return;
+
+            Vector3 fallback = worldPos;
+            fallback.y += 0.4f;
+
+            WorldFloatingCountManager.Instance.ShowKillCredit(
+                victimNetworkId,
+                park,
+                fallback,
+                message,
+                color);
+        }
+
+        /// <summary>
+        /// Local hull center. Follows the proxy while it is visible; otherwise parks at its last pose.
+        /// </summary>
+        static bool TryGetLocalKillCreditPose(out Transform park, out Vector3 worldPos)
+        {
+            park = null;
+            worldPos = Vector3.zero;
+            if (TryGetLocalShipAnchor(out Transform localHull) && localHull != null)
+            {
+                worldPos = localHull.position;
+                if (localHull.gameObject.activeInHierarchy)
+                    park = localHull;
+                return true;
+            }
+
+            return EcsGameBridge.TryGetLocalShipPresentationPosition(out worldPos);
+        }
+
+        bool IsPendingKill(int victimNetworkId) => FindPendingKill(victimNetworkId) >= 0;
+
+        int FindPendingKill(int victimNetworkId)
+        {
+            for (int i = 0; i < _pendingKillCredits.Count; i++)
+            {
+                if (_pendingKillCredits[i].VictimNetworkId == victimNetworkId)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        void QueuePendingKill(int victimNetworkId, ShipDeathVfxState baseline)
+        {
+            if (FindPendingKill(victimNetworkId) >= 0)
+                return;
+
+            _pendingKillCredits.Add(new PendingKillCredit
+            {
+                VictimNetworkId = victimNetworkId,
+                GiveUpAt = Time.unscaledTime + KillCreditResolveSeconds,
+                BaselinePacked = baseline.Packed,
+                BaselineSource = baseline.SourceNetworkId,
+                BaselineKind = baseline.SourceKind,
+                BaselineHasPos = baseline.SourceHasPos,
+            });
+        }
+
+        void ClearPendingKill(int victimNetworkId)
+        {
+            int index = FindPendingKill(victimNetworkId);
+            if (index >= 0)
+                _pendingKillCredits.RemoveAt(index);
+        }
 
         /// <summary>Local player hull proxy — deposit floats attach near own ship.</summary>
         static bool TryGetLocalShipAnchor(out Transform anchor)

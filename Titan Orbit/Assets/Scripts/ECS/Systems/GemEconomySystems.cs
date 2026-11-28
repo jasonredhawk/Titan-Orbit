@@ -105,9 +105,22 @@ namespace TitanOrbit.ECS
         public const float VoluntaryGemExpelIntervalSeconds = 0.5f;
 
         /// <summary>
-        /// Extra launch speed on V-key dumps (relative spit only — ship velocity is not doubled).
+        /// How many center-to-nose lengths the crystal coasts ahead of the bow.
+        /// The gem spawns on the front face; this distance is travel, not a spawn teleport.
         /// </summary>
-        public const float VoluntaryGemExpelLaunchSpeedMul = 2f;
+        public const float VoluntaryGemExpelCoastBowLengths = 4f;
+
+        /// <summary>Floor on that coast so a short hull still throws the crystal well clear.</summary>
+        public const float VoluntaryGemExpelMinCoastDistance = 18f;
+
+        /// <summary>Gap past the crystal radius so the mesh starts just outside the bow face.</summary>
+        public const float VoluntaryGemExpelNoseGap = 0.6f;
+
+        /// <summary>
+        /// Kills the random asteroid-burst shove on a V dump. The throw itself is
+        /// <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/> added as world velocity.
+        /// </summary>
+        public const float VoluntaryGemExpelBurstSuppress = 0.01f;
 
         /// <summary>
         /// Cargo dumped on one V-key pulse: the square of the ship's level,
@@ -1064,6 +1077,17 @@ namespace TitanOrbit.ECS
             // [UNITY] Same dt as other sim systems — we accumulate it into ShipDepositBeatTimer.
             float dt = SystemAPI.Time.DeltaTime;
             float baseBeatInterval = GemEconomyConstants.GemDepositBeatIntervalSeconds;
+            // The gem curve is 1× at whatever size homes actually spawned. Config is only
+            // a fallback before the first home exists.
+            float referenceHomeScale = 0f;
+            foreach (var homeTransform in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<HomePlanetTag>())
+            {
+                referenceHomeScale = homeTransform.ValueRO.Scale;
+                break;
+            }
+
+            if (referenceHomeScale <= 0.01f)
+                referenceHomeScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
 
             foreach (var (shipState, shipInput, moonDock, shipEntity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRO<ShipInput>, RefRO<ShipMoonDockState>>()
@@ -1092,7 +1116,7 @@ namespace TitanOrbit.ECS
                 if (state.EntityManager.HasComponent<GhostOwner>(shipEntity))
                     ownerNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
 
-                foreach (var (planetState, _, planetEntity) in SystemAPI
+                foreach (var (planetState, planetTransform, planetEntity) in SystemAPI
                              .Query<RefRW<PlanetState>, RefRO<LocalTransform>>()
                              .WithAll<PlanetTag>()
                              .WithEntityAccess())
@@ -1148,10 +1172,13 @@ namespace TitanOrbit.ECS
                         shipState.ValueRW = ship;
 
                         // --- Planet treasury ↑ (level-up math) ---
+                        // Cap scales with this body's size. Home scale keeps 200 / 400 / 800…
                         var planet = planetState.ValueRO;
                         int level = planet.PlanetLevel;
                         float gems = planet.CurrentGems;
-                        PlanetEconomyMath.DepositGems(ref level, ref gems, amount);
+                        float planetScale = math.max(0.25f, planetTransform.ValueRO.Scale);
+                        PlanetEconomyMath.DepositGems(
+                            ref level, ref gems, amount, planetScale, referenceHomeScale);
                         planet.PlanetLevel = level;
                         planet.CurrentGems = gems;
                         planetState.ValueRW = planet;
@@ -1574,12 +1601,13 @@ namespace TitanOrbit.ECS
         /// Default 0 keeps the random burst used by mining / damage spills.
         /// </param>
         /// <param name="addVelocity">
-        /// Extra world velocity added after launch (ship velocity so a forward dump
-        /// stays ahead of a moving hull).
+        /// Extra world velocity added after launch. V-key dumps pass ship velocity
+        /// plus the forward throw from <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/>.
         /// </param>
         /// <param name="launchSpeedMul">
         /// Multiplies burst / nudge speed only (not <paramref name="addVelocity"/>).
-        /// V-key dumps pass 2 so gems travel farther from the hull.
+        /// V-key dumps pass <see cref="GemEconomyConstants.VoluntaryGemExpelBurstSuppress"/>
+        /// so the random asteroid roll does not fight that throw.
         /// </param>
         public static void Spawn(
             EntityCommandBuffer ecb,
@@ -1765,16 +1793,18 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Hold-V cargo dump: one gem at the hull nose, launched along planar forward.
-        /// Cargo must already be deducted by the caller.
+        /// Hold-V cargo dump: one gem on the hull nose, thrown forward hard enough to
+        /// coast several bow-lengths ahead of the ship. Cargo must already be deducted.
         /// </summary>
         /// <param name="noseWorld">Live hull-collider front face from <see cref="ResolveNoseTipWorld"/>.</param>
+        /// <param name="shipCenter">Ship sim position, used to measure center-to-nose reach.</param>
         /// <param name="shipForward">Ship facing on XZ (will be normalized).</param>
-        /// <param name="shipVelocity">Current hull velocity so the dump stays ahead of a moving ship.</param>
+        /// <param name="shipVelocity">Current hull velocity. Drag decays this too, so the throw is solved on top of it.</param>
         public static void SpawnVoluntaryForward(
             EntityCommandBuffer ecb,
             Entity gemPrefab,
             float3 noseWorld,
+            float3 shipCenter,
             float3 shipForward,
             float3 shipVelocity,
             float gemValue,
@@ -1801,12 +1831,29 @@ namespace TitanOrbit.ECS
             else
                 forward = math.normalize(forward);
 
-            float3 spawnPos = noseWorld;
+            // --- Leave the bow, then fly ---
+            // [TITAN-ORBIT] Spawn on the front face (crystal radius plus a small gap).
+            // The rest of the throw is velocity. A position offset made the gem pop
+            // into existence already ahead of the ship.
+            float3 fromCenter = noseWorld - shipCenter;
+            fromCenter.y = 0f;
+            float noseReach = math.length(fromCenter);
+            float coast = math.max(
+                GemEconomyConstants.VoluntaryGemExpelMinCoastDistance,
+                noseReach * GemEconomyConstants.VoluntaryGemExpelCoastBowLengths);
+            float clearance = GemPresentationScale.ComputeVisualRadius(gemValue)
+                + GemEconomyConstants.VoluntaryGemExpelNoseGap;
+            float3 spawnPos = noseWorld + forward * clearance;
             spawnPos.y = 0f;
 
-            float3 addVel = new float3(shipVelocity.x, 0f, shipVelocity.z);
+            // Drag decays world speed toward zero, including the copied ship velocity.
+            // Matching cruise speed alone lets the hull catch the gem in under a second.
+            float3 shipPlanar = new float3(shipVelocity.x, 0f, shipVelocity.z);
+            float shipForwardSpeed = math.max(0f, math.dot(shipPlanar, forward));
+            float launchSpeed = SolveForwardLaunchSpeed(
+                shipForwardSpeed, coast, settings.LinearDamping);
+            float3 addVel = shipPlanar + forward * launchSpeed;
 
-            // Soft spit off the nose, 2× relative speed so dumps travel farther.
             GemSpawning.Spawn(
                 ecb,
                 gemPrefab,
@@ -1823,7 +1870,43 @@ namespace TitanOrbit.ECS
                 excludePickupUntilServerTime: blockUntil,
                 launchDir: forward,
                 addVelocity: addVel,
-                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelLaunchSpeedMul);
+                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelBurstSuppress);
+        }
+
+        /// <summary>
+        /// Forward speed, on top of the ship's own forward speed, that still gains
+        /// <paramref name="coastDistance"/> before drag drops the gem slower than the hull.
+        /// </summary>
+        /// <param name="shipForwardSpeed">Planar speed along the nose. Negative drift counts as parked.</param>
+        /// <param name="coastDistance">World units the gem should lead the bow.</param>
+        /// <param name="linearDamping">Gem linear damping (world units of speed lost per second of speed).</param>
+        public static float SolveForwardLaunchSpeed(
+            float shipForwardSpeed,
+            float coastDistance,
+            float linearDamping)
+        {
+            // Continuous drag v = v0 * e^(-d t) travels about v0 / d from a standstill.
+            // Against a hull at speed S, lead is (R - S * ln(1 + R/S)) / d.
+            float damp = math.max(0.05f, linearDamping);
+            float target = math.max(0.5f, coastDistance) * damp;
+            float s = math.max(0f, shipForwardSpeed);
+            if (s < 0.5f)
+                return target;
+
+            float r = math.max(target, s);
+            for (int i = 0; i < 6; i++)
+            {
+                float ratio = r / s;
+                float mismatch = r - s * math.log(1f + ratio) - target;
+                float slope = ratio / (1f + ratio);
+                if (slope < 1e-4f)
+                    break;
+                r -= mismatch / slope;
+                if (r < target)
+                    r = target;
+            }
+
+            return r;
         }
     }
 
