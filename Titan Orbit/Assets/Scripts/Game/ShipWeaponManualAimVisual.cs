@@ -22,15 +22,43 @@ namespace TitanOrbit.Game
     {
         /// <summary>
         /// True when this regular hull's weapon meshes should point at the aim point.
-        /// Local owners read <see cref="ShipInput"/> while thrusting and while gliding.
-        /// Idle theatrical clears that command aim, so the local hull reads the same
-        /// ghosted <see cref="ShipState.ManualAimActive"/> point remotes use — the
-        /// server bot target. Forward mode and a point behind the nose return false
+        /// A living owner reads the cursor. Idle theatrical and remote AI read the
+        /// flight-sample aim the server brain already stored — the same point those
+        /// hulls fly toward. Forward mode and a point behind the nose return false
         /// so tracers leave along the ship.
         /// </summary>
         public static bool IsMouseTracking(EntityManager em, Entity shipEntity)
         {
             return TryGetTrackedAimPoint(em, shipEntity, out _);
+        }
+
+        /// <summary>
+        /// Unit XZ direction from <paramref name="muzzle"/> to the tracked aim point.
+        /// Owner cursor, theatrical autopilot, and remote AI all use
+        /// <see cref="TryGetTrackedAimPoint"/>. False in forward mode, when the point
+        /// is behind the nose, or when the muzzle is already on the point.
+        /// </summary>
+        public static bool TryGetMuzzleAimDirection(
+            EntityManager em,
+            Entity shipEntity,
+            float3 muzzle,
+            out float3 worldDir)
+        {
+            worldDir = default;
+            if (!TryGetTrackedAimPoint(em, shipEntity, out float3 aimPoint))
+                return false;
+
+            ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH);
+            float3 offset = ToroidalMapEcs.IsValidMapSize(mapW, mapH)
+                ? ToroidalMapEcs.ShortestOffsetXZ(muzzle, aimPoint, mapW, mapH)
+                : aimPoint - muzzle;
+            offset.y = 0f;
+            float len = math.length(offset);
+            if (len < 0.05f || !math.isfinite(len))
+                return false;
+
+            worldDir = offset / len;
+            return true;
         }
 
         /// <summary>
@@ -96,10 +124,12 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Owner mouse point, the ghosted bot target while this hull is in idle
-        /// theatrical autopilot, or the ghosted point on a remote regular hull.
-        /// Theatrical commands carry no aim distance, so reading <see cref="ShipInput"/>
-        /// there left every barrel on the nose and the volley parallel.
+        /// Owner mouse point, or the flight-sample aim a bot and a theatrical hull
+        /// share. That sample is the brain's <see cref="ShipInput.AimPlanarDir"/> and
+        /// <see cref="ShipInput.AimDistance"/> — the same point server guns converge on.
+        /// The owner's theatrical command has no distance, so reading it left every
+        /// barrel on the nose. Ghosted <see cref="ShipState.ManualAimActive"/> is only
+        /// the fallback when the sample has not arrived yet.
         /// </summary>
         static bool TryGetAimPoint(EntityManager em, Entity shipEntity, out float3 aimPoint)
         {
@@ -112,17 +142,20 @@ namespace TitanOrbit.Game
             if (ShouldParkLandedWeapons(em, shipEntity))
                 return false;
 
-            if (em.HasComponent<LocalPlayerShipTag>(shipEntity)
+            bool theatrical = em.HasComponent<ShipInput>(shipEntity)
+                              && em.GetComponentData<ShipInput>(shipEntity).TheatricalAutopilot;
+            if (!theatrical
+                && em.HasComponent<LocalPlayerShipTag>(shipEntity)
                 && em.HasComponent<ShipInput>(shipEntity)
                 && em.HasComponent<LocalTransform>(shipEntity))
             {
                 var input = em.GetComponentData<ShipInput>(shipEntity);
-                if (!input.TheatricalAutopilot)
-                {
-                    var hull = em.GetComponentData<LocalTransform>(shipEntity);
-                    return MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint);
-                }
+                var hull = em.GetComponentData<LocalTransform>(shipEntity);
+                return MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint);
             }
+
+            if (TryGetFlightSampleAimPoint(em, shipEntity, out aimPoint))
+                return true;
 
             if (!em.HasComponent<ShipState>(shipEntity))
                 return false;
@@ -132,6 +165,38 @@ namespace TitanOrbit.Game
                 return false;
 
             aimPoint = new float3(state.ManualAimWorldX, 0f, state.ManualAimWorldZ);
+            return math.isfinite(aimPoint.x) && math.isfinite(aimPoint.z);
+        }
+
+        /// <summary>
+        /// World aim the server brain stored on the flight sample:
+        /// sample position + aim direction × aim distance. That is the point
+        /// <see cref="MegaShipWeaponAim.TryGetOwnerMouseAimPoint"/> built on the
+        /// server tick, so theatrical and remote AI converge on the same target.
+        /// </summary>
+        static bool TryGetFlightSampleAimPoint(EntityManager em, Entity shipEntity, out float3 aimPoint)
+        {
+            aimPoint = default;
+            if (!em.HasComponent<ShipRemoteFlightSample>(shipEntity))
+                return false;
+
+            ShipRemoteFlightSample sample = em.GetComponentData<ShipRemoteFlightSample>(shipEntity);
+            if (!sample.HasSample)
+                return false;
+
+            float dist = sample.AimDistance;
+            float2 dir = new float2(sample.AimX, sample.AimY);
+            if (!math.isfinite(dist) || dist <= 0.05f
+                || !math.isfinite(dir.x) || !math.isfinite(dir.y)
+                || math.lengthsq(dir) < 0.01f)
+                return false;
+
+            dir = math.normalize(dir);
+            aimPoint = sample.Position + new float3(dir.x, 0f, dir.y) * dist;
+            float y = em.HasComponent<LocalTransform>(shipEntity)
+                ? em.GetComponentData<LocalTransform>(shipEntity).Position.y
+                : 0f;
+            aimPoint.y = y;
             return math.isfinite(aimPoint.x) && math.isfinite(aimPoint.z);
         }
 

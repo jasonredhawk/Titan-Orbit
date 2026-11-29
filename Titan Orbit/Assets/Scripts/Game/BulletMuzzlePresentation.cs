@@ -266,13 +266,12 @@ namespace TitanOrbit.Game
                 && !MegaMountHasClientFireHeading(em, hullEntity, mountIndex))
                 return true;
 
-            // Idle theatrical clears the owner's command aim, so unaimed barrels are
-            // hull-forward. Keep the server ray — it already converges on the bot
-            // target — until the meshes track the ghosted aim point.
-            if (em.HasComponent<ShipInput>(hullEntity)
-                && em.GetComponentData<ShipInput>(hullEntity).TheatricalAutopilot
-                && !ShipWeaponManualAimVisual.IsMouseTracking(em, hullEntity))
-                return true;
+            // Point mode: muzzle → the same aim point the weapon meshes use.
+            // Owner cursor, idle theatrical, and remote AI share that point, so a
+            // theatrical volley does not stay on the nose while other bots converge.
+            if (ShipWeaponManualAimVisual.TryGetMuzzleAimDirection(
+                    em, hullEntity, origin, out float3 aimDir))
+                forward = aimDir;
 
             // Keep bank-modified speed from the server / anticipation plan. Only rebuild
             // direction from the drawn barrel + current ship vel.

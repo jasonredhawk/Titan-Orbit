@@ -52,6 +52,14 @@ namespace TitanOrbit.ECS
         [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
         public float AimY;
 
+        /// <summary>
+        /// Distance along <see cref="AimX"/> / <see cref="AimY"/> to the aim point,
+        /// copied from <see cref="ShipInput.AimDistance"/>. Point-mode barrels need
+        /// this to meet on the target. Zero means the sample has a heading only.
+        /// </summary>
+        [GhostField(Quantization = 100, Smoothing = SmoothingAction.Clamp)]
+        public float AimDistance;
+
         /// <summary>Forward thrust held on this tick.</summary>
         [GhostField(Smoothing = SmoothingAction.Clamp)]
         public bool Thrust;
@@ -75,12 +83,15 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Flight inputs only. Fire, rockets, and mines stay on the owner command stream.
+        /// <see cref="ShipInput.AimDistance"/> is included so point-mode guns converge
+        /// on the same point the server brain aimed at.
         /// </summary>
         public ShipInput ToFlightInput()
         {
             return new ShipInput
             {
                 AimPlanarDir = new float2(AimX, AimY),
+                AimDistance = AimDistance,
                 Thrust = Thrust,
                 Overdrive = Overdrive,
                 DisableSpaceBrakes = DisableSpaceBrakes,
@@ -99,6 +110,7 @@ namespace TitanOrbit.ECS
             VelocityZ = kinematics.Velocity.z;
             AimX = input.AimPlanarDir.x;
             AimY = input.AimPlanarDir.y;
+            AimDistance = input.AimDistance;
             Thrust = input.Thrust;
             Overdrive = input.Overdrive;
             DisableSpaceBrakes = input.DisableSpaceBrakes;
