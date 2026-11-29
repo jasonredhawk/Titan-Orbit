@@ -1093,6 +1093,19 @@ namespace TitanOrbit.Game
             if (!TryGetLocalShipEntity(em, out var shipEntity))
                 return false;
 
+            // [NETCODE] After a death clear the predicted equipment buffer can still
+            // list the old gear. The server publishes the real filled-slot count on
+            // the loadout ghost; the death card and the store both need that number.
+            if (em.HasComponent<ShipLoadoutState>(shipEntity))
+            {
+                var loadoutState = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                if (loadoutState.OccupancyValid != 0)
+                {
+                    used = loadoutState.OccupiedSlotCount;
+                    return true;
+                }
+            }
+
             if (em.HasBuffer<EquippedCardElement>(shipEntity))
             {
                 var cards = em.GetBuffer<EquippedCardElement>(shipEntity);
@@ -1250,6 +1263,30 @@ namespace TitanOrbit.Game
             ResetRemoteMapLoadTracking();
             s_WasNetworkInGame = false;
             s_NotInGameFrames = 0;
+            // Proxies are gone. Delete the entities they were drawing, or the next
+            // map's visualizer rebuilds the previous asteroids, planets, gems, and pads.
+            if (!HasNetworkStreamInGame(ClientWorld) && ClientWorld != null && ClientWorld.IsCreated)
+            {
+                int removed = ClientMatchEntityReset.DestroyLeftoverMatchEntities(ClientWorld.EntityManager);
+                if (removed > 0)
+                    Debug.Log("[MapLoad] Session leave removed " + removed + " leftover match entit(y/ies).");
+            }
+
+            ClearMatchPresentationAfterLeave();
+        }
+
+        /// <summary>
+        /// DontDestroyOnLoad drivers keep meshes when map size is cleared, because their
+        /// LateUpdate returns before it can reap. Drop them with the match.
+        /// </summary>
+        static void ClearMatchPresentationAfterLeave()
+        {
+            BulletVfxDriver.ClearForSessionLeave();
+            PeopleTransportVfxDriver.ClearForSessionLeave();
+            MineVisualDriver.ClearForSessionLeave();
+            DroneSwarmVisualDriver.ClearForSessionLeave();
+            PlanetaryDefenseVisualDriver.ClearForSessionLeave();
+            ShipDeathDebrisDriver.ClearForSessionLeave();
         }
 
         /// <summary>NetCode <see cref="NetworkId"/> for this client's connection entity.</summary>

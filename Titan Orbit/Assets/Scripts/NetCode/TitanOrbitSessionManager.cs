@@ -2148,10 +2148,16 @@ namespace TitanOrbit.NetCode
                 bool matchWon = MatchEndServerSignal.IsMatchWon || IsServerMatchWon();
                 IsInGame = false;
                 ClientTeamFlowState.Reset();
+                // InGame has to drop before the hydrate generation bumps. Otherwise the
+                // next client tick sees a new generation while still "in game" and keeps
+                // the old asteroids, planets, and gems for the next map.
+                if (client != null && client.IsCreated)
+                    ClearNetworkStreamInGame(client);
                 // Drop the client win latch and planet-count inference so the menu
                 // (and the next match) do not reopen the congrats card.
                 MapSessionMetaCache.Clear();
                 ClearClientMatchWinLatch();
+                NotifyClientMatchSessionEnded();
 
                 if (dedicated)
                 {
@@ -2171,6 +2177,7 @@ namespace TitanOrbit.NetCode
                     ClearNetworkStreamInGame(client);
                     await ClearNetworkConnectionsAsync(client);
                     ClearClientShipPresentation(client);
+                    WipeClientMatchAfterLeave(client);
                 }
 
                 ResetClientDriverIfNeeded();
@@ -2278,7 +2285,6 @@ namespace TitanOrbit.NetCode
             IsDedicatedOnlineClient = false;
             IsInGame = false;
             ClientTeamFlowState.Reset();
-            NotifyClientMatchSessionEnded();
             if (_connectWatch != null)
             {
                 StopCoroutine(_connectWatch);
@@ -2287,10 +2293,11 @@ namespace TitanOrbit.NetCode
 
             var clientWorld = ClientServerBootstrap.ClientWorld;
             if (clientWorld != null && clientWorld.IsCreated)
-            {
                 ClearNetworkStreamInGame(clientWorld);
+            // Generation bump after InGame is gone, so the next tick can delete the old map.
+            NotifyClientMatchSessionEnded();
+            if (clientWorld != null && clientWorld.IsCreated)
                 await ClearNetworkConnectionsAsync(clientWorld);
-            }
 
             if (epoch != _clientSessionEpoch)
             {
@@ -2344,11 +2351,46 @@ namespace TitanOrbit.NetCode
                 }
             }
 
+            if (epoch == _clientSessionEpoch)
+                WipeClientMatchAfterLeave(clientWorld);
+
             if (!string.IsNullOrEmpty(reason))
             {
                 LastStatusMessage = reason;
                 Debug.LogWarning("[TitanOrbitSessionManager] Dedicated client session reset: " + reason);
             }
+        }
+
+        /// <summary>
+        /// Lets <see cref="GhostReceiveSystem"/> drop the previous match's ghost ids, then
+        /// deletes seed-hydrated bodies that NetCode never owned. Runs on WebGL too —
+        /// <see cref="TickClientWorld"/> does not call <c>World.Update</c> there, and the
+        /// leave loop used to stop on the frame the connection entity vanished, one tick
+        /// before that cleanup.
+        /// </summary>
+        static void WipeClientMatchAfterLeave(World clientWorld)
+        {
+            if (clientWorld == null || !clientWorld.IsCreated)
+                return;
+
+            for (int i = 0; i < 2; i++)
+            {
+                if (!clientWorld.IsCreated)
+                    return;
+                clientWorld.Update();
+            }
+
+            if (!clientWorld.IsCreated)
+                return;
+
+            int removed = ClientMatchEntityReset.DestroyLeftoverMatchEntities(clientWorld.EntityManager);
+            if (removed <= 0)
+                return;
+
+            Debug.Log("[TitanOrbitSessionManager] Cleared " + removed +
+                      " leftover client match entit(y/ies) so the next map starts empty.");
+            if (clientWorld.IsCreated)
+                clientWorld.Update();
         }
 
         async Task PrepareClientForDedicatedRelayJoinAsync()

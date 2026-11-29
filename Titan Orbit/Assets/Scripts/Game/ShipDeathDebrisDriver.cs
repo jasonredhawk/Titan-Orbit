@@ -849,6 +849,14 @@ namespace TitanOrbit.Game
             }
         }
 
+        /// <summary>Destroys wrecks left in the scene after the match ends.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_instance == null)
+                return;
+            s_instance.EndAll();
+        }
+
         void EndAll()
         {
             _endScratch.Clear();

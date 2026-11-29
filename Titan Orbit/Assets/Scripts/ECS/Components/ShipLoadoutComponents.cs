@@ -62,6 +62,27 @@ namespace TitanOrbit.ECS
         /// Death does not clear this — only a new ship bake starts at 0.
         /// </summary>
         [GhostField] public int LoadoutBonusSlots;
+
+        /// <summary>
+        /// How many upgrade cards plus living gear currently fill the shared loadout.
+        /// Destroyed drones (0 HP) are not included. 0 means every slot is free.
+        /// [NETCODE] Ghosted on purpose. The equipment buffer is a predicted-owner
+        /// dynamic buffer; shrinking it all the way to length 0 after a death forfeit
+        /// can lag on the owning client, so the orbit menu would still see a full
+        /// loadout and refuse the next drone or part. This int travels with the
+        /// rest of <see cref="ShipLoadoutState"/> and is what the buy button trusts.
+        /// Written once per server tick by <see cref="ShipLoadoutOccupancyPublishSystem"/>
+        /// after purchases, discards, and the death clear have already run.
+        /// </summary>
+        [GhostField] public int OccupiedSlotCount;
+
+        /// <summary>
+        /// 0 until the server has published <see cref="OccupiedSlotCount"/> at least once.
+        /// A baked ship starts at 0 slots, which would look "empty, go ahead and buy"
+        /// before the first snapshot. Clients ignore the count while this is 0 and
+        /// fall back to the equipment buffer they can already see.
+        /// </summary>
+        [GhostField] public byte OccupancyValid;
     }
 
     /// <summary>

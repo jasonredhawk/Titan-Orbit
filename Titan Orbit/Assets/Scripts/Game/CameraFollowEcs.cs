@@ -47,10 +47,11 @@ namespace TitanOrbit.Game
     /// hull turn, low drift) the camera leaves top-down follow and rides a random
     /// Catmull-Rom orbit from <see cref="CameraTheatricalOrbit"/>. The path stays
     /// world-up, so the hull can yaw without spinning the shot. The thrust button
-    /// exits; AI flight, coasting, and mouse aim do not. Never starts on a gem-moon
-    /// landing or on a planetary defense pad (in the pad zone or on the gun). The
-    /// orbit ring already stays above the idle speed, so it never sits still long
-    /// enough to start. Gameplay height / look-ahead
+    /// exits; AI flight, coasting, and mouse aim do not. It does not start on a gem-moon
+    /// landing, on an orbit ring, or on a planetary defense pad (in the pad zone or on
+    /// the gun). Standing on a ring or a pad also ends a shot that is already up.
+    /// A moon landing that is already in the shot is left alone — ending it handed
+    /// the hull back and opened the Orbit Menu. Gameplay height / look-ahead
     /// keep ticking so exit has a live target.
     /// <para>
     /// On local death the same idle theatrical starts, with the look-at swapped from
@@ -787,6 +788,46 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// True while a moon landing or the orbit store owns the follow target.
+        /// The hull is usually inside the orbit ring then. That must not cancel a
+        /// shot the bot is using to finish the landing.
+        /// </summary>
+        static bool IsMoonDockCinematicActive()
+        {
+            if (MoonOrbitClientState.IsOrbitMenuVisible)
+                return true;
+
+            if (ShipMoonDockVisualApplier.TryGetLocalFollowPosition(out _))
+                return true;
+
+            return EcsGameBridge.TryGetLocalShipMoonDockState(out var dock)
+                && (dock.IsFullyLanded || dock.LandingProgress > 0.01f);
+        }
+
+        /// <summary>
+        /// True when idle theatrical must stay off: the local hull is on an orbit
+        /// ring or inside a defense-pad disc (empty pad, Take Control, or the gun).
+        /// A moon landing in progress is excluded — see <see cref="IsMoonDockCinematicActive"/>.
+        /// Read by this camera and by <see cref="ShipInputBridge"/> so the bot flag
+        /// drops with the shot. Orbit state is the cached local hull. The pad flag
+        /// is filled by the turret HUD's existing planet walk.
+        /// </summary>
+        public static bool LocalHullBlocksIdleTheatrical()
+        {
+            if (PlanetaryDefenseTurretClientState.IsControlling ||
+                PlanetaryDefenseTurretClientState.CanTakeControl ||
+                PlanetaryDefenseTurretClientState.IsInPadZone)
+                return true;
+
+            if (IsMoonDockCinematicActive())
+                return false;
+
+            return EcsGameBridge.TryGetLocalShipOrbitState(out ShipOrbitState orbit)
+                && orbit.InOrbitRing
+                && orbit.OrbitPlanetId != 0;
+        }
+
+        /// <summary>
         /// Idle timer, death theatrical enter, turret / moon / join-settle suppress, and exit on thrust.
         /// Does not write the camera pose — <see cref="ApplyTheatricalOrReturnCamera"/> does that.
         /// </summary>
@@ -809,22 +850,20 @@ namespace TitanOrbit.Game
             bool justRespawned = !isDead && _wasLocalShipDead;
             _wasLocalShipDead = isDead;
 
-            // --- Suppress: turret pad, moon landing, join Instantiates ---
-            // [TITAN-ORBIT] Theatrical is space-idle only. The orbit ring keeps the
-            // hull above the idle speed. A defense pad stops it, so the zone and the
-            // gun are explicit. Moon dock already has its own camera. Join settle has
-            // no reliable idle signal (velocity reads fail).
+            // --- Suppress: orbit ring, turret pad, moon landing, join Instantiates ---
+            // [TITAN-ORBIT] Theatrical is open-space idle only. The orbit ring used to
+            // rely on tangential speed staying above the idle cap. A parked hull in the
+            // ring (and a pad that is not yet a Take Control turret) still sat under
+            // that cap, so the shot started. Ring and pad now block it outright, and
+            // a shot already running ends when the hull arrives there.
             // Once the bot brain is flying this cinematic, a moon landing is its
             // deposit stop. Ending the shot there handed the hull back and opened
-            // the Orbit Menu. Crossing a pad zone while that brain is flying does
-            // not end it either. Taking the gun does.
+            // the Orbit Menu, so a landing in progress is not treated as "on the ring".
             bool aiFlyingCinematic =
                 _theatricalModeActive && !_theatricalReturning && !_deathTheatricalActive;
-            bool onDefensePad = PlanetaryDefenseTurretClientState.IsControlling ||
-                                PlanetaryDefenseTurretClientState.CanTakeControl;
             bool suppressShared =
-                (!aiFlyingCinematic && (isMoonDockOverride || IsLocalShipLandedOnMoon() || onDefensePad)) ||
-                PlanetaryDefenseTurretClientState.IsControlling ||
+                (!aiFlyingCinematic && (isMoonDockOverride || IsLocalShipLandedOnMoon())) ||
+                LocalHullBlocksIdleTheatrical() ||
                 ClientJoinSettleCache.ShouldSkipShipEntityQueries;
             bool suppressIdle = !theatricalModeEnabled || suppressShared;
             bool suppressDeath = !deathTheatricalEnabled || suppressShared;

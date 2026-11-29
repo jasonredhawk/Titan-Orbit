@@ -1544,30 +1544,8 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipLoadoutState>(shipEntity))
                 bonus = em.GetComponentData<ShipLoadoutState>(shipEntity).LoadoutBonusSlots;
             int cap = ShipLoadoutCapacity.GetCap(shipLevel, bonus);
-            int used = 0;
-            if (em.HasBuffer<EquippedCardElement>(shipEntity))
-            {
-                var cards = em.GetBuffer<EquippedCardElement>(shipEntity);
-                for (int i = 0; i < cards.Length; i++)
-                {
-                    if (!cards[i].CardId.IsEmpty)
-                        used++;
-                }
-            }
-
-            if (em.HasBuffer<EquippedEquipmentElement>(shipEntity))
-            {
-                var gear = em.GetBuffer<EquippedEquipmentElement>(shipEntity);
-                for (int i = 0; i < gear.Length; i++)
-                {
-                    var e = gear[i];
-                    // 0 HP drones do not own a slot even if RemoveAt has not replicated yet.
-                    if (StoreItemData.IsDrone((StoreItemType)e.ItemType) && e.RemainingCharges <= 0)
-                        continue;
-                    used++;
-                }
-            }
-
+            // Same count the orbit menu reads off the ghost (0 HP drones do not own a slot).
+            int used = ShipLoadoutOccupancy.Count(em, shipEntity);
             return used < cap;
         }
 

@@ -276,7 +276,8 @@ namespace TitanOrbit.Game
                 // Sticky graph cache — still can step when sticky expires; we smooth below.
                 targetTerritory = Mathf.Max(1f, PlanetConnectionGraphCache.LocalOwnerTerritoryMult);
 
-                // OVERDRIVE bloom: same IsBurstActive rule as the motor (pending Shift/Thrust +
+                // OVERDRIVE bloom: same IsBurstActive rule as the motor (pending Shift/Thrust,
+                // or the flight sample while theatrical autopilot flies the hull, plus
                 // ghosted energy / OverdriveLockout). Snapped below — not eased. Apply() grows
                 // Engine + Thruster in place (one rear set).
                 if (em.HasComponent<ShipState>(_shipEntity))
@@ -284,7 +285,25 @@ namespace TitanOrbit.Game
                     var ship = em.GetComponentData<ShipState>(_shipEntity);
                     bool thrustHeld;
                     bool shiftHeld;
-                    if (ShipPendingInput.HasValue)
+                    // Idle cinematic clears the stick. The brain's thrust and Shift are on
+                    // the flight sample, same input the remote motor uses to go faster.
+                    bool theatrical = ShipPendingInput.HasValue && ShipPendingInput.Latest.TheatricalAutopilot;
+                    if (theatrical && em.HasComponent<ShipRemoteFlightSample>(_shipEntity))
+                    {
+                        ShipRemoteFlightSample sample = em.GetComponentData<ShipRemoteFlightSample>(_shipEntity);
+                        if (sample.HasSample)
+                        {
+                            ShipInput flight = sample.ToFlightInput();
+                            thrustHeld = flight.Thrust;
+                            shiftHeld = flight.Overdrive;
+                        }
+                        else
+                        {
+                            thrustHeld = false;
+                            shiftHeld = false;
+                        }
+                    }
+                    else if (ShipPendingInput.HasValue)
                     {
                         thrustHeld = ShipPendingInput.Latest.Thrust;
                         shiftHeld = ShipPendingInput.Latest.Overdrive;

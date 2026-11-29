@@ -707,6 +707,14 @@ namespace TitanOrbit.Game
             _anchorSimTimeByNetId.Remove(group.NetworkId);
         }
 
+        /// <summary>Destroys drone meshes when the match ends. Map-size clear used to skip this.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_instance == null)
+                return;
+            s_instance.ClearAllGroups();
+        }
+
         void ClearAllGroups()
         {
             foreach (var kv in _groupsByNetId)

@@ -76,6 +76,19 @@ namespace TitanOrbit.ECS
                 _blueprintReady = false;
                 _loggedWaitingPrefabs = false;
                 _appliedGeneration = generation;
+
+                // Leave and the next recipe both bump generation. Wipe only while this
+                // client is not streaming — a resend after GoInGame must not delete the live map.
+                if (!IsNetworkInGame(ref state))
+                {
+                    int removed = ClientMatchEntityReset.DestroyLeftoverMatchEntities(state.EntityManager);
+                    if (removed > 0)
+                    {
+                        Debug.Log(
+                            "[ClientMapHydrate] Cleared " + removed +
+                            " leftover match entit(y/ies) from the previous map (gen=" + generation + ").");
+                    }
+                }
             }
 
             if (ClientMapHydrateCache.IsComplete)
@@ -190,6 +203,13 @@ namespace TitanOrbit.ECS
                 "/" + ClientMapHydrateCache.ExpectedBodies +
                 " gen=" + generation +
                 " — GoInGame may proceed.");
+        }
+
+        /// <summary>True while this connection is still receiving the current match.</summary>
+        static bool IsNetworkInGame(ref SystemState state)
+        {
+            using var query = state.EntityManager.CreateEntityQuery(ComponentType.ReadOnly<NetworkStreamInGame>());
+            return !query.IsEmptyIgnoreFilter;
         }
 
         /// <summary>

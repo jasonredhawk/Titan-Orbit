@@ -144,6 +144,9 @@ namespace TitanOrbit.ECS
             // --- Death penalty: strip the whole loadout unless the player kept it ---
             // [TITAN-ORBIT] Cards + equipment share one pool. Watching a rewarded ad
             // (KeepLoadout) is the only way to keep them. Bonus slot capacity stays.
+            // Clearing the buffers frees the slots. ShipLoadoutOccupancyPublishSystem
+            // copies that empty count onto the ghost the same tick so the orbit menu
+            // can buy again even if this owner's predicted buffer is slow to shrink.
             if (!keepLoadout)
                 StripLoadoutForDeathPenalty(em, ship);
 
@@ -211,21 +214,33 @@ namespace TitanOrbit.ECS
             em.RemoveComponent<ShipDeathState>(ship);
         }
 
-        /// <summary>Finds the ship ghost owned by this network id (<see cref="GhostOwner"/>).</summary>
+        /// <summary>
+        /// Finds the ship ghost owned by this network id (<see cref="GhostOwner"/>).
+        /// When a reconnect left two hulls on the same id, this is the newest one —
+        /// the same hull <see cref="MoonOrbitStoreSystem"/> sells gear onto.
+        /// The first query hit used to be stripped instead, so the menu kept reading
+        /// a newer hull whose loadout was never cleared and every buy stayed blocked.
+        /// </summary>
         bool TryFindShipForNetworkId(ref SystemState state, int networkId, out Entity ship)
         {
             ship = Entity.Null;
+            if (networkId <= 0)
+                return false;
+
+            // Respawn clicks are rare (one per death), so walking the ship set here
+            // is not a per-tick cost. Spawn tick, not query order, decides which hull is current.
+            var em = state.EntityManager;
             foreach (var (owner, entity) in SystemAPI.Query<RefRO<GhostOwner>>()
                          .WithAll<ShipTag, ShipState>()
                          .WithEntityAccess())
             {
                 if (owner.ValueRO.NetworkId != networkId)
                     continue;
-                ship = entity;
-                return true;
+                if (ship == Entity.Null || ShipGhostAge.IsNewerThan(em, entity, ship))
+                    ship = entity;
             }
 
-            return false;
+            return ship != Entity.Null;
         }
 
         /// <summary>

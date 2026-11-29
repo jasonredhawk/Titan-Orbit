@@ -2476,6 +2476,15 @@ namespace TitanOrbit.Game
             return false;
         }
 
+        /// <summary>Destroys turret pads from the match that just ended.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_Instance == null)
+                return;
+            s_Instance.ClearAllGroups();
+            s_Instance._defenseMapReadyLatched = false;
+        }
+
         /// <summary>
         /// Destroys every pad hub (session leave / no proxies). Turret HP lives in
         /// <see cref="PlanetaryDefenseClientHealthSync"/> and is cleared with the session.

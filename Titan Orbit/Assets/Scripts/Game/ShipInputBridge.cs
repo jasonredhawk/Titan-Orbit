@@ -150,8 +150,9 @@ namespace TitanOrbit.Game
         {
             if (_input != null && _input.MoveForwardPressed)
                 return false;
-            if (PlanetaryDefenseTurretClientState.IsControlling ||
-                PlanetaryDefenseTurretClientState.CanTakeControl)
+            // Orbit ring and turret pad stay on the player's stick. The same test
+            // ends the camera shot, so the bot flag does not outlive the cinematic.
+            if (CameraFollowEcs.LocalHullBlocksIdleTheatrical())
                 return false;
             if (CameraFollowEcs.Instance == null || !CameraFollowEcs.Instance.IsIdleTheatricalAutopilot)
                 return false;

@@ -240,7 +240,15 @@ namespace TitanOrbit.Game
             go.AddComponent<PeopleTransportVfxDriver>();
         }
 
-        /// <summary>[UNITY] Publish singleton so flight VFX can be found without a scene scan.</summary>
+        /// <summary>Destroys in-flight transport meshes when the match ends.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_Instance == null)
+                return;
+            s_Instance.ClearAllFlights();
+            PeopleTransportVfxBridge.Clear();
+        }
+
         void OnEnable()
         {
             s_Instance = this;

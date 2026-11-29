@@ -36,16 +36,27 @@ namespace TitanOrbit.Entities
         /// </summary>
         public int LoadoutBonusSlots { get; set; }
 
+        /// <summary>
+        /// Server's filled-slot count from <see cref="ShipLoadoutState.OccupiedSlotCount"/>,
+        /// or -1 when that ghost field has not been published yet.
+        /// The buy button uses this so a death clear frees the slot even when the
+        /// predicted equipment buffer still has the old gear.
+        /// </summary>
+        public int AuthoritativeOccupiedSlots { get; private set; } = -1;
+
         public int SlotCount => ShipLoadoutCapacity.GetCap(ShipLevel, LoadoutBonusSlots);
         public int EquipmentSlotCount => SlotCount;
         /// <summary>Cards + gear share one LOADOUT pool capped at ship level.</summary>
         /// <summary>
         /// Cards plus living gear. Destroyed drones (0 HP) are omitted from
         /// <see cref="EquippedEquipment"/>, so an empty menu row is a free slot.
+        /// When the server has published a count, that wins over these lists.
         /// </summary>
         public int LoadoutUsedCount =>
-            (EquippedCards != null ? EquippedCards.Count : 0)
-            + (EquippedEquipment != null ? EquippedEquipment.Count : 0);
+            AuthoritativeOccupiedSlots >= 0
+                ? AuthoritativeOccupiedSlots
+                : (EquippedCards != null ? EquippedCards.Count : 0)
+                  + (EquippedEquipment != null ? EquippedEquipment.Count : 0);
         public bool HasEmptyLoadoutSlot => LoadoutUsedCount < SlotCount;
         public bool HasEmptySlot => HasEmptyLoadoutSlot;
         public bool HasEmptyEquipmentSlot => HasEmptyLoadoutSlot;
@@ -55,6 +66,12 @@ namespace TitanOrbit.Entities
 
         /// <summary>Last loadout fingerprint — skip buffer rebuild when equipment/cards unchanged.</summary>
         int _lastLoadoutFingerprint = int.MinValue;
+
+        /// <summary>
+        /// Stand-in fingerprint while the server says the loadout is empty but this
+        /// client's buffer still has the old rows. Not a real equipment hash.
+        /// </summary>
+        const int HiddenStaleLoadoutFingerprint = unchecked((int)0xA11E0000);
 
         /// <summary>
         /// Last equipped-loadout hash from <see cref="SyncLoadoutBuffers"/>.
@@ -188,9 +205,36 @@ namespace TitanOrbit.Entities
             // locked +1 row disappears as soon as the ghost arrives (even if fingerprint
             // early-out used to skip this method before bonus was part of the hash).
             if (em.HasComponent<ShipLoadoutState>(shipEntity))
-                LoadoutBonusSlots = em.GetComponentData<ShipLoadoutState>(shipEntity).LoadoutBonusSlots;
+            {
+                var loadoutState = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                LoadoutBonusSlots = loadoutState.LoadoutBonusSlots;
+                // 0 until the server publisher has run. Until then the lists below are the gate.
+                AuthoritativeOccupiedSlots = loadoutState.OccupancyValid != 0
+                    ? loadoutState.OccupiedSlotCount
+                    : -1;
+            }
             else
+            {
                 LoadoutBonusSlots = 0;
+                AuthoritativeOccupiedSlots = -1;
+            }
+
+            // [NETCODE] Death forfeit sets the ghosted count to 0 before this client's
+            // predicted buffer shrinks. Copying that buffer would paint the old drones
+            // back into the menu and the buy button would stay off. Trust the count
+            // and show an empty loadout. While the buffer still has those rows, pin
+            // one fingerprint the slot poll has not seen, so the widgets rebuild once
+            // as empty and do not flip back to the old gear hash on the next frame.
+            if (AuthoritativeOccupiedSlots == 0)
+            {
+                EquippedCards.Clear();
+                EquippedEquipment.Clear();
+                bool bufferStillHoldsRows = ShipLoadoutOccupancy.Count(em, shipEntity) > 0;
+                _lastLoadoutFingerprint = bufferStillHoldsRows
+                    ? HiddenStaleLoadoutFingerprint
+                    : ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, shipEntity);
+                return;
+            }
 
             int fingerprint = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, shipEntity);
             if (fingerprint == _lastLoadoutFingerprint)
