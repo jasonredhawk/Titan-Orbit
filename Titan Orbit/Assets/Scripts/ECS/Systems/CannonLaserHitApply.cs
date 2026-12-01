@@ -374,8 +374,13 @@ namespace TitanOrbit.ECS
 
             if (healFriendly && ship.Team == attackerTeam)
             {
-                ship.Health = math.min(ship.MaxHealth, ship.Health + damage);
+                float before = ship.Health;
+                ship.Health = math.min(ship.MaxHealth, before + damage);
                 em.SetComponentData(target, ship);
+                int targetNet = 0;
+                if (em.HasComponent<GhostOwner>(target))
+                    targetNet = em.GetComponentData<GhostOwner>(target).NetworkId;
+                ShipHonorStatsLogic.RecordHeal(em, attackerNetworkId, targetNet, ship.Health - before);
                 return;
             }
 
@@ -408,6 +413,13 @@ namespace TitanOrbit.ECS
             ship.CurrentGems = gems;
             ship.IsDead = isDead;
             em.SetComponentData(target, ship);
+
+            float hullLost = -applied.HealthDelta;
+            if (hullLost > 0.0001f)
+            {
+                ShipHonorStatsLogic.RecordHullLoss(
+                    em, target, attackerNetworkId, ship.Team, attackerTeam, hullLost, ram: false);
+            }
 
             result.AppliedHullDamage = applied.AppliedHullDamage;
             result.GemsToExpel = applied.GemsToExpel;

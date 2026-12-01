@@ -207,13 +207,23 @@ namespace TitanOrbit.Game
         /// One line with both numbers: <c>NEXT  240 / 3200</c> on a home world.
         /// <paramref name="current"/> is gems stored on the planet right now.
         /// The right side is the size-scaled cost to reach the next level.
+        /// On the last level that side stays the level-6 bank (home size is 6400),
+        /// so a full world reads <c>NEXT  6400 / 6400</c>.
         /// </summary>
         public static string FormatGemProgressLine(int current, int planetLevel, float planetScale)
         {
             int stored = Mathf.Max(0, current);
             int required = GemsRequiredToLevelUp(planetLevel, planetScale);
-            string max = required <= 0 ? "MAX" : required.ToString();
-            return PrefixLine(NextLevelGemCaption, stored + " / " + max);
+            if (required <= 0)
+            {
+                // Last level has no further upgrade, but the bank is still a real cap.
+                required = Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(
+                    Mathf.Max(1, planetLevel),
+                    planetScale,
+                    EcsGameBridge.ResolveLiveHomePlanetScale()));
+            }
+
+            return PrefixLine(NextLevelGemCaption, stored + " / " + required);
         }
 
         /// <summary>

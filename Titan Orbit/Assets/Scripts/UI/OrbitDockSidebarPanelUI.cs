@@ -90,6 +90,7 @@ namespace TitanOrbit.UI
         private RectTransform _loadoutHost;
         private RectTransform _equipmentHost;
         private TextMeshProUGUI _bankText;
+        private TextMeshProUGUI _storeNoticeText;
         /// <summary>
         /// Caption above the reservoir track: place name plus level
         /// ("Helios  LV.2"). Set by <see cref="ApplyPlanetHeaderTitle"/>.
@@ -989,6 +990,42 @@ namespace TitanOrbit.UI
 
             // Level and reservoir live in the header bar, not on this plate.
             PaintDockedPlanetGemBar(planetGems, planetLevel);
+        }
+
+        /// <summary>
+        /// One line under GEM DEPOSITS when a buy did not go through.
+        /// Empty or null clears it. Raycasts stay off so the bank plate is not a button.
+        /// </summary>
+        public void ShowStoreNotice(string message)
+        {
+            EnsureBuilt();
+            if (_bankText == null)
+                return;
+
+            if (_storeNoticeText == null)
+            {
+                var go = new GameObject("StoreNotice");
+                go.transform.SetParent(_bankText.transform.parent, false);
+                go.transform.SetAsLastSibling();
+                var le = go.AddComponent<LayoutElement>();
+                le.preferredHeight = 28f;
+                le.minHeight = 16f;
+                le.flexibleHeight = 0f;
+                _storeNoticeText = go.AddComponent<TextMeshProUGUI>();
+                _storeNoticeText.fontSize = 11f;
+                _storeNoticeText.fontStyle = FontStyles.Bold;
+                _storeNoticeText.alignment = TextAlignmentOptions.Center;
+                _storeNoticeText.color = new Color(0.95f, 0.72f, 0.45f, 1f);
+                _storeNoticeText.enableWordWrapping = true;
+                _storeNoticeText.raycastTarget = false;
+                ApplyFont(_storeNoticeText);
+            }
+
+            bool show = !string.IsNullOrEmpty(message);
+            if (_storeNoticeText.gameObject.activeSelf != show)
+                _storeNoticeText.gameObject.SetActive(show);
+            if (show && _storeNoticeText.text != message)
+                _storeNoticeText.text = message;
         }
 
         /// <summary>

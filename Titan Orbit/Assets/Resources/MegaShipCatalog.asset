@@ -319,8 +319,8 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 4
-      healthCap: 200
-      healthRegen: 4
+      healthCap: 400
+      healthRegen: 10
       energyCap: 150
       energyRegen: 15
       moveSpeed: 1
@@ -340,8 +340,8 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 4
-      healthCap: 200
-      healthRegen: 4
+      healthCap: 400
+      healthRegen: 10
       energyCap: 150
       energyRegen: 15
       moveSpeed: 1
@@ -364,7 +364,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 0.3
       energyCap: 100
-      energyRegen: 6
+      energyRegen: 16
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -385,7 +385,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 0.3
       energyCap: 100
-      energyRegen: 6
+      energyRegen: 16
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -406,7 +406,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 0.3
       energyCap: 100
-      energyRegen: 6
+      energyRegen: 16
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -427,13 +427,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Armor2
     partType: Hull
     isWeapon: 0
@@ -448,13 +448,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Base1
     partType: Hull
     isWeapon: 0
@@ -469,13 +469,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Base2
     partType: Hull
     isWeapon: 0
@@ -490,13 +490,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Base3
     partType: Hull
     isWeapon: 0
@@ -511,13 +511,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Bridge
     partType: Hull
     isWeapon: 0
@@ -532,13 +532,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Detector
     partType: Hull
     isWeapon: 0
@@ -553,13 +553,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: CraizanStar_Sensor
     partType: Hull
     isWeapon: 0
@@ -574,13 +574,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: Deck
     partType: Hull
     isWeapon: 0
@@ -595,13 +595,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Main_Arch
     partType: Hull
     isWeapon: 0
@@ -616,13 +616,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Main_Core
     partType: Hull
     isWeapon: 0
@@ -637,13 +637,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Main_Forepart
     partType: Hull
     isWeapon: 0
@@ -658,13 +658,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Bend
     partType: Hull
     isWeapon: 0
@@ -679,13 +679,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Box
     partType: Hull
     isWeapon: 0
@@ -700,13 +700,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Bridge
     partType: Hull
     isWeapon: 0
@@ -721,13 +721,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_ControlRoom
     partType: Hull
     isWeapon: 0
@@ -742,13 +742,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Cylinder
     partType: Hull
     isWeapon: 0
@@ -763,13 +763,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Fender
     partType: Hull
     isWeapon: 0
@@ -784,13 +784,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Fork
     partType: Hull
     isWeapon: 0
@@ -805,13 +805,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Parts_Silo
     partType: Hull
     isWeapon: 0
@@ -826,13 +826,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Body
     partType: Hull
     isWeapon: 0
@@ -847,13 +847,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Box
     partType: Hull
     isWeapon: 0
@@ -868,13 +868,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Bridge
     partType: Hull
     isWeapon: 0
@@ -889,13 +889,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Capsule
     partType: Hull
     isWeapon: 0
@@ -910,13 +910,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Cylinder
     partType: Hull
     isWeapon: 0
@@ -931,13 +931,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Fusiform
     partType: Hull
     isWeapon: 0
@@ -952,13 +952,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Head
     partType: Hull
     isWeapon: 0
@@ -973,13 +973,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Hemisphere
     partType: Hull
     isWeapon: 0
@@ -994,13 +994,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Nozzle
     partType: Hull
     isWeapon: 0
@@ -1015,13 +1015,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticOkamoto_Nozzle_Mirrored
     partType: Hull
     isWeapon: 0
@@ -1036,13 +1036,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: Main
     partType: Hull
     isWeapon: 0
@@ -1057,13 +1057,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: Parts
     partType: Hull
     isWeapon: 0
@@ -1078,13 +1078,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: StarSparrow1
     partType: Hull
     isWeapon: 0
@@ -1099,13 +1099,13 @@ MonoBehaviour:
       healthCap: 18
       healthRegen: 2
       energyCap: 12
-      energyRegen: 0.35
+      energyRegen: 0.55
       moveSpeed: -0.55
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 0
-      maxPeople: 4
-      maxGems: 3
+      maxPeople: 6
+      maxGems: 4
   - displayName: GalacticLeopard_Main_Tail
     partType: Tail
     isWeapon: 0
@@ -1374,13 +1374,13 @@ MonoBehaviour:
       healthCap: 774
       healthRegen: 82.2
       energyCap: 683
-      energyRegen: 24.250004
+      energyRegen: 31.25
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
       weaponRotationSpeed: 90
-      maxPeople: 176
-      maxGems: 129
+      maxPeople: 246
+      maxGems: 164
     hasMissingStats: 0
   - catalogIndex: 1
     visualFamily: 0
@@ -1431,13 +1431,13 @@ MonoBehaviour:
       healthCap: 406
       healthRegen: 42.199997
       energyCap: 400
-      energyRegen: 14.649999
+      energyRegen: 18.45
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 88
-      maxGems: 65
+      maxPeople: 126
+      maxGems: 84
     hasMissingStats: 0
   - catalogIndex: 2
     visualFamily: 0
@@ -1490,13 +1490,13 @@ MonoBehaviour:
       healthCap: 600
       healthRegen: 64.1
       energyCap: 458
-      energyRegen: 18.099998
+      energyRegen: 23.300003
       moveSpeed: 4.6
       accelerationCap: 3
       turnSpeed: 29
       weaponRotationSpeed: 90
-      maxPeople: 140
-      maxGems: 102
+      maxPeople: 192
+      maxGems: 128
     hasMissingStats: 0
   - catalogIndex: 3
     visualFamily: 0
@@ -1547,13 +1547,13 @@ MonoBehaviour:
       healthCap: 404
       healthRegen: 40.299995
       energyCap: 409
-      energyRegen: 18.599998
+      energyRegen: 21.800001
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
       weaponRotationSpeed: 90
-      maxPeople: 88
-      maxGems: 64
+      maxPeople: 120
+      maxGems: 80
     hasMissingStats: 0
   - catalogIndex: 4
     visualFamily: 0
@@ -1600,13 +1600,13 @@ MonoBehaviour:
       healthCap: 218
       healthRegen: 22.1
       energyCap: 190
-      energyRegen: 9.45
+      energyRegen: 10.85
       moveSpeed: 4.4
       accelerationCap: 3
       turnSpeed: 21
       weaponRotationSpeed: 90
-      maxPeople: 52
-      maxGems: 37
+      maxPeople: 66
+      maxGems: 44
     hasMissingStats: 0
   - catalogIndex: 5
     visualFamily: 0
@@ -1657,13 +1657,13 @@ MonoBehaviour:
       healthCap: 732
       healthRegen: 78.2
       energyCap: 587
-      energyRegen: 21.600002
+      energyRegen: 28.8
       moveSpeed: 4.5
       accelerationCap: 6
       turnSpeed: 22
       weaponRotationSpeed: 90
-      maxPeople: 162
-      maxGems: 120
+      maxPeople: 234
+      maxGems: 156
     hasMissingStats: 0
   - catalogIndex: 6
     visualFamily: 0
@@ -1714,13 +1714,13 @@ MonoBehaviour:
       healthCap: 468
       healthRegen: 48.199997
       energyCap: 442
-      energyRegen: 18.3
+      energyRegen: 21.900002
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
       weaponRotationSpeed: 90
-      maxPeople: 108
-      maxGems: 78
+      maxPeople: 144
+      maxGems: 96
     hasMissingStats: 0
   - catalogIndex: 7
     visualFamily: 0
@@ -1771,13 +1771,13 @@ MonoBehaviour:
       healthCap: 1016
       healthRegen: 108.299995
       energyCap: 854
-      energyRegen: 30.500008
+      energyRegen: 40.49999
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
       weaponRotationSpeed: 90
-      maxPeople: 224
-      maxGems: 166
+      maxPeople: 324
+      maxGems: 216
     hasMissingStats: 0
   - catalogIndex: 8
     visualFamily: 0
@@ -1824,13 +1824,13 @@ MonoBehaviour:
       healthCap: 148
       healthRegen: 12.300001
       energyCap: 276
-      energyRegen: 12.4
+      energyRegen: 13.2
       moveSpeed: 4.6
       accelerationCap: 9
       turnSpeed: 23
       weaponRotationSpeed: 90
-      maxPeople: 28
-      maxGems: 20
+      maxPeople: 36
+      maxGems: 24
     hasMissingStats: 0
   - catalogIndex: 9
     visualFamily: 0
@@ -1881,13 +1881,13 @@ MonoBehaviour:
       healthCap: 540
       healthRegen: 56.1
       energyCap: 416
-      energyRegen: 20.599998
+      energyRegen: 23.800001
       moveSpeed: 5.2
       accelerationCap: 3
       turnSpeed: 53
       weaponRotationSpeed: 90
-      maxPeople: 136
-      maxGems: 96
+      maxPeople: 168
+      maxGems: 112
     hasMissingStats: 0
   - catalogIndex: 10
     visualFamily: 0
@@ -1938,13 +1938,13 @@ MonoBehaviour:
       healthCap: 530
       healthRegen: 54.199997
       energyCap: 456
-      energyRegen: 21.949999
+      energyRegen: 25.350002
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 50
       weaponRotationSpeed: 90
-      maxPeople: 128
-      maxGems: 91
+      maxPeople: 162
+      maxGems: 108
     hasMissingStats: 0
   - catalogIndex: 11
     visualFamily: 0
@@ -1997,13 +1997,13 @@ MonoBehaviour:
       healthCap: 270
       healthRegen: 26.2
       energyCap: 235
-      energyRegen: 14.45
+      energyRegen: 15.85
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
       weaponRotationSpeed: 90
-      maxPeople: 64
-      maxGems: 45
+      maxPeople: 78
+      maxGems: 52
     hasMissingStats: 0
   - catalogIndex: 12
     visualFamily: 0
@@ -2054,13 +2054,13 @@ MonoBehaviour:
       healthCap: 620
       healthRegen: 64.2
       energyCap: 567
-      energyRegen: 23.699999
+      energyRegen: 28.100002
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 50
       weaponRotationSpeed: 90
-      maxPeople: 148
-      maxGems: 106
+      maxPeople: 192
+      maxGems: 128
     hasMissingStats: 0
   - catalogIndex: 13
     visualFamily: 0
@@ -2113,13 +2113,13 @@ MonoBehaviour:
       healthCap: 1018
       healthRegen: 106.399994
       energyCap: 790
-      energyRegen: 35.750008
+      energyRegen: 44.749992
       moveSpeed: 5.4
       accelerationCap: 12
       turnSpeed: 52
       weaponRotationSpeed: 90
-      maxPeople: 228
-      maxGems: 167
+      maxPeople: 318
+      maxGems: 212
     hasMissingStats: 0
   - catalogIndex: 14
     visualFamily: 0
@@ -2172,13 +2172,13 @@ MonoBehaviour:
       healthCap: 370
       healthRegen: 38.199997
       energyCap: 389
-      energyRegen: 13.949999
+      energyRegen: 17.350002
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 80
-      maxGems: 59
+      maxPeople: 114
+      maxGems: 76
     hasMissingStats: 0
   - catalogIndex: 15
     visualFamily: 0
@@ -2231,13 +2231,13 @@ MonoBehaviour:
       healthCap: 540
       healthRegen: 52.499992
       energyCap: 530
-      energyRegen: 27.999998
+      energyRegen: 32
       moveSpeed: 5.4
       accelerationCap: 15
       turnSpeed: 49
       weaponRotationSpeed: 90
-      maxPeople: 116
-      maxGems: 84
+      maxPeople: 156
+      maxGems: 104
     hasMissingStats: 0
   - catalogIndex: 16
     visualFamily: 0
@@ -2288,13 +2288,13 @@ MonoBehaviour:
       healthCap: 486
       healthRegen: 50.199997
       energyCap: 404
-      energyRegen: 18.649998
+      energyRegen: 22.45
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
       weaponRotationSpeed: 90
-      maxPeople: 112
-      maxGems: 81
+      maxPeople: 150
+      maxGems: 100
     hasMissingStats: 0
   - catalogIndex: 17
     visualFamily: 0
@@ -2347,13 +2347,13 @@ MonoBehaviour:
       healthCap: 820
       healthRegen: 88.2
       energyCap: 702
-      energyRegen: 22.700005
+      energyRegen: 31.099995
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 180
-      maxGems: 134
+      maxPeople: 264
+      maxGems: 176
     hasMissingStats: 0
   - catalogIndex: 18
     visualFamily: 0
@@ -2406,13 +2406,13 @@ MonoBehaviour:
       healthCap: 828
       healthRegen: 88.1
       energyCap: 620
-      energyRegen: 26.2
+      energyRegen: 32.600002
       moveSpeed: 5.2
       accelerationCap: 3
       turnSpeed: 53
       weaponRotationSpeed: 90
-      maxPeople: 200
-      maxGems: 144
+      maxPeople: 264
+      maxGems: 176
     hasMissingStats: 0
   - catalogIndex: 19
     visualFamily: 0
@@ -2465,13 +2465,13 @@ MonoBehaviour:
       healthCap: 602
       healthRegen: 62.299995
       energyCap: 565
-      energyRegen: 22.45
+      energyRegen: 27.850002
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
       weaponRotationSpeed: 90
-      maxPeople: 132
-      maxGems: 97
+      maxPeople: 186
+      maxGems: 124
     hasMissingStats: 0
   - catalogIndex: 20
     visualFamily: 1
@@ -2541,16 +2541,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 41.60001
-      healthCap: 1038
-      healthRegen: 68.799995
+      healthCap: 1438
+      healthRegen: 80.799995
       energyCap: 960
-      energyRegen: 60.799976
+      energyRegen: 76.399994
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 539
-      maxGems: 302
+      maxPeople: 595
+      maxGems: 330
     hasMissingStats: 0
   - catalogIndex: 21
     visualFamily: 1
@@ -2614,16 +2614,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 32.000008
-      healthCap: 892
-      healthRegen: 52.699997
+      healthCap: 1292
+      healthRegen: 64.7
       energyCap: 968
-      energyRegen: 53.999985
+      energyRegen: 78.00003
       moveSpeed: 4.7
       accelerationCap: 3
       turnSpeed: 13
       weaponRotationSpeed: 90
-      maxPeople: 552
-      maxGems: 308
+      maxPeople: 592
+      maxGems: 328
     hasMissingStats: 0
   - catalogIndex: 22
     visualFamily: 1
@@ -2683,16 +2683,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 4
       rammingPower: 51.200016
-      healthCap: 1276
-      healthRegen: 81.899994
+      healthCap: 1676
+      healthRegen: 93.899994
       energyCap: 1512
-      energyRegen: 84.59996
+      energyRegen: 141.80008
       moveSpeed: 5.7
       accelerationCap: 12
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 664
-      maxGems: 388
+      maxPeople: 736
+      maxGems: 424
     hasMissingStats: 0
   - catalogIndex: 23
     visualFamily: 1
@@ -2746,16 +2746,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 44.000004
-      healthCap: 1394
-      healthRegen: 60.199997
+      healthCap: 2394
+      healthRegen: 90.2
       energyCap: 1074
-      energyRegen: 87.999985
+      energyRegen: 92.00003
       moveSpeed: 4.45
       accelerationCap: 6
       turnSpeed: 10
       weaponRotationSpeed: 90
-      maxPeople: 1095
-      maxGems: 570
+      maxPeople: 1135
+      maxGems: 590
     hasMissingStats: 0
   - catalogIndex: 24
     visualFamily: 1
@@ -2821,16 +2821,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 40.40001
-      healthCap: 1030
-      healthRegen: 70.5
+      healthCap: 1430
+      healthRegen: 82.5
       energyCap: 916
-      energyRegen: 55.44999
+      energyRegen: 70.84999
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 26
       weaponRotationSpeed: 90
-      maxPeople: 562
-      maxGems: 317
+      maxPeople: 616
+      maxGems: 344
     hasMissingStats: 0
   - catalogIndex: 25
     visualFamily: 1
@@ -2896,16 +2896,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 7
       rammingPower: 33.200005
-      healthCap: 888
-      healthRegen: 50.6
+      healthCap: 1288
+      healthRegen: 62.6
       energyCap: 866
-      energyRegen: 50.349995
+      energyRegen: 64.54999
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 559
-      maxGems: 313
+      maxPeople: 601
+      maxGems: 334
     hasMissingStats: 0
   - catalogIndex: 26
     visualFamily: 1
@@ -2969,16 +2969,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 4
       rammingPower: 45.200012
-      healthCap: 1092
-      healthRegen: 70.799995
+      healthCap: 1492
+      healthRegen: 82.799995
       energyCap: 1092
-      energyRegen: 58.84998
+      energyRegen: 85.05003
       moveSpeed: 4.7
       accelerationCap: 6
       turnSpeed: 10
       weaponRotationSpeed: 90
-      maxPeople: 629
-      maxGems: 363
+      maxPeople: 691
+      maxGems: 394
     hasMissingStats: 0
   - catalogIndex: 27
     visualFamily: 1
@@ -3038,16 +3038,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 4
       rammingPower: 79.999985
-      healthCap: 1570
-      healthRegen: 128.79999
+      healthCap: 1970
+      healthRegen: 140.79999
       energyCap: 1430
-      energyRegen: 71.99996
+      energyRegen: 94.00007
       moveSpeed: 5.1
       accelerationCap: 15
       turnSpeed: 25
       weaponRotationSpeed: 90
-      maxPeople: 655
-      maxGems: 390
+      maxPeople: 775
+      maxGems: 450
     hasMissingStats: 0
   - catalogIndex: 28
     visualFamily: 1
@@ -3109,16 +3109,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 3
       rammingPower: 41.60001
-      healthCap: 1046
-      healthRegen: 65.6
+      healthCap: 1446
+      healthRegen: 77.6
       energyCap: 1256
-      energyRegen: 73.79999
+      energyRegen: 119.40006
       moveSpeed: 5.4
       accelerationCap: 9
       turnSpeed: 25
       weaponRotationSpeed: 90
-      maxPeople: 527
-      maxGems: 294
+      maxPeople: 583
+      maxGems: 322
     hasMissingStats: 0
   - catalogIndex: 29
     visualFamily: 1
@@ -3176,16 +3176,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 12
       rammingPower: 64.400024
-      healthCap: 1290
-      healthRegen: 102.5
+      healthCap: 1690
+      healthRegen: 114.5
       energyCap: 1096
-      energyRegen: 58.449955
+      energyRegen: 77.85004
       moveSpeed: 4.5
       accelerationCap: 6
       turnSpeed: 10
       weaponRotationSpeed: 90
-      maxPeople: 588
-      maxGems: 341
+      maxPeople: 682
+      maxGems: 388
     hasMissingStats: 0
   - catalogIndex: 30
     visualFamily: 1
@@ -3245,16 +3245,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 3
       rammingPower: 27.200006
-      healthCap: 780
-      healthRegen: 40.7
+      healthCap: 1180
+      healthRegen: 52.699997
       energyCap: 812
-      energyRegen: 51.599983
+      energyRegen: 64.799995
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 25
       weaponRotationSpeed: 90
-      maxPeople: 494
-      maxGems: 268
+      maxPeople: 526
+      maxGems: 284
     hasMissingStats: 0
   - catalogIndex: 31
     visualFamily: 1
@@ -3320,16 +3320,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 44.000015
-      healthCap: 1108
-      healthRegen: 72.99999
+      healthCap: 1508
+      healthRegen: 84.99999
       energyCap: 1044
-      energyRegen: 67.49997
+      energyRegen: 83.5
       moveSpeed: 5.6
       accelerationCap: 18
       turnSpeed: 48
       weaponRotationSpeed: 90
-      maxPeople: 562
-      maxGems: 318
+      maxPeople: 622
+      maxGems: 348
     hasMissingStats: 0
   - catalogIndex: 32
     visualFamily: 1
@@ -3395,16 +3395,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 6
       rammingPower: 41.600014
-      healthCap: 1014
-      healthRegen: 64.6
+      healthCap: 1414
+      healthRegen: 76.6
       energyCap: 1046
-      energyRegen: 52.799973
+      energyRegen: 68.40001
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 587
-      maxGems: 334
+      maxPeople: 643
+      maxGems: 362
     hasMissingStats: 0
   - catalogIndex: 33
     visualFamily: 1
@@ -3474,16 +3474,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2
       rammingPower: 34.400005
-      healthCap: 1086
-      healthRegen: 61.799995
+      healthCap: 1486
+      healthRegen: 73.799995
       energyCap: 1232
-      energyRegen: 79.699974
+      energyRegen: 124.10005
       moveSpeed: 6.1
       accelerationCap: 12
       turnSpeed: 56
       weaponRotationSpeed: 90
-      maxPeople: 587
-      maxGems: 332
+      maxPeople: 631
+      maxGems: 354
     hasMissingStats: 0
   - catalogIndex: 34
     visualFamily: 1
@@ -3549,16 +3549,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 0.6
       rammingPower: 44.400013
-      healthCap: 1196
-      healthRegen: 66.899994
+      healthCap: 1796
+      healthRegen: 84.899994
       energyCap: 1214
-      energyRegen: 73.449974
+      energyRegen: 98.85005
       moveSpeed: 4.85
       accelerationCap: 6
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 753
-      maxGems: 411
+      maxPeople: 807
+      maxGems: 438
     hasMissingStats: 0
   - catalogIndex: 35
     visualFamily: 1
@@ -3628,16 +3628,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2.5
       rammingPower: 43.600006
-      healthCap: 1408
-      healthRegen: 67.399994
+      healthCap: 2208
+      healthRegen: 91.399994
       energyCap: 1425
-      energyRegen: 101.04999
+      energyRegen: 135.65002
       moveSpeed: 5.7
       accelerationCap: 12
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 949
-      maxGems: 507
+      maxPeople: 995
+      maxGems: 530
     hasMissingStats: 0
   - catalogIndex: 36
     visualFamily: 1
@@ -3701,16 +3701,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 1
       rammingPower: 39.20001
-      healthCap: 982
-      healthRegen: 61.099995
+      healthCap: 1382
+      healthRegen: 73.09999
       energyCap: 992
-      energyRegen: 64.09998
+      energyRegen: 89.30003
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 30
       weaponRotationSpeed: 90
-      maxPeople: 519
-      maxGems: 288
+      maxPeople: 571
+      maxGems: 314
     hasMissingStats: 0
   - catalogIndex: 37
     visualFamily: 1
@@ -3778,16 +3778,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 1.6
       rammingPower: 40.00001
-      healthCap: 824
-      healthRegen: 66.5
+      healthCap: 1024
+      healthRegen: 72.5
       energyCap: 897
-      energyRegen: 38.499977
+      energyRegen: 54.49998
       moveSpeed: 4.55
       accelerationCap: 6
       turnSpeed: 14
       weaponRotationSpeed: 90
-      maxPeople: 356
-      maxGems: 214
+      maxPeople: 416
+      maxGems: 244
     hasMissingStats: 0
   - catalogIndex: 38
     visualFamily: 1
@@ -3852,13 +3852,13 @@ MonoBehaviour:
       healthCap: 554
       healthRegen: 54.499996
       energyCap: 644
-      energyRegen: 22.750002
+      energyRegen: 37.749992
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 142
-      maxGems: 103
+      maxPeople: 192
+      maxGems: 128
     hasMissingStats: 0
   - catalogIndex: 39
     visualFamily: 1
@@ -3936,16 +3936,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 7
       rammingPower: 51.200016
-      healthCap: 1254
-      healthRegen: 85
+      healthCap: 1654
+      healthRegen: 97
       energyCap: 1180
-      energyRegen: 64.59997
+      energyRegen: 91.800064
       moveSpeed: 5.1
       accelerationCap: 6
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 661
-      maxGems: 386
+      maxPeople: 733
+      maxGems: 422
     hasMissingStats: 0
   - catalogIndex: 40
     visualFamily: 1
@@ -4011,16 +4011,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 44.00001
-      healthCap: 1076
-      healthRegen: 68.6
+      healthCap: 1476
+      healthRegen: 80.6
       energyCap: 898
-      energyRegen: 55.499992
+      energyRegen: 71.499985
       moveSpeed: 4.7
       accelerationCap: 9
       turnSpeed: 15
       weaponRotationSpeed: 90
-      maxPeople: 640
-      maxGems: 370
+      maxPeople: 700
+      maxGems: 400
     hasMissingStats: 0
   - catalogIndex: 41
     visualFamily: 1
@@ -4088,16 +4088,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 1.5
       rammingPower: 23.200003
-      healthCap: 578
-      healthRegen: 36.600002
+      healthCap: 778
+      healthRegen: 42.600002
       energyCap: 587
-      energyRegen: 33.599995
+      energyRegen: 46.79999
       moveSpeed: 4.55
       accelerationCap: 6
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 309
-      maxGems: 178
+      maxPeople: 341
+      maxGems: 194
     hasMissingStats: 0
   - catalogIndex: 42
     visualFamily: 1
@@ -4163,16 +4163,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 70.40001
-      healthCap: 1460
-      healthRegen: 116.799995
+      healthCap: 1860
+      healthRegen: 128.80002
       energyCap: 1278
-      energyRegen: 68.19998
+      energyRegen: 98.60003
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 650
-      maxGems: 384
+      maxPeople: 754
+      maxGems: 436
     hasMissingStats: 0
   - catalogIndex: 43
     visualFamily: 1
@@ -4238,16 +4238,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 52.80002
-      healthCap: 1480
-      healthRegen: 81.899994
+      healthCap: 2080
+      healthRegen: 99.899994
       energyCap: 1496
-      energyRegen: 99.89996
+      energyRegen: 146.7001
       moveSpeed: 6.05
       accelerationCap: 18
       turnSpeed: 40
       weaponRotationSpeed: 90
-      maxPeople: 886
-      maxGems: 502
+      maxPeople: 954
+      maxGems: 536
     hasMissingStats: 0
   - catalogIndex: 44
     visualFamily: 1
@@ -4323,16 +4323,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 2.6
       rammingPower: 96.39993
-      healthCap: 2398
-      healthRegen: 161.99998
+      healthCap: 3198
+      healthRegen: 186.00002
       energyCap: 2269
-      energyRegen: 128.44994
+      energyRegen: 181.85017
       moveSpeed: 6.5
       accelerationCap: 12
       turnSpeed: 80
       weaponRotationSpeed: 90
-      maxPeople: 1248
-      maxGems: 721
+      maxPeople: 1382
+      maxGems: 788
     hasMissingStats: 0
   - catalogIndex: 45
     visualFamily: 1
@@ -4391,13 +4391,13 @@ MonoBehaviour:
       healthCap: 328
       healthRegen: 24.9
       energyCap: 386
-      energyRegen: 23.800001
+      energyRegen: 45.399994
       moveSpeed: 5
       accelerationCap: 3
       turnSpeed: 41
       weaponRotationSpeed: 90
-      maxPeople: 86
-      maxGems: 60
+      maxPeople: 102
+      maxGems: 68
     hasMissingStats: 0
   - catalogIndex: 46
     visualFamily: 1
@@ -4463,16 +4463,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 0.8
       rammingPower: 26.800003
-      healthCap: 624
-      healthRegen: 44.399998
+      healthCap: 824
+      healthRegen: 50.399998
       energyCap: 625
-      energyRegen: 31.650002
+      energyRegen: 45.449997
       moveSpeed: 4.35
       accelerationCap: 3
       turnSpeed: 9
       weaponRotationSpeed: 90
-      maxPeople: 327
-      maxGems: 191
+      maxPeople: 365
+      maxGems: 210
     hasMissingStats: 0
   - catalogIndex: 47
     visualFamily: 1
@@ -4523,13 +4523,13 @@ MonoBehaviour:
       healthCap: 908
       healthRegen: 92
       energyCap: 648
-      energyRegen: 16.100006
+      energyRegen: 25.299992
       moveSpeed: 0
       accelerationCap: 0
       turnSpeed: 0
       weaponRotationSpeed: 90
-      maxPeople: 304
-      maxGems: 218
+      maxPeople: 396
+      maxGems: 264
     hasMissingStats: 1
   - catalogIndex: 48
     visualFamily: 1
@@ -4590,13 +4590,13 @@ MonoBehaviour:
       healthCap: 428
       healthRegen: 44.1
       energyCap: 330
-      energyRegen: 10.700002
+      energyRegen: 15.100003
       moveSpeed: 4
       accelerationCap: 3
       turnSpeed: 5
       weaponRotationSpeed: 90
-      maxPeople: 118
-      maxGems: 86
+      maxPeople: 162
+      maxGems: 108
     hasMissingStats: 0
   - catalogIndex: 49
     visualFamily: 1
@@ -4661,13 +4661,13 @@ MonoBehaviour:
       healthCap: 706
       healthRegen: 67.299995
       energyCap: 1021
-      energyRegen: 38.549984
+      energyRegen: 85.15004
       moveSpeed: 4.8
       accelerationCap: 3
       turnSpeed: 5
       weaponRotationSpeed: 90
-      maxPeople: 162
-      maxGems: 119
+      maxPeople: 228
+      maxGems: 152
     hasMissingStats: 0
   - catalogIndex: 50
     visualFamily: 1
@@ -4732,13 +4732,13 @@ MonoBehaviour:
       healthCap: 754
       healthRegen: 72.799995
       energyCap: 692
-      energyRegen: 35.49999
+      energyRegen: 51.49998
       moveSpeed: 5.5
       accelerationCap: 12
       turnSpeed: 54
       weaponRotationSpeed: 90
-      maxPeople: 171
-      maxGems: 124
+      maxPeople: 231
+      maxGems: 154
     hasMissingStats: 0
   - catalogIndex: 51
     visualFamily: 1
@@ -4802,16 +4802,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 47.600014
-      healthCap: 1114
-      healthRegen: 78.6
+      healthCap: 1514
+      healthRegen: 90.6
       energyCap: 946
-      energyRegen: 55.54998
+      energyRegen: 82.15004
       moveSpeed: 4.5
       accelerationCap: 8
       turnSpeed: 8
       weaponRotationSpeed: 90
-      maxPeople: 604
-      maxGems: 347
+      maxPeople: 670
+      maxGems: 380
     hasMissingStats: 0
   - catalogIndex: 52
     visualFamily: 1
@@ -4881,16 +4881,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 50.000015
-      healthCap: 1342
-      healthRegen: 84.19998
+      healthCap: 1742
+      healthRegen: 96.19998
       energyCap: 1422
-      energyRegen: 92.24997
+      energyRegen: 139.25006
       moveSpeed: 6.6
       accelerationCap: 21
       turnSpeed: 73
       weaponRotationSpeed: 90
-      maxPeople: 642
-      maxGems: 373
+      maxPeople: 712
+      maxGems: 408
     hasMissingStats: 0
   - catalogIndex: 53
     visualFamily: 1
@@ -4958,16 +4958,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 44.000015
-      healthCap: 1084
-      healthRegen: 72.799995
+      healthCap: 1484
+      healthRegen: 84.799995
       energyCap: 984
-      energyRegen: 61.49997
+      energyRegen: 77.5
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 562
-      maxGems: 318
+      maxPeople: 622
+      maxGems: 348
     hasMissingStats: 0
   - catalogIndex: 54
     visualFamily: 1
@@ -5044,13 +5044,13 @@ MonoBehaviour:
       healthCap: 896
       healthRegen: 85
       energyCap: 846
-      energyRegen: 35.999992
+      energyRegen: 63.999973
       moveSpeed: 5
       accelerationCap: 6
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 232
-      maxGems: 168
+      maxPeople: 312
+      maxGems: 208
     hasMissingStats: 0
   - catalogIndex: 55
     visualFamily: 1
@@ -5113,13 +5113,13 @@ MonoBehaviour:
       healthCap: 522
       healthRegen: 40.699993
       energyCap: 474
-      energyRegen: 26.300005
+      energyRegen: 39.89999
       moveSpeed: 5
       accelerationCap: 12
       turnSpeed: 28
       weaponRotationSpeed: 90
-      maxPeople: 219
-      maxGems: 152
+      maxPeople: 255
+      maxGems: 170
     hasMissingStats: 0
   - catalogIndex: 56
     visualFamily: 1
@@ -5189,16 +5189,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 1.5
       rammingPower: 88.39999
-      healthCap: 1886
-      healthRegen: 148.6
+      healthCap: 2286
+      healthRegen: 160.6
       energyCap: 1370
-      energyRegen: 69.450005
+      energyRegen: 92.84999
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 32
       weaponRotationSpeed: 90
-      maxPeople: 926
-      maxGems: 573
+      maxPeople: 1060
+      maxGems: 640
     hasMissingStats: 0
   - catalogIndex: 57
     visualFamily: 1
@@ -5260,16 +5260,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 16
       rammingPower: 53.600018
-      healthCap: 1332
-      healthRegen: 88.7
+      healthCap: 1732
+      healthRegen: 100.7
       energyCap: 1086
-      energyRegen: 63.3
+      energyRegen: 80.90001
       moveSpeed: 5.1
       accelerationCap: 12
       turnSpeed: 28
       weaponRotationSpeed: 90
-      maxPeople: 774
-      maxGems: 462
+      maxPeople: 850
+      maxGems: 500
     hasMissingStats: 0
   - catalogIndex: 58
     visualFamily: 1
@@ -5331,16 +5331,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 29.600006
-      healthCap: 864
-      healthRegen: 48.79999
+      healthCap: 1264
+      healthRegen: 60.79999
       energyCap: 828
-      energyRegen: 59.299988
+      energyRegen: 72.899994
       moveSpeed: 5.3
       accelerationCap: 15
       turnSpeed: 33
       weaponRotationSpeed: 90
-      maxPeople: 514
-      maxGems: 282
+      maxPeople: 550
+      maxGems: 300
     hasMissingStats: 0
   - catalogIndex: 59
     visualFamily: 1
@@ -5397,13 +5397,13 @@ MonoBehaviour:
       healthCap: 442
       healthRegen: 46.199997
       energyCap: 374
-      energyRegen: 15.35
+      energyRegen: 19.550003
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 96
-      maxGems: 71
+      maxPeople: 138
+      maxGems: 92
     hasMissingStats: 0
   - catalogIndex: 60
     visualFamily: 2
@@ -5465,16 +5465,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 47.600018
-      healthCap: 1242
-      healthRegen: 89.399994
+      healthCap: 1642
+      healthRegen: 101.399994
       energyCap: 1221
-      energyRegen: 76.549965
+      energyRegen: 123.15007
       moveSpeed: 5.7
       accelerationCap: 3
       turnSpeed: 43
       weaponRotationSpeed: 90
-      maxPeople: 574
-      maxGems: 327
+      maxPeople: 640
+      maxGems: 360
     hasMissingStats: 0
   - catalogIndex: 61
     visualFamily: 2
@@ -5530,16 +5530,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 25.600002
-      healthCap: 720
-      healthRegen: 47.59999
+      healthCap: 920
+      healthRegen: 53.59999
       energyCap: 971
-      energyRegen: 56.299995
+      energyRegen: 99.90001
       moveSpeed: 5.55
       accelerationCap: 6
       turnSpeed: 42
       weaponRotationSpeed: 90
-      maxPeople: 290
-      maxGems: 166
+      maxPeople: 326
+      maxGems: 184
     hasMissingStats: 0
   - catalogIndex: 62
     visualFamily: 2
@@ -5601,16 +5601,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 56.800022
-      healthCap: 1236
-      healthRegen: 105.50001
+      healthCap: 1436
+      healthRegen: 111.50001
       energyCap: 1218
-      energyRegen: 65.39998
+      energyRegen: 114.20004
       moveSpeed: 5.65
       accelerationCap: 3
       turnSpeed: 49
       weaponRotationSpeed: 90
-      maxPeople: 412
-      maxGems: 256
+      maxPeople: 500
+      maxGems: 300
     hasMissingStats: 0
   - catalogIndex: 63
     visualFamily: 2
@@ -5670,16 +5670,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 29.200006
-      healthCap: 718
-      healthRegen: 52.9
+      healthCap: 918
+      healthRegen: 58.899994
       energyCap: 717
-      energyRegen: 44.34999
+      energyRegen: 68.55002
       moveSpeed: 5.05
       accelerationCap: 6
       turnSpeed: 32
       weaponRotationSpeed: 90
-      maxPeople: 302
-      maxGems: 175
+      maxPeople: 344
+      maxGems: 196
     hasMissingStats: 0
   - catalogIndex: 64
     visualFamily: 2
@@ -5733,16 +5733,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 20.800001
-      healthCap: 540
-      healthRegen: 34.799995
+      healthCap: 740
+      healthRegen: 40.799995
       energyCap: 589
-      energyRegen: 36.9
+      energyRegen: 59.7
       moveSpeed: 4.65
       accelerationCap: 3
       turnSpeed: 19
       weaponRotationSpeed: 90
-      maxPeople: 262
-      maxGems: 146
+      maxPeople: 290
+      maxGems: 160
     hasMissingStats: 0
   - catalogIndex: 65
     visualFamily: 2
@@ -5798,16 +5798,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 29.600008
-      healthCap: 796
-      healthRegen: 44.8
+      healthCap: 1196
+      healthRegen: 56.799995
       energyCap: 760
-      energyRegen: 50.29998
+      energyRegen: 73.90004
       moveSpeed: 4.5
       accelerationCap: 8
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 472
-      maxGems: 254
+      maxPeople: 508
+      maxGems: 272
     hasMissingStats: 0
   - catalogIndex: 66
     visualFamily: 2
@@ -5869,16 +5869,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 14
       rammingPower: 55.60002
-      healthCap: 1178
-      healthRegen: 95.79999
+      healthCap: 1378
+      healthRegen: 101.79999
       energyCap: 1284
-      energyRegen: 68.04995
+      energyRegen: 116.65011
       moveSpeed: 5.75
       accelerationCap: 9
       turnSpeed: 53
       weaponRotationSpeed: 90
-      maxPeople: 384
-      maxGems: 237
+      maxPeople: 470
+      maxGems: 280
     hasMissingStats: 0
   - catalogIndex: 67
     visualFamily: 2
@@ -5930,16 +5930,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 33.20001
-      healthCap: 878
-      healthRegen: 56.6
+      healthCap: 1278
+      healthRegen: 68.6
       energyCap: 809
-      energyRegen: 52.349976
+      energyRegen: 76.55005
       moveSpeed: 4.6
       accelerationCap: 8
       turnSpeed: 12
       weaponRotationSpeed: 90
-      maxPeople: 502
-      maxGems: 275
+      maxPeople: 544
+      maxGems: 296
     hasMissingStats: 0
   - catalogIndex: 68
     visualFamily: 2
@@ -6001,16 +6001,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 44.800014
-      healthCap: 900
-      healthRegen: 74.799995
+      healthCap: 1100
+      healthRegen: 80.799995
       energyCap: 853
-      energyRegen: 43.89997
+      energyRegen: 70.70003
       moveSpeed: 4.65
       accelerationCap: 3
       turnSpeed: 19
       weaponRotationSpeed: 90
-      maxPeople: 342
-      maxGems: 206
+      maxPeople: 410
+      maxGems: 240
     hasMissingStats: 0
   - catalogIndex: 69
     visualFamily: 2
@@ -6072,16 +6072,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 16
       rammingPower: 68.000015
-      healthCap: 1476
-      healthRegen: 113.59999
+      healthCap: 1876
+      healthRegen: 125.59999
       energyCap: 1490
-      energyRegen: 81.49994
+      energyRegen: 131.50012
       moveSpeed: 5.5
       accelerationCap: 6
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 612
-      maxGems: 358
+      maxPeople: 712
+      maxGems: 408
     hasMissingStats: 0
   - catalogIndex: 70
     visualFamily: 2
@@ -6139,16 +6139,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 31.600008
-      healthCap: 750
-      healthRegen: 55.300003
+      healthCap: 950
+      healthRegen: 61.299995
       energyCap: 886
-      energyRegen: 50.049973
+      energyRegen: 94.650055
       moveSpeed: 4.95
       accelerationCap: 16
       turnSpeed: 18
       weaponRotationSpeed: 90
-      maxPeople: 304
-      maxGems: 177
+      maxPeople: 350
+      maxGems: 200
     hasMissingStats: 0
   - catalogIndex: 71
     visualFamily: 2
@@ -6206,16 +6206,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 12
       rammingPower: 58.000023
-      healthCap: 1194
-      healthRegen: 104.899994
+      healthCap: 1394
+      healthRegen: 110.899994
       energyCap: 1047
-      energyRegen: 52.749954
+      energyRegen: 81.75007
       moveSpeed: 5.15
       accelerationCap: 3
       turnSpeed: 45
       weaponRotationSpeed: 90
-      maxPeople: 410
-      maxGems: 255
+      maxPeople: 500
+      maxGems: 300
     hasMissingStats: 0
   - catalogIndex: 72
     visualFamily: 2
@@ -6271,16 +6271,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 36.40001
-      healthCap: 806
-      healthRegen: 59.5
+      healthCap: 1006
+      healthRegen: 65.49999
       energyCap: 992
-      energyRegen: 55.449963
+      energyRegen: 100.850075
       moveSpeed: 5.15
       accelerationCap: 6
       turnSpeed: 20
       weaponRotationSpeed: 90
-      maxPeople: 308
-      maxGems: 181
+      maxPeople: 362
+      maxGems: 208
     hasMissingStats: 0
   - catalogIndex: 73
     visualFamily: 2
@@ -6344,16 +6344,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 62.000023
-      healthCap: 1578
-      healthRegen: 118.29999
+      healthCap: 1978
+      healthRegen: 130.29999
       energyCap: 1661
-      energyRegen: 101.74995
+      energyRegen: 170.7501
       moveSpeed: 6.8
       accelerationCap: 9
       turnSpeed: 71
       weaponRotationSpeed: 90
-      maxPeople: 634
-      maxGems: 371
+      maxPeople: 724
+      maxGems: 416
     hasMissingStats: 0
   - catalogIndex: 74
     visualFamily: 2
@@ -6409,16 +6409,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 34.000008
-      healthCap: 842
-      healthRegen: 64.99999
+      healthCap: 1042
+      healthRegen: 70.99999
       energyCap: 821
-      energyRegen: 50.74999
+      energyRegen: 75.75
       moveSpeed: 5.45
       accelerationCap: 9
       turnSpeed: 45
       weaponRotationSpeed: 90
-      maxPeople: 330
-      maxGems: 195
+      maxPeople: 380
+      maxGems: 220
     hasMissingStats: 0
   - catalogIndex: 75
     visualFamily: 2
@@ -6480,16 +6480,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 47.200016
-      healthCap: 1108
-      healthRegen: 94.899994
+      healthCap: 1308
+      healthRegen: 100.9
       energyCap: 951
-      energyRegen: 55.599987
+      energyRegen: 82.80002
       moveSpeed: 5.65
       accelerationCap: 6
       turnSpeed: 56
       weaponRotationSpeed: 90
-      maxPeople: 398
-      maxGems: 244
+      maxPeople: 470
+      maxGems: 280
     hasMissingStats: 0
   - catalogIndex: 76
     visualFamily: 2
@@ -6547,16 +6547,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 42.00001
-      healthCap: 1302
-      healthRegen: 70.29999
+      healthCap: 1902
+      healthRegen: 88.29999
       energyCap: 1497
-      energyRegen: 101.74998
+      energyRegen: 166.75005
       moveSpeed: 6.15
       accelerationCap: 6
       turnSpeed: 52
       weaponRotationSpeed: 90
-      maxPeople: 718
-      maxGems: 387
+      maxPeople: 768
+      maxGems: 412
     hasMissingStats: 0
   - catalogIndex: 77
     visualFamily: 2
@@ -6614,16 +6614,16 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 14.799999
-      healthCap: 482
-      healthRegen: 26.900002
+      healthCap: 682
+      healthRegen: 32.9
       energyCap: 542
-      energyRegen: 39.15
+      energyRegen: 60.949997
       moveSpeed: 4.95
       accelerationCap: 6
       turnSpeed: 28
       weaponRotationSpeed: 0
-      maxPeople: 248
-      maxGems: 135
+      maxPeople: 266
+      maxGems: 144
     hasMissingStats: 1
   - catalogIndex: 78
     visualFamily: 2
@@ -6687,16 +6687,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 54.000015
-      healthCap: 1378
-      healthRegen: 90.799995
+      healthCap: 1978
+      healthRegen: 108.799995
       energyCap: 1186
-      energyRegen: 77.24996
+      energyRegen: 104.25008
       moveSpeed: 5.05
       accelerationCap: 3
       turnSpeed: 31
       weaponRotationSpeed: 90
-      maxPeople: 764
-      maxGems: 421
+      maxPeople: 834
+      maxGems: 456
     hasMissingStats: 0
   - catalogIndex: 79
     visualFamily: 2
@@ -6756,16 +6756,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 35.20001
-      healthCap: 856
-      healthRegen: 68.8
+      healthCap: 1056
+      healthRegen: 74.8
       energyCap: 792
-      energyRegen: 46.099976
+      energyRegen: 71.30003
       moveSpeed: 5.15
       accelerationCap: 3
       turnSpeed: 39
       weaponRotationSpeed: 90
-      maxPeople: 340
-      maxGems: 202
+      maxPeople: 392
+      maxGems: 228
     hasMissingStats: 0
   - catalogIndex: 80
     visualFamily: 2
@@ -6829,16 +6829,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 12
       rammingPower: 71.600006
-      healthCap: 1506
-      healthRegen: 119.09999
+      healthCap: 1906
+      healthRegen: 131.09999
       energyCap: 1312
-      energyRegen: 71.54995
+      energyRegen: 102.1501
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 48
       weaponRotationSpeed: 90
-      maxPeople: 624
-      maxGems: 367
+      maxPeople: 730
+      maxGems: 420
     hasMissingStats: 0
   - catalogIndex: 81
     visualFamily: 2
@@ -6890,16 +6890,16 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 18.800001
-      healthCap: 678
-      healthRegen: 32.699997
+      healthCap: 1078
+      healthRegen: 44.699997
       energyCap: 639
-      energyRegen: 49.149994
+      energyRegen: 70.95001
       moveSpeed: 4.7
       accelerationCap: 8
       turnSpeed: 22
       weaponRotationSpeed: 0
-      maxPeople: 454
-      maxGems: 239
+      maxPeople: 472
+      maxGems: 248
     hasMissingStats: 1
   - catalogIndex: 82
     visualFamily: 2
@@ -6961,16 +6961,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 32.800007
-      healthCap: 800
-      healthRegen: 62.799995
+      healthCap: 1000
+      healthRegen: 68.799995
       energyCap: 737
-      energyRegen: 44.399986
+      energyRegen: 69.20002
       moveSpeed: 5.05
       accelerationCap: 3
       turnSpeed: 35
       weaponRotationSpeed: 90
-      maxPeople: 326
-      maxGems: 192
+      maxPeople: 374
+      maxGems: 216
     hasMissingStats: 0
   - catalogIndex: 83
     visualFamily: 2
@@ -7026,16 +7026,16 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 31.600006
-      healthCap: 750
-      healthRegen: 58.699997
+      healthCap: 950
+      healthRegen: 64.7
       energyCap: 664
-      energyRegen: 40.049988
+      energyRegen: 64.649994
       moveSpeed: 4.75
       accelerationCap: 8
       turnSpeed: 26
       weaponRotationSpeed: 0
-      maxPeople: 316
-      maxGems: 185
+      maxPeople: 362
+      maxGems: 208
     hasMissingStats: 1
   - catalogIndex: 84
     visualFamily: 2
@@ -7095,16 +7095,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 53.600018
-      healthCap: 1280
-      healthRegen: 95.299995
+      healthCap: 1680
+      healthRegen: 107.299995
       energyCap: 1249
-      energyRegen: 73.29996
+      energyRegen: 120.900085
       moveSpeed: 5.3
       accelerationCap: 16
       turnSpeed: 30
       weaponRotationSpeed: 90
-      maxPeople: 582
-      maxGems: 334
+      maxPeople: 658
+      maxGems: 372
     hasMissingStats: 0
   - catalogIndex: 85
     visualFamily: 2
@@ -7166,16 +7166,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 41.200012
-      healthCap: 1006
-      healthRegen: 84.799995
+      healthCap: 1206
+      healthRegen: 90.799995
       energyCap: 861
-      energyRegen: 50.849976
+      energyRegen: 77.05003
       moveSpeed: 5.45
       accelerationCap: 3
       turnSpeed: 51
       weaponRotationSpeed: 90
-      maxPeople: 378
-      maxGems: 229
+      maxPeople: 440
+      maxGems: 260
     hasMissingStats: 0
   - catalogIndex: 86
     visualFamily: 2
@@ -7235,16 +7235,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 36.80001
-      healthCap: 964
-      healthRegen: 64.7
+      healthCap: 1364
+      healthRegen: 76.7
       energyCap: 870
-      energyRegen: 57.39997
+      energyRegen: 82.20006
       moveSpeed: 4.9
       accelerationCap: 3
       turnSpeed: 21
       weaponRotationSpeed: 90
-      maxPeople: 520
-      maxGems: 288
+      maxPeople: 568
+      maxGems: 312
     hasMissingStats: 0
   - catalogIndex: 87
     visualFamily: 2
@@ -7300,16 +7300,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 12
       rammingPower: 60.800022
-      healthCap: 1328
-      healthRegen: 104.7
+      healthCap: 1728
+      healthRegen: 116.7
       energyCap: 1138
-      energyRegen: 62.399956
+      energyRegen: 91.20009
       moveSpeed: 4.8
       accelerationCap: 8
       turnSpeed: 26
       weaponRotationSpeed: 90
-      maxPeople: 600
-      maxGems: 348
+      maxPeople: 688
+      maxGems: 392
     hasMissingStats: 0
   - catalogIndex: 88
     visualFamily: 2
@@ -7359,16 +7359,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 6
       rammingPower: 13.599999
-      healthCap: 428
-      healthRegen: 24.300001
+      healthCap: 628
+      healthRegen: 30.300001
       energyCap: 550
-      energyRegen: 24.800001
+      energyRegen: 26.399998
       moveSpeed: 4.45
       accelerationCap: 3
       turnSpeed: 33
       weaponRotationSpeed: 90
-      maxPeople: 244
-      maxGems: 132
+      maxPeople: 260
+      maxGems: 140
     hasMissingStats: 0
   - catalogIndex: 89
     visualFamily: 2
@@ -7424,16 +7424,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 30.400007
-      healthCap: 768
-      healthRegen: 58.799995
+      healthCap: 968
+      healthRegen: 64.799995
       energyCap: 693
-      energyRegen: 41.69999
+      energyRegen: 66.100006
       moveSpeed: 4.95
       accelerationCap: 8
       turnSpeed: 40
       weaponRotationSpeed: 90
-      maxPeople: 318
-      maxGems: 186
+      maxPeople: 362
+      maxGems: 208
     hasMissingStats: 0
   - catalogIndex: 90
     visualFamily: 1
@@ -7505,16 +7505,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 1.2
       rammingPower: 85.99997
-      healthCap: 2030
-      healthRegen: 152.5
+      healthCap: 2430
+      healthRegen: 164.5
       energyCap: 2192
-      energyRegen: 107.74991
+      energyRegen: 180.75018
       moveSpeed: 6.7
       accelerationCap: 9
       turnSpeed: 79
       weaponRotationSpeed: 90
-      maxPeople: 876
-      maxGems: 539
+      maxPeople: 1006
+      maxGems: 604
     hasMissingStats: 0
   - catalogIndex: 91
     visualFamily: 1
@@ -7580,16 +7580,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 3
       rammingPower: 46.800014
-      healthCap: 1376
-      healthRegen: 76.1
+      healthCap: 1976
+      healthRegen: 94.1
       energyCap: 1552
-      energyRegen: 99.14997
+      energyRegen: 154.95006
       moveSpeed: 6.05
       accelerationCap: 9
       turnSpeed: 53
       weaponRotationSpeed: 90
-      maxPeople: 773
-      maxGems: 425
+      maxPeople: 831
+      maxGems: 454
     hasMissingStats: 0
   - catalogIndex: 92
     visualFamily: 1
@@ -7663,16 +7663,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 5
       rammingPower: 63.60002
-      healthCap: 1750
-      healthRegen: 107.7
+      healthCap: 2350
+      healthRegen: 125.7
       energyCap: 1664
-      energyRegen: 95.04995
+      energyRegen: 143.6501
       moveSpeed: 5.75
       accelerationCap: 3
       turnSpeed: 61
       weaponRotationSpeed: 90
-      maxPeople: 1006
-      maxGems: 585
+      maxPeople: 1092
+      maxGems: 628
     hasMissingStats: 0
   - catalogIndex: 93
     visualFamily: 1
@@ -7742,16 +7742,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 37.60001
-      healthCap: 842
-      healthRegen: 60.8
+      healthCap: 1042
+      healthRegen: 66.8
       energyCap: 806
-      energyRegen: 40.79998
+      energyRegen: 66.399994
       moveSpeed: 4.55
       accelerationCap: 3
       turnSpeed: 15
       weaponRotationSpeed: 90
-      maxPeople: 417
-      maxGems: 254
+      maxPeople: 473
+      maxGems: 282
     hasMissingStats: 0
   - catalogIndex: 94
     visualFamily: 1
@@ -7819,16 +7819,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 28.000006
-      healthCap: 848
-      healthRegen: 51.8
+      healthCap: 1048
+      healthRegen: 57.8
       energyCap: 991
-      energyRegen: 58.99998
+      energyRegen: 103.000046
       moveSpeed: 5.75
       accelerationCap: 6
       turnSpeed: 62
       weaponRotationSpeed: 90
-      maxPeople: 388
-      maxGems: 232
+      maxPeople: 428
+      maxGems: 252
     hasMissingStats: 0
   - catalogIndex: 95
     visualFamily: 1
@@ -7894,16 +7894,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 0.6
       rammingPower: 41.600014
-      healthCap: 1144
-      healthRegen: 77
+      healthCap: 1544
+      healthRegen: 89
       energyCap: 1108
-      energyRegen: 63.79997
+      energyRegen: 89.40006
       moveSpeed: 5.4
       accelerationCap: 3
       turnSpeed: 59
       weaponRotationSpeed: 90
-      maxPeople: 578
-      maxGems: 328
+      maxPeople: 634
+      maxGems: 356
     hasMissingStats: 0
   - catalogIndex: 96
     visualFamily: 1
@@ -7975,16 +7975,16 @@ MonoBehaviour:
       bulletRange: 40
       fireRate: 1.8
       rammingPower: 38.000008
-      healthCap: 996
-      healthRegen: 62.89999
+      healthCap: 1396
+      healthRegen: 74.89999
       energyCap: 1024
-      energyRegen: 62.749992
+      energyRegen: 77.74999
       moveSpeed: 5.4
       accelerationCap: 15
       turnSpeed: 43
       weaponRotationSpeed: 90
-      maxPeople: 527
-      maxGems: 293
+      maxPeople: 577
+      maxGems: 318
     hasMissingStats: 0
   - catalogIndex: 97
     visualFamily: 1
@@ -8055,13 +8055,13 @@ MonoBehaviour:
       healthCap: 682
       healthRegen: 59.3
       energyCap: 798
-      energyRegen: 37.45
+      energyRegen: 72.850006
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 180
-      maxGems: 129
+      maxPeople: 234
+      maxGems: 156
     hasMissingStats: 0
   - catalogIndex: 98
     visualFamily: 1
@@ -8125,16 +8125,16 @@ MonoBehaviour:
       bulletRange: 12
       fireRate: 2
       rammingPower: 24.400003
-      healthCap: 782
-      healthRegen: 39
+      healthCap: 982
+      healthRegen: 45
       energyCap: 714
-      energyRegen: 40.94999
+      energyRegen: 64.34999
       moveSpeed: 4.85
       accelerationCap: 6
       turnSpeed: 30
       weaponRotationSpeed: 90
-      maxPeople: 538
-      maxGems: 331
+      maxPeople: 572
+      maxGems: 348
     hasMissingStats: 0
   - catalogIndex: 99
     visualFamily: 1
@@ -8199,13 +8199,13 @@ MonoBehaviour:
       healthCap: 418
       healthRegen: 38.6
       energyCap: 463
-      energyRegen: 21.600006
+      energyRegen: 34.799988
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 32
       weaponRotationSpeed: 90
-      maxPeople: 97
-      maxGems: 70
+      maxPeople: 129
+      maxGems: 86
     hasMissingStats: 0
   - catalogIndex: 100
     visualFamily: 2
@@ -8267,16 +8267,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 54.40002
-      healthCap: 1276
-      healthRegen: 109.49999
+      healthCap: 1476
+      healthRegen: 115.49999
       energyCap: 1230
-      energyRegen: 70.69996
+      energyRegen: 119.10008
       moveSpeed: 6.15
       accelerationCap: 6
       turnSpeed: 60
       weaponRotationSpeed: 90
-      maxPeople: 428
-      maxGems: 266
+      maxPeople: 512
+      maxGems: 308
     hasMissingStats: 0
   - catalogIndex: 101
     visualFamily: 2
@@ -8334,16 +8334,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 8
       rammingPower: 44.800014
-      healthCap: 1076
-      healthRegen: 85.39999
+      healthCap: 1276
+      healthRegen: 91.39999
       energyCap: 1048
-      energyRegen: 64.89997
+      energyRegen: 91.70004
       moveSpeed: 6.25
       accelerationCap: 18
       turnSpeed: 74
       weaponRotationSpeed: 90
-      maxPeople: 372
-      maxGems: 226
+      maxPeople: 440
+      maxGems: 260
     hasMissingStats: 0
   - catalogIndex: 102
     visualFamily: 2
@@ -8395,16 +8395,16 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 20.800001
-      healthCap: 548
-      healthRegen: 36.699997
+      healthCap: 748
+      healthRegen: 42.699997
       energyCap: 542
-      energyRegen: 34.9
+      energyRegen: 57.699993
       moveSpeed: 4.55
       accelerationCap: 8
       turnSpeed: 18
       weaponRotationSpeed: 0
-      maxPeople: 268
-      maxGems: 150
+      maxPeople: 296
+      maxGems: 164
     hasMissingStats: 1
   - catalogIndex: 103
     visualFamily: 2
@@ -8460,16 +8460,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2
       rammingPower: 22.000002
-      healthCap: 558
-      healthRegen: 38.5
+      healthCap: 758
+      healthRegen: 44.5
       energyCap: 496
-      energyRegen: 32.250004
+      energyRegen: 45.249992
       moveSpeed: 4.55
       accelerationCap: 3
       turnSpeed: 23
       weaponRotationSpeed: 90
-      maxPeople: 272
-      maxGems: 153
+      maxPeople: 302
+      maxGems: 168
     hasMissingStats: 0
   - catalogIndex: 104
     visualFamily: 2
@@ -8529,16 +8529,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 6
       rammingPower: 47.200016
-      healthCap: 1204
-      healthRegen: 95.89999
+      healthCap: 1404
+      healthRegen: 101.89999
       energyCap: 1231
-      energyRegen: 75.59996
+      energyRegen: 122.80007
       moveSpeed: 6.65
       accelerationCap: 12
       turnSpeed: 86
       weaponRotationSpeed: 90
-      maxPeople: 398
-      maxGems: 244
+      maxPeople: 470
+      maxGems: 280
     hasMissingStats: 0
   - catalogIndex: 105
     visualFamily: 2
@@ -8600,16 +8600,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2
       rammingPower: 64.40002
-      healthCap: 1802
-      healthRegen: 98.99999
+      healthCap: 2802
+      healthRegen: 129
       energyCap: 1500
-      energyRegen: 109.94995
+      energyRegen: 137.35008
       moveSpeed: 5.25
       accelerationCap: 6
       turnSpeed: 38
       weaponRotationSpeed: 90
-      maxPeople: 1160
-      maxGems: 619
+      maxPeople: 1234
+      maxGems: 656
     hasMissingStats: 0
   - catalogIndex: 106
     visualFamily: 2
@@ -8667,16 +8667,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2
       rammingPower: 58.000023
-      healthCap: 1298
-      healthRegen: 114.899994
+      healthCap: 1498
+      healthRegen: 120.899994
       energyCap: 1002
-      energyRegen: 55.749954
+      energyRegen: 84.75003
       moveSpeed: 5.55
       accelerationCap: 8
       turnSpeed: 70
       weaponRotationSpeed: 90
-      maxPeople: 440
-      maxGems: 275
+      maxPeople: 530
+      maxGems: 320
     hasMissingStats: 0
   - catalogIndex: 107
     visualFamily: 2
@@ -8738,16 +8738,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 2
       rammingPower: 27.200006
-      healthCap: 896
-      healthRegen: 54.799995
+      healthCap: 1296
+      healthRegen: 66.799995
       energyCap: 793
-      energyRegen: 58.599983
+      energyRegen: 81.80003
       moveSpeed: 5.3
       accelerationCap: 3
       turnSpeed: 43
       weaponRotationSpeed: 90
-      maxPeople: 506
-      maxGems: 276
+      maxPeople: 538
+      maxGems: 292
     hasMissingStats: 0
   - catalogIndex: 108
     visualFamily: 2
@@ -8809,16 +8809,16 @@ MonoBehaviour:
       bulletRange: 30
       fireRate: 4
       rammingPower: 41.60001
-      healthCap: 1152
-      healthRegen: 82.799995
+      healthCap: 1552
+      healthRegen: 94.799995
       energyCap: 963
-      energyRegen: 64.79997
+      energyRegen: 90.400055
       moveSpeed: 5.5
       accelerationCap: 3
       turnSpeed: 51
       weaponRotationSpeed: 90
-      maxPeople: 566
-      maxGems: 320
+      maxPeople: 622
+      maxGems: 348
     hasMissingStats: 0
   - catalogIndex: 109
     visualFamily: 2
@@ -8874,16 +8874,16 @@ MonoBehaviour:
       bulletRange: 0
       fireRate: 0
       rammingPower: 20.800001
-      healthCap: 708
-      healthRegen: 47.09999
+      healthCap: 908
+      healthRegen: 53.09999
       energyCap: 637
-      energyRegen: 45.9
+      energyRegen: 68.7
       moveSpeed: 5.55
       accelerationCap: 3
       turnSpeed: 73
       weaponRotationSpeed: 0
-      maxPeople: 298
-      maxGems: 170
+      maxPeople: 326
+      maxGems: 184
     hasMissingStats: 1
   purchaseGemCost: 1200
   asteroidPlowDamageMultiplier: 1
@@ -9052,8 +9052,8 @@ MonoBehaviour:
     bulletRange: 0
     fireRate: 0
     rammingPower: 4
-    healthCap: 200
-    healthRegen: 4
+    healthCap: 400
+    healthRegen: 10
     energyCap: 150
     energyRegen: 15
     moveSpeed: 1
@@ -9087,7 +9087,7 @@ MonoBehaviour:
     healthCap: 20
     healthRegen: 0.3
     energyCap: 100
-    energyRegen: 6
+    energyRegen: 16
     moveSpeed: 4
     accelerationCap: 4
     turnSpeed: 0
@@ -9135,13 +9135,13 @@ MonoBehaviour:
     healthCap: 18
     healthRegen: 2
     energyCap: 12
-    energyRegen: 0.35
+    energyRegen: 0.55
     moveSpeed: -0.55
     accelerationCap: 0
     turnSpeed: 0
     weaponRotationSpeed: 0
-    maxPeople: 4
-    maxGems: 3
+    maxPeople: 6
+    maxGems: 4
   cargoStats:
     firePower: 0
     bulletSpeed: 0

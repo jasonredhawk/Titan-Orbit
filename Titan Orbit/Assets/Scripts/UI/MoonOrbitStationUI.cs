@@ -73,6 +73,9 @@ namespace TitanOrbit.UI
         public int ShipLevel { get; private set; } = 1;
         public int BranchIndex { get; private set; }
 
+        /// <summary>L1–L6 cards this player can swap to for free, including on a lower-level moon.</summary>
+        public uint OwnedLadderMask { get; private set; } = OwnedShipLadder.StarterMask;
+
         public static MoonOrbitStationUI Instance { get; private set; }
 
         public static MoonOrbitStationUI GetOrCreate()
@@ -379,6 +382,14 @@ namespace TitanOrbit.UI
             // [NETCODE] BranchIndex is ghosted on ShipState (not only loadout).
             ShipLevel = Mathf.Max(1, ship.ShipLevel);
             BranchIndex = Mathf.Max(0, ship.BranchIndex);
+            bool flyingMega = EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState ownedMega) && ownedMega.IsMega;
+            OwnedLadderMask = OwnedShipLadder.ResolveMenuMask(
+                ship.OwnedLadderMask,
+                ShipLevel,
+                BranchIndex,
+                flyingMega,
+                flyingMega ? ownedMega.PreviousLevel : 0,
+                flyingMega ? ownedMega.PreviousBranch : 0);
             _lastFullRefreshShipLevel = ShipLevel;
             _lastFullRefreshBranch = BranchIndex;
 
@@ -839,15 +850,28 @@ namespace TitanOrbit.UI
                     hasNodePrice = true;
                 }
             }
+            bool hasChassis = TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out _);
+            bool ownedSlot = view.Level < 7
+                && OwnedShipLadder.Contains(OwnedLadderMask, view.Level, view.BranchIndex);
+            bool canReclaim = ownedSlot
+                && hasChassis
+                && !megaOccupied
+                && !megaUnarmed
+                && !IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex);
             bool canPurchase = isNextChoice && hasNodePrice && _contributedGems >= nodeCost
-                && !tierBlocked && !megaOccupied && !megaUnarmed;
-            bool clickable = !megaOccupied && (canPurchase || isCurrent);
+                && !tierBlocked && !megaOccupied && !megaUnarmed && !ownedSlot;
+            bool clickable = !megaOccupied && (canPurchase || canReclaim);
 
             view.SetInteractable(clickable);
             // Fill + ink stay paired. Available blue tiles need cream captions —
             // ice-blue type disappears into the mid-blue fill.
             ShipUpgradeTreeNodeUI.RegularCardInk ink;
-            if (isCurrent)
+            if (canReclaim)
+            {
+                view.SetButtonBackgroundColor(new Color(0.28f, 0.68f, 0.82f, 0.98f));
+                ink = ShipUpgradeTreeNodeUI.RegularCardInk.Available;
+            }
+            else if (isCurrent)
             {
                 view.SetButtonBackgroundColor(new Color(0.26f, 0.62f, 0.36f, 0.98f));
                 ink = ShipUpgradeTreeNodeUI.RegularCardInk.Current;
@@ -895,6 +919,8 @@ namespace TitanOrbit.UI
                 // shows this Titan's part total.
                 view.SetPrice($"{titanGemCost}g");
             }
+            else if (canReclaim)
+                view.SetPrice("Free");
             else if (isCurrent)
                 view.SetPrice("You");
             else if (tierBlocked)
@@ -1187,8 +1213,9 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Handles upgrade purchase or debug-free hull select. Sends <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>.
-        /// Server only accepts arbitrary levels when <see cref="GameManager.DebugFreeShipUpgradeTree"/> is on.
+        /// Handles a paid next-step buy, a free swap onto a card this player already
+        /// owns, or a debug-free hull select. Sends <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>.
+        /// Owned cards are accepted on any moon. Any other level still requires the debug toggle.
         /// </summary>
         public void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
@@ -1204,12 +1231,18 @@ namespace TitanOrbit.UI
                 return;
             }
 
-            // --- Normal: only next ship level along a valid branch edge ---
-            if (nodeLevel == ShipLevel + 1)
-            {
-                MoonOrbitRpcClient.PurchaseShipUpgrade(_storePlanetId, nodeLevel, targetBranchIndex);
-                MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
-            }
+            if (IsAlreadyFlyingTreeSlot(nodeLevel, targetBranchIndex))
+                return;
+
+            // Bought cards are free, including on a moon below that hull's level.
+            // A never-owned card is still only the next step up the tree.
+            bool ownedCard = nodeLevel <= OwnedShipLadder.MaxRegularLevel
+                && OwnedShipLadder.Contains(OwnedLadderMask, nodeLevel, targetBranchIndex);
+            if (nodeLevel != ShipLevel + 1 && !ownedCard)
+                return;
+
+            MoonOrbitRpcClient.PurchaseShipUpgrade(_storePlanetId, nodeLevel, targetBranchIndex);
+            MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
         }
 
         /// <summary>

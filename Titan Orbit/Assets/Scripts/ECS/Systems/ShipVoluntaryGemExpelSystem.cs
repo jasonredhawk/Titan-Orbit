@@ -132,7 +132,8 @@ namespace TitanOrbit.ECS
                         amount,
                         salt: (uint)(entity.Index * 73856093) ^ (uint)(now * 1000.0),
                         spawnServerTime,
-                        sourceNetworkId);
+                        sourceNetworkId,
+                        ship.Team);
 
                     if (dead)
                         break;

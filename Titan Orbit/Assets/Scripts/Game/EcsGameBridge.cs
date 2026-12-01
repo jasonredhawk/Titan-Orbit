@@ -3310,51 +3310,78 @@ namespace TitanOrbit.Game
 
             if (useProxyWalk)
             {
+                // Same rule as the server bank: spawn capital, then any owned home.
+                // Returning the first proxy made a captured capital the Bank id.
+                bool found = false;
+                PlanetState foundState = default;
                 foreach (var entity in GetScratchProxyEntities())
                 {
                     if (!em.Exists(entity) || !em.HasComponent<PlanetState>(entity))
                         continue;
 
                     var state = em.GetComponentData<PlanetState>(entity);
-                    if (!state.IsHomePlanet || state.Ownership != team || state.PlanetId <= 0)
+                    if (!state.IsHomePlanet)
+                        continue;
+                    if (!PlanetStoreUnlock.PreferAsTeamBank(state, found, foundState, team))
                         continue;
 
+                    foundState = state;
                     planetId = state.PlanetId;
-                    return true;
+                    found = true;
+                    if (PlanetStoreUnlock.IsTeamSpawnHome(foundState, team))
+                        break;
                 }
 
-                return false;
+                return found;
             }
 
-            // Server / non-quarantined path: HomePlanetTag is a tiny set (one per team).
+            // Server / non-quarantined path: HomePlanetTag is a tiny set (one per team,
+            // plus a captured enemy capital that still carries the tag).
             if (preferHomePlanetTag)
             {
                 using var homeQuery = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
                 if (!homeQuery.IsEmptyIgnoreFilter)
                 {
                     using var homeStates = homeQuery.ToComponentDataArray<PlanetState>(Allocator.Temp);
+                    bool foundHome = false;
+                    PlanetState foundHomeState = default;
                     for (int i = 0; i < homeStates.Length; i++)
                     {
-                        if (homeStates[i].Ownership != team || homeStates[i].PlanetId <= 0)
+                        PlanetState candidate = homeStates[i];
+                        if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, foundHome, foundHomeState, team))
                             continue;
-                        planetId = homeStates[i].PlanetId;
-                        return true;
+                        foundHomeState = candidate;
+                        planetId = foundHomeState.PlanetId;
+                        foundHome = true;
+                        if (PlanetStoreUnlock.IsTeamSpawnHome(foundHomeState, team))
+                            break;
                     }
+
+                    if (foundHome)
+                        return true;
                 }
             }
 
             // Client ghosts: IsHomePlanet is the replicated flag (HomePlanetTag is server-only).
             using var query = em.CreateEntityQuery(typeof(PlanetTag), typeof(PlanetState));
             using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
+            bool foundGhost = false;
+            PlanetState foundGhostState = default;
             for (int i = 0; i < states.Length; i++)
             {
-                if (!states[i].IsHomePlanet || states[i].Ownership != team || states[i].PlanetId <= 0)
+                PlanetState candidate = states[i];
+                if (!candidate.IsHomePlanet)
                     continue;
-                planetId = states[i].PlanetId;
-                return true;
+                if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, foundGhost, foundGhostState, team))
+                    continue;
+                foundGhostState = candidate;
+                planetId = foundGhostState.PlanetId;
+                foundGhost = true;
+                if (PlanetStoreUnlock.IsTeamSpawnHome(foundGhostState, team))
+                    break;
             }
 
-            return false;
+            return foundGhost;
         }
 
         /// <summary>

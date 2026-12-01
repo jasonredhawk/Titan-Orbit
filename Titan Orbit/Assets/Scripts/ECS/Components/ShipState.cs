@@ -42,6 +42,14 @@ namespace TitanOrbit.ECS
         [GhostField] public int BranchIndex;
 
         /// <summary>
+        /// [TITAN-ORBIT] Bits of L1–L6 upgrade cards this player has already bought.
+        /// Bit layout is <see cref="Data.OwnedShipLadder"/>. A set bit swaps back for
+        /// free on any owned moon, including a moon whose level is lower than that
+        /// hull. One uint keeps the ghost small. Titans are not stored here.
+        /// </summary>
+        [GhostField] public uint OwnedLadderMask;
+
+        /// <summary>
         /// [TITAN-ORBIT] Which <see cref="Data.PlanetShipFamilyConfig"/> list index this ship is flying
         /// (0 = AstroEagle home family). Set to the docked planet's <c>ShipFamilyConfigIndex</c> when
         /// buying a hull at a captured neutral so stats / visuals / Orbit Menu match that family's tree —

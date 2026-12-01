@@ -198,6 +198,15 @@ namespace TitanOrbit.ECS
         public int ExclusiveClaimNetworkId;
 
         /// <summary>
+        /// <see cref="GhostOwner.NetworkId"/> of a voluntary cargo dump. Damage spills
+        /// stay 0 — those are a self-pickup penalty, not a gift. 0 means not a gift.
+        /// </summary>
+        public int GiftSourceNetworkId;
+
+        /// <summary>Team of <see cref="GiftSourceNetworkId"/>. None when this gem is not a gift.</summary>
+        public TeamId GiftSourceTeam;
+
+        /// <summary>
         /// True after the server scoops this crystal into cargo. Clients hide via
         /// <see cref="GemConsumedRpc"/>; leftover flag covers same-tick teardown.
         /// </summary>

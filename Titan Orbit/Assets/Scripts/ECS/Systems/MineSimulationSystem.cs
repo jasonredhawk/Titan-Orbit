@@ -278,6 +278,13 @@ namespace TitanOrbit.ECS
                 ship.IsDead = isDead;
                 em.SetComponentData(contactShip, ship);
 
+                float hullLost = -result.HealthDelta;
+                if (hullLost > 0.0001f)
+                {
+                    ShipHonorStatsLogic.RecordHullLoss(
+                        em, contactShip, mine.OwnerNetworkId, ship.Team, damageTeam, hullLost, ram: false);
+                }
+
                 if (result.AppliedHullDamage && em.HasComponent<ShipVitalsState>(contactShip))
                 {
                     var vitals = em.GetComponentData<ShipVitalsState>(contactShip);

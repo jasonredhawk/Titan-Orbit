@@ -1278,6 +1278,12 @@ namespace TitanOrbit.ECS
                                     planetEntity,
                                     team,
                                     t.SourceShipNetworkId);
+                            if (planetState.TopContributorNetworkId > 0)
+                            {
+                                ShipHonorStatsLogic.AddPlanetCaptured(
+                                    state.EntityManager, planetState.TopContributorNetworkId);
+                                ShipHonorStatsLogic.SetMatchPoint(planetState.TopContributorNetworkId);
+                            }
                         }
 
                         planetStateById[t.TargetPlanetId] = planetState;
@@ -1307,6 +1313,11 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: 0,
                                 peopleDelivered: peopleScore);
+                            if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
+                            {
+                                ShipHonorStatsLogic.AddTroopsStolen(
+                                    state.EntityManager, sourceShipEntity, peopleScore);
+                            }
                         }
 
                         if (unloadOutcome == PeopleUnloadOutcome.Captured)

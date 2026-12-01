@@ -742,6 +742,44 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → all clients: one ship's match-end honor totals.
+    /// Sent once per scored ship when the match is won, plus a zero-id trailer
+    /// when nobody scored. Not a ghost. Wire layout must match Linux headless.
+    /// </summary>
+    public struct MatchHonorPlayerRpc : IRpcCommand
+    {
+        /// <summary>Broadcast id. A new value replaces the previous match's roster.</summary>
+        public int Token;
+
+        /// <summary>How many player rows this broadcast contains. 0 is the empty trailer.</summary>
+        public int RosterCount;
+
+        /// <summary>Ship <see cref="GhostOwner.NetworkId"/>. 0 is the empty trailer.</summary>
+        public int NetworkId;
+
+        /// <summary>Team as a byte (<see cref="TeamId"/>).</summary>
+        public byte Team;
+
+        public int AsteroidsDestroyed;
+        public int PlanetsCaptured;
+        public float GemsGifted;
+        public float DamageTaken;
+        public int Deaths;
+        public float DamageDealt;
+        public float HealingDone;
+        public float GemsMined;
+        public int LargestDeposit;
+        public int TroopsStolen;
+        public float RamDamage;
+
+        /// <summary>Network id of the first enemy kill. 0 if nobody scored a kill.</summary>
+        public int FirstBloodNetworkId;
+
+        /// <summary>Network id of the capture that last changed ownership. 0 if none.</summary>
+        public int MatchPointNetworkId;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → clients still on the congrats card: the finished match is closed
     /// and the next game is published. The card stays up until this arrives, then the
     /// client disconnects and the main menu is allowed on screen.

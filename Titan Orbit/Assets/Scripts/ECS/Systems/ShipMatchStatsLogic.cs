@@ -100,6 +100,11 @@ namespace TitanOrbit.ECS
 
             if (victimHasStats)
                 em.SetComponentData(victimShip, victimStats);
+
+            int killerNetworkId = 0;
+            if (em.HasComponent<GhostOwner>(killerShip))
+                killerNetworkId = em.GetComponentData<GhostOwner>(killerShip).NetworkId;
+            ShipHonorStatsLogic.TryMarkFirstBlood(killerNetworkId);
             return true;
         }
 

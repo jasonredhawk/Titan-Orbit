@@ -146,6 +146,15 @@ namespace TitanOrbit.UI
         private HomePlanet currentHomePlanet;
         private float contributedGems;
         private static float lastReceivedGems;
+
+        /// <summary>
+        /// Gems a buy chip may spend. While GEM DEPOSITS is ticking, the sidebar
+        /// number runs ahead of the server ledger. A chip painted from that
+        /// preview stays green and the server answers "Not enough contributed gems."
+        /// </summary>
+        float SpendableBankGems =>
+            MoonOrbitClientState.WantDepositGems ? lastReceivedGems : contributedGems;
+
         private static bool pendingGemsRequest;
 
         private GameObject slotGridRoot;
@@ -4526,7 +4535,8 @@ namespace TitanOrbit.UI
                         ? ShipComponentStoreData.GetComponentGemPrice(componentEntry, shipLevel)
                         : 999f;
                     bool owned = currentShip != null && currentShip.HasComponentEquipped(card.componentId);
-                    canBuy = currentShip != null && !owned && (debugFreeGear || contributedGems >= price) && currentShip.HasEmptyEquipmentSlot;
+                    bool storeOpen = !IsPlanetStoreLocked();
+                    canBuy = storeOpen && currentShip != null && !owned && (debugFreeGear || SpendableBankGems >= price) && currentShip.HasEmptyEquipmentSlot;
                     bool weapon = ShipComponentAbilityStats.IsWeaponComponent(card.componentId);
                     if (card.titleText != null)
                         card.titleText.text = ShipComponentStoreData.GetDisplayName(componentEntry);
@@ -4577,7 +4587,8 @@ namespace TitanOrbit.UI
                 else
                 {
                     price = StoreItemData.GetPrice(card.supportItem, shipLevel);
-                    canBuy = currentShip != null && (debugFreeGear || contributedGems >= price) && currentShip.HasEmptyEquipmentSlot;
+                    bool storeOpen = !IsPlanetStoreLocked();
+                    canBuy = storeOpen && currentShip != null && (debugFreeGear || SpendableBankGems >= price) && currentShip.HasEmptyEquipmentSlot;
                     if (card.titleText != null)
                         card.titleText.text = GetPackGearCardTitle(card.supportItem);
                     ApplyGearCardLevel(card.levelText, shipLevel);
@@ -6607,17 +6618,31 @@ namespace TitanOrbit.UI
 
         private void OnBuySupportItem(StoreItemType item)
         {
-            if (IsPlanetStoreLocked())
+            if (!PrepareStorePurchase())
                 return;
-            if (currentShip == null || currentHomePlanet == null || HomePlanetStoreSystem.Instance == null)
+            if (currentShip == null || HomePlanetStoreSystem.Instance == null)
+            {
+                MoonOrbitClientState.SetStoreMessage("Store is not ready.");
                 return;
+            }
             if (StoreItemData.IsShipComponent(item))
                 return;
             if (OrbitStationEcsContext.UseEcsStoreRpc)
             {
+                if (!EnsureEcsHomePlanetId())
+                {
+                    MoonOrbitClientState.SetStoreMessage("Home planet not found.");
+                    return;
+                }
                 HomePlanetStoreSystem.Instance.PurchaseItemServerRpc(0, 0, item);
+                RefreshStoreAfterLocalPurchase();
                 pendingGemsRequest = true;
                 HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
+                return;
+            }
+            if (currentHomePlanet == null)
+            {
+                MoonOrbitClientState.SetStoreMessage("Home planet not found.");
                 return;
             }
             var homeNo = currentHomePlanet.GetComponent<Unity.Netcode.NetworkObject>();
@@ -6630,19 +6655,33 @@ namespace TitanOrbit.UI
 
         private void OnBuyComponent(string componentId)
         {
-            if (IsPlanetStoreLocked())
+            if (!PrepareStorePurchase())
                 return;
-            if (currentShip == null || currentHomePlanet == null || HomePlanetStoreSystem.Instance == null)
+            if (currentShip == null || HomePlanetStoreSystem.Instance == null)
+            {
+                MoonOrbitClientState.SetStoreMessage("Store is not ready.");
                 return;
+            }
             if (string.IsNullOrWhiteSpace(componentId))
                 return;
             // [TITAN-ORBIT] ECS orbit context — do not require NGO NetworkObject.IsSpawned
             // (LegacyNetcodeStubs always report false and silently blocked all component buys).
             if (OrbitStationEcsContext.UseEcsStoreRpc)
             {
+                if (!EnsureEcsHomePlanetId())
+                {
+                    MoonOrbitClientState.SetStoreMessage("Home planet not found.");
+                    return;
+                }
                 HomePlanetStoreSystem.Instance.PurchaseComponentServerRpc(0, 0, componentId);
+                RefreshStoreAfterLocalPurchase();
                 pendingGemsRequest = true;
                 HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
+                return;
+            }
+            if (currentHomePlanet == null)
+            {
+                MoonOrbitClientState.SetStoreMessage("Home planet not found.");
                 return;
             }
             var homeNo = currentHomePlanet.GetComponent<Unity.Netcode.NetworkObject>();
@@ -9001,6 +9040,14 @@ namespace TitanOrbit.UI
             int homeId = OrbitStationEcsContext.IsActive
                 ? OrbitStationEcsContext.HomePlanetId
                 : (currentHomePlanet != null ? currentHomePlanet.PlanetId : 0);
+            // The spawn capital is open even when HomePlanetId still names a
+            // captured enemy capital (that world keeps HomePlanetTag). Comparing
+            // only the two ids locked the real home and left the green chips dead.
+            if (currentShip != null
+                && EcsGameBridge.TryGetPlanetStateByPlanetId(storeId, out PlanetState storeState)
+                && PlanetStoreUnlock.IsTeamSpawnHome(storeState, TeamManager.ToTeamId(currentShip.ShipTeam)))
+                return false;
+
             // Known home id wins. If the menu opened before that id arrived, the
             // spawn capital is still the team number (Team A is planet 1).
             bool teamHome = homeId > 0
@@ -9011,6 +9058,84 @@ namespace TitanOrbit.UI
 
             PlanetStoreAdUnlocks.SyncMatch();
             return !PlanetStoreAdUnlocks.Contains(storeId);
+        }
+
+        /// <summary>
+        /// Shared gate for a ship or gear click. A locked store raises the plate
+        /// instead of returning with the chip still green. A planet this client
+        /// already unlocked sends that unlock again before the buy, so a dip in
+        /// landing progress cannot leave the server locked.
+        /// </summary>
+        bool PrepareStorePurchase()
+        {
+            if (IsPlanetStoreLocked())
+            {
+                RefreshPlanetStoreLock();
+                MoonOrbitClientState.SetStoreMessage("Watch an ad to unlock this store.");
+                return false;
+            }
+
+            int storeId = OrbitStationEcsContext.IsActive
+                ? OrbitStationEcsContext.StorePlanetId
+                : (currentPlanet != null ? currentPlanet.PlanetId : 0);
+            if (storeId > 0 && TitanOrbitAdsGate.ShouldShowAds)
+            {
+                PlanetStoreAdUnlocks.SyncMatch();
+                if (PlanetStoreAdUnlocks.Contains(storeId))
+                    MoonOrbitRpcClient.UnlockPlanetStore(storeId);
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Gear RPCs name the home bank. The ECS menu can be open with no
+        /// <see cref="HomePlanet"/> behaviour; that used to return before the RPC
+        /// while the price button stayed green.
+        /// </summary>
+        bool EnsureEcsHomePlanetId()
+        {
+            if (OrbitStationEcsContext.HomePlanetId > 0)
+                return true;
+            if (currentShip == null)
+                return false;
+            if (!EcsGameBridge.TryGetHomePlanetIdForTeam(
+                    TeamManager.ToTeamId(currentShip.ShipTeam), out int home)
+                || home <= 0)
+                return false;
+
+            int storeId = OrbitStationEcsContext.StorePlanetId;
+            if (storeId <= 0)
+                storeId = _ecsStorePlanetId;
+            OrbitStationEcsContext.Set(
+                storeId,
+                home,
+                currentShip.ShipLevel,
+                currentShip.BranchIndex);
+            return OrbitStationEcsContext.HomePlanetId > 0;
+        }
+
+        /// <summary>
+        /// Copies the server hull into the open menu and repaints the tab that
+        /// is up. A local-host buy has already been applied, so the chip that
+        /// was just clicked stops offering that same hull.
+        /// </summary>
+        void RefreshStoreAfterLocalPurchase()
+        {
+            if (!EcsGameBridge.IsLocalHost() || currentShip == null)
+                return;
+
+            int storeId = OrbitStationEcsContext.StorePlanetId;
+            if (storeId <= 0)
+                storeId = _ecsStorePlanetId;
+            if (storeId <= 0)
+                return;
+
+            currentShip.SyncFromEcs(storeId);
+            if (_moonDockCenterView == MoonDockCenterView.Gear)
+                RefreshMoonDockStore();
+            else
+                RefreshShipTreeAfterShipChange();
         }
 
         /// <summary>
@@ -9172,6 +9297,12 @@ namespace TitanOrbit.UI
                 PlanetStoreAdUnlocks.Remember(planetId);
                 MoonOrbitRpcClient.UnlockPlanetStore(planetId);
                 RefreshPlanetStoreLock();
+                // Chips were painted while the store was locked. Repaint now so
+                // the price button is actually a buy, not a green-looking dead control.
+                if (_moonDockCenterView == MoonDockCenterView.Gear)
+                    RefreshMoonDockStore();
+                else if (_moonDockCenterView == MoonDockCenterView.Ships)
+                    RefreshShipTreeVisualStateOnly();
             });
         }
 

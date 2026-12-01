@@ -476,6 +476,10 @@ namespace TitanOrbit.ECS
                     spawnServerTime,
                     tint: GemVisualTint.MinerCommander);
             }
+
+            float minedValue = mined * yieldMul;
+            if (minedValue > 0.0001f)
+                ShipHonorStatsLogic.AddGemsMined(state.EntityManager, ship.Entity, minedValue);
         }
 
         static void MineCell(
@@ -913,6 +917,14 @@ namespace TitanOrbit.ECS
                     shipState.ValueRW = ship;
                     capacityLeft = ship.GemCapacity - ship.CurrentGems;
 
+                    if (gemState.GiftSourceNetworkId > 0
+                        && gemState.GiftSourceNetworkId != shipNetworkId
+                        && gemState.GiftSourceTeam == shipState.ValueRO.Team)
+                    {
+                        ShipHonorStatsLogic.AddGemsGifted(
+                            state.EntityManager, gemState.GiftSourceNetworkId, take);
+                    }
+
                     gemConsumed[gi] = true;
                     gemState.IsConsumed = true;
                     gemStates[gi] = gemState;
@@ -1208,6 +1220,8 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: gemsScore,
                                 peopleDelivered: 0);
+                            ShipHonorStatsLogic.RecordLargestDeposit(
+                                state.EntityManager, shipEntity, gemsScore);
                         }
 
                         // --- Ghosted presentation beat (clients SFX / Ship↓ / Bank↑ from this) ---
@@ -1271,18 +1285,26 @@ namespace TitanOrbit.ECS
             }
 
             // Server-only tag — safe here (this system is ServerSimulation).
+            // Prefer the spawn capital. The first owned home can be a captured
+            // enemy capital, and deposits were crediting that empty world.
             using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
             using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
             using var entities = query.ToEntityArray(Allocator.Temp);
+            bool found = false;
+            PlanetState foundState = default;
             for (int i = 0; i < states.Length; i++)
             {
-                if (states[i].Ownership != team)
+                PlanetState candidate = states[i];
+                if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, found, foundState, team))
                     continue;
                 homeEntity = entities[i];
-                return true;
+                foundState = candidate;
+                found = true;
+                if (PlanetStoreUnlock.IsTeamSpawnHome(foundState, team))
+                    break;
             }
 
-            return false;
+            return found;
         }
     }
 
@@ -1462,10 +1484,15 @@ namespace TitanOrbit.ECS
                 // 0 when the rock was only mined (no credited shots / rams / burns).
                 // Ledger, not the asteroid component — combat writes were keeping only
                 // the first ship's opening hit. Always drop the row, even with no burst.
-                int exclusiveClaimNetworkId = AsteroidDamageCredit.ResolveTop(em, entity);
+                int topDamager = AsteroidDamageCredit.ResolveTop(em, entity);
                 AsteroidDamageCredit.Forget(em, entity);
+                int exclusiveClaimNetworkId = topDamager;
                 if (settings.DestroyClaimExclusiveSeconds <= 0f)
                     exclusiveClaimNetworkId = 0;
+
+                int rockbreakerId = topDamager > 0 ? topDamager : dead.LastInteractNetworkId;
+                if (rockbreakerId > 0)
+                    ShipHonorStatsLogic.AddAsteroidDestroyed(em, rockbreakerId);
 
                 if (canSpawnGems && remaining >= GemEconomyConstants.MinGemSpawnValue)
                 {
@@ -1626,7 +1653,9 @@ namespace TitanOrbit.ECS
             float3 launchDir = default,
             float3 addVelocity = default,
             float launchSpeedMul = 1f,
-            bool emitNetwork = true)
+            bool emitNetwork = true,
+            int giftSourceNetworkId = 0,
+            TeamId giftSourceTeam = TeamId.None)
         {
             if (value <= 0f)
                 return;
@@ -1645,7 +1674,14 @@ namespace TitanOrbit.ECS
                 launchDir,
                 addVelocity,
                 launchSpeedMul);
-            SpawnFromRecipe(ecb, gemPrefab, recipe, settings, emitNetwork);
+            SpawnFromRecipe(
+                ecb,
+                gemPrefab,
+                recipe,
+                settings,
+                emitNetwork,
+                giftSourceNetworkId,
+                giftSourceTeam);
         }
 
         /// <summary>
@@ -1657,7 +1693,9 @@ namespace TitanOrbit.ECS
             Entity gemPrefab,
             in GemSpawnRecipe recipe,
             GemExplosionSettings settings = null,
-            bool emitNetwork = true)
+            bool emitNetwork = true,
+            int giftSourceNetworkId = 0,
+            TeamId giftSourceTeam = TeamId.None)
         {
             settings ??= GemExplosionSettingsCache.ResolveOrDefault();
             if (!GemSpawnMath.TryResolve(recipe, settings, out var resolved))
@@ -1677,6 +1715,8 @@ namespace TitanOrbit.ECS
                 ExcludePickupNetworkId = resolved.ExcludePickupNetworkId,
                 ExcludePickupUntilServerTime = resolved.ExcludePickupUntilServerTime,
                 ExclusiveClaimNetworkId = resolved.ExclusiveClaimNetworkId,
+                GiftSourceNetworkId = giftSourceNetworkId,
+                GiftSourceTeam = giftSourceNetworkId > 0 ? giftSourceTeam : TeamId.None,
             });
             ecb.SetComponent(gem, new GemMotionState
             {
@@ -1800,6 +1840,7 @@ namespace TitanOrbit.ECS
         /// <param name="shipCenter">Ship sim position, used to measure center-to-nose reach.</param>
         /// <param name="shipForward">Ship facing on XZ (will be normalized).</param>
         /// <param name="shipVelocity">Current hull velocity. Drag decays this too, so the throw is solved on top of it.</param>
+        /// <param name="giftTeam">Team that may receive quartermaster credit when a teammate scoops the dump.</param>
         public static void SpawnVoluntaryForward(
             EntityCommandBuffer ecb,
             Entity gemPrefab,
@@ -1810,7 +1851,8 @@ namespace TitanOrbit.ECS
             float gemValue,
             uint salt,
             float spawnServerTime,
-            int sourceShipNetworkId)
+            int sourceShipNetworkId,
+            TeamId giftTeam)
         {
             if (gemPrefab == Entity.Null || gemValue < GemEconomyConstants.MinGemSpawnValue)
                 return;
@@ -1870,7 +1912,9 @@ namespace TitanOrbit.ECS
                 excludePickupUntilServerTime: blockUntil,
                 launchDir: forward,
                 addVelocity: addVel,
-                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelBurstSuppress);
+                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelBurstSuppress,
+                giftSourceNetworkId: sourceShipNetworkId,
+                giftSourceTeam: giftTeam);
         }
 
         /// <summary>

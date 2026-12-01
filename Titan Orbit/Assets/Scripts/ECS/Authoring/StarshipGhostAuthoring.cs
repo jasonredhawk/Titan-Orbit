@@ -50,6 +50,8 @@ namespace TitanOrbit.ECS.Authoring
                     MaxHealth = 100f,
                     ShipLevel = 1,
                     BranchIndex = 0,
+                    // [TITAN-ORBIT] The starter card is already owned, so the orbit menu can offer it for free later.
+                    OwnedLadderMask = OwnedShipLadder.StarterMask,
                     // [TITAN-ORBIT] Starters use home family (AstroEagle). Moon-store purchases on
                     // captured neutrals overwrite this with that planet's ShipFamilyConfigIndex.
                     ShipFamilyConfigIndex = 0,

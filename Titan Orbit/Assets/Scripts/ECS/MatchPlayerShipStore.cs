@@ -26,6 +26,8 @@ namespace TitanOrbit.ECS
         public ShipAttributeUpgradeState Attributes;
         public bool HasMatchStats;
         public ShipMatchStats MatchStats;
+        public bool HasHonorStats;
+        public ShipHonorStats HonorStats;
         public bool HasAccents;
         public ShipAccentColors Accents;
         public bool HasMega;
@@ -40,6 +42,15 @@ namespace TitanOrbit.ECS
 
         /// <summary>Ability levels from <see cref="PreTitanAttributeSnapshot"/> at capture time.</summary>
         public ShipAttributeUpgradeState ParkedAttributes;
+
+        /// <summary>
+        /// True when the server-only per-card ability memory was on the hull.
+        /// Not a ghost. Restored so a reconnect can still swap back to those ranks.
+        /// </summary>
+        public bool HasAbilityMemory;
+
+        /// <summary>Rows from <see cref="OwnedShipAbilitySlot"/> at capture time. At most <see cref="MaxRows"/>.</summary>
+        public OwnedShipAbilitySlot[] AbilitySlots = Array.Empty<OwnedShipAbilitySlot>();
 
         public EquippedCardElement[] Cards = Array.Empty<EquippedCardElement>();
         public EquippedEquipmentElement[] Equipment = Array.Empty<EquippedEquipmentElement>();
@@ -77,6 +88,8 @@ namespace TitanOrbit.ECS
             Snapshots.Clear();
             NetworkToPlayer.Clear();
             _closed = false;
+            ShipHonorStatsLogic.ClearMatch();
+            MatchHonorRoster.Clear();
             if (count > 0)
                 Debug.Log("[MatchPlayerShipStore] Cleared " + count + " saved ship(s) for a new game.");
         }
@@ -322,10 +335,22 @@ namespace TitanOrbit.ECS
                 snapshot.Attributes = em.GetComponentData<ShipAttributeUpgradeState>(ship);
             }
 
+            if (em.HasBuffer<OwnedShipAbilitySlot>(ship))
+            {
+                snapshot.HasAbilityMemory = true;
+                snapshot.AbilitySlots = CopyBuffer<OwnedShipAbilitySlot>(em, ship);
+            }
+
             if (em.HasComponent<ShipMatchStats>(ship))
             {
                 snapshot.HasMatchStats = true;
                 snapshot.MatchStats = em.GetComponentData<ShipMatchStats>(ship);
+            }
+
+            if (em.HasComponent<ShipHonorStats>(ship))
+            {
+                snapshot.HasHonorStats = true;
+                snapshot.HonorStats = em.GetComponentData<ShipHonorStats>(ship);
             }
 
             if (em.HasComponent<ShipAccentColors>(ship))
@@ -361,6 +386,8 @@ namespace TitanOrbit.ECS
                 SetOrAdd(em, ship, snapshot.Attributes);
             if (snapshot.HasMatchStats)
                 SetOrAdd(em, ship, snapshot.MatchStats);
+            if (snapshot.HasHonorStats)
+                SetOrAdd(em, ship, snapshot.HonorStats);
             if (snapshot.HasAccents)
                 SetOrAdd(em, ship, snapshot.Accents);
 
@@ -380,6 +407,8 @@ namespace TitanOrbit.ECS
 
             WriteBuffer(em, ship, snapshot.Cards);
             WriteBuffer(em, ship, snapshot.Equipment);
+            if (snapshot.HasAbilityMemory)
+                WriteBuffer(em, ship, snapshot.AbilitySlots);
         }
 
         static void RestampAfterStatApply(
@@ -401,6 +430,10 @@ namespace TitanOrbit.ECS
                 shipState.ShipFamilyConfigIndex = saved.ShipFamilyConfigIndex;
                 shipState.HullBulletBankIndex = saved.HullBulletBankIndex;
             }
+
+            // Bought cards survive a disconnect even when death already put the
+            // pre-Titan hull back and we are not copying the Titan's level.
+            shipState.OwnedLadderMask = saved.OwnedLadderMask;
             // Disconnect return keeps the hull and gear. Cargo gems and troops start
             // at zero so closing the browser cannot save a hold or an escort swarm.
             shipState.CurrentGems = 0f;

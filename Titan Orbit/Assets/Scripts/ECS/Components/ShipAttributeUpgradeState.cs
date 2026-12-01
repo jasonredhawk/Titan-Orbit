@@ -10,9 +10,12 @@ namespace TitanOrbit.ECS
     /// as <c>abilityLevel</c> in Extra Level math
     /// (each part: Base + its own PerExtra × (shipLevel + ability)),
     /// applied by <see cref="ShipStatApplyLogic"/>. Ghost-serialized for client upgrade UI.
-    /// All ten clear when the player pays for the next chassis level. A free same-slot
-    /// family swap keeps them. Buying a Titan parks a server copy and death restore
-    /// writes that copy back onto the old hull (<see cref="PreTitanAttributeSnapshot"/>).
+    /// Paying for a hull they have never owned zeros all ten. Swapping back to a
+    /// bought card restores that card's saved ranks (capped at the hull's level),
+    /// including a swap onto another planet's family. See
+    /// <see cref="OwnedShipAbilityMemory"/>. Buying a Titan still parks a server
+    /// copy, and death restore writes that copy back onto the old hull
+    /// (<see cref="PreTitanAttributeSnapshot"/>).
     /// </summary>
     public struct ShipAttributeUpgradeState : IComponentData
     {

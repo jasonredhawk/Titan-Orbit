@@ -1640,7 +1640,15 @@ namespace TitanOrbit.ECS
                             profile, b.FirePowerExtraLevels)
                             * BulletBankHitEffects.ResolveStrengthScale(b.StrengthScale);
                         if (heal > 0f)
-                            ship.Health = math.min(ship.MaxHealth, ship.Health + heal);
+                        {
+                            float before = ship.Health;
+                            ship.Health = math.min(ship.MaxHealth, before + heal);
+                            int targetNet = 0;
+                            if (state.EntityManager.HasComponent<GhostOwner>(bestEntity))
+                                targetNet = state.EntityManager.GetComponentData<GhostOwner>(bestEntity).NetworkId;
+                            ShipHonorStatsLogic.RecordHeal(
+                                state.EntityManager, b.OwnerNetworkId, targetNet, ship.Health - before);
+                        }
                     }
                 }
 
@@ -1710,7 +1718,15 @@ namespace TitanOrbit.ECS
                         float heal = BulletBankCombatLogic.GetHealFriendlyAmount(profile, b.FirePowerExtraLevels)
                             * BulletBankHitEffects.ResolveStrengthScale(b.StrengthScale);
                         if (heal > 0f && !ship.IsDead)
-                            ship.Health = math.min(ship.MaxHealth, ship.Health + heal);
+                        {
+                            float before = ship.Health;
+                            ship.Health = math.min(ship.MaxHealth, before + heal);
+                            int targetNet = 0;
+                            if (state.EntityManager.HasComponent<GhostOwner>(bestEntity))
+                                targetNet = state.EntityManager.GetComponentData<GhostOwner>(bestEntity).NetworkId;
+                            ShipHonorStatsLogic.RecordHeal(
+                                state.EntityManager, b.OwnerNetworkId, targetNet, ship.Health - before);
+                        }
                         TrySpawnWell(ref state, hitPoint, profile, serverElapsed, mapW, mapH, in b, ecb, gemPrefab, hitDamage, bestEntity);
                         return true;
                     }
@@ -1735,6 +1751,19 @@ namespace TitanOrbit.ECS
                     ship.Health = health;
                     ship.CurrentGems = gems;
                     ship.IsDead = isDead;
+
+                    float hullLost = -result.HealthDelta;
+                    if (hullLost > 0.0001f)
+                    {
+                        ShipHonorStatsLogic.RecordHullLoss(
+                            state.EntityManager,
+                            bestEntity,
+                            b.OwnerNetworkId,
+                            ship.Team,
+                            damageTeam,
+                            hullLost,
+                            ram: false);
+                    }
 
                     if (result.AppliedHullDamage &&
                         state.EntityManager.HasComponent<ShipVitalsState>(bestEntity))

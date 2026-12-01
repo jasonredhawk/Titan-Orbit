@@ -84,6 +84,7 @@ namespace TitanOrbit.ECS
                 // --- Kill credit (once per death) ---
                 // [TITAN-ORBIT] Prefer enemy kills only — same-team / self / asteroid deaths skip.
                 CreditKillToLastDamager(state.EntityManager, entity, shipState.ValueRO.Team);
+                ShipHonorStatsLogic.AddDeath(state.EntityManager, entity);
 
                 // --- Death cleanup: stop movement / people (gems should already be empty) ---
                 // Clamp only — world gem burst already happened during the killing damage pulses.

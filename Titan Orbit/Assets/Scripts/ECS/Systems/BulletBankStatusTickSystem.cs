@@ -103,6 +103,19 @@ namespace TitanOrbit.ECS
                     ship.CurrentGems = gems;
                     ship.IsDead = isDead;
 
+                    float hullLost = -result.HealthDelta;
+                    if (hullLost > 0.0001f)
+                    {
+                        ShipHonorStatsLogic.RecordHullLoss(
+                            state.EntityManager,
+                            entity,
+                            inst.SourceNetworkId,
+                            ship.Team,
+                            (TeamId)inst.SourceTeam,
+                            hullLost,
+                            ram: false);
+                    }
+
                     if (result.AppliedHullDamage)
                         vitalsRw.ValueRW.LastHullDamageTime = elapsed;
 
