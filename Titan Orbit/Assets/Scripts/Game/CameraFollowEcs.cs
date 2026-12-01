@@ -49,7 +49,8 @@ namespace TitanOrbit.Game
     /// world-up, so the hull can yaw without spinning the shot. The thrust button
     /// exits; AI flight, coasting, and mouse aim do not. It does not start on a gem-moon
     /// landing, on an orbit ring, or on a planetary defense pad (in the pad zone or on
-    /// the gun). Standing on a ring or a pad also ends a shot that is already up.
+    /// the gun). A shot that is already up keeps going across a ring or a pad.
+    /// Taking the gun still ends it.
     /// A moon landing that is already in the shot is left alone — ending it handed
     /// the hull back and opened the Orbit Menu. Gameplay height / look-ahead
     /// keep ticking so exit has a live target.
@@ -805,22 +806,34 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True when idle theatrical must stay off: the local hull is on an orbit
-        /// ring or inside a defense-pad disc (empty pad, Take Control, or the gun).
+        /// True when idle theatrical must stay off: the player has a defense gun,
+        /// or the hull is already sitting on a pad or an orbit ring before the shot starts.
         /// A moon landing in progress is excluded — see <see cref="IsMoonDockCinematicActive"/>.
-        /// Read by this camera and by <see cref="ShipInputBridge"/> so the bot flag
-        /// drops with the shot. Orbit state is the cached local hull. The pad flag
-        /// is filled by the turret HUD's existing planet walk.
+        /// A shot that is already up is not ended by a pad disc or a ring. Cancelling
+        /// there clears <see cref="ShipInput.TheatricalAutopilot"/> and thrust drops,
+        /// so a hull that was only flying through stops on the pad. Other AI never
+        /// take this path. Taking the gun still ends the shot so the pad camera can
+        /// own the frame. Read by this camera and by <see cref="ShipInputBridge"/>
+        /// so the bot flag drops with the shot. Orbit state is the cached local hull.
+        /// The pad flag is filled by the turret HUD's existing planet walk.
         /// </summary>
         public static bool LocalHullBlocksIdleTheatrical()
         {
-            if (PlanetaryDefenseTurretClientState.IsControlling ||
-                PlanetaryDefenseTurretClientState.CanTakeControl ||
-                PlanetaryDefenseTurretClientState.IsInPadZone)
+            // The gun camera owns this frame. A fly-over is not this flag.
+            if (PlanetaryDefenseTurretClientState.IsControlling)
                 return true;
 
             if (IsMoonDockCinematicActive())
                 return false;
+
+            // Keep the bot while it is already flying. Pad zone and orbit ring
+            // only stop a new shot from starting on a hull that is parked there.
+            if (Instance != null && Instance.IsIdleTheatricalAutopilot)
+                return false;
+
+            if (PlanetaryDefenseTurretClientState.CanTakeControl ||
+                PlanetaryDefenseTurretClientState.IsInPadZone)
+                return true;
 
             return EcsGameBridge.TryGetLocalShipOrbitState(out ShipOrbitState orbit)
                 && orbit.InOrbitRing
@@ -850,12 +863,14 @@ namespace TitanOrbit.Game
             bool justRespawned = !isDead && _wasLocalShipDead;
             _wasLocalShipDead = isDead;
 
-            // --- Suppress: orbit ring, turret pad, moon landing, join Instantiates ---
+            // --- Suppress: parked orbit ring, parked turret pad, moon landing, join Instantiates ---
             // [TITAN-ORBIT] Theatrical is open-space idle only. The orbit ring used to
             // rely on tangential speed staying above the idle cap. A parked hull in the
             // ring (and a pad that is not yet a Take Control turret) still sat under
-            // that cap, so the shot started. Ring and pad now block it outright, and
-            // a shot already running ends when the hull arrives there.
+            // that cap, so the shot started. A parked ring and a pad still block a new
+            // shot. A shot already running keeps going across a ring or a pad: ending
+            // it dropped thrust and the hull stopped. Other AI fly through. Taking
+            // the gun still ends the shot.
             // Once the bot brain is flying this cinematic, a moon landing is its
             // deposit stop. Ending the shot there handed the hull back and opened
             // the Orbit Menu, so a landing in progress is not treated as "on the ring".

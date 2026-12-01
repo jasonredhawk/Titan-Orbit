@@ -72,7 +72,8 @@ namespace TitanOrbit.ECS
                         || chassis.AppliedBranchIndex != branch
                         || chassis.AppliedShipFamilyConfigIndex != ship.ValueRO.ShipFamilyConfigIndex
                         || chassis.AppliedAttributeSum != attrSum
-                        || chassis.AppliedMatchBonusSeed != bonusSeed;
+                        || chassis.AppliedMatchBonusSeed != bonusSeed
+                        || chassis.AppliedHullMassFormula != ShipStatApplyLogic.HullMassFormulaVersion;
                     if (!needsApply && state.World.IsClient() && IsLocalOwnedShip(em, entity))
                     {
                         // Local owner only — one buffer hash per tick. Ghosted gear updates
@@ -118,7 +119,8 @@ namespace TitanOrbit.ECS
                         && chassis.AppliedShipFamilyConfigIndex == ship.ValueRO.ShipFamilyConfigIndex
                         && chassis.AppliedHullBulletBankIndex == ship.ValueRO.HullBulletBankIndex
                         && chassis.AppliedAttributeSum == attrSum
-                        && chassis.AppliedMatchBonusSeed == bonusSeed;
+                        && chassis.AppliedMatchBonusSeed == bonusSeed
+                        && chassis.AppliedHullMassFormula == ShipStatApplyLogic.HullMassFormulaVersion;
                     if (sameIdentity
                         && !(state.World.IsClient()
                              && IsLocalOwnedShip(em, entity)

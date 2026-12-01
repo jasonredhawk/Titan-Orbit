@@ -7,8 +7,10 @@ using TitanOrbit.Generation;
 using TitanOrbit.Diagnostics;
 using TitanOrbit.NetCode;
 using TitanOrbit.Simulation;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.NetCode;
 using Unity.Transforms;
 using UnityEngine;
 
@@ -56,6 +58,16 @@ namespace TitanOrbit.Game
             public byte Team;
         }
 
+        /// <summary>One space-dropped pod a wing tractor is pulling this frame.</summary>
+        public struct TroopTractorBeamSample
+        {
+            public float3 LogicalPos;
+            public int ShipNetworkId;
+            public int WingIndex;
+            public byte Team;
+            public float Amount;
+        }
+
         /// <summary>One active cosmetic flight keyed by server <see cref="PeopleTransportState.Sequence"/>.</summary>
         struct Flight
         {
@@ -101,6 +113,8 @@ namespace TitanOrbit.Game
             public byte FormationAnchor;
             public float LastFormationClock;
             public bool HasFormationClock;
+            /// <summary>Space drop was tractor-pulled last step. Letting go holds position.</summary>
+            public bool WasTractorPulled;
         }
 
         struct ShipFrameCache
@@ -116,8 +130,12 @@ namespace TitanOrbit.Game
         }
 
         const float LiftY = 1.0f;
-        /// <summary>Safety despawn if pose RPCs stop (disconnect / lost end packet).</summary>
-        const float MaxLifetimeSeconds = 20f;
+        /// <summary>
+        /// Safety despawn if pose RPCs stop (disconnect / lost end packet).
+        /// Space drops self-destruct at 20s on the server, so this stays longer
+        /// than that hop-clock lifetime.
+        /// </summary>
+        const float MaxLifetimeSeconds = 24f;
         /// <summary>Windows: Instantiates 1/frame — same discipline as GhostSpawn Instantiates cap.</summary>
         const int MaxSpawnsPerFrame = 1;
 
@@ -125,6 +143,18 @@ namespace TitanOrbit.Game
         static PeopleTransportVfxDriver s_Instance;
 
         readonly List<Flight> _flights = new List<Flight>(32);
+        readonly List<TroopTractorBeamSample> _troopBeams = new List<TroopTractorBeamSample>(8);
+        readonly List<TractorShipSnap> _tractorShips = new List<TractorShipSnap>(16);
+        int _tractorShipFrame = -1;
+
+        struct TractorShipSnap
+        {
+            public int NetworkId;
+            public Entity Entity;
+            public ShipState State;
+            public LocalTransform Transform;
+            public bool InOrbit;
+        }
         readonly Dictionary<uint, int> _indexBySequence = new Dictionary<uint, int>(32);
 
         /// <summary>
@@ -313,6 +343,7 @@ namespace TitanOrbit.Game
 
             DrainPoses();
 
+            _troopBeams.Clear();
             if (_flights.Count == 0)
                 return;
 
@@ -395,7 +426,7 @@ namespace TitanOrbit.Game
                 for (int i = 0; i < _flights.Count; i++)
                 {
                     Flight f = _flights[i];
-                    if (f.IsLoad != 0 || f.TargetPlanetId == 0 || f.Go == null || f.TargetOwnerAtSpawn == 255)
+                    if (f.IsLoad != 0 || f.TargetPlanetId <= 0 || f.Go == null || f.TargetOwnerAtSpawn == 255)
                         continue;
                     if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(
                             f.TargetPlanetId, out _, out float scale, out PlanetState planet))
@@ -451,7 +482,7 @@ namespace TitanOrbit.Game
             f.LastFormationClock = clock;
             f.HasFormationClock = true;
 
-            if (f.IsLoad == 0 && f.TargetPlanetId != 0 && f.TargetOwnerAtSpawn == 255 &&
+            if (f.IsLoad == 0 && f.TargetPlanetId > 0 && f.TargetOwnerAtSpawn == 255 &&
                 EcsGameBridge.TryGetPlanetPoseByPlanetId(
                     f.TargetPlanetId, out _, out _, out var latchPlanet))
                 f.TargetOwnerAtSpawn = (byte)latchPlanet.Ownership;
@@ -544,7 +575,7 @@ namespace TitanOrbit.Game
             if (isLoad || f.Returning)
                 planetId = f.SourcePlanetId;
             else
-                planetId = f.TargetPlanetId != 0 ? f.TargetPlanetId : f.SourcePlanetId;
+                planetId = f.TargetPlanetId > 0 ? f.TargetPlanetId : f.SourcePlanetId;
 
             if (planetId != 0 &&
                 EcsGameBridge.TryGetPlanetPoseByPlanetId(
@@ -552,6 +583,29 @@ namespace TitanOrbit.Game
             {
                 hasPlanet = true;
                 planetSize = math.max(0.5f, planetScale);
+            }
+
+            // Planet id -1 is a hold-X or death drop. The ship id on the flight is only
+            // so the leave float sticks to the hull that paid the people. A wing tractor
+            // pulls the sphere in; otherwise it rests at the baked astern point.
+            if (f.TargetPlanetId < 0)
+            {
+                hasSlot = false;
+                hasPlanet = false;
+                f.Returning = false;
+                if (TryPullSpaceDrop(ref f, clock, stepDt, mapW, mapH))
+                {
+                    f.WasTractorPulled = true;
+                    return;
+                }
+
+                if (f.WasTractorPulled)
+                {
+                    f.BakedTarget = f.LogicalPos;
+                    f.BakedTarget.y = 0f;
+                    f.WasTractorPulled = false;
+                    f.FormationReady = 0;
+                }
             }
 
             if (!PeopleTransportEscortLogic.TryBuildTroopMoveIntent(
@@ -609,6 +663,143 @@ namespace TitanOrbit.Game
             f.FormationAnchor = anchor;
             f.LogicalPos = pos;
             f.Velocity = worldVel;
+        }
+
+        /// <summary>
+        /// Slides a space drop toward the nearest eligible wing tractor and records
+        /// the beam for <see cref="GemTractorBeamVisual"/>. Same reach and team rules
+        /// as the server. Returns true when the pod is being pulled this frame.
+        /// </summary>
+        bool TryPullSpaceDrop(ref Flight f, float clock, float stepDt, float mapW, float mapH)
+        {
+            RefreshTractorShips();
+            if (_tractorShips.Count == 0)
+                return false;
+
+            int people = (int)math.round(math.max(0f, f.Amount));
+            float age = clock - f.HopSpawnTime;
+            float selfReady = f.HopSpawnTime + PeopleTransportConstants.TroopDropSelfScoopBlockSeconds;
+            var podTeam = (TeamId)f.Team;
+            bool havePull = false;
+            bool pullAlly = false;
+            float pullWingDist = float.MaxValue;
+            float pullSpeed = 0f;
+            float3 pullHull = float3.zero;
+            int pullShipId = 0;
+            int pullWing = 0;
+
+            World world = EcsGameBridge.GetVisualizationWorld();
+            if (world == null || !world.IsCreated)
+                return false;
+            var em = world.EntityManager;
+
+            for (int s = 0; s < _tractorShips.Count; s++)
+            {
+                TractorShipSnap ship = _tractorShips[s];
+                if (!PeopleTransportEscortLogic.MayTractorTroop(
+                        ship.State, ship.NetworkId, podTeam, f.TargetShipNetworkId,
+                        age, clock, selfReady, people, 0))
+                    continue;
+
+                if (!em.Exists(ship.Entity) || !em.HasBuffer<ShipWingTractorBeamElement>(ship.Entity))
+                    continue;
+
+                var wings = em.GetBuffer<ShipWingTractorBeamElement>(ship.Entity);
+                bool ally = ship.State.Team == podTeam;
+                for (int w = 0; w < wings.Length; w++)
+                {
+                    if (!PeopleTransportEscortLogic.TryTroopTractorWing(
+                            f.LogicalPos, ship.Transform, wings[w], ship.State.ShipLevel, ship.InOrbit,
+                            mapW, mapH, out float wingDist, out float wingSpeed))
+                        continue;
+
+                    bool better = !havePull ||
+                                  (ally && !pullAlly) ||
+                                  (ally == pullAlly && wingDist < pullWingDist);
+                    if (!better)
+                        continue;
+
+                    havePull = true;
+                    pullAlly = ally;
+                    pullWingDist = wingDist;
+                    pullSpeed = wingSpeed;
+                    pullHull = ship.Transform.Position;
+                    pullShipId = ship.NetworkId;
+                    pullWing = w;
+                }
+            }
+
+            if (!havePull)
+                return false;
+
+            float3 pulled = PeopleTransportEscortLogic.StepTractorPull(
+                f.LogicalPos, pullHull, pullSpeed, stepDt, mapW, mapH);
+            float3 delta = ToroidalMapEcs.ShortestOffsetXZ(f.LogicalPos, pulled, mapW, mapH);
+            f.Velocity = stepDt > 0.0001f ? delta / stepDt : float3.zero;
+            f.Velocity.y = 0f;
+            f.LogicalPos = pulled;
+            f.FormationReady = 0;
+            _troopBeams.Add(new TroopTractorBeamSample
+            {
+                LogicalPos = pulled,
+                ShipNetworkId = pullShipId,
+                WingIndex = pullWing,
+                Team = f.Team,
+                Amount = f.Amount,
+            });
+            return true;
+        }
+
+        void RefreshTractorShips()
+        {
+            if (_tractorShipFrame == Time.frameCount)
+                return;
+            _tractorShipFrame = Time.frameCount;
+            _tractorShips.Clear();
+            if (ClientJoinSettleCache.ShouldSkipShipEntityQueries)
+                return;
+
+            World world = EcsGameBridge.GetVisualizationWorld();
+            if (world == null || !world.IsCreated)
+                return;
+
+            var em = world.EntityManager;
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<ShipTag>(),
+                ComponentType.ReadOnly<ShipState>(),
+                ComponentType.ReadOnly<LocalTransform>(),
+                ComponentType.ReadOnly<GhostOwner>());
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            using var states = query.ToComponentDataArray<ShipState>(Allocator.Temp);
+            using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                if (owners[i].NetworkId == 0)
+                    continue;
+                bool inOrbit = em.HasComponent<ShipOrbitState>(entities[i]) &&
+                               em.GetComponentData<ShipOrbitState>(entities[i]).InOrbitRing;
+                _tractorShips.Add(new TractorShipSnap
+                {
+                    NetworkId = owners[i].NetworkId,
+                    Entity = entities[i],
+                    State = states[i],
+                    Transform = transforms[i],
+                    InOrbit = inOrbit,
+                });
+            }
+        }
+
+        /// <summary>Space drops a tractor beam is pulling. Cosmetic beam drawer reads this.</summary>
+        public static void CopyTroopTractorBeams(List<TroopTractorBeamSample> into)
+        {
+            if (into == null)
+                return;
+            into.Clear();
+            if (s_Instance == null)
+                return;
+            for (int i = 0; i < s_Instance._troopBeams.Count; i++)
+                into.Add(s_Instance._troopBeams[i]);
         }
 
         bool TryCachedShipFrame(int networkId, out ShipFrameCache frame)
@@ -803,7 +994,7 @@ namespace TitanOrbit.Game
                 }
 
                 byte ownerAtSpawn = 255;
-                if (req.IsLoad == 0 && req.TargetPlanetId != 0 &&
+                if (req.IsLoad == 0 && req.TargetPlanetId > 0 &&
                     EcsGameBridge.TryGetPlanetPoseByPlanetId(
                         req.TargetPlanetId, out _, out _, out var spawnPlanet))
                     ownerAtSpawn = (byte)spawnPlanet.Ownership;
@@ -835,6 +1026,9 @@ namespace TitanOrbit.Game
                     RemainingLifetime = MaxLifetimeSeconds,
                     HopSpawnPos = spawn,
                     HopSpawnTime = math.abs(req.Velocity.y) > 0.001f ? req.Velocity.y : (float)DroneSwarmSimTime.ResolveOrFallback(Time.time),
+                    // Planet id -1 is a space drop: not a recall (0) and not a world.
+                    // The baked target is the astern rest point, so a failed planet/slot
+                    // intent holds the sphere there instead of flying it home.
                     Returning = req.IsLoad == 0 && req.TargetPlanetId == 0,
                     TileK = int.MinValue,
                     TileM = int.MinValue,
@@ -974,6 +1168,22 @@ namespace TitanOrbit.Game
             Vector3 hint = flight.Go != null
                 ? flight.Go.transform.position
                 : new Vector3(flight.LogicalPos.x, LiftY, flight.LogicalPos.z);
+
+            // Space drop scooped in the open. +N sits on the pod, not on a planet
+            // and not on the ship that originally dropped it (a teammate may be the one boarding).
+            if (flight.TargetPlanetId < 0)
+            {
+                if (WorldFloatingCountManager.Instance == null)
+                    return;
+
+                WorldFloatingCountManager.Instance.ShowFloatingCountAtWorldPosition(
+                    hint,
+                    FloatingCountChannel.PeopleLoad,
+                    flight.Amount,
+                    (TeamId)flight.Team);
+                return;
+            }
+
             if (flight.IsLoad != 0 || flight.Returning)
                 ShowShipPeoplePopup(flight.Amount, (TeamId)flight.Team, in flight);
             else
@@ -1045,7 +1255,9 @@ namespace TitanOrbit.Game
             if (audio == null)
                 return;
 
-            bool landedOnPlanet = returnedToPlanet || (flight.IsLoad == 0 && !flight.Returning);
+            // A scooped space drop boards a hull, so it uses the load one-shot.
+            bool landedOnPlanet = flight.TargetPlanetId >= 0 &&
+                                  (returnedToPlanet || (flight.IsLoad == 0 && !flight.Returning));
             if (landedOnPlanet)
                 audio.PlayPeopleUnloadSound(flight.Amount, hear);
             else

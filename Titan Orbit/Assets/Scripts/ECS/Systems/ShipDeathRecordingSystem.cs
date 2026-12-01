@@ -1,4 +1,5 @@
 using TitanOrbit.Core;
+using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
@@ -9,9 +10,13 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Server-only: watches for ships whose <see cref="ShipState.IsDead"/> just became true and
-    /// adds <see cref="ShipDeathState"/> with a respawn timer. Clears people and velocity once —
-    /// runs before <see cref="ShipRespawnSystem"/>. WithNone&lt;ShipDeathState&gt; ensures this
-    /// fires exactly once per death.
+    /// adds <see cref="ShipDeathState"/> with a respawn timer. Parked troops are released
+    /// as space drops, then cargo and velocity are cleared. Runs before
+    /// <see cref="ShipRespawnSystem"/>. Do not also order this before people-transport
+    /// dispatch: deposit → death → dispatch → transport sim → planet graph → mining →
+    /// deposit is a cycle and the server world never sorts. Dispatch releases any
+    /// parked escorts still aboard if it sees the death first.
+    /// WithNone&lt;ShipDeathState&gt; ensures this fires exactly once per death.
     /// <para>
     /// [TITAN-ORBIT] Death requires hull <b>and</b> cargo depleted (<c>ShipDamageLogic</c>).
     /// Combat already expelled gems as world entities — do not silently zero leftover cargo here
@@ -35,10 +40,28 @@ namespace TitanOrbit.ECS
         {
             float now = (float)SystemAPI.Time.ElapsedTime;
             uint tick = 0;
-            if (SystemAPI.TryGetSingleton<NetworkTime>(out var networkTime)
+            NetworkTime networkTime = default;
+            if (SystemAPI.TryGetSingleton<NetworkTime>(out networkTime)
                 && networkTime.ServerTick.IsValid)
                 tick = networkTime.ServerTick.TickIndexForValidTick;
             var ecb = new EntityCommandBuffer(Allocator.Temp);
+
+            // mapW / mapH from MapStateSingleton. Missing size skips the troop release.
+            float hopClock = now;
+            float mapW = 0f;
+            float mapH = 0f;
+            bool haveMap = SystemAPI.TryGetSingleton<MapStateSingleton>(out var map) &&
+                           ToroidalMapEcs.IsValidMapSize(map.MapWidth, map.MapHeight);
+            if (haveMap)
+            {
+                mapW = map.MapWidth;
+                mapH = map.MapHeight;
+                int hz = PlanetGemMoonOrbitClock.FallbackSimulationHz;
+                if (SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate))
+                    hz = math.max(1, tickRate.SimulationTickRate);
+                hopClock = PeopleTransportEscortLogic.ReadHopClockSeconds(
+                    now, networkTime, hz);
+            }
 
             foreach (var (shipState, kinematics, orbitState, entity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRW<ShipKinematics>, RefRW<ShipOrbitState>>()
@@ -66,9 +89,15 @@ namespace TitanOrbit.ECS
                 // Clamp only — world gem burst already happened during the killing damage pulses.
                 shipState.ValueRW.CurrentGems = 0f;
 
-                // Cargo still aboard dies with the hull. Seats are cleared here; the client
-                // presenter bursts those parked meshes outward instead of deleting them.
-                // Unload hops that already left the ship keep flying in PeopleTransportSimulationSystem.
+                // Parked escorts leave as space drops (same pods as hold-X) so allies can
+                // rescue them. If dispatch already ran this tick it released them first.
+                // Unload hops already in flight keep going in PeopleTransportSimulationSystem.
+                if (haveMap)
+                {
+                    PeopleTransportDispatchSystem.ReleaseParkedTroopsOnDeath(
+                        ref ecb, ref state, entity, ref shipState.ValueRW, hopClock, mapW, mapH);
+                }
+
                 shipState.ValueRW.CurrentPeople = 0;
                 PeopleTransportEscortLogic.ClearAll(state.EntityManager, entity);
                 kinematics.ValueRW.Velocity = Unity.Mathematics.float3.zero;

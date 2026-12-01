@@ -1,3 +1,4 @@
+using TitanOrbit.Core;
 using TitanOrbit.Entities;
 using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
@@ -875,6 +876,90 @@ namespace TitanOrbit.ECS
                 Health = hp,
                 InFlight = 0,
             });
+        }
+
+        /// <summary>
+        /// True when this living hull may tractor a space-dropped pod.
+        /// Allies may always (except the dropper during its self-scoop block).
+        /// Enemies may only after <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/>.
+        /// The whole pod must fit. <paramref name="inboundPeople"/> is server-only
+        /// cargo already committed to this hull.
+        /// </summary>
+        public static bool MayTractorTroop(
+            in ShipState ship,
+            int shipNetworkId,
+            TeamId podTeam,
+            int sourceShipNetworkId,
+            float ageSeconds,
+            float hopClock,
+            float selfScoopReadyTime,
+            int people,
+            int inboundPeople)
+        {
+            if (people <= 0 || shipNetworkId == 0)
+                return false;
+            if (ship.IsDead || ship.AwaitingTeamSelection || ship.Team == TeamId.None)
+                return false;
+
+            bool ally = ship.Team == podTeam;
+            if (!ally && ageSeconds < PeopleTransportConstants.TroopDropTeamBoundSeconds)
+                return false;
+            if (ally &&
+                shipNetworkId == sourceShipNetworkId &&
+                hopClock < selfScoopReadyTime)
+                return false;
+
+            int space = ship.PeopleCapacity - ship.CurrentPeople - math.max(0, inboundPeople);
+            return space >= people;
+        }
+
+        /// <summary>
+        /// Wing search radius and pull speed, same resolution gems use
+        /// (<see cref="ShipWingTractorBeamPose.GetTractorParams"/>).
+        /// </summary>
+        public static bool TryTroopTractorWing(
+            float3 podPos,
+            in LocalTransform shipTransform,
+            in ShipWingTractorBeamElement wing,
+            int shipLevel,
+            bool inOrbit,
+            float mapW,
+            float mapH,
+            out float distance,
+            out float speed)
+        {
+            ShipWingTractorBeamPose.GetTractorParams(
+                wing, math.max(1, shipLevel), inOrbit, out float radius, out speed);
+            float3 origin = ShipWingTractorBeamPose.GetWorldPosition(shipTransform, wing);
+            distance = ToroidalMapEcs.ToroidalDistance(podPos, origin, mapW, mapH);
+            return distance <= radius;
+        }
+
+        /// <summary>
+        /// One tick of tractor travel toward a hull. Shortest torus step, capped at
+        /// <paramref name="speed"/> so a far pod cannot snap aboard.
+        /// </summary>
+        public static float3 StepTractorPull(
+            float3 from,
+            float3 hull,
+            float speed,
+            float dt,
+            float mapW,
+            float mapH)
+        {
+            from.y = 0f;
+            hull.y = 0f;
+            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(from, hull, mapW, mapH);
+            float dist = math.length(offset);
+            if (dist < 0.001f)
+                return from;
+
+            float step = math.max(0f, speed) * math.max(0f, dt);
+            float3 pos = step >= dist ? hull : from + offset * (step / dist);
+            pos.y = 0f;
+            if (ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                pos = ToroidalMapEcs.Wrap(pos, mapW, mapH);
+            return pos;
         }
 
         static int FindNthParked(DynamicBuffer<PeopleEscortVitalElement> buf, int n)

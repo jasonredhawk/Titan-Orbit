@@ -36,8 +36,12 @@ namespace TitanOrbit.UI
     [DefaultExecutionOrder(66010)]
     public class MinimapConnectionsUI : RawImage
     {
-        /// <summary>Fill alpha for minimap triangles.</summary>
-        const float TriangleAlpha = 0.28f;
+        /// <summary>
+        /// Fill opacity for territory triangles on the minimap disc. Team color still
+        /// shows through, but the fill stays light enough that planet and ship marks
+        /// remain easy to read on top of it.
+        /// </summary>
+        const float TriangleAlpha = 0.20f;
 
         /// <summary>Border alpha for triangle outlines / lone edges.</summary>
         const float BorderAlpha = 0.85f;

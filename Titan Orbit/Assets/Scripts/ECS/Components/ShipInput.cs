@@ -182,7 +182,18 @@ namespace TitanOrbit.ECS
         [GhostField]
         public bool TheatricalAutopilot;
 
+        /// <summary>
+        /// True while X is held to drop troop spheres astern. Server
+        /// <c>ShipVoluntaryTroopDropSystem</c> pulses while this is set.
+        /// The people leave the hold immediately (the hull gets lighter) and sit in
+        /// space until a friendly ship scoops them or someone shoots the pod.
+        /// Appended after <see cref="TheatricalAutopilot"/> so older command layouts
+        /// still line up on the fields above.
+        /// </summary>
+        [GhostField]
+        public bool WantDropTroops;
+
         public FixedString512Bytes ToFixedString() =>
-            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot}]";
+            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot},td={WantDropTroops}]";
     }
 }

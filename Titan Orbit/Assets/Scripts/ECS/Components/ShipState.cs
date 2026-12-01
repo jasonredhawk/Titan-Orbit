@@ -422,12 +422,29 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [ECS/DOTS] Server-only timestamp for health regen delay tracking.
+    /// [ECS/DOTS] Server-only hull-regen memory. Not replicated — each machine
+    /// keeps its own copy, and only the server copy is read by regen.
     /// </summary>
     public struct ShipVitalsState : IComponentData
     {
-        /// <summary>[UNITY] Server world ElapsedTime of last hull damage.</summary>
+        /// <summary>
+        /// [UNITY] Server <c>World.ElapsedTime</c> of the last hull loss.
+        /// Health regen stays off until this plus the delay (1 second) is in the past.
+        /// </summary>
         public double LastHullDamageTime;
+
+        /// <summary>
+        /// Hull points at the end of the last <see cref="ShipHullRegenSystem"/> pass.
+        /// The next pass treats a drop from this value as a hit, even when the
+        /// damage system forgot to stamp <see cref="LastHullDamageTime"/>.
+        /// </summary>
+        public float HealthAtLastRegenPass;
+
+        /// <summary>
+        /// 0 until the first regen pass stores <see cref="HealthAtLastRegenPass"/>.
+        /// Stops a brand-new ship (sample still 0) from looking like it took damage.
+        /// </summary>
+        public byte HasHealthSample;
     }
 
     /// <summary>

@@ -81,7 +81,11 @@ namespace TitanOrbit.ECS
                         continue;
 
                     pos.y = s.SeatId + 1f;
-                    float3 target = xf[t].Position + s.Velocity;
+                    // Planet hops lead the visual along velocity. A space drop rests at
+                    // its astern anchor — velocity is only the drift, not the destination.
+                    float3 target = s.TargetPlanetId < 0
+                        ? s.AdriftAnchor
+                        : xf[t].Position + s.Velocity;
                     target.y = s.Health;
 
                     Entity rpcEntity = ecb.CreateEntity();

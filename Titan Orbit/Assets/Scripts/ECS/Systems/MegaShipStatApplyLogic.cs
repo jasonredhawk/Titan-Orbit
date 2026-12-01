@@ -426,6 +426,7 @@ namespace TitanOrbit.ECS
                 AppliedEquipmentFingerprint = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(
                     em, shipEntity),
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
+                AppliedHullMassFormula = ShipStatApplyLogic.HullMassFormulaVersion,
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);

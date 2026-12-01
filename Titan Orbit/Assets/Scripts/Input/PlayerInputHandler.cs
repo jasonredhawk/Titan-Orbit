@@ -9,7 +9,7 @@ namespace TitanOrbit.Input
     /// <summary>
     /// [UNITY] Cross-platform player input — New Input System actions plus keyboard/mouse fallbacks.
     /// Feeds ShipInputBridge with move, shoot, aim world position, Q (focused
-    /// rocket or mine), and toggle flags (space brakes, gem expel). Hold-C is
+    /// rocket or mine), and toggle flags (space brakes, gem expel, troop drop). Hold-C is
     /// sampled as <see cref="CommsHeld"/> for the keyword comms matrix.
     /// SPACE holds fire the same way left mouse does.
     /// Client only — server has no player input handler.
@@ -77,6 +77,15 @@ namespace TitanOrbit.Input
         public bool ExpelGemsHeld =>
             !IsTextEntryFocused() &&
             TryResolveKeyboard(out var keyboard) && keyboard.vKey.isPressed;
+
+        /// <summary>
+        /// True while X is held to drop troop spheres astern. Server pulses every
+        /// <c>PeopleTransportConstants.TroopDropIntervalSeconds</c> (0.5s).
+        /// Each pulse peels one parked escort. The people leave the hold immediately.
+        /// </summary>
+        public bool DropTroopsHeld =>
+            !IsTextEntryFocused() &&
+            TryResolveKeyboard(out var keyboard) && keyboard.xKey.isPressed;
 
         /// <summary>
         /// True the frame the player presses T to cycle debug thruster VFX

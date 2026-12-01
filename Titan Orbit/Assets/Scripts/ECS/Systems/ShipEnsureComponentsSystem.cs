@@ -182,6 +182,11 @@ namespace TitanOrbit.ECS
                     ecb.AddComponent(entity, new ShipGemExpelTimer());
 
                 foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                             .WithNone<ShipTroopDropTimer>()
+                             .WithEntityAccess())
+                    ecb.AddComponent(entity, new ShipTroopDropTimer());
+
+                foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
                              .WithNone<MegaShipAutoAimSlotElement>()
                              .WithEntityAccess())
                     ecb.AddBuffer<MegaShipAutoAimSlotElement>(entity);

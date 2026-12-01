@@ -22,7 +22,8 @@ namespace TitanOrbit.Game
     /// <c>WasPressedThisFrame</c>), and relies on <see cref="ShipCycleBulletSystem"/> +
     /// baked <see cref="ShipLoadoutState"/> for the sticky index. The HUD caret is the
     /// only player-facing feedback — no world-space category name.
-    /// V-key hold sets <see cref="ShipInput.WantExpelGems"/> so the server dumps cargo
+    /// V-key hold sets <see cref="ShipInput.WantExpelGems"/> so the server dumps cargo.
+    /// X-key hold sets <see cref="ShipInput.WantDropTroops"/> so the server drops troop spheres.
     /// forward of the hull. T-key (when GameManager Cycle All Thruster VFX is on) walks
     /// <see cref="ThrusterVfxBank"/> on live ship proxies only — no ghost / RPC.
     /// During idle theatrical orbit the server bot brain flies the hull
@@ -150,8 +151,9 @@ namespace TitanOrbit.Game
         {
             if (_input != null && _input.MoveForwardPressed)
                 return false;
-            // Orbit ring and turret pad stay on the player's stick. The same test
-            // ends the camera shot, so the bot flag does not outlive the cinematic.
+            // Taking the gun stays on the player's stick. A pad or a ring does not
+            // end a shot that is already up — the same test the camera uses, so the
+            // bot flag stays on while the hull flies through, matching other AI.
             if (CameraFollowEcs.LocalHullBlocksIdleTheatrical())
                 return false;
             if (CameraFollowEcs.Instance == null || !CameraFollowEcs.Instance.IsIdleTheatricalAutopilot)
@@ -278,6 +280,12 @@ namespace TitanOrbit.Game
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && _input.ExpelGemsHeld;
 
+            // [TITAN-ORBIT] Hold X to drop one troop sphere astern per pulse.
+            // Same menu / turret gates as the gem dump — a typed X or a stowed hull must not fire it.
+            bool wantDropTroops = !turretControl
+                && !MoonOrbitClientState.IsOrbitMenuVisible
+                && _input.DropTroopsHeld;
+
             return new ShipInput
             {
                 AimPlanarDir = aimDir,
@@ -300,6 +308,7 @@ namespace TitanOrbit.Game
                 WeaponArmMode = WeaponArmSelection.RequestedMode,
                 WeaponArmIndex = WeaponArmSelection.RequestedIndex,
                 WeaponArmEnabled = WeaponArmSelection.RequestedEnabled,
+                WantDropTroops = wantDropTroops,
             };
         }
 

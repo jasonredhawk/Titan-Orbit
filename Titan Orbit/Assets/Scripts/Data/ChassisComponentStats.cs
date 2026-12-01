@@ -141,6 +141,44 @@ namespace TitanOrbit.Data
             return Mathf.Max(0.5f, mass);
         }
 
+        /// <summary>
+        /// Same module-scale mass as <see cref="ComputeComponentMass"/>, then the
+        /// attribute-grow factor for each part group and the whole-ship tier scale.
+        /// Client and dedicated server both call this. Box-volume mass needs colliders
+        /// that the server build strips, so the HUD taxed cruise down to the floor
+        /// while the authoritative hull stayed light and flew faster.
+        /// Fins share the tail grow. Scales of 1 and tier 1 match <see cref="ComputeComponentMass"/>.
+        /// </summary>
+        public float ComputeComponentMassWithUpgradeScale(
+            float cockpitScale,
+            float wingScale,
+            float weaponScale,
+            float engineScale,
+            float thrusterScale,
+            float tailScale,
+            float partScale,
+            float tierScale)
+        {
+            float weapon = 0f;
+            if (weaponScales != null)
+            {
+                float weaponMul = Mathf.Max(0f, weaponScale);
+                for (int w = 0; w < weaponScales.Count; w++)
+                    weapon += weaponScales[w] * weaponMul;
+            }
+
+            float mass = engineScaleTotal * Mathf.Max(0f, engineScale)
+                         + thrusterScaleTotal * Mathf.Max(0f, thrusterScale)
+                         + wingScaleTotal * Mathf.Max(0f, wingScale)
+                         + cockpitScaleTotal * Mathf.Max(0f, cockpitScale)
+                         + partScaleTotal * Mathf.Max(0f, partScale)
+                         + tailScaleTotal * Mathf.Max(0f, tailScale)
+                         + finScaleTotal * Mathf.Max(0f, tailScale)
+                         + weapon;
+            mass *= Mathf.Max(0.01f, tierScale);
+            return Mathf.Max(0.5f, mass);
+        }
+
         /// <summary>Convenience wrapper: scan prefab root then return <see cref="ComputeComponentMass"/>.</summary>
         public static float ComputeComponentMassFromTransform(Transform prefabRoot, string familyPrefix = "AstroEagle")
         {

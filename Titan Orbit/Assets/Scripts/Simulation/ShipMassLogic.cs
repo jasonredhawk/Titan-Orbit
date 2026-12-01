@@ -7,8 +7,8 @@ namespace TitanOrbit.Simulation
     /// <summary>
     /// Hull mass helpers for orbit/recoil, HUD estimates, combat bounce, and ComponentSize storage.
     /// <para>
-    /// [TITAN-ORBIT] Live hull size (box extents × attribute grow × tier scale) is computed in
-    /// <c>ShipHullColliderLogic.ComputeLiveHullComponentMass</c>, then fed here:
+    /// [TITAN-ORBIT] Live hull size (prefab module scales × attribute grow × tier scale)
+    /// is computed in <c>ShipStatApplyLogic</c> the same way on client and server, then fed here:
     /// </para>
     /// <list type="bullet">
     /// <item><see cref="ComputeHullMassReference"/> — ComponentSize stored on

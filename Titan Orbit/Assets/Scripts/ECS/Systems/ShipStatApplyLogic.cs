@@ -49,6 +49,13 @@ namespace TitanOrbit.ECS
         /// recipe arrived after the first apply) forces one more apply.
         /// </summary>
         public uint AppliedMatchBonusSeed;
+
+        /// <summary>
+        /// Which hull-mass formula wrote <see cref="ShipMotorConfig.HullMassReference"/>.
+        /// Older ships stored a client-only box volume. A mismatch forces one re-apply
+        /// so client and server share the prefab-scale mass.
+        /// </summary>
+        public byte AppliedHullMassFormula;
     }
 
     /// <summary>
@@ -70,6 +77,12 @@ namespace TitanOrbit.ECS
     {
         /// <summary>Scratch for "is this B-key bank still owned?" after a gear discard.</summary>
         static readonly int[] s_OwnedBankScratch = new int[16];
+
+        /// <summary>
+        /// Bumped when <see cref="ResolveSharedHullComponentSize"/> changes.
+        /// Ships still stamped with an older formula re-apply once.
+        /// </summary>
+        public const byte HullMassFormulaVersion = 1;
 
         static PlanetShipFamilyConfig s_config;
 
@@ -650,14 +663,14 @@ namespace TitanOrbit.ECS
                     ? effective.accelerationCap
                     : moveVal);
 
-                // --- ComponentSize (box × attribute grow × tier → HullMassReference) ---
-                // Dedicated: never Instantiate the chassis (80–200ms, stripped meshes).
-                // Walk the prefab-asset transforms instead.
-                float liveComponentSize = 0f;
-#if !UNITY_SERVER || UNITY_EDITOR
-                liveComponentSize = TryGetLiveHullComponentMass(
-                    chassisId, hasAttrs ? attrs : default, shipLevel, applyAttributeScale: true);
-#endif
+                // --- ComponentSize (prefab module scales × attribute grow × tier) ---
+                // [TITAN-ORBIT] One formula on the dedicated server and the client.
+                // Box-volume mass Instantiates and sees colliders the server build
+                // strips. The client then taxed cruise down to minSpeed (the chip
+                // showed 1) while the authoritative hull kept the light prefab mass
+                // and flew faster. Module scales exist on the prefab asset either way.
+                float liveComponentSize = ResolveSharedHullComponentSize(
+                    chassisId, hasAttrs ? attrs : default, shipLevel);
                 if (liveComponentSize <= 0.0001f)
                     liveComponentSize = TryGetChassisComponentMass(chassisId);
 
@@ -781,6 +794,7 @@ namespace TitanOrbit.ECS
                 AppliedAttributeSum = attributeSum,
                 AppliedEquipmentFingerprint = equipmentFingerprint,
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
+                AppliedHullMassFormula = HullMassFormulaVersion,
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);
@@ -1198,8 +1212,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Computes chassis component mass from prefab transform hierarchy for ShipMassLogic hull reference.
-        /// Legacy fallback when box-extent mass returns 0.
+        /// Prefab module-scale mass with no attribute or tier grow.
+        /// Used when <see cref="ResolveSharedHullComponentSize"/> cannot see the chassis.
         /// </summary>
         static float TryGetChassisComponentMass(string chassisId)
         {
@@ -1220,14 +1234,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Live hull component mass from box extents × attribute grow × tier scale.
-        /// Used for <see cref="ShipMotorConfig.HullMassReference"/> and capacity mass tax.
+        /// Hull bulk for mass tax. Prefab module scales, times each part group's
+        /// attribute-grow factor, times ship-tier scale. No Instantiate, so the
+        /// dedicated server and the client write the same
+        /// <see cref="ShipMotorConfig.HullMassReference"/>.
         /// </summary>
-        static float TryGetLiveHullComponentMass(
+        static float ResolveSharedHullComponentSize(
             string chassisId,
             in ShipAttributeUpgradeState attrs,
-            int shipLevel,
-            bool applyAttributeScale)
+            int shipLevel)
         {
             var config = Config;
             if (config == null || string.IsNullOrEmpty(chassisId))
@@ -1242,12 +1257,32 @@ namespace TitanOrbit.ECS
             if (underscore > 0)
                 familyPrefix = chassisId.Substring(0, underscore);
 
-            return ShipHullColliderLogic.ComputeLiveHullComponentMass(
-                tier.prefab,
+            ChassisComponentStats stats = ChassisComponentStats.FromTransform(
+                tier.prefab.transform, familyPrefix);
+            ShipComponentAttributeScaleLogic.ProfileScaleRates rates =
+                ShipComponentAttributeScaleLogic.BuildRatesFromProfileSet(
+                    ShipFamilyPartCalcProfileSet.LoadShared());
+            ShipComponentAttributeScaleLogic.ComputeScaleFactors(
                 attrs,
-                familyPrefix,
-                shipLevel,
-                applyAttributeScale);
+                rates,
+                out float cockpitScale,
+                out float wingScale,
+                out float weaponScale,
+                out float engineScale,
+                out float thrusterScale,
+                out float tailScale,
+                out float partScale);
+
+            float tierScale = BodyCollisionMath.GetShipTierScale(shipLevel);
+            return stats.ComputeComponentMassWithUpgradeScale(
+                cockpitScale,
+                wingScale,
+                weaponScale,
+                engineScale,
+                thrusterScale,
+                tailScale,
+                partScale,
+                tierScale);
         }
     }
 }
