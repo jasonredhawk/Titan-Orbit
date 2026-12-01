@@ -1,4 +1,5 @@
 using TitanOrbit.Core;
+using TitanOrbit.Generation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -10,11 +11,15 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Server-only death aftermath: eliminate ships whose team owns no planets, and respawn
-    /// a dead hull only after a valid <see cref="RequestRespawnPlanetCommand"/>.
+    /// a dead hull only after a valid <see cref="RequestRespawnPlanetCommand"/>, unless the
+    /// hull died under AI (<see cref="ShipAutoClosestRespawn"/>). Those reboot at the closest
+    /// friendly planet when the timer elapses. Spawned bots are rebooted by
+    /// <see cref="BotShipSpawnSystem"/> with the same closest-planet rule.
     /// When <c>KeepLoadout</c> is 0, cards and equipment are cleared (rewarded-ad death penalty).
+    /// AI-flown player hulls keep their loadout — they never saw the keep/forfeit card.
     /// <para>
-    /// [TITAN-ORBIT] The 10s <see cref="RespawnDelaySeconds"/> is a minimum wait — the ship
-    /// does <b>not</b> auto-teleport when the timer elapses. The player must click a friendly
+    /// [TITAN-ORBIT] The 10s <see cref="RespawnDelaySeconds"/> is a minimum wait. An active
+    /// player does <b>not</b> auto-teleport when the timer elapses — they click a friendly
     /// planet on the expanded minimap. Spawn sits inside that planet's decorative rings,
     /// outside the gem-moon dock disc (see <see cref="ShipHomeSpawnLogic"/>).
     /// </para>
@@ -50,6 +55,9 @@ namespace TitanOrbit.ECS
             // Alive ships keep flying even if the last planet just flipped. Elimination is
             // a death-time rule so a last-stand dogfight is still possible.
             MarkEliminatedShips(ref state, em);
+
+            // AI-flown player hulls. Bots are revived in BotShipSpawnSystem (runs after this).
+            RespawnAiDrivenPlayers(ref state, em, now, orbitElapsed);
 
             // --- Respawn RPCs (click on expanded minimap after the 10s beat) ---
             foreach (var (cmd, req, rpcEntity) in SystemAPI
@@ -133,6 +141,11 @@ namespace TitanOrbit.ECS
             if (now < death.RespawnAtTime)
                 return;
 
+            // Died under the idle brain. The server picks the closest world; a click
+            // must not override that, even if the death plaque was still up.
+            if (em.HasComponent<ShipAutoClosestRespawn>(ship))
+                return;
+
             // --- Friendly planet still owned by this team? ---
             if (!ShipHomeSpawnLogic.TryGetFriendlyPlanetPose(
                     em, planetId, shipState.Team, out _, out _, out _, out _))
@@ -140,6 +153,86 @@ namespace TitanOrbit.ECS
 
             if (!ShipHomeSpawnLogic.TryFindPlanetSpawnPosition(em, planetId, orbitElapsed, out float3 spawnPos))
                 return;
+
+            FinishRespawn(em, ship, spawnPos, keepLoadout);
+        }
+
+        /// <summary>
+        /// Player hulls that died while the idle brain was flying. After the same 10s
+        /// wait, place them on the closest friendly planet and keep the loadout.
+        /// Map width and height come from <see cref="MapStateSingleton"/>. A missing
+        /// size falls back to the team home so the hull is not stuck dead.
+        /// </summary>
+        void RespawnAiDrivenPlayers(
+            ref SystemState state,
+            EntityManager em,
+            float now,
+            double orbitElapsed)
+        {
+            float mapW = 0f;
+            float mapH = 0f;
+            bool haveMap = SystemAPI.TryGetSingleton<MapStateSingleton>(out var map)
+                && ToroidalMapEcs.IsValidMapSize(map.MapWidth, map.MapHeight);
+            if (haveMap)
+            {
+                mapW = map.MapWidth;
+                mapH = map.MapHeight;
+            }
+
+            // Timer gate first. The planet scan runs only on the reboot tick.
+            var ready = new NativeList<Entity>(4, Allocator.Temp);
+            foreach (var (shipState, death, entity) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRO<ShipDeathState>>()
+                         .WithAll<ShipTag, ShipAutoClosestRespawn>()
+                         .WithNone<BotShipTag>()
+                         .WithEntityAccess())
+            {
+                if (!shipState.ValueRO.IsDead || shipState.ValueRO.IsEliminated)
+                    continue;
+                if (now < death.ValueRO.RespawnAtTime)
+                    continue;
+                ready.Add(entity);
+            }
+
+            for (int i = 0; i < ready.Length; i++)
+            {
+                Entity ship = ready[i];
+                if (!em.Exists(ship) || !em.HasComponent<ShipState>(ship))
+                    continue;
+
+                TeamId team = em.GetComponentData<ShipState>(ship).Team;
+                float3 from = em.HasComponent<LocalTransform>(ship)
+                    ? em.GetComponentData<LocalTransform>(ship).Position
+                    : float3.zero;
+
+                bool placed = false;
+                if (haveMap
+                    && ShipHomeSpawnLogic.TryFindClosestFriendlyPlanet(
+                        em, team, from, mapW, mapH, out int planetId)
+                    && ShipHomeSpawnLogic.TryFindPlanetSpawnPosition(
+                        em, planetId, orbitElapsed, out float3 spawnPos))
+                {
+                    placed = FinishRespawn(em, ship, spawnPos, keepLoadout: true);
+                }
+
+                if (!placed
+                    && ShipHomeSpawnLogic.TryFindHomeSpawnPosition(em, team, orbitElapsed, out float3 homePos))
+                    FinishRespawn(em, ship, homePos, keepLoadout: true);
+            }
+
+            ready.Dispose();
+        }
+
+        /// <summary>
+        /// Shared reboot: optional loadout strip, MEGA restore, vitals, and death-state clear.
+        /// Returns false when the hull vanished mid-pass.
+        /// </summary>
+        bool FinishRespawn(EntityManager em, Entity ship, float3 spawnPos, bool keepLoadout)
+        {
+            if (!em.Exists(ship) || !em.HasComponent<ShipState>(ship))
+                return false;
+
+            var shipState = em.GetComponentData<ShipState>(ship);
 
             // --- Death penalty: strip the whole loadout unless the player kept it ---
             // [TITAN-ORBIT] Cards + equipment share one pool. Watching a rewarded ad
@@ -211,7 +304,10 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipDeathVfxState>(ship))
                 em.SetComponentData(ship, new ShipDeathVfxState());
 
+            if (em.HasComponent<ShipAutoClosestRespawn>(ship))
+                em.RemoveComponent<ShipAutoClosestRespawn>(ship);
             em.RemoveComponent<ShipDeathState>(ship);
+            return true;
         }
 
         /// <summary>

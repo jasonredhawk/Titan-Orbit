@@ -32,6 +32,10 @@ namespace TitanOrbit.ECS
             var em = state.EntityManager;
             var grant = new NativeList<Entity>(8, Allocator.Temp);
             var revoke = new NativeList<Entity>(8, Allocator.Temp);
+            // Died while this brain was on. Stamped before the tag comes off, because
+            // death recording can run after this system and would otherwise see an
+            // active player.
+            var diedUnderAi = new NativeList<Entity>(4, Allocator.Temp);
 
             foreach (var (input, ship, owner, entity) in SystemAPI
                          .Query<RefRO<ShipInput>, RefRO<ShipState>, RefRO<GhostOwner>>()
@@ -50,8 +54,15 @@ namespace TitanOrbit.ECS
                 if (want && (!has || !em.HasComponent<BotShipBrain>(entity)))
                     grant.Add(entity);
                 else if (!want && (has || em.HasComponent<BotShipBrain>(entity)))
+                {
+                    if (ship.ValueRO.IsDead && has)
+                        diedUnderAi.Add(entity);
                     revoke.Add(entity);
+                }
             }
+
+            for (int i = 0; i < diedUnderAi.Length; i++)
+                LatchAutoClosestRespawn(em, diedUnderAi[i]);
 
             for (int i = 0; i < grant.Length; i++)
                 Grant(em, grant[i]);
@@ -59,8 +70,20 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < revoke.Length; i++)
                 Revoke(em, revoke[i]);
 
+            diedUnderAi.Dispose();
             grant.Dispose();
             revoke.Dispose();
+        }
+
+        /// <summary>
+        /// Remembers that this death was AI-flown so respawn can skip the planet picker.
+        /// Safe to call again — death recording may stamp the same marker.
+        /// </summary>
+        static void LatchAutoClosestRespawn(EntityManager em, Entity ship)
+        {
+            if (!em.Exists(ship) || em.HasComponent<ShipAutoClosestRespawn>(ship))
+                return;
+            em.AddComponent<ShipAutoClosestRespawn>(ship);
         }
 
         /// <summary>Marks the hull and gives it task memory if this is the first theatrical tick.</summary>

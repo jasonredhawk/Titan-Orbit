@@ -6,9 +6,10 @@ namespace TitanOrbit.ECS
     /// [ECS/DOTS] Server-only death bookkeeping added by <see cref="ShipDeathRecordingSystem"/> when
     /// <see cref="ShipState.IsDead"/> becomes true. Not ghost-serialized — clients infer death from
     /// replicated <see cref="ShipState.IsDead"/> and use a local 10s fallback for the plaque.
-    /// Removed by <see cref="ShipRespawnSystem"/> after a valid <see cref="RequestRespawnPlanetCommand"/>.
-    /// The ship does <b>not</b> auto-respawn when <see cref="RespawnAtTime"/> is reached; that time
-    /// is only the earliest the player may click a friendly planet.
+    /// Removed by <see cref="ShipRespawnSystem"/> after a valid <see cref="RequestRespawnPlanetCommand"/>,
+    /// or when an AI-flown hull (<see cref="ShipAutoClosestRespawn"/>) reboots at the closest
+    /// friendly planet. For an active player, <see cref="RespawnAtTime"/> is only the earliest
+    /// they may click a world — the hull does not teleport when the timer ends.
     /// </summary>
     public struct ShipDeathState : IComponentData
     {

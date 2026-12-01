@@ -599,31 +599,32 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Match-wide awards. Empty categories stay hidden. Bots are left off.
+        /// Match-wide awards. Empty categories stay hidden. Bots compete for the
+        /// same lines as players.
         /// <paramref name="useRoster"/> is false when the win RPC arrived without a
-        /// fresh honor broadcast — pacifist still comes from the ghosted score.
+        /// fresh honor broadcast, so the strip stays empty rather than repeating
+        /// the previous match.
         /// </summary>
         void PaintHonors(bool useRoster)
         {
             _honorLines.Clear();
             if (useRoster)
             {
-                AddBestInt("ROCKBREAKER", static row => row.AsteroidsDestroyed, " ROCKS");
-                AddBestInt("CONQUEROR", static row => row.PlanetsCaptured, " WORLDS");
-                AddBestFloat("QUARTERMASTER", static row => row.GemsGifted, " GEMS");
-                AddBestFloat("IRONCLAD", static row => row.DamageTaken, " TAKEN");
-                AddBestInt("RECYCLED", static row => row.Deaths, " DEATHS");
-                AddBestFloat("WARLORD", static row => row.DamageDealt, " DEALT");
-                AddBestFloat("MEDIC", static row => row.HealingDone, " HEALED");
-                AddBestFloat("PROSPECTOR", static row => row.GemsMined, " MINED");
-                AddBestInt("RAIDER", static row => row.TroopsStolen, " TROOPS");
-                AddBestFloat("BATTERING RAM", static row => row.RamDamage, " RAMMED");
-                AddBestInt("HAUL", static row => row.LargestDeposit, " GEMS");
-                AddNamed("FIRST BLOOD", MatchHonorRoster.FirstBloodNetworkId, "FIRST KILL");
-                AddNamed("MATCH POINT", MatchHonorRoster.MatchPointNetworkId, "LAST WORLD");
+                AddBestInt("ASTEROIDS DESTROYED", static row => row.AsteroidsDestroyed, "");
+                AddBestInt("PLANETS CAPTURED", static row => row.PlanetsCaptured, "");
+                AddBestFloat("GEMS GIFTED", static row => row.GemsGifted, "");
+                AddBestFloat("DAMAGE TAKEN", static row => row.DamageTaken, "");
+                AddBestInt("MOST DEATHS", static row => row.Deaths, "");
+                AddBestFloat("DAMAGE DEALT", static row => row.DamageDealt, "");
+                AddBestFloat("BEST HEALER", static row => row.HealingDone, "");
+                AddBestFloat("GEMS MINED", static row => row.GemsMined, "");
+                AddBestInt("TROOPS STOLEN", static row => row.TroopsStolen, "");
+                AddBestFloat("RAM DAMAGE", static row => row.RamDamage, "");
+                AddBestInt("BIGGEST HAUL", static row => row.LargestDeposit, "");
+                AddNamed("FIRST BLOOD", MatchHonorRoster.FirstBloodNetworkId, "1ST KILL");
+                AddNamed("WINNING CAPTURE", MatchHonorRoster.MatchPointNetworkId, "LAST WORLD");
             }
 
-            AddPacifist();
             ApplyHonorLines();
         }
 
@@ -635,7 +636,7 @@ namespace TitanOrbit.Game
             for (int i = 0; i < MatchHonorRoster.Count; i++)
             {
                 MatchHonorRow row = MatchHonorRoster.Get(i);
-                if (row.NetworkId <= 0 || BotShipIds.IsBot(row.NetworkId))
+                if (row.NetworkId <= 0)
                     continue;
                 int stat = read(row);
                 if (!TeamCommandRoleRules.IsBetterTop(stat, row.NetworkId, bestStat, bestId))
@@ -658,7 +659,7 @@ namespace TitanOrbit.Game
             for (int i = 0; i < MatchHonorRoster.Count; i++)
             {
                 MatchHonorRow row = MatchHonorRoster.Get(i);
-                if (row.NetworkId <= 0 || BotShipIds.IsBot(row.NetworkId))
+                if (row.NetworkId <= 0)
                     continue;
                 float stat = read(row);
                 if (!IsBetterFloat(stat, row.NetworkId, bestStat, bestId))
@@ -675,7 +676,7 @@ namespace TitanOrbit.Game
 
         void AddNamed(string title, int networkId, string value)
         {
-            if (networkId <= 0 || BotShipIds.IsBot(networkId))
+            if (networkId <= 0)
                 return;
 
             TeamId team = TeamId.None;
@@ -689,38 +690,6 @@ namespace TitanOrbit.Game
             }
 
             AddLine(title, networkId, team, value);
-        }
-
-        /// <summary>Highest ghosted score with zero kills. No server counter.</summary>
-        void AddPacifist()
-        {
-            int bestId = 0;
-            int bestScore = 0;
-            ScoreRow best = default;
-            for (int i = 0; i < _rows.Count; i++)
-            {
-                ScoreRow row = _rows[i];
-                if (row.NetworkId <= 0 || row.Kills != 0 || BotShipIds.IsBot(row.NetworkId))
-                    continue;
-                if (!TeamCommandRoleRules.IsBetterTop(row.Score, row.NetworkId, bestScore, bestId))
-                    continue;
-                bestScore = row.Score;
-                bestId = row.NetworkId;
-                best = row;
-            }
-
-            if (bestId <= 0)
-                return;
-
-            string name = best.IsLocal ? best.Name + "  YOU" : best.Name;
-            _honorLines.Add(new HonorLine
-            {
-                Title = "PACIFIST",
-                Name = name,
-                Value = FormatInt(bestScore) + " SCORE",
-                Team = best.Team,
-                IsLocal = best.IsLocal,
-            });
         }
 
         void AddLine(string title, int networkId, TeamId team, string value)
@@ -1374,12 +1343,12 @@ namespace TitanOrbit.Game
             layout.childForceExpandWidth = false;
             layout.childForceExpandHeight = true;
 
-            var title = CreateText(bg.transform, "Title", 11f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            var title = CreateText(bg.transform, "Title", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             title.color = IceCaption;
             title.text = "HONOR";
             var titleLe = title.gameObject.AddComponent<LayoutElement>();
-            titleLe.preferredWidth = 132f;
-            titleLe.minWidth = 132f;
+            titleLe.preferredWidth = 196f;
+            titleLe.minWidth = 196f;
 
             var name = CreateText(bg.transform, "Name", 14f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             name.text = "—";
@@ -1391,8 +1360,8 @@ namespace TitanOrbit.Game
             value.color = BodyText;
             value.text = "—";
             var valueLe = value.gameObject.AddComponent<LayoutElement>();
-            valueLe.preferredWidth = 108f;
-            valueLe.minWidth = 108f;
+            valueLe.preferredWidth = 72f;
+            valueLe.minWidth = 72f;
 
             return new HonorCell
             {

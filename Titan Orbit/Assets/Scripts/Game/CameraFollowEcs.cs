@@ -166,6 +166,13 @@ namespace TitanOrbit.Game
             _theatricalModeActive && !_theatricalReturning && !_deathTheatricalActive;
 
         /// <summary>
+        /// True for this death when the idle brain was flying the local hull.
+        /// The server reboots that ship at the closest friendly planet, so the
+        /// minimap planet picker stays closed. Cleared when the hull is alive again.
+        /// </summary>
+        public bool DiedWhileIdleAutopilot { get; private set; }
+
+        /// <summary>
         /// True for the whole cinematic take, including the exit blend back to top-down.
         /// Distant planet rings stay on until the lens is gameplay-follow again.
         /// </summary>
@@ -876,6 +883,12 @@ namespace TitanOrbit.Game
             // the Orbit Menu, so a landing in progress is not treated as "on the ring".
             bool aiFlyingCinematic =
                 _theatricalModeActive && !_theatricalReturning && !_deathTheatricalActive;
+            // Latch before death theatrical flips the idle flag off. The death plaque
+            // reads this so an AI-flown death does not open the planet picker.
+            if (justDied)
+                DiedWhileIdleAutopilot = aiFlyingCinematic;
+            else if (justRespawned)
+                DiedWhileIdleAutopilot = false;
             bool suppressShared =
                 (!aiFlyingCinematic && (isMoonDockOverride || IsLocalShipLandedOnMoon())) ||
                 LocalHullBlocksIdleTheatrical() ||

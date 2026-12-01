@@ -194,6 +194,53 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Friendly world nearest <paramref name="fromPos"/> on the torus.
+        /// Death respawn for AI hulls uses this so a bot (or an idle-driven player ship)
+        /// comes back at the closest planet that team still owns, not always the homeworld.
+        /// </summary>
+        /// <param name="mapW">Map width from <see cref="MapStateSingleton"/>. Invalid size returns false.</param>
+        /// <param name="mapH">Map height from <see cref="MapStateSingleton"/>.</param>
+        /// <param name="planetId">Stable <see cref="PlanetState.PlanetId"/> of the winner.</param>
+        public static bool TryFindClosestFriendlyPlanet(
+            EntityManager em,
+            TeamId team,
+            float3 fromPos,
+            float mapW,
+            float mapH,
+            out int planetId)
+        {
+            planetId = 0;
+            if (team == TeamId.None || !ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                return false;
+
+            // One scan of live planets. Respawn is once per death, not every tick.
+            float best = float.MaxValue;
+            bool found = false;
+            using var planets = em.CreateEntityQuery(
+                ComponentType.ReadOnly<PlanetState>(),
+                ComponentType.ReadOnly<LocalTransform>(),
+                ComponentType.ReadOnly<PlanetTag>());
+            using var entities = planets.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                PlanetState planet = em.GetComponentData<PlanetState>(entities[i]);
+                if (planet.Ownership != team || planet.PlanetId == 0)
+                    continue;
+
+                float3 planetPos = em.GetComponentData<LocalTransform>(entities[i]).Position;
+                float dist = ToroidalMapEcs.ToroidalDistance(fromPos, planetPos, mapW, mapH);
+                if (found && dist >= best)
+                    continue;
+
+                best = dist;
+                planetId = planet.PlanetId;
+                found = true;
+            }
+
+            return found;
+        }
+
+        /// <summary>
         /// True when <paramref name="team"/> currently owns at least one planet.
         /// Server uses this to decide elimination: a dead ship with no friendly worlds cannot respawn.
         /// </summary>

@@ -25,6 +25,16 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// Server-only latch: this hull died while AI was flying it (a spawned bot, or the
+    /// owner's idle theatrical brain). Respawn goes to the closest friendly planet.
+    /// An active player hull never gets this, so they still pick the world.
+    /// Not ghosted — the death plaque reads the local camera latch instead.
+    /// </summary>
+    public struct ShipAutoClosestRespawn : IComponentData
+    {
+    }
+
+    /// <summary>
     /// Ghosted hull override. Commander material orders leave <see cref="Active"/> at 0
     /// and copy paint onto <see cref="ShipAccentColors"/> instead, so the mesh stays
     /// this ship's own hull. Combat stats stay on <see cref="ShipState"/>.

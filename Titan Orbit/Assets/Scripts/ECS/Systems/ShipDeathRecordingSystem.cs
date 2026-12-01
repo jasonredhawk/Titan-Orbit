@@ -119,10 +119,24 @@ namespace TitanOrbit.ECS
 
                 PackDeathVfx(state.EntityManager, entity, now, tick, ecb);
 
-                // [TITAN-ORBIT] Earliest the player may click a friendly planet. No auto-respawn.
+                // [TITAN-ORBIT] Earliest an active player may click a friendly planet.
+                // A spawned bot, or a player hull the idle brain is flying, is latched
+                // here so respawn picks the closest friendly world instead of waiting
+                // for a click. The theatrical system may already have stamped that latch
+                // if it saw the death first and took the brain off.
                 // If the team already owns zero worlds, they are out of the match this death.
                 if (!ShipHomeSpawnLogic.TeamOwnsAnyPlanet(state.EntityManager, shipState.ValueRO.Team))
                     shipState.ValueRW.IsEliminated = true;
+
+                bool aiFlown = state.EntityManager.HasComponent<BotShipTag>(entity)
+                    || state.EntityManager.HasComponent<TheatricalAutopilotTag>(entity)
+                    || state.EntityManager.HasComponent<ShipAutoClosestRespawn>(entity);
+                if (!aiFlown
+                    && state.EntityManager.HasComponent<ShipInput>(entity)
+                    && state.EntityManager.GetComponentData<ShipInput>(entity).TheatricalAutopilot)
+                    aiFlown = true;
+                if (aiFlown && !state.EntityManager.HasComponent<ShipAutoClosestRespawn>(entity))
+                    ecb.AddComponent<ShipAutoClosestRespawn>(entity);
 
                 ecb.AddComponent(entity, new ShipDeathState
                 {

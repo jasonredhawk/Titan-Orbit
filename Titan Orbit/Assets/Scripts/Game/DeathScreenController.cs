@@ -56,9 +56,17 @@ namespace TitanOrbit.Game
         public static bool KeepLoadoutOnRespawn { get; private set; }
 
         /// <summary>
-        /// Planet picker may open: 10s beat is over and the keep/forfeit choice is done.
+        /// This death started while the idle brain was flying the local hull.
+        /// The server reboots at the closest friendly planet. The minimap picker stays closed.
         /// </summary>
-        public static bool CanPickRespawnPlanet => IsRespawnReady && IsLoadoutChoiceResolved;
+        public static bool AutoRespawnClosest { get; private set; }
+
+        /// <summary>
+        /// Planet picker may open: 10s beat is over, the keep/forfeit choice is done,
+        /// and the player was actively flying (not the idle brain).
+        /// </summary>
+        public static bool CanPickRespawnPlanet =>
+            IsRespawnReady && IsLoadoutChoiceResolved && !AutoRespawnClosest;
 
         /// <summary>
         /// [UNITY] Domain Reload off leaves this static hot. Called from
@@ -70,6 +78,7 @@ namespace TitanOrbit.Game
             IsShowing = false;
             IsLoadoutChoiceResolved = false;
             KeepLoadoutOnRespawn = false;
+            AutoRespawnClosest = false;
         }
 
         /// <summary>
@@ -105,6 +114,9 @@ namespace TitanOrbit.Game
         /// CLICK A FRIENDLY PLANET when the ad is canceled or the player forfeits.
         /// </summary>
         bool _paintedPicking;
+
+        /// <summary>Last auto-reboot caption state, so the plaque can flip to the nearest-world line.</summary>
+        bool _paintedAuto;
 
         /// <summary>True while the overlay is up this death. Used to detect the alive→dead edge.</summary>
         bool _wasDead;
@@ -239,6 +251,9 @@ namespace TitanOrbit.Game
             }
 
             _wasDead = true;
+            // Camera latches this on the death edge, before death theatrical clears idle mode.
+            AutoRespawnClosest = CameraFollowEcs.Instance != null
+                && CameraFollowEcs.Instance.DiedWhileIdleAutopilot;
             Show();
 
             // --- Countdown from server RespawnAtTime (authoritative) ---
@@ -276,9 +291,10 @@ namespace TitanOrbit.Game
         void PaintCountdown(float remaining)
         {
             bool timerDone = remaining <= 0.05f;
-            // Picker is live only after keep/forfeit. During the ad card the map is hidden,
-            // so the plaque must not tell the player to click a world yet.
-            bool picking = timerDone && IsLoadoutChoiceResolved;
+            // Picker is live only after keep/forfeit, and only when the player was flying.
+            // An idle-brain death reboots at the closest friendly world with no click.
+            bool picking = timerDone && IsLoadoutChoiceResolved && !AutoRespawnClosest;
+            bool autoReboot = timerDone && AutoRespawnClosest;
             int seconds = timerDone ? 0 : Mathf.CeilToInt(remaining);
 
             // --- Progress fill (grows toward respawn) ---
@@ -290,20 +306,27 @@ namespace TitanOrbit.Game
                 _progressFill.sizeDelta = new Vector2(_progressTrackWidth * t, _progressFill.sizeDelta.y);
             }
 
-            if (seconds == _lastShownSeconds && _paintedPicking == picking
+            if (seconds == _lastShownSeconds && _paintedPicking == picking && _paintedAuto == autoReboot
                 && _timerText != null && _timerText.text.Length > 0)
                 return;
             _lastShownSeconds = seconds;
             _paintedPicking = picking;
+            _paintedAuto = autoReboot;
 
             if (messageText != null)
-                messageText.text = picking ? "SELECT RESPAWN WORLD" : "SHIP DESTROYED";
+            {
+                messageText.text = picking
+                    ? "SELECT RESPAWN WORLD"
+                    : (autoReboot ? "REBOOTING" : "SHIP DESTROYED");
+            }
 
             if (_timerCaption != null)
             {
                 _timerCaption.text = picking
                     ? "CLICK A FRIENDLY PLANET"
-                    : (timerDone ? "KEEP OR FORFEIT" : "REASSEMBLY");
+                    : (autoReboot
+                        ? "NEAREST FRIENDLY WORLD"
+                        : (timerDone ? "KEEP OR FORFEIT" : "REASSEMBLY"));
             }
 
             if (_timerText != null)
@@ -349,6 +372,8 @@ namespace TitanOrbit.Game
                 overlayRoot.SetActive(false);
             _lastShownSeconds = int.MinValue;
             _paintedPicking = false;
+            _paintedAuto = false;
+            AutoRespawnClosest = false;
             RemainingSeconds = ShipRespawnSystem.RespawnDelaySeconds;
             IsShowing = false;
             ResetLoadoutChoice();
@@ -581,6 +606,14 @@ namespace TitanOrbit.Game
         {
             if (_choiceRoot == null)
                 return;
+
+            // Idle-brain death keeps the loadout and skips the planet click.
+            // The server reboots on its own when the timer ends.
+            if (AutoRespawnClosest)
+            {
+                _choiceRoot.SetActive(false);
+                return;
+            }
 
             if (remaining > 0.05f || IsLoadoutChoiceResolved)
             {
