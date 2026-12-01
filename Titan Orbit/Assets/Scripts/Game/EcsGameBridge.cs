@@ -3755,11 +3755,15 @@ namespace TitanOrbit.Game
             return false;
         }
 
-        /// <summary>Reads contributed gem bank balance from the server ledger (local host only).</summary>
+        /// <summary>
+        /// Reads this player's contributed gem total from the server ledger (local host only).
+        /// <paramref name="homePlanetId"/> is ignored — the total is not stored on a planet.
+        /// </summary>
         public static bool TryGetContributedGems(int homePlanetId, out float amount)
         {
             amount = 0f;
-            if (homePlanetId <= 0 || !IsLocalHost())
+            _ = homePlanetId;
+            if (!IsLocalHost())
                 return false;
 
             var server = ServerWorld;
@@ -3770,20 +3774,7 @@ namespace TitanOrbit.Game
             if (networkId <= 0)
                 return false;
 
-            var em = server.EntityManager;
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
-            using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < states.Length; i++)
-            {
-                if (states[i].PlanetId != homePlanetId)
-                    continue;
-
-                amount = ContributedGemsLogic.Get(em, entities[i], networkId);
-                return true;
-            }
-
-            return false;
+            return ContributedGemsLogic.TryReadForPlayer(server.EntityManager, networkId, out amount);
         }
 
         /// <summary>One PlanetState snapshot per planet id — rebuilt once per frame for labels/UI.</summary>

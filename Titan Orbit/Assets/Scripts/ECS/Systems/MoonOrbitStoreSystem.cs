@@ -52,6 +52,10 @@ namespace TitanOrbit.ECS
         {
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
+            // Before the RPC queries. The first balance read of the match creates the
+            // player gem ledger; doing that inside the foreach is a structural change.
+            ContributedGemsLogic.GetOrCreateLedger(state.EntityManager);
+
             // --- Contributed gems balance query ---
             foreach (var (cmd, req, entity) in SystemAPI
                          .Query<RefRO<RequestContributedGemsCommand>, RefRO<ReceiveRpcCommandRequest>>()
@@ -470,20 +474,11 @@ namespace TitanOrbit.ECS
 
         static float GetContributedGemsForTeam(EntityManager em, int networkId, int homePlanetId)
         {
-            if (networkId <= 0)
-                return 0f;
-
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
-            using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < states.Length; i++)
-            {
-                if (homePlanetId > 0 && states[i].PlanetId != homePlanetId)
-                    continue;
-                return ContributedGemsLogic.Get(em, entities[i], networkId);
-            }
-
-            return 0f;
+            // homePlanetId is the moon the menu named. The balance is not stored there.
+            // A captured home, or a deposit on another team's former capital, used to
+            // answer 0 and the GEM DEPOSITS column snapped back to empty.
+            _ = homePlanetId;
+            return ContributedGemsLogic.GetForPlayer(em, networkId);
         }
 
         /// <summary>Writes <see cref="ShipLoadoutState.HealingBulletsActive"/> for the owning ship.</summary>
@@ -545,13 +540,10 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
-            // [TITAN-ORBIT] Free players buy hulls only at their team home, or on a
-            // planet they unlocked with one ad this match. Orbit Unlocked skips this.
-            if (PlanetStoreIsLocked(em, networkId, ship.Team, storePlanet))
-            {
-                message = "Watch an ad to unlock this store.";
-                return false;
-            }
+            // [TITAN-ORBIT] Hull buys and free swaps are allowed on every planet this
+            // team owns, including a captured moon and another team's former capital.
+            // The one-ad store lock still covers gear and cards (TryAllowDockedStore
+            // and the card RPCs). It must not eat the upgrade-tree chip.
 
             // [TITAN-ORBIT] Local Editor / development convenience — GameManager Inspector toggle
             // "Debug Free Ship Upgrade Tree" publishes into TitanOrbitDebugFlags (Shared).
@@ -633,7 +625,7 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            if (!TryFindHomePlanet(em, ship.Team, out var homeEntity, out _))
+            if (!TryFindHomePlanet(em, ship.Team, out _, out _))
             {
                 message = "Home planet not found.";
                 return false;
@@ -762,7 +754,7 @@ namespace TitanOrbit.ECS
                         ? MegaShipCatalog.Load().GetPurchaseGemCost(megaCatalogIndex)
                         : MegaShipCatalog.DefaultPurchaseGemCost)
                     : StatGemPricing.PriceFamilyHull(null, purchasedChassisId, targetLevel);
-                if (!ContributedGemsLogic.TrySpend(em, homeEntity, networkId, cost))
+                if (!ContributedGemsLogic.TrySpendForPlayer(em, networkId, cost))
                 {
                     message = "Not enough contributed gems.";
                     return false;
@@ -970,7 +962,7 @@ namespace TitanOrbit.ECS
             if (!TryAllowDockedStore(em, networkId, shipEntity, ship, out message))
                 return false;
 
-            if (!TryFindHomePlanet(em, ship.Team, out var homeEntity, out var homeState))
+            if (!TryFindHomePlanet(em, ship.Team, out _, out var homeState))
             {
                 message = "Home planet not found.";
                 return false;
@@ -994,7 +986,7 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] Editor cheat, or this player's confirmed free-gear toggle.
             bool debugFree = TitanOrbitDebugFlags.FreeGear
                 || BetaTesterMatch.Allows(em, networkId, BetaTesterClientFlags.FreeGear);
-            if (!debugFree && !ContributedGemsLogic.TrySpend(em, homeEntity, networkId, cost))
+            if (!debugFree && !ContributedGemsLogic.TrySpendForPlayer(em, networkId, cost))
             {
                 message = "Not enough contributed gems.";
                 return false;
@@ -1012,7 +1004,7 @@ namespace TitanOrbit.ECS
                     out message))
             {
                 if (!debugFree)
-                    ContributedGemsLogic.Refund(em, homeEntity, networkId, cost);
+                    ContributedGemsLogic.RefundForPlayer(em, networkId, cost);
                 return false;
             }
 
@@ -1066,7 +1058,7 @@ namespace TitanOrbit.ECS
             if (!TryAllowDockedStore(em, networkId, shipEntity, ship, out message))
                 return false;
 
-            if (!TryFindHomePlanet(em, ship.Team, out var homeEntity, out var homeState))
+            if (!TryFindHomePlanet(em, ship.Team, out _, out var homeState))
             {
                 message = "Home planet not found.";
                 return false;
@@ -1105,7 +1097,7 @@ namespace TitanOrbit.ECS
             // Already-equipped and empty-slot checks still run so a toggle cannot stack duplicates.
             bool debugFree = TitanOrbitDebugFlags.FreeGear
                 || BetaTesterMatch.Allows(em, networkId, BetaTesterClientFlags.FreeGear);
-            if (!debugFree && !ContributedGemsLogic.TrySpend(em, homeEntity, networkId, cost))
+            if (!debugFree && !ContributedGemsLogic.TrySpendForPlayer(em, networkId, cost))
             {
                 message = "Not enough contributed gems.";
                 return false;
@@ -1114,7 +1106,7 @@ namespace TitanOrbit.ECS
             if (!TryAddShipComponentItem(em, shipEntity, componentId, ship.ShipLevel, purchaseLevel, out message))
             {
                 if (!debugFree)
-                    ContributedGemsLogic.Refund(em, homeEntity, networkId, cost);
+                    ContributedGemsLogic.RefundForPlayer(em, networkId, cost);
                 return false;
             }
 
@@ -1175,7 +1167,7 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
-            if (!TryFindHomePlanet(em, ship.Team, out var homeEntity, out var homeState))
+            if (!TryFindHomePlanet(em, ship.Team, out _, out var homeState))
             {
                 message = "Home planet not found.";
                 return false;
@@ -1211,7 +1203,7 @@ namespace TitanOrbit.ECS
             // so local Editor / MPPM hosts can spin without a gem bank. Empty-slot and pool
             // checks still apply; take-card still has to match this offer.
             bool debugFree = TitanOrbitDebugFlags.FreeCards;
-            if (!debugFree && !ContributedGemsLogic.TrySpend(em, homeEntity, networkId, spinCost))
+            if (!debugFree && !ContributedGemsLogic.TrySpendForPlayer(em, networkId, spinCost))
             {
                 message = "Not enough contributed gems.";
                 return false;

@@ -279,9 +279,8 @@ namespace TitanOrbit.UI
                     orbitDockSidebar.ShowStoreNotice(IsBenignStoreMessage(message) ? null : message);
                 // [TITAN-ORBIT] Purchase / remove results — rebuild slots immediately (don't wait for poll).
                 _ecsShipView?.InvalidateLoadoutCache();
-                // Refresh Bank after spend (Local Host already updated ledger; dedicated needs a pull).
-                if (OrbitStationEcsContext.HomePlanetId > 0)
-                    MoonOrbitRpcClient.RequestContributedGems(OrbitStationEcsContext.HomePlanetId);
+                // Refresh Bank after spend. Home id may be 0; the total is still per player.
+                MoonOrbitRpcClient.RequestContributedGems(OrbitStationEcsContext.HomePlanetId);
                 SyncDockedPlanetLevelsFromEcs();
                 RefreshAll();
             }

@@ -44,12 +44,9 @@ namespace TitanOrbit.Systems
         public void RequestContributedGemsServerRpc()
         {
             // --- RequestContributedGemsServerRpc ---
-            int homePlanetId = OrbitStationEcsContext.HomePlanetId;
-            if (homePlanetId <= 0)
-                return;
-
-            // [NETCODE] RPC — server returns gem pool for store UI.
-            MoonOrbitRpcClient.RequestContributedGems(homePlanetId);
+            // [NETCODE] The total is per player. Still ask when the home id is 0
+            // (home captured, or docked on a moon that is not a capital).
+            MoonOrbitRpcClient.RequestContributedGems(OrbitStationEcsContext.HomePlanetId);
         }
 
         /// <summary>

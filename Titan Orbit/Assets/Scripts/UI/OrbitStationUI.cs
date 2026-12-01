@@ -4328,8 +4328,7 @@ namespace TitanOrbit.UI
             float bankBalance = contributedGems;
             bool depositingSynced = MoonOrbitClientState.WantDepositGems;
 
-            if (OrbitStationEcsContext.HomePlanetId > 0 &&
-                EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBank))
+            if (EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBank))
             {
                 MoonOrbitClientState.RememberContributedGems(liveBank);
 
@@ -9149,7 +9148,11 @@ namespace TitanOrbit.UI
                 return;
 
             bool menuOpen = _moonDockCenterView != MoonDockCenterView.None;
-            bool locked = menuOpen && IsPlanetStoreLocked();
+            // Ships stay usable on every moon this team owns. The plate still
+            // covers gear and cards until this planet is unlocked.
+            bool locked = menuOpen
+                && _moonDockCenterView != MoonDockCenterView.Ships
+                && IsPlanetStoreLocked();
             if (locked)
                 EnsurePlanetStoreLockPlate();
             if (_planetStoreLockRoot == null)

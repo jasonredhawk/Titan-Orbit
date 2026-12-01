@@ -229,8 +229,7 @@ namespace TitanOrbit.UI
             if (_gemsRequestAccum >= 1.5f)
             {
                 _gemsRequestAccum = 0f;
-                if (_homePlanetId > 0)
-                    MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
+                MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
             }
         }
 
@@ -919,10 +918,13 @@ namespace TitanOrbit.UI
                 // shows this Titan's part total.
                 view.SetPrice($"{titanGemCost}g");
             }
+            else if (IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex))
+            {
+                // The hull you are in. Gem amounts stay on cards that still need a purchase.
+                view.SetPrice("Current");
+            }
             else if (canReclaim)
                 view.SetPrice("Free");
-            else if (isCurrent)
-                view.SetPrice("You");
             else if (tierBlocked)
                 view.SetPrice($"Planet Lv {view.Level}+");
             else if (isNextChoice)
@@ -1002,6 +1004,8 @@ namespace TitanOrbit.UI
                 view.SetPrice(FormatMegaOwnerPriceLabel(megaOccupiedBy));
                 view.SetOwnedOccupantStyle();
             }
+            else if (IsAlreadyFlyingTreeSlot(level, branch))
+                view.SetPrice("Current");
             else
                 view.SetPrice(hasChassis ? "Free" : "—");
 

@@ -1071,8 +1071,8 @@ namespace TitanOrbit.ECS
     /// Transfers happen on a <b>discrete metronome</b> (one <c>ShipLevel × PlanetLevel</c>
     /// chunk every <see cref="GemEconomyConstants.GemDepositBeatIntervalSeconds"/>), matching client deposit SFX.
     /// Planet treasury levels up via <see cref="PlanetEconomyMath"/>; the player's spendable
-    /// Bank (contributed gems) is always credited on the team's <b>home</b> planet ledger so
-    /// orbit-store purchases work after depositing at any friendly moon.
+    /// Bank is one match total on <see cref="PlayerContributedGemsLedger"/>, so a deposit
+    /// at any friendly moon — including a captured home — adds to the same number.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -1081,7 +1081,7 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// Fixed-step deposit pass: for each docked ship with deposit intent and cargo gems,
-        /// transfer one metronome chunk into the docked planet and credit the home Bank.
+        /// transfer one metronome chunk into the docked planet and credit the player's gem total.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -1100,6 +1100,10 @@ namespace TitanOrbit.ECS
 
             if (referenceHomeScale <= 0.01f)
                 referenceHomeScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
+
+            // One ledger for every player. Resolved before the ship loop so the
+            // first deposit of the match does not CreateEntity while that query runs.
+            Entity gemLedger = ContributedGemsLogic.GetOrCreateLedger(state.EntityManager);
 
             foreach (var (shipState, shipInput, moonDock, shipEntity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRO<ShipInput>, RefRO<ShipMoonDockState>>()
@@ -1128,10 +1132,9 @@ namespace TitanOrbit.ECS
                 if (state.EntityManager.HasComponent<GhostOwner>(shipEntity))
                     ownerNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
 
-                foreach (var (planetState, planetTransform, planetEntity) in SystemAPI
+                foreach (var (planetState, planetTransform) in SystemAPI
                              .Query<RefRW<PlanetState>, RefRO<LocalTransform>>()
-                             .WithAll<PlanetTag>()
-                             .WithEntityAccess())
+                             .WithAll<PlanetTag>())
                 {
                     if (planetState.ValueRO.Ownership != shipState.ValueRO.Team)
                         continue;
@@ -1195,18 +1198,13 @@ namespace TitanOrbit.ECS
                         planet.CurrentGems = gems;
                         planetState.ValueRW = planet;
 
-                        // --- Personal Bank ↑ on the team's HOME ledger (store spend currency) ---
-                        // [TITAN-ORBIT] Do not gate on planet.IsHomePlanet alone — captured moons must
-                        // still credit Bank. MoonOrbitStoreSystem always spends from the home buffer.
-                        if (ownerNetworkId > 0 &&
-                            TryFindHomePlanetEntity(
-                                state.EntityManager,
-                                shipState.ValueRO.Team,
-                                planet.IsHomePlanet ? planetEntity : Entity.Null,
-                                out Entity homeEntity))
-                        {
-                            ContributedGemsLogic.Add(state.EntityManager, homeEntity, ownerNetworkId, amount);
-                        }
+                        // --- Personal Bank ↑ (one total per player, not per planet) ---
+                        // [TITAN-ORBIT] Crediting the docked world when it was a home (including a
+                        // captured capital) wrote an empty ledger. The menu then read the old home
+                        // and the total snapped to 0. The planet treasury above still levels the
+                        // moon they are standing on; the spendable total does not follow it.
+                        if (ownerNetworkId > 0)
+                            ContributedGemsLogic.Add(state.EntityManager, gemLedger, ownerNetworkId, amount);
 
                         // --- Match-long miner score (minimap top miner badge) ---
                         // [TITAN-ORBIT] Cumulative gems deposited this match — not live cargo hold.
@@ -1260,51 +1258,6 @@ namespace TitanOrbit.ECS
                 return false;
 
             return moonDock.LandingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold;
-        }
-
-        /// <summary>
-        /// Resolves the team's home planet entity for contributed-gems credit.
-        /// When <paramref name="dockedIfHome"/> is already the home entity, uses it; otherwise
-        /// searches <see cref="HomePlanetTag"/> on the server world.
-        /// </summary>
-        static bool TryFindHomePlanetEntity(
-            EntityManager em,
-            TeamId team,
-            Entity dockedIfHome,
-            out Entity homeEntity)
-        {
-            homeEntity = Entity.Null;
-            if (team == TeamId.None)
-                return false;
-
-            // Fast path: deposit moon is already the home capital.
-            if (dockedIfHome != Entity.Null)
-            {
-                homeEntity = dockedIfHome;
-                return true;
-            }
-
-            // Server-only tag — safe here (this system is ServerSimulation).
-            // Prefer the spawn capital. The first owned home can be a captured
-            // enemy capital, and deposits were crediting that empty world.
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
-            using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            bool found = false;
-            PlanetState foundState = default;
-            for (int i = 0; i < states.Length; i++)
-            {
-                PlanetState candidate = states[i];
-                if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, found, foundState, team))
-                    continue;
-                homeEntity = entities[i];
-                foundState = candidate;
-                found = true;
-                if (PlanetStoreUnlock.IsTeamSpawnHome(foundState, team))
-                    break;
-            }
-
-            return found;
         }
     }
 

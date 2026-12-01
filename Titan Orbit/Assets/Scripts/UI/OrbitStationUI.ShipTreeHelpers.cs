@@ -569,7 +569,10 @@ namespace TitanOrbit.UI
                 : 0;
             bool canPurchase = isNextChoice && canBuyAny && SpendableBankGems >= nodeCost && !tierBlocked
                 && canApplyPurchase && !megaOccupied && !megaUnarmed && !ownedSlot;
-            bool clickable = !IsPlanetStoreLocked() && !megaOccupied && (freeSwap || canPurchase);
+            // The one-ad plate covers gear and cards. Ship chips stay live on any
+            // moon this team owns — a locked store used to paint "Free" and then
+            // leave the price button with no click.
+            bool clickable = !megaOccupied && (freeSwap || canPurchase);
 
             string slotChassisId = CardShopSystem.Instance.GetChassisIdForUpgradeLadderSlot(
                 currentShip, storePlanet.PlanetId, currentLevel, currentBranch);
@@ -636,16 +639,24 @@ namespace TitanOrbit.UI
                 // The pill still shows what this Titan's parts cost.
                 view.SetPrice(FormatTitanCardGemCost(viewChassisId));
             }
+            else if (IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex))
+            {
+                // The hull you are in. Not a price, and not "Free" — that word is a swap.
+                view.SetPrice("Current");
+            }
             else if (freeSwap)
                 view.SetPrice("Free");
             else if (isCurrent && storePlanetLevelBlocksSwap)
                 view.SetPrice($"Planet Lv {currentLevel}+");
             else if (isNextChoice && tierBlockedByStore && !tierBlockedByHome)
                 view.SetPrice($"Planet Lv {view.Level}+");
-            else if (view.Level == 1)
-                view.SetPrice("—");
-            else
+            else if (isNextChoice)
+            {
+                // Gem amount only on a hull this player still has to buy.
                 view.SetPrice($"{CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex)}g");
+            }
+            else
+                view.SetPrice("—");
 
             // --- Power bar (regular vs MEGA pool) ---
             // [TITAN-ORBIT] Regular hulls fill against every family's L1–L6 chassis.
@@ -735,6 +746,8 @@ namespace TitanOrbit.UI
                 view.SetPrice(MoonOrbitStationUI.FormatMegaOwnerPriceLabel(megaOccupiedBy));
                 view.SetOwnedOccupantStyle();
             }
+            else if (IsAlreadyFlyingUpgradeSlot(nodeLevel, nodeBranch))
+                view.SetPrice("Current");
             else
                 view.SetPrice("Free");
             view.ApplyPowerBreakdown(
@@ -901,8 +914,8 @@ namespace TitanOrbit.UI
                 MoonOrbitClientState.SetStoreMessage("Store is not ready.");
                 return;
             }
-            if (!PrepareStorePurchase())
-                return;
+            // Hull buys are not behind the one-ad plate. PrepareStorePurchase
+            // would swallow this click on every moon except the spawn capital.
 
             var shipNo = currentShip.GetComponent<Unity.Netcode.NetworkObject>();
             var planetNo = storePlanet.GetComponent<Unity.Netcode.NetworkObject>();

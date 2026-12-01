@@ -22,8 +22,8 @@ namespace TitanOrbit.UI
         public static void RequestContributedGems(int homePlanetId)
         {
             // --- RequestContributedGems ---
-            if (homePlanetId <= 0)
-                return;
+            // Planet id may be 0 after the home world is captured. The server still
+            // returns this player's match total, so do not skip the request.
 
             // Local host creates RPCs on the server world, but MoonOrbitStoreSystem only handles
             // ReceiveRpcCommandRequest from clients — read the ledger directly instead.
