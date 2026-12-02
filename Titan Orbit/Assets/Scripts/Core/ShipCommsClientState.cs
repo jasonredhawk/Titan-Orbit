@@ -64,8 +64,19 @@ namespace TitanOrbit.Core
         static string s_PrefsKey = TeamOnlyPrefsKey;
 
         /// <summary>
+        /// [TITAN-ORBIT] Words a player can send before the keyword ad: the Who slot only.
+        /// </summary>
+        public const int FreeSequenceLength = 1;
+
+        /// <summary>
+        /// [TITAN-ORBIT] Who, verb, and where. One rewarded ad (or Orbit Unlocked) opens
+        /// the verb and the place together. The catalog uses this same cap.
+        /// </summary>
+        public const int FullSequenceLength = 3;
+
+        /// <summary>
         /// Extra compose slots unlocked this match (0 or 2). One rewarded ad
-        /// unlocks both the 4th and 5th words. Default sentence is 3 words.
+        /// opens the verb and the place. Free players stay at <see cref="FreeSequenceLength"/>.
         /// </summary>
         static int s_ExtraKeywordSlots;
 
@@ -122,10 +133,11 @@ namespace TitanOrbit.Core
         public static int ExtraKeywordSlots => s_ExtraKeywordSlots;
 
         /// <summary>
-        /// How many keywords the local player may compose right now (3–5).
+        /// How many keywords the local player may compose right now.
+        /// <see cref="FreeSequenceLength"/> until the keyword ad, then <see cref="FullSequenceLength"/>.
         /// </summary>
         public static int AllowedSequenceLength =>
-            3 + Mathf.Clamp(s_ExtraKeywordSlots, 0, 2);
+            s_ExtraKeywordSlots >= 2 ? FullSequenceLength : FreeSequenceLength;
 
         /// <summary>
         /// True when every RECENT row past <see cref="FreeRecentRows"/> is usable.
@@ -213,7 +225,7 @@ namespace TitanOrbit.Core
 
         /// <summary>
         /// Sets how many extra keyword slots this match has unlocked (0 or 2).
-        /// One rewarded ad grants both; Orbit Unlocked also grants both at once.
+        /// One rewarded ad grants the verb and the place; Orbit Unlocked grants both too.
         /// </summary>
         public static void SetExtraKeywordSlots(int extraSlots)
         {

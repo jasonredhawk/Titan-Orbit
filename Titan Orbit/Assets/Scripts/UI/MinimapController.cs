@@ -800,6 +800,18 @@ namespace TitanOrbit.UI
             // still update so the target does not blink with the stroke.
             int count = ShipCommsBubblePresenter.CopyLivePathSegments(
                 s_CommsFrom, s_CommsTo, s_CommsColors, s_CommsRanks, MaxCommsMapLines, s_CommsLinger);
+            // Compose draft is the sentence still on the wheel. It shares this disc
+            // with sent lines and clears when the card closes.
+            int draftPaths = ShipCommsCalloutGraphics.CopyComposeDraftPaths(
+                s_CommsFrom, s_CommsTo, s_CommsColors, count, MaxCommsMapLines);
+            for (int d = 0; d < draftPaths; d++)
+            {
+                int slot = count + d;
+                s_CommsRanks[slot] = 0;
+                s_CommsLinger[slot] = false;
+            }
+
+            count += draftPaths;
             if (count <= 0)
             {
                 HideCommsPathLines();
@@ -855,6 +867,8 @@ namespace TitanOrbit.UI
             // These icons cover every sentence dest (planet, You, rock, Here) after send.
             int targets = ShipCommsBubblePresenter.CopyLivePathTargets(
                 s_CommsTargets, s_CommsTargetColors, s_CommsTargetLinger, MaxCommsMapLines);
+            targets += ShipCommsCalloutGraphics.CopyComposeDraftTargets(
+                s_CommsTargets, s_CommsTargetColors, s_CommsTargetLinger, targets, MaxCommsMapLines);
             UpdateCommsTargetIcons(playerPos, targets);
         }
 

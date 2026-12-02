@@ -17,40 +17,22 @@ using UnityEngine.UI;
 namespace TitanOrbit.UI
 {
     /// <summary>
-    /// Hold-C comms matrix: a centered dark-glass HUD card with keyword tiles. The player
-    /// holds C, clicks 1–5 words in order (3 free; one ad unlocks the 4th and 5th), then releases C to send that sentence above
-    /// their ship. The left-column [C] COMMS MATRIX button (<see cref="ShipCommsLauncherHUD"/>)
-    /// opens the same card and leaves it up — that session hangs SEND and CLOSE under the
-    /// card, because a click has no key release to transmit. Granted extras keep a quiet brass hint (same idea as the Orbit Menu
-    /// +1 gear slot, dimmer) so chips 4–5 and extra RECENT rows stay distinct from the free set.
-    /// Top-level rails stay TACTICAL / SUBJECT / SOCIAL / COMMANDER (plus TEAM).
-    /// Inside each rail, slim telemetry captions (STRIKE, WHO, GEAR, …) keep related
-    /// words on the same 5-wide row. An All / Team toggle and the RECENT chip list are remembered in PlayerPrefs
-    /// so both survive a new match. Free players get three RECENT rows; one ad unlocks the rest.
-    /// Commander is an earned Command Deck seat (living top killer, miner, or troop
-    /// mover): it unlocks Everyone / Escort / Form Up on its own — there is no CMDR tab —
-    /// and the Team pill relabels to Team Commander. Gold chrome is applied at send
-    /// when those command-deck words go out on Team. A RECENT row that used those
-    /// words is temporarily locked (same LOCK stamp as the tiles) when this machine
-    /// loses every title — the sentence stays in history and lights up again if a
-    /// title returns. We do not strip it into a different, non-command sentence.
-    /// Flying inside a non-friendly territory triangle jams comms: a lock veil covers
-    /// the keyword card <b>and</b> the docked minimap (COMMS JAMMED / FROM ENEMY
-    /// TERRITORY). Clicks, Here pings, release-C, and SEND do nothing. Open space and
-    /// friendly overlaps stay clear.
+    /// Comms matrix: tap C to open a three-word sentence (who, verb, where). The center
+    /// row of a vertical wheel is the word being chosen; the list scrolls and the sentence
+    /// slides so that slot stays in the middle. Free players send the who word. One ad
+    /// unlocks the verb and the place. A quick social row sends Yes / No / GG on its own.
+    /// RECENT keeps ten sentences. Keys 1–9 and 0 send them. The expanded minimap sits
+    /// above the card and draws a temporary line as the sentence grows.
     /// <para>
-    /// Client presentation only. Sending goes through <see cref="ShipCommsRpcClient"/>
-    /// (RPC — Remote Procedure Call: the client asks the server to broadcast or target
-    /// teammates). This panel never writes ship ghosts. Desktop only for v1 — phones have
-    /// no C key mapping yet.
+    /// Commander words (Everyone, Form Up, …) stay locked until this ship holds a command
+    /// seat. Enemy territory jams the card and the map. Client presentation only — sending
+    /// goes through <see cref="ShipCommsRpcClient"/>. Paired with
+    /// <see cref="ShipCommsBubblePresenter"/> and <see cref="ShipCommsClientState"/>.
+    /// The wheel itself lives in <c>ShipCommsWheel.cs</c> (same class).
     /// </para>
-    /// Layout is explicit RectTransforms (no nested ContentSizeFitters). Spawn style
-    /// matches <see cref="SpaceBrakesHUD"/>: <c>RuntimeInitializeOnLoadMethod</c> plus
-    /// <c>DontDestroyOnLoad</c>. Paired with <see cref="ShipCommsBubblePresenter"/>
-    /// (world chips) and <see cref="ShipCommsClientState"/> (fire-suppression flag).
     /// </summary>
     [DefaultExecutionOrder(66240)]
-    public sealed class ShipCommsPanel : MonoBehaviour
+    public sealed partial class ShipCommsPanel : MonoBehaviour
     {
         /// <summary>
         /// Wide HUD button, not a square. World chips in <see cref="ShipCommsBubblePresenter"/>
@@ -70,10 +52,15 @@ namespace TitanOrbit.UI
         const float RecentChipFont = 6.5f;
         const float RecentRowPadLeft = 8f;
         const float RecentRowPadRight = 4f;
+        /// <summary>Key caption (1–9, 0) on the left of each RECENT row.</summary>
+        const float RecentKeyWidth = 18f;
+        /// <summary>Docked full-map card above the sentence. The circle inside is about 240px.</summary>
+        const float MinimapDockSize = 280f;
         const float RecentColWidth =
             RecentRowPadLeft
-            + ShipCommsKeywordCatalog.MaxSequenceLength * RecentChipWidth
-            + (ShipCommsKeywordCatalog.MaxSequenceLength - 1) * RecentChipGap
+            + RecentKeyWidth
+            + ShipCommsKeywordCatalog.ComposeMaxLength * RecentChipWidth
+            + (ShipCommsKeywordCatalog.ComposeMaxLength - 1) * RecentChipGap
             + RecentRowPadRight;
         const float RootGap = 10f;
         /// <summary>Keeps the docked map circle inside the chrome instead of kissing the card edge.</summary>
@@ -96,7 +83,7 @@ namespace TitanOrbit.UI
         const float FamilyGap = 8f;
         const float PanelPad = 12f;
         /// <summary>
-        /// Margin inside the compose bay, around the five sentence slots.
+        /// Margin inside the compose bay, around the who / verb / where slots.
         /// Horizontal pad hangs into the card padding and the gap before RECENT
         /// so the keyword grid below stays column-aligned. Vertical pad is what
         /// makes the bay taller than one chip row.
@@ -183,11 +170,10 @@ namespace TitanOrbit.UI
         /// <summary>Lock caption — reads as jammed, not as a command-deck unlock.</summary>
         static readonly Color JamStamp = new Color(0.95f, 0.32f, 0.34f, 0.98f);
 
-        /// <summary>Keyword bytes chosen this hold, in click order (max 5).</summary>
-        readonly List<byte> _sequence = new List<byte>(ShipCommsKeywordCatalog.MaxSequenceLength);
+        /// <summary>Keyword bytes chosen this session, in sentence order (max 3).</summary>
+        readonly List<byte> _sequence = new List<byte>(ShipCommsKeywordCatalog.ComposeMaxLength);
 
-        readonly List<KeywordTile> _tiles = new List<KeywordTile>(40);
-        readonly PreviewSlot[] _preview = new PreviewSlot[ShipCommsKeywordCatalog.MaxSequenceLength];
+        readonly PreviewSlot[] _preview = new PreviewSlot[ShipCommsKeywordCatalog.ComposeMaxLength];
         /// <summary>
         /// RECENT rows built to fill the card. Allocated in <see cref="BuildUi"/> after
         /// the keyword grid sets the panel height — not a compile-time 10-slot rail.
@@ -207,18 +193,6 @@ namespace TitanOrbit.UI
         Outline _teamOutline;
         TextMeshProUGUI _allLabel;
         TextMeshProUGUI _teamLabel;
-        bool _wasHeld;
-        /// <summary>
-        /// True after the [C] COMMS MATRIX button opens the card. The card stays up
-        /// until SEND or CLOSE. Hold-C leaves this false so releasing C still sends.
-        /// </summary>
-        bool _pinned;
-        /// <summary>
-        /// After a button session ends while C is still down, ignore the key until
-        /// it releases. Otherwise CLOSE would drop the card and the same held C
-        /// would reopen it as a hold-to-send session.
-        /// </summary>
-        bool _suppressHoldUntilRelease;
         bool _built;
         /// <summary>Live card. The left-column launcher calls <see cref="ToggleFromLauncher"/>.</summary>
         static ShipCommsPanel s_instance;
@@ -247,8 +221,6 @@ namespace TitanOrbit.UI
         /// </summary>
         bool _lastPaintedLocalCommander;
 
-        /// <summary>One plate over compose slots 4+5. Hidden after the keyword unlock ad.</summary>
-        UnlockGate _slotUnlockGate;
         /// <summary>One plate over every RECENT row past the free three. Hidden after that unlock ad.</summary>
         UnlockGate _recentUnlockGate;
         /// <summary>Full-card lock while the local hull is in a non-friendly triangle.</summary>
@@ -258,28 +230,10 @@ namespace TitanOrbit.UI
         /// <summary>Last painted jam visibility so LateUpdate does not SetActive every frame.</summary>
         bool _jamOverlayVisible;
 
-        /// <summary>One keyword button in the matrix.</summary>
-        struct KeywordTile
-        {
-            public byte Index;
-            public Image Fill;
-            public Outline Outline;
-            public TextMeshProUGUI Label;
-            public TextMeshProUGUI OrderBadge;
-            public TextMeshProUGUI LockLabel;
-            public Button Button;
-            public Image Caret;
-            /// <summary>Cyan for ordinary words; faction RGB for Red / Blue / Green / Orange / Purple.</summary>
-            public Color Accent;
-            /// <summary>True when this tile is one of the five team color keywords.</summary>
-            public bool IsTeamColor;
-            /// <summary>True when this word paints a colored comms line (Heal, Attack, …).</summary>
-            public bool IsLineColor;
-            /// <summary>True when this word is a command-deck unlock (Everyone, Us, Form Up, …).</summary>
-            public bool IsCommanderWord;
-        }
-
-        /// <summary>One of the five sequence chips at the top of the card.</summary>
+        /// <summary>
+        /// One of the three sentence chips (who, verb, where). The track slides so
+        /// the active chip stays in the middle of the well.
+        /// </summary>
         struct PreviewSlot
         {
             public Image Fill;
@@ -293,109 +247,14 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One rewarded-ad plate that covers a whole locked group. Slots 4+5 share
-        /// <see cref="_slotUnlockGate"/>; every paid RECENT row shares
-        /// <see cref="_recentUnlockGate"/>. Per-chip AD stamps made it look like
-        /// each button needed its own video.
+        /// One rewarded-ad plate over the paid RECENT rows. A click starts the
+        /// single video that opens every row past the free three.
         /// </summary>
         sealed class UnlockGate
         {
             public GameObject Root;
             public Button Button;
         }
-
-        /// <summary>
-        /// One themed 5-wide row on the compose card. Catalog categories
-        /// (Tactical / Subject / Social / Commander) still decide which words exist;
-        /// these clusters only change the slim caption and tile order. Wire indices never move.
-        /// </summary>
-        enum MatrixCluster : byte
-        {
-            Team = 0,
-            Strike = 1,
-            Hold = 2,
-            Work = 3,
-            Who = 4,
-            Where = 5,
-            World = 6,
-            Gear = 7,
-            Reply = 8,
-            Thanks = 9,
-            React = 10,
-            Squad = 11,
-            Orders = 12,
-        }
-
-        /// <summary>
-        /// Top-level compose rails — the same TACTICAL / SUBJECT / SOCIAL /
-        /// COMMANDER (plus TEAM) blocks the matrix used before theme rows.
-        /// </summary>
-        enum MatrixFamily : byte
-        {
-            Team = 0,
-            Tactical = 1,
-            Subject = 2,
-            Social = 3,
-            Commander = 4,
-        }
-
-        /// <summary>
-        /// One slim theme caption plus its 5-wide tile row. <see cref="FamilyBreakAfter"/>
-        /// uses the wider <see cref="FamilyGap"/> so TEAM / TACTICAL / SUBJECT /
-        /// SOCIAL / COMMANDER still read as the old sections.
-        /// </summary>
-        struct ClusterSpec
-        {
-            public MatrixCluster Id;
-            public MatrixFamily Family;
-            public string Banner;
-            public bool CommanderChrome;
-            public bool FamilyBreakAfter;
-        }
-
-        /// <summary>
-        /// Top-to-bottom cluster list. TEAM stays faction order; every other row is
-        /// a sentence theme (strike verbs together, who-nouns together, …).
-        /// </summary>
-        static readonly ClusterSpec[] ClusterLayout =
-        {
-            new ClusterSpec { Id = MatrixCluster.Team, Family = MatrixFamily.Team, Banner = "TEAM", FamilyBreakAfter = true },
-            new ClusterSpec { Id = MatrixCluster.Strike, Family = MatrixFamily.Tactical, Banner = "STRIKE" },
-            new ClusterSpec { Id = MatrixCluster.Hold, Family = MatrixFamily.Tactical, Banner = "HOLD" },
-            new ClusterSpec { Id = MatrixCluster.Work, Family = MatrixFamily.Tactical, Banner = "WORK", FamilyBreakAfter = true },
-            new ClusterSpec { Id = MatrixCluster.Who, Family = MatrixFamily.Subject, Banner = "WHO" },
-            new ClusterSpec { Id = MatrixCluster.Where, Family = MatrixFamily.Subject, Banner = "WHERE" },
-            new ClusterSpec { Id = MatrixCluster.World, Family = MatrixFamily.Subject, Banner = "WORLD" },
-            new ClusterSpec { Id = MatrixCluster.Gear, Family = MatrixFamily.Subject, Banner = "GEAR", FamilyBreakAfter = true },
-            new ClusterSpec { Id = MatrixCluster.Reply, Family = MatrixFamily.Social, Banner = "REPLY" },
-            new ClusterSpec { Id = MatrixCluster.Thanks, Family = MatrixFamily.Social, Banner = "THANKS" },
-            new ClusterSpec { Id = MatrixCluster.React, Family = MatrixFamily.Social, Banner = "REACT", FamilyBreakAfter = true },
-            new ClusterSpec { Id = MatrixCluster.Squad, Family = MatrixFamily.Commander, Banner = "SQUAD", CommanderChrome = true },
-            new ClusterSpec { Id = MatrixCluster.Orders, Family = MatrixFamily.Commander, Banner = "ORDERS", CommanderChrome = true },
-        };
-
-        /// <summary>
-        /// Display order inside each cluster. Labels only — the RPC still sends the
-        /// catalog byte. Index matches <see cref="MatrixCluster"/>. TEAM is empty so
-        /// Red…Purple keep catalog (faction) order. A new catalog word that is not
-        /// listed here still appears, tacked on the last cluster of its family.
-        /// </summary>
-        static readonly string[][] ClusterThemeLabels =
-        {
-            Array.Empty<string>(),
-            new[] { "Attack", "Kill", "Capture", "Push", "Incoming" },
-            new[] { "Defend", "Hold", "Retreat", "Help", "Heal" },
-            new[] { "Mining", "Transport", "Deposit", "Follow", "Wait" },
-            new[] { "You", "Me", "Us", "Ally", "Enemy" },
-            new[] { "Here", "Home", "Base", "Pad", "Team" },
-            new[] { "Planet", "Moon", "Titan", "Asteroid", "Ship" },
-            new[] { "Gems", "Troops", "Turret", "Mines", "Rocket" },
-            new[] { "Yes", "No", "Ready", "Go", "Later" },
-            new[] { "Thanks", "No Problem", "Sorry", "Good Luck", "GG" },
-            new[] { "Good", "Bad", "Nice", "Wow", "Oops" },
-            new[] { "Everyone", "Escort", "Form Up", "Spread", "Focus" },
-            new[] { "Advance", "Cover", "Orders", "Report", "Status" },
-        };
 
         /// <summary>One keyword chip inside a RECENT row.</summary>
         struct RecentChip
@@ -405,7 +264,7 @@ namespace TitanOrbit.UI
             public Outline Outline;
         }
 
-        /// <summary>One of the last-sent sentences: a selectable row of up to five chips.</summary>
+        /// <summary>One saved sentence. The row shows the first three words and a number key.</summary>
         sealed class RecentSlot
         {
             public Image Fill;
@@ -419,7 +278,8 @@ namespace TitanOrbit.UI
             public Image LockVeil;
             /// <summary>Gold LOCK stamp over a command sentence while this machine is not a commander.</summary>
             public TextMeshProUGUI LockLabel;
-            public readonly RecentChip[] Chips = new RecentChip[ShipCommsKeywordCatalog.MaxSequenceLength];
+            public TextMeshProUGUI KeyLabel;
+            public readonly RecentChip[] Chips = new RecentChip[ShipCommsKeywordCatalog.ComposeMaxLength];
         }
 
         /// <summary>
@@ -465,16 +325,16 @@ namespace TitanOrbit.UI
             if (s_instance == this)
                 s_instance = null;
             UndockMinimap();
+            ShipCommsCalloutGraphics.ClearComposeDraft();
             HUDController.SetCommsMatrixObscuresHud(false);
             if (ShipCommsClientState.IsOpen)
                 ShipCommsClientState.SetOpen(false);
         }
 
         /// <summary>
-        /// Samples C, opens/closes the card, and sends on release. A button session
-        /// (<see cref="_pinned"/>) stays open and ignores C so releasing the key
-        /// does not transmit — SEND does. Runs after <see cref="PlayerInputHandler"/>
-        /// so <c>CommsHeld</c> is this frame's value.
+        /// Toggles the card on a C press. Enter and SEND transmit. Number keys send a
+        /// RECENT row. Runs after <see cref="PlayerInputHandler"/> so
+        /// <see cref="PlayerInputHandler.CommsPressed"/> is this frame's edge.
         /// </summary>
         void LateUpdate()
         {
@@ -484,150 +344,54 @@ namespace TitanOrbit.UI
             if (_input == null)
                 _input = FindFirstObjectByType<PlayerInputHandler>();
 
-            bool held = IsCommsKeyHeld();
             bool canUse = CanUseComms();
-
-            // --- C still down after CLOSE / SEND ---
-            // Treat the key as up until the player actually lets go, or the card
-            // would pop straight back open in hold-to-send mode.
-            if (_suppressHoldUntilRelease)
-            {
-                if (!held)
-                    _suppressHoldUntilRelease = false;
-                else
-                    held = false;
-            }
+            bool pressed = IsCommsKeyPressed();
 
             // --- Cancel while blocked ---
             // Escape, orbit station, death, or the title screen must not leave a stuck overlay.
-            // Button sessions are not "_wasHeld", so the pin flag has to count too.
-            if ((_wasHeld || _pinned || ShipCommsClientState.IsOpen) &&
-                (!canUse || InGameEscapeMenuController.IsOpen))
+            if (ShipCommsClientState.IsOpen && (!canUse || InGameEscapeMenuController.IsOpen))
             {
                 SetOpen(false, clearSequence: true);
-                _wasHeld = false;
                 return;
             }
 
-            if (_pinned && canUse)
+            if (pressed && canUse)
             {
-                // --- Button session ---
-                // Stay open. Do not arm release-to-send even if C is also down.
-                if (!ShipCommsClientState.IsOpen)
-                    SetOpen(true, clearSequence: false);
-                _wasHeld = false;
+                if (ShipCommsClientState.IsOpen)
+                    SetOpen(false, clearSequence: true);
+                else
+                    OpenFresh();
             }
-            else if (held && canUse)
-            {
-                // --- C down / hold ---
-                if (!_wasHeld)
-                {
-                    _sequence.Clear();
-                    PaintSequence();
-                }
 
-                SetOpen(true, clearSequence: false);
-            }
-            else if (_wasHeld && ShipCommsClientState.IsOpen)
-            {
-                // --- C up ---
-                // A non-empty sentence sends; an empty hold is a cancel.
-                TrySendSequence();
-                SetOpen(false, clearSequence: true);
-            }
-            else if (!held && ShipCommsClientState.IsOpen)
-            {
-                SetOpen(false, clearSequence: false);
-            }
-            else if (!held && _minimapDocked)
+            if (!ShipCommsClientState.IsOpen)
             {
                 // Recover a map left under the dock after a prior close that disabled it first.
-                // Do not key this off childCount — chrome, MapHost, and the jam veil
-                // live on the dock even when the HUD map is already back in the corner.
-                UndockMinimap();
+                if (_minimapDocked)
+                    UndockMinimap();
+                return;
             }
 
-            _wasHeld = !_pinned && held && canUse;
-
-            // Aim / recent-wheel only matter while the matrix is up. Sampling Camera.main
-            // and IsPointerOverGameObject every closed frame showed up as extra LateUpdate work.
-            if ((held && canUse) || (_pinned && canUse))
-                TrySamplePlayAim();
-            if (ShipCommsClientState.IsOpen)
+            // Aim only matters while the matrix is up. Sampling Camera.main every
+            // closed frame showed up as extra LateUpdate work.
+            TrySamplePlayAim();
+            EnsureCommanderLocksWhileOpen();
+            bool jammed = ShipCommsRpcClient.IsLocalShipJammed();
+            PaintJamLock(jammed);
+            if (!jammed)
             {
-                // Rank can change while C is held (a teammate deposits). Drop Commander,
-                // strip command words from the rail, and lock RECENT rows that used them.
-                EnsureCommanderLocksWhileOpen();
-                // Hull can cross a triangle edge mid-hold — show or lift the jam veil live.
-                bool jammed = ShipCommsRpcClient.IsLocalShipJammed();
-                PaintJamLock(jammed);
-                if (!jammed)
-                {
-                    TryStepRecentFromWheel();
-                    if (ShipCommsClientState.ConsumeWaypointChipDirty())
-                        EnsureMapPointChip();
-                }
-
-                PaintPinnedActions();
+                TryComposeHotkeys();
+                if (ShipCommsClientState.ConsumeWaypointChipDirty())
+                    EnsureMapPointChip();
             }
+
+            TickWheelMotion();
+            PaintPinnedActions();
         }
 
         /// <summary>
-        /// Mouse wheel steps the RECENT column: up = newer (toward the top),
-        /// down = older. First notch loads the latest sentence that this machine
-        /// may still send. Ad-locked rows stay skipped until the one RECENT unlock
-        /// ad runs. Command sentences are skipped while this player is not a
-        /// commander — they stay in history and become walkable again if rank returns.
+        /// Mouse-wheel delta this frame. Positive is scroll up. The word list uses it
+        /// while the matrix is open. Returns false when the wheel did not move.
         /// </summary>
-        void TryStepRecentFromWheel()
-        {
-            if (!TryReadScrollY(out float scrollY))
-                return;
-
-            int count = ShipCommsHistory.Recent.Count;
-            if (count < 1)
-                return;
-
-            // Free users only wheel through the first three filled chips.
-            int walkable = ShipCommsClientState.RecentRowsUnlocked
-                ? count
-                : Mathf.Min(count, ShipCommsClientState.FreeRecentRows);
-            if (walkable < 1)
-                return;
-
-            int delta = scrollY > 0f ? -1 : 1;
-
-            // --- First notch vs step ---
-            // No cursor yet: newest walkable row that is not commander-gated.
-            // Already on a row: keep walking in the scroll direction and skip gates.
-            int start = _recentCursor < 0 ? 0 : _recentCursor + delta;
-            int next = FindWalkableRecentRow(start, delta, walkable);
-            if (next < 0 || next == _recentCursor)
-                return;
-
-            OnRecentClicked(next);
-        }
-
-        /// <summary>
-        /// First filled RECENT slot in range that is not commander-gated.
-        /// </summary>
-        /// <param name="start">Index to try first (already stepped from the cursor).</param>
-        /// <param name="step">+1 older, −1 newer.</param>
-        /// <param name="walkable">Exclusive end of the free or unlocked range.</param>
-        /// <returns>Row index, or −1 when every remaining slot is empty or gated.</returns>
-        int FindWalkableRecentRow(int start, int step, int walkable)
-        {
-            int i = start;
-            while (i >= 0 && i < walkable)
-            {
-                if (!IsRecentCommanderLocked(i) && ShipCommsHistory.TryGet(i, out _))
-                    return i;
-                i += step;
-            }
-
-            return -1;
-        }
-
         static bool TryReadScrollY(out float scrollY)
         {
             scrollY = 0f;
@@ -680,37 +444,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// C held this frame. Prefers <see cref="PlayerInputHandler.CommsHeld"/>, then polls
-        /// the keyboard directly so an unfocused Game view or a missing handler still works.
-        /// </summary>
-        bool IsCommsKeyHeld()
-        {
-            if (_input != null && _input.CommsHeld)
-                return true;
-
-            Keyboard keyboard = Keyboard.current;
-            if (keyboard == null)
-                keyboard = _cachedKeyboard;
-            if (keyboard == null)
-            {
-                foreach (var device in InputSystem.devices)
-                {
-                    if (device is Keyboard found)
-                    {
-                        keyboard = found;
-                        break;
-                    }
-                }
-            }
-
-            _cachedKeyboard = keyboard;
-            return keyboard != null && keyboard.cKey.isPressed;
-        }
-
-        /// <summary>
-        /// Left-column [C] COMMS MATRIX click. Opens a sticky session (SEND / CLOSE)
-        /// or dismisses one that is already sticky. Hold-C does not call this —
-        /// releasing C still sends that session.
+        /// Left-column [C] COMMS MATRIX click. Opens a fresh sentence or closes the
+        /// card without sending. Same toggle as the C key.
         /// </summary>
         public static void ToggleFromLauncher()
         {
@@ -721,38 +456,29 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Button path. First click clears the rail and leaves the card up.
-        /// Second click (or CLOSE) drops it without sending. Ignored on menus,
-        /// while dead, and while C is already holding the card open.
+        /// Second click (or CLOSE) drops it without sending.
         /// </summary>
         void TogglePinned()
         {
             if (!_built || !CanUseComms())
                 return;
 
-            // Hold-C already owns the card. The launcher hides then; ignore a
-            // stray click so we do not turn a release-to-send into a sticky card.
-            if (!_pinned && IsCommsKeyHeld())
-                return;
-
-            if (_pinned)
+            if (ShipCommsClientState.IsOpen)
             {
                 SetOpen(false, clearSequence: true);
                 return;
             }
 
-            _pinned = true;
-            _sequence.Clear();
-            _wasHeld = false;
-            SetOpen(true, clearSequence: false);
+            OpenFresh();
         }
 
         /// <summary>
-        /// Sticky-session transmit. Empty and jammed sentences stay on the card
-        /// so the player can still CLOSE or pick a word. A real send then closes.
+        /// SEND under the card, and the Enter key. Empty and jammed sentences stay
+        /// on the card so the player can still CLOSE or pick a word.
         /// </summary>
         void OnSendClicked()
         {
-            if (!_pinned || !ShipCommsClientState.IsOpen)
+            if (!ShipCommsClientState.IsOpen)
                 return;
             if (_sequence.Count < 1 || ShipCommsRpcClient.IsLocalShipJammed())
                 return;
@@ -776,19 +502,12 @@ namespace TitanOrbit.UI
         void SetOpen(bool open, bool clearSequence)
         {
             bool wasOpen = ShipCommsClientState.IsOpen;
-            if (!open)
-            {
-                // C still physically down after a button session must not immediately
-                // reopen the card as hold-to-send. Hold-C closes happen on key-up,
-                // so this only arms when the sticky flag is still set.
-                if (_pinned && IsCommsKeyHeld())
-                    _suppressHoldUntilRelease = true;
-                _pinned = false;
-            }
-
             if (clearSequence)
             {
                 _sequence.Clear();
+                _activeSlot = 0;
+                _wheelFocus = 0;
+                _wheelVisual = 0f;
                 _recentCursor = -1;
                 PaintSequence();
             }
@@ -800,6 +519,7 @@ namespace TitanOrbit.UI
             {
                 UndockMinimap();
                 HUDController.SetCommsMatrixObscuresHud(false);
+                ShipCommsCalloutGraphics.ClearComposeDraft();
                 if (clearSequence)
                 {
                     ShipCommsClientState.ClearPendingWaypoint();
@@ -867,7 +587,9 @@ namespace TitanOrbit.UI
             if (count < 1)
                 return;
 
-            int allowed = ShipCommsClientState.AllowedSequenceLength;
+            int allowed = Mathf.Min(
+                ShipCommsClientState.AllowedSequenceLength,
+                ShipCommsKeywordCatalog.ComposeMaxLength);
             if (count > allowed)
                 count = allowed;
 
@@ -923,46 +645,6 @@ namespace TitanOrbit.UI
             ShipCommsClientState.ClearPendingWaypoint();
             ShipCommsClientState.ClearPendingYou();
             ShipCommsClientState.ClearPendingUs();
-        }
-
-        /// <summary>
-        /// Adds a keyword, or removes it when that tile is already on so the player can
-        /// correct the sentence without clearing the whole hold.
-        /// </summary>
-        void OnKeywordClicked(byte index)
-        {
-            if (!ShipCommsClientState.IsOpen)
-                return;
-            if (ShipCommsRpcClient.IsLocalShipJammed())
-                return;
-
-            // Locked command-deck tiles stay visible so the squad can see the unlock,
-            // but they do not enter the sentence until this machine holds a command seat.
-            if (ShipCommsKeywordCatalog.LoadDefault().IsCommanderKeyword(index)
-                && !CommanderKeywordsUnlocked())
-                return;
-
-            int existing = IndexOfSequence(index);
-            if (existing >= 0)
-            {
-                _sequence.RemoveAt(existing);
-                if (!SequenceHasYou())
-                    ShipCommsClientState.ClearPendingYou();
-                if (!SequenceHasUs())
-                    ShipCommsClientState.ClearPendingUs();
-                if (!SequenceHasHere())
-                    ShipCommsClientState.ClearPendingWaypoint();
-                PaintSequence();
-                return;
-            }
-
-            if (_sequence.Count >= ShipCommsClientState.AllowedSequenceLength)
-                return;
-
-            _sequence.Add(index);
-            TryLockYouOnClick(index);
-            TryLockUsOnClick(index);
-            PaintSequence();
         }
 
         /// <summary>
@@ -1031,29 +713,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Minimap ping becomes a Here chip in the sentence so Recent can replay the point.
-        /// </summary>
-        void EnsureMapPointChip()
-        {
-            var catalog = ShipCommsKeywordCatalog.LoadDefault();
-            if (!catalog.TryGetIndex("Here", out byte here))
-                return;
-
-            int existing = IndexOfSequence(here);
-            if (existing < 0)
-            {
-                if (_sequence.Count >= ShipCommsClientState.AllowedSequenceLength)
-                    _sequence[_sequence.Count - 1] = here;
-                else
-                    _sequence.Add(here);
-            }
-
-            PaintSequence();
-        }
-
-        /// <summary>
-        /// Clicking preview slot N drops that word and everything after it so the player
-        /// can rewrite the tail of the sentence without clearing the whole hold.
+        /// Clicking sentence slot N reopens that role and drops every word after it.
+        /// A locked verb or place slot offers the keyword ad instead.
         /// </summary>
         void OnPreviewClicked(int slot)
         {
@@ -1061,19 +722,35 @@ namespace TitanOrbit.UI
                 return;
             if (ShipCommsRpcClient.IsLocalShipJammed())
                 return;
-            if (slot < 0 || slot >= ShipCommsKeywordCatalog.MaxSequenceLength)
+            if (slot < 0 || slot >= ShipCommsKeywordCatalog.ComposeMaxLength)
                 return;
 
             if (slot >= ShipCommsClientState.AllowedSequenceLength)
             {
+                _activeSlot = slot;
+                _wheelFocus = 0;
+                _wheelVisual = 0f;
+                PaintSequence();
                 TryUnlockNextSlot();
                 return;
             }
 
-            if (slot >= _sequence.Count)
+            if (slot > _sequence.Count)
                 return;
 
+            if (slot == _sequence.Count)
+            {
+                _activeSlot = slot;
+                _wheelFocus = 0;
+                _wheelVisual = 0f;
+                PaintSequence();
+                return;
+            }
+
             _sequence.RemoveRange(slot, _sequence.Count - slot);
+            _activeSlot = slot;
+            _wheelFocus = 0;
+            _wheelVisual = 0f;
             if (!SequenceHasYou())
                 ShipCommsClientState.ClearPendingYou();
             if (!SequenceHasUs())
@@ -1081,6 +758,7 @@ namespace TitanOrbit.UI
             if (!SequenceHasHere())
                 ShipCommsClientState.ClearPendingWaypoint();
             PaintSequence();
+            RebuildComposeDraft();
         }
 
         /// <summary>
@@ -1125,16 +803,14 @@ namespace TitanOrbit.UI
                 return;
 
             _sequence.Clear();
-            int allowed = ShipCommsClientState.AllowedSequenceLength;
+            int allowed = Mathf.Min(
+                ShipCommsClientState.AllowedSequenceLength,
+                ShipCommsKeywordCatalog.ComposeMaxLength);
             _sequence.Add(sentence.K0);
             if (sentence.Count >= 2 && allowed >= 2)
                 _sequence.Add(sentence.K1);
             if (sentence.Count >= 3 && allowed >= 3)
                 _sequence.Add(sentence.K2);
-            if (sentence.Count >= 4 && allowed >= 4)
-                _sequence.Add(sentence.K3);
-            if (sentence.Count >= 5 && allowed >= 5)
-                _sequence.Add(sentence.K4);
 
             // Here pings replay the clicked map point. Asteroid / planet / You resolve
             // again from the speaker so "Asteroid" is a new closest rock.
@@ -1154,20 +830,26 @@ namespace TitanOrbit.UI
             // Command-deck words stay on whichever All / Team pill is armed. The
             // seat itself unlocks them — we do not force a third channel.
 
+            int cap = Mathf.Min(allowed, ShipCommsKeywordCatalog.ComposeMaxLength);
+            _activeSlot = _sequence.Count < cap ? _sequence.Count : Mathf.Max(0, cap - 1);
+            _wheelFocus = 0;
+            _wheelVisual = 0f;
+
             _recentCursor = index;
             PaintAudience();
             PaintSequence();
             PaintRecent();
+            RebuildComposeDraft();
         }
 
         /// <summary>
-        /// Refreshes the five compose chips and the order badges on keyword tiles.
-        /// An empty chip is a dark pocket on the compose band, with its slot number
-        /// and no extra border. A chosen word then fills that cell. Slots 4–5 stay
-        /// on the brass plate until a word is placed (after the keyword ad or Orbit Unlocked).
+        /// Refreshes the who / verb / where chips and the word wheel.
+        /// An empty chip shows its role (WHO, VERB, WHERE). A chosen word fills that
+        /// cell. The verb and the place stay brass until the keyword ad.
         /// </summary>
         void PaintSequence()
         {
+            RefreshWheelList();
             var catalog = ShipCommsKeywordCatalog.LoadDefault();
 
             int allowed = ShipCommsClientState.AllowedSequenceLength;
@@ -1175,7 +857,8 @@ namespace TitanOrbit.UI
             {
                 bool locked = i >= allowed;
                 bool filled = i < _sequence.Count;
-                string label = (i + 1).ToString();
+                string role = SlotRoleName(i);
+                string label = role;
                 if (filled && catalog.TryGetLabel(_sequence[i], out string word))
                 {
                     label = word;
@@ -1245,83 +928,31 @@ namespace TitanOrbit.UI
                     slot.TopRail.color = frame;
                     slot.TopRail.enabled = armed;
                 }
+                bool active = i == _activeSlot;
                 if (slot.Label != null)
                 {
-                    slot.Label.text = locked ? string.Empty : (filled ? label.ToUpperInvariant() : (i + 1).ToString());
-                    slot.Label.color = !filled && bonusSlot ? BonusPlateTitle : previewLabel;
-                    slot.Label.fontStyle = armed ? FontStyles.Bold : FontStyles.Normal;
+                    slot.Label.text = filled && !locked ? label.ToUpperInvariant() : role;
+                    if (!filled && locked)
+                        slot.Label.color = BonusPlateTitle;
+                    else if (!filled && active)
+                        slot.Label.color = AccentColor;
+                    else
+                        slot.Label.color = !filled && bonusSlot ? BonusPlateTitle : previewLabel;
+                    slot.Label.fontStyle = armed || active ? FontStyles.Bold : FontStyles.Normal;
+                }
+
+                if (!armed && active && slot.Outline != null)
+                {
+                    slot.Outline.effectColor = locked ? BonusPlateOutline : AccentColor;
+                    slot.Outline.effectDistance = new Vector2(1.4f, -1.4f);
+                    slot.Outline.enabled = true;
                 }
 
                 if (slot.Button != null)
-                    slot.Button.interactable = !locked;
+                    slot.Button.interactable = true;
             }
 
-            PaintUnlockGate(_slotUnlockGate, allowed < ShipCommsKeywordCatalog.MaxSequenceLength);
-
-            bool commanderLive = CommanderKeywordsUnlocked();
-            for (int t = 0; t < _tiles.Count; t++)
-            {
-                KeywordTile tile = _tiles[t];
-                int order = IndexOfSequence(tile.Index);
-                bool selected = order >= 0;
-                string word = catalog.TryGetLabel(tile.Index, out string painted) ? painted : string.Empty;
-                ShipCommsCalloutGraphics.ResolveChipPaint(word, selected, out Color fill, out Color labelColor, out Color accent);
-                bool commanderLocked = tile.IsCommanderWord && !commanderLive;
-                if (commanderLocked)
-                {
-                    // Dark plate + stamp so the tile cannot be mistaken for a live keyword.
-                    fill = CommanderLockedFill;
-                    labelColor = CommanderLockedWord;
-                    accent = CommanderLockedStamp;
-                    selected = false;
-                }
-                if (tile.Fill != null)
-                    tile.Fill.color = fill;
-                if (tile.Outline != null)
-                {
-                    tile.Outline.effectColor = accent;
-                    tile.Outline.enabled = selected;
-                }
-                if (tile.Caret != null)
-                {
-                    tile.Caret.color = accent;
-                    tile.Caret.enabled = selected;
-                }
-                if (tile.OrderBadge != null)
-                {
-                    tile.OrderBadge.text = selected ? (order + 1).ToString() : string.Empty;
-                    tile.OrderBadge.color = accent;
-                    tile.OrderBadge.enabled = selected;
-                }
-                if (tile.Label != null)
-                {
-                    string tileText = word;
-                    if (ShipCommsCalloutGraphics.TryResolvePendingHereDisplayLabel(word, out string planetName))
-                        tileText = planetName;
-                    tile.Label.text = tileText.ToUpperInvariant();
-                    tile.Label.color = labelColor;
-                }
-                if (tile.LockLabel != null)
-                {
-                    tile.LockLabel.enabled = commanderLocked;
-                    tile.LockLabel.text = commanderLocked ? "LOCK" : string.Empty;
-                    tile.LockLabel.color = CommanderLockedStamp;
-                }
-                if (tile.Button != null)
-                    tile.Button.interactable = !commanderLocked;
-            }
-        }
-
-        /// <summary>First sequence slot holding <paramref name="index"/>, or -1.</summary>
-        int IndexOfSequence(byte index)
-        {
-            for (int i = 0; i < _sequence.Count; i++)
-            {
-                if (_sequence[i] == index)
-                    return i;
-            }
-
-            return -1;
+            PaintWheel();
         }
 
         /// <summary>
@@ -1470,8 +1101,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Builds a fixed-size card in the middle of the screen: compact title, 1/2/3 rail,
-        /// keyword grids, and a RECENT column that fills the right rail to the bottom pad.
+        /// Builds the card: title, sliding sentence, word wheel, social row, and ten
+        /// RECENT rows beside the wheel. The minimap dock is a sibling above the card.
         /// </summary>
         void BuildUi()
         {
@@ -1489,26 +1120,25 @@ namespace TitanOrbit.UI
             _group.blocksRaycasts = false;
             _group.interactable = false;
 
-            var catalog = ShipCommsKeywordCatalog.LoadDefault();
-            IReadOnlyList<ShipCommsKeyword> words = catalog.GetEffectiveKeywords();
+            BuildRoleLists();
 
-            float mainW = KeywordColumns * TileWidth + (KeywordColumns - 1) * TileGap;
-            float overlayW = PanelPad + mainW + RootGap + RecentColWidth + PanelPad;
-            // PreviewWellHeight is the compose bay (frame + empty slots), not a keyword row.
+            // Ten rows, not "however many fit". Keys 1–9 and 0 map onto them.
+            const int recentRows = 10;
+            ShipCommsHistory.BindCapacity(recentRows);
+            _recent = new RecentSlot[recentRows];
+
+            float innerW = WheelWidth + RootGap + RecentColWidth;
+            float wheelH = WheelRowCount * WheelStride;
+            float socialH = MeasureSocialHeight(innerW);
+            float overlayW = PanelPad + innerW + PanelPad;
             float overlayH = PanelPad
                 + HeaderHeight + SectionGap
                 + PreviewWellHeight + SectionGap
-                + MeasureClusterStack(words)
+                + wheelH + SectionGap
+                + socialH
                 + PanelPad;
-            // --- RECENT fill ---
-            // [TITAN-ORBIT] The keyword grid owns panel height. Pack as many RECENT
-            // rows as fit so the list meets the bottom pad instead of stopping at 10.
-            float recentInnerH = overlayH - PanelPad * 2f;
-            int recentRows = CountRecentRowsThatFill(recentInnerH);
-            ShipCommsHistory.BindCapacity(recentRows);
-            _recent = new RecentSlot[recentRows];
             _overlayW = overlayW;
-            _dockSize = overlayH;
+            _dockSize = MinimapDockSize;
 
             var panelGo = new GameObject("Panel", typeof(RectTransform), typeof(Image));
             panelGo.transform.SetParent(transform, false);
@@ -1524,24 +1154,23 @@ namespace TitanOrbit.UI
             panelImage.raycastTarget = true;
 
             BuildSciFiChrome(_panel);
-            RectTransform main = CreateTopLeft(_panel, "Main", PanelPad, PanelPad, mainW, overlayH - PanelPad * 2f);
+            RectTransform main = CreateTopLeft(_panel, "Main", PanelPad, PanelPad, innerW, overlayH - PanelPad * 2f);
             float y = 0f;
-            BuildHeader(main, ref y, mainW);
+            BuildHeader(main, ref y, innerW);
             y += SectionGap;
-            BuildPreviewRail(main, ref y);
+            // The sentence well is only as wide as the wheel so the active word
+            // sits over the list. RECENT hangs to the right of that column.
+            BuildPreviewRail(main, ref y, WheelWidth);
             y += SectionGap;
-            BuildClusterStack(main, ref y, mainW, words);
+
+            RectTransform body = CreateTopLeft(main, "Body", 0f, y, innerW, wheelH);
+            BuildWheel(body, WheelWidth, wheelH);
+            RectTransform recent = CreateTopLeft(body, "Recent", WheelWidth + RootGap, 0f, RecentColWidth, wheelH);
+            BuildRecentColumn(recent, recentRows, wheelH);
+            y += wheelH + SectionGap;
+            BuildSocialRow(main, ref y, innerW);
 
             BuildMinimapDock();
-
-            RectTransform recent = CreateTopLeft(
-                _panel,
-                "Recent",
-                PanelPad + mainW + RootGap,
-                PanelPad,
-                RecentColWidth,
-                overlayH - PanelPad * 2f);
-            BuildRecentColumn(recent, recentRows, recentInnerH);
             try
             {
                 BuildJamOverlay();
@@ -1549,7 +1178,7 @@ namespace TitanOrbit.UI
             catch (Exception e)
             {
                 // Jam veils are presentation-only. A TMP/UGUI failure here used to
-                // abort Awake, disable this behaviour, and make hold-C do nothing.
+                // abort Awake, disable this behaviour, and make the matrix never open.
                 Debug.LogException(e);
             }
 
@@ -1613,7 +1242,7 @@ namespace TitanOrbit.UI
             title.characterSpacing = 1.8f;
             title.fontStyle = FontStyles.Bold;
 
-            _headerSub = CreateLabel(plate, "Sub", "HOLD C  ·  3 WORDS  ·  ALL", 8f, CaptionTextColor, TextAlignmentOptions.Left);
+            _headerSub = CreateLabel(plate, "Sub", "TAP C  ·  1 WORD  ·  ALL", 8f, CaptionTextColor, TextAlignmentOptions.Left);
             var subRt = _headerSub.rectTransform;
             subRt.anchorMin = new Vector2(0f, 0f);
             subRt.anchorMax = new Vector2(1f, 0.48f);
@@ -1628,8 +1257,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// SEND and CLOSE hung under the card. Only a button session shows them.
-        /// Hold-C still transmits on key release, so this row stays hidden then.
+        /// SEND and CLOSE hung under the card. They show whenever the matrix is open,
+        /// because C toggles the card and does not send on release.
         /// Parent is the compose card, pivot on the top edge, so the buttons sit
         /// just below the glass and move with the card when the minimap docks.
         /// </summary>
@@ -1697,13 +1326,13 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Shows SEND / CLOSE only for a button session, and lights SEND when the
-        /// rail has a word and the hull is not jammed. Hold-C hides the row.
+        /// Shows SEND / CLOSE while the matrix is open, and lights SEND when the
+        /// sentence has a word and the hull is not jammed.
         /// Cached so a held key does not recolor the buttons every frame.
         /// </summary>
         void PaintPinnedActions()
         {
-            bool show = _pinned && ShipCommsClientState.IsOpen;
+            bool show = ShipCommsClientState.IsOpen;
             bool canSend = show && _sequence.Count > 0 && !ShipCommsRpcClient.IsLocalShipJammed();
             if (_pinnedActionsShown == show && _sendArmed == canSend)
                 return;
@@ -1793,10 +1422,9 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Highlights the active All / Team pill and updates the subtitle so the
-        /// channel is readable without staring at the switch. Hold-C sessions say
-        /// HOLD C. Button sessions say SEND, matching the commit button under the
-        /// card. While this machine holds a command seat, TEAM reads TEAM COMMANDER
-        /// and uses command brass instead of the faction accent.
+        /// channel is readable without staring at the switch. The subtitle says
+        /// TAP C plus 1 WORD or 3 WORDS. While this machine holds a command seat,
+        /// TEAM reads TEAM COMMANDER and uses command brass instead of the faction accent.
         /// </summary>
         void PaintAudience()
         {
@@ -1836,12 +1464,11 @@ namespace TitanOrbit.UI
             if (_headerSub != null)
             {
                 int allowed = ShipCommsClientState.AllowedSequenceLength;
-                string words = allowed <= 3 ? "3 WORDS" : allowed + " WORDS";
+                string words = allowed >= ShipCommsKeywordCatalog.ComposeMaxLength ? "3 WORDS" : "1 WORD";
                 string audience = allOn
                     ? "ALL"
                     : (commanderEligible ? "TEAM COMMANDER" : "TEAM");
-                string verb = _pinned ? "SEND" : "HOLD C";
-                _headerSub.text = verb + "  ·  " + words + "  ·  " + audience;
+                _headerSub.text = "TAP C  ·  " + words + "  ·  " + audience;
             }
         }
 
@@ -1858,7 +1485,16 @@ namespace TitanOrbit.UI
             // --- Compose rail ---
             // Words typed this hold cannot send once the command deck is gone.
             if (!commander && SequenceHasCommanderKeyword())
+            {
                 StripCommanderKeywordsFromSequence();
+                int cap = Mathf.Min(
+                    ShipCommsClientState.AllowedSequenceLength,
+                    ShipCommsKeywordCatalog.ComposeMaxLength);
+                _activeSlot = _sequence.Count < cap ? _sequence.Count : Mathf.Max(0, cap - 1);
+                _wheelFocus = 0;
+                _wheelVisual = 0f;
+                RebuildComposeDraft();
+            }
 
             // --- RECENT cursor ---
             // Deselect a command sentence so the locked row does not stay highlighted.
@@ -1966,27 +1602,33 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Compose bay: one flat plate behind the five sentence slots.
-        /// The plate is the typing region. Empty cells are darker pockets on it,
-        /// with no extra border. Slots 4–5 start under one unlock plate.
+        /// Who, verb, and where. The track slides so the active slot stays in the
+        /// middle of the well. A mask clips the slots that have moved aside.
         /// </summary>
-        void BuildPreviewRail(Transform parent, ref float y)
+        /// <param name="parent">Card column.</param>
+        /// <param name="y">Top of the well. Advanced to the bottom on return.</param>
+        /// <param name="width">Well width. Matches the wheel column.</param>
+        void BuildPreviewRail(Transform parent, ref float y, float width)
         {
-            float slotsW = ShipCommsKeywordCatalog.MaxSequenceLength * TileWidth
-                + (ShipCommsKeywordCatalog.MaxSequenceLength - 1) * TileGap;
-            float wellW = slotsW + PreviewWellPadX * 2f;
-            // Negative x lets the plate use the card pad without shifting the keyword columns.
-            RectTransform well = CreateTopLeft(parent, "PreviewWell", -PreviewWellPadX, y, wellW, PreviewWellHeight);
+            _sentenceWellWidth = width;
+            RectTransform well = CreateTopLeft(parent, "PreviewWell", 0f, y, width, PreviewWellHeight);
+            well.gameObject.AddComponent<RectMask2D>();
 
             var wellFill = well.gameObject.AddComponent<Image>();
             wellFill.color = PreviewWellFill;
             wellFill.raycastTarget = false;
 
+            float stride = TileWidth + TileGap;
+            float slotsW = ShipCommsKeywordCatalog.ComposeMaxLength * TileWidth
+                + (ShipCommsKeywordCatalog.ComposeMaxLength - 1) * TileGap;
+            _sentenceTrack = CreateTopLeft(well, "Track", 0f, 0f, slotsW, PreviewWellHeight);
+            _sentenceTrack.anchoredPosition = new Vector2(SentenceTrackTargetX(), 0f);
+
             for (int i = 0; i < _preview.Length; i++)
             {
                 int slot = i;
-                float x = PreviewWellPadX + i * (TileWidth + TileGap);
-                Image tile = CreateTile(well, "Preview" + (i + 1), x, PreviewWellPadY, TileWidth, TileHeight, PreviewSlotEmptyFill);
+                float x = i * stride;
+                Image tile = CreateTile(_sentenceTrack, "Preview" + (i + 1), x, PreviewWellPadY, TileWidth, TileHeight, PreviewSlotEmptyFill);
                 var label = CreateLabel(tile.transform, "Label", (i + 1).ToString(), 10f, PreviewSlotIndex, TextAlignmentOptions.Center);
                 Stretch(label.rectTransform, 4f);
                 label.enableWordWrapping = false;
@@ -2033,28 +1675,6 @@ namespace TitanOrbit.UI
                     Caret = caret,
                     TopRail = topRail,
                 };
-            }
-
-            // --- One ad, both extra slots ---
-            // [TITAN-ORBIT] A stamp on 4 and another on 5 reads as two videos.
-            // One plate over both chips is the same unlock as TryUnlockNextSlot.
-            int lockedStart = ShipCommsKeywordCatalog.DefaultSequenceLength;
-            int lockedCount = ShipCommsKeywordCatalog.MaxSequenceLength - lockedStart;
-            if (lockedCount > 0)
-            {
-                float gateX = PreviewWellPadX + lockedStart * (TileWidth + TileGap);
-                float gateW = lockedCount * TileWidth + (lockedCount - 1) * TileGap;
-                _slotUnlockGate = CreateUnlockGate(
-                    well,
-                    "UnlockSlots",
-                    gateX,
-                    PreviewWellPadY,
-                    gateW,
-                    TileHeight,
-                    compact: true,
-                    title: "WATCH AD · UNLOCK ALL",
-                    sub: string.Empty,
-                    onClick: TryUnlockNextSlot);
             }
 
             y += PreviewWellHeight;
@@ -2116,12 +1736,23 @@ namespace TitanOrbit.UI
                 btn.onClick.AddListener(() => OnRecentClicked(slot));
                 btn.interactable = false;
 
+                var key = CreateLabel(
+                    tile.transform, "Key", RecentHotkeyCaption(i), 9f, AccentColor, TextAlignmentOptions.Center);
+                var keyRt = key.rectTransform;
+                keyRt.anchorMin = new Vector2(0f, 0f);
+                keyRt.anchorMax = new Vector2(0f, 1f);
+                keyRt.pivot = new Vector2(0f, 0.5f);
+                keyRt.anchoredPosition = new Vector2(2f, 0f);
+                keyRt.sizeDelta = new Vector2(RecentKeyWidth, 0f);
+                key.fontStyle = FontStyles.Bold;
+
                 var row = new RecentSlot
                 {
                     Fill = tile,
                     Caret = caret,
                     Outline = outline,
                     Button = btn,
+                    KeyLabel = key,
                 };
                 for (int c = 0; c < row.Chips.Length; c++)
                     row.Chips[c] = CreateRecentChip(tile.transform, c);
@@ -2206,7 +1837,7 @@ namespace TitanOrbit.UI
         /// <summary>One matrix-sized chip inside a RECENT row. Clicks go through to the row.</summary>
         static RecentChip CreateRecentChip(Transform parent, int slot)
         {
-            float x = RecentRowPadLeft + slot * (RecentChipWidth + RecentChipGap);
+            float x = RecentRowPadLeft + RecentKeyWidth + slot * (RecentChipWidth + RecentChipGap);
             var go = new GameObject("Chip" + slot, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(parent, false);
             var rt = go.GetComponent<RectTransform>();
@@ -2237,437 +1868,6 @@ namespace TitanOrbit.UI
                 Label = label,
                 Outline = outline,
             };
-        }
-
-        /// <summary>
-        /// Walks <see cref="ClusterLayout"/> top to bottom. Each family opens with
-        /// the old TACTICAL / SUBJECT rail; themed rows inside it use a slim caption.
-        /// </summary>
-        void BuildClusterStack(
-            Transform parent,
-            ref float y,
-            float width,
-            IReadOnlyList<ShipCommsKeyword> words)
-        {
-            MatrixFamily shown = (MatrixFamily)255;
-            for (int i = 0; i < ClusterLayout.Length; i++)
-            {
-                ClusterSpec spec = ClusterLayout[i];
-                if (spec.Family != shown)
-                {
-                    Color sectionColor = spec.CommanderChrome ? CommanderChannelColor : AccentColor;
-                    BuildSectionHeader(parent, ref y, width, FamilyTitle(spec.Family), sectionColor);
-                    shown = spec.Family;
-                }
-
-                BuildCategory(parent, ref y, width, spec, words);
-                if (i >= ClusterLayout.Length - 1)
-                    continue;
-                y += spec.FamilyBreakAfter ? FamilyGap : ThemeRowGap;
-            }
-        }
-
-        /// <summary>
-        /// Cockpit section rail: left pip, <c>&gt; TACTICAL</c>, and a hairline.
-        /// Same language as <see cref="ShipStatTooltipChrome.AppendSectionBanner"/>.
-        /// </summary>
-        static void BuildSectionHeader(Transform parent, ref float y, float width, string title, Color accent)
-        {
-            RectTransform plate = CreateTopLeft(parent, title + "Section", 0f, y, width, SectionBannerHeight);
-
-            var pip = CreateIgnoredImage(plate, "Pip", accent);
-            var pipRt = pip.rectTransform;
-            pipRt.anchorMin = new Vector2(0f, 0.5f);
-            pipRt.anchorMax = new Vector2(0f, 0.5f);
-            pipRt.pivot = new Vector2(0f, 0.5f);
-            pipRt.anchoredPosition = new Vector2(0f, 1f);
-            pipRt.sizeDelta = new Vector2(2f, 9f);
-
-            var label = CreateLabel(plate, "Title", "> " + title, 8f, accent, TextAlignmentOptions.Left);
-            var labelRt = label.rectTransform;
-            labelRt.anchorMin = Vector2.zero;
-            labelRt.anchorMax = Vector2.one;
-            labelRt.offsetMin = new Vector2(6f, 2f);
-            labelRt.offsetMax = new Vector2(0f, -1f);
-            label.characterSpacing = 2.4f;
-            label.fontStyle = FontStyles.Bold;
-
-            Color rail = accent;
-            rail.a *= 0.38f;
-            var rule = CreateIgnoredImage(plate, "Rule", rail);
-            var ruleRt = rule.rectTransform;
-            ruleRt.anchorMin = new Vector2(0f, 0f);
-            ruleRt.anchorMax = new Vector2(1f, 0f);
-            ruleRt.pivot = new Vector2(0.5f, 0f);
-            ruleRt.sizeDelta = new Vector2(0f, 1f);
-            ruleRt.anchoredPosition = Vector2.zero;
-
-            y += SectionBannerHeight;
-        }
-
-        /// <summary>
-        /// Micro telemetry tag for a themed row (<c>// STRIKE</c> plus a dim rail).
-        /// Stays smaller than the TACTICAL / SUBJECT section so grouping does not shout.
-        /// </summary>
-        static void BuildThemeCaption(Transform parent, ref float y, float width, string title, Color accent)
-        {
-            RectTransform row = CreateTopLeft(parent, title + "Theme", 0f, y, width, ThemeCaptionHeight);
-
-            Color caption = Color.Lerp(CaptionTextColor, accent, 0.28f);
-            caption.a = 0.78f;
-            var label = CreateLabel(row, "Caption", "// " + title, 6.25f, caption, TextAlignmentOptions.Left);
-            var labelRt = label.rectTransform;
-            labelRt.anchorMin = Vector2.zero;
-            labelRt.anchorMax = Vector2.one;
-            labelRt.offsetMin = Vector2.zero;
-            labelRt.offsetMax = Vector2.zero;
-            label.characterSpacing = 2.6f;
-
-            Color rail = SeparatorColor;
-            rail.a = 0.7f;
-            var rule = CreateIgnoredImage(row, "Rail", rail);
-            var ruleRt = rule.rectTransform;
-            ruleRt.anchorMin = new Vector2(0f, 0.5f);
-            ruleRt.anchorMax = new Vector2(1f, 0.5f);
-            ruleRt.pivot = new Vector2(0f, 0.5f);
-            ruleRt.offsetMin = new Vector2(68f, -0.5f);
-            ruleRt.offsetMax = new Vector2(0f, 0.5f);
-
-            y += ThemeCaptionHeight;
-        }
-
-        /// <summary>Optional slim theme caption plus a wrapping 5-wide row of tiles.</summary>
-        void BuildCategory(
-            Transform parent,
-            ref float y,
-            float width,
-            ClusterSpec spec,
-            IReadOnlyList<ShipCommsKeyword> words)
-        {
-            if (FamilyHasMultipleClusters(spec.Family))
-            {
-                Color themeAccent = spec.CommanderChrome ? CommanderChannelColor : AccentColor;
-                BuildThemeCaption(parent, ref y, width, spec.Banner, themeAccent);
-            }
-
-            int placed = 0;
-            int[] order = CollectClusterOrder(words, spec.Id);
-            for (int p = 0; p < order.Length; p++)
-            {
-                int i = order[p];
-                int col = placed % KeywordColumns;
-                int row = placed / KeywordColumns;
-                float x = col * (TileWidth + TileGap);
-                float tileY = y + row * (TileHeight + TileGap);
-                KeywordTile tile = CreateKeywordTile(parent, (byte)i, words[i].label, x, tileY);
-                _tiles.Add(tile);
-                placed++;
-            }
-
-            int rows = Mathf.Max(1, Mathf.CeilToInt(placed / (float)KeywordColumns));
-            y += rows * TileHeight + Mathf.Max(0, rows - 1) * TileGap;
-        }
-
-        /// <summary>One clickable keyword chip with an optional 1/2/3 order badge.</summary>
-        KeywordTile CreateKeywordTile(Transform parent, byte index, string label, float x, float y)
-        {
-            // --- Faction tint ---
-            // [TITAN-ORBIT] Red / Blue / Green / Orange / Purple use the same RGB as hulls
-            // so "Attack Purple Base" is scannable in the SUBJECT grid.
-            ShipCommsCalloutGraphics.ResolveChipPaint(label, selected: false, out Color idleFill, out Color labelColor, out Color accent);
-            bool isTeamColor = TeamIdExtensions.TryParseColorName(label, out _);
-            bool isLineColor = !isTeamColor && ShipCommsCalloutGraphics.TryGetLineColor(label, out _);
-            bool isCommanderWord = ShipCommsKeywordCatalog.IsCommanderLabel(label);
-            Image fill = CreateTile(parent, "Kw" + index, x, y, TileWidth, TileHeight, idleFill);
-
-            var caretGo = new GameObject("Caret", typeof(RectTransform), typeof(Image));
-            caretGo.transform.SetParent(fill.transform, false);
-            var caretRt = caretGo.GetComponent<RectTransform>();
-            caretRt.anchorMin = new Vector2(0f, 0f);
-            caretRt.anchorMax = new Vector2(0f, 1f);
-            caretRt.pivot = new Vector2(0f, 0.5f);
-            caretRt.sizeDelta = new Vector2(2f, 0f);
-            caretRt.anchoredPosition = Vector2.zero;
-            var caret = caretGo.GetComponent<Image>();
-            caret.color = accent;
-            caret.raycastTarget = false;
-            caret.enabled = false;
-
-            var text = CreateLabel(fill.transform, "Label", label.ToUpperInvariant(), 10f, labelColor, TextAlignmentOptions.Center);
-            Stretch(text.rectTransform, 4f);
-            text.enableWordWrapping = false;
-            text.overflowMode = TextOverflowModes.Ellipsis;
-
-            var badge = CreateLabel(fill.transform, "Order", string.Empty, 8f, accent, TextAlignmentOptions.TopRight);
-            var badgeRt = badge.rectTransform;
-            badgeRt.anchorMin = new Vector2(1f, 1f);
-            badgeRt.anchorMax = new Vector2(1f, 1f);
-            badgeRt.pivot = new Vector2(1f, 1f);
-            badgeRt.sizeDelta = new Vector2(12f, 12f);
-            badgeRt.anchoredPosition = new Vector2(-1f, -1f);
-            badge.enabled = false;
-
-            // Hidden until the command deck is locked so a live commander tile does not look gated.
-            var lockLabel = CreateLabel(
-                fill.transform, "Lock", "LOCK", 10f, CommanderLockedStamp, TextAlignmentOptions.Center);
-            Stretch(lockLabel.rectTransform, 2f);
-            lockLabel.characterSpacing = 1.2f;
-            lockLabel.fontStyle = FontStyles.Bold;
-            lockLabel.enabled = false;
-
-            var outline = fill.gameObject.AddComponent<Outline>();
-            outline.effectColor = accent;
-            outline.effectDistance = new Vector2(1.1f, -1.1f);
-            outline.useGraphicAlpha = false;
-            outline.enabled = false;
-
-            var btn = fill.gameObject.GetComponent<Button>();
-            btn.onClick.AddListener(() => OnKeywordClicked(index));
-
-            return new KeywordTile
-            {
-                Index = index,
-                Fill = fill,
-                Outline = outline,
-                Label = text,
-                OrderBadge = badge,
-                LockLabel = lockLabel,
-                Button = btn,
-                Caret = caret,
-                Accent = accent,
-                IsTeamColor = isTeamColor,
-                IsLineColor = isLineColor,
-                IsCommanderWord = isCommanderWord,
-            };
-        }
-
-        /// <summary>
-        /// Card height of every section rail, slim theme caption, and tile row.
-        /// Used once in <see cref="BuildUi"/> so the RECENT rail can fill the same height.
-        /// </summary>
-        static float MeasureClusterStack(IReadOnlyList<ShipCommsKeyword> words)
-        {
-            float height = 0f;
-            MatrixFamily shown = (MatrixFamily)255;
-            for (int i = 0; i < ClusterLayout.Length; i++)
-            {
-                ClusterSpec spec = ClusterLayout[i];
-                if (spec.Family != shown)
-                {
-                    height += SectionBannerHeight;
-                    shown = spec.Family;
-                }
-
-                if (FamilyHasMultipleClusters(spec.Family))
-                    height += ThemeCaptionHeight;
-                height += TileBlockHeight(CountCluster(words, spec.Id));
-                if (i >= ClusterLayout.Length - 1)
-                    continue;
-                height += spec.FamilyBreakAfter ? FamilyGap : ThemeRowGap;
-            }
-
-            return height;
-        }
-
-        /// <summary>Player-facing rail for a top-level compose family.</summary>
-        static string FamilyTitle(MatrixFamily family)
-        {
-            switch (family)
-            {
-                case MatrixFamily.Team: return "TEAM";
-                case MatrixFamily.Tactical: return "TACTICAL";
-                case MatrixFamily.Subject: return "SUBJECT";
-                case MatrixFamily.Social: return "SOCIAL";
-                case MatrixFamily.Commander: return "COMMANDER";
-                default: return "COMMS";
-            }
-        }
-
-        /// <summary>
-        /// True when this family has more than one themed row, so STRIKE / WHO
-        /// captions are worth the extra line. TEAM is a single row and skips them.
-        /// </summary>
-        static bool FamilyHasMultipleClusters(MatrixFamily family)
-        {
-            int n = 0;
-            for (int i = 0; i < ClusterLayout.Length; i++)
-            {
-                if (ClusterLayout[i].Family != family)
-                    continue;
-                n++;
-                if (n > 1)
-                    return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Picks the themed 5-wide row for this catalog word. Hidden leftovers
-        /// (old "Mine" / Subject "Transport") stay off the card. Color names
-        /// stay on TEAM. Commander words stay on SQUAD / ORDERS — never WHO.
-        /// A brand-new catalog label that is not in <see cref="ClusterThemeLabels"/>
-        /// still shows: it lands on the last row of its family (WORK / GEAR /
-        /// REACT / ORDERS).
-        /// </summary>
-        static bool TryGetCluster(in ShipCommsKeyword word, out MatrixCluster cluster)
-        {
-            cluster = MatrixCluster.Team;
-            if (string.IsNullOrWhiteSpace(word.label))
-                return false;
-            if (ShipCommsKeywordCatalog.IsHiddenFromMatrix(in word))
-                return false;
-
-            if (TeamIdExtensions.TryParseColorName(word.label, out _))
-            {
-                cluster = MatrixCluster.Team;
-                return true;
-            }
-
-            if (TryMatchThemeLabel(word.label, out cluster))
-                return true;
-
-            if (ShipCommsKeywordCatalog.IsCommanderWord(in word))
-            {
-                cluster = MatrixCluster.Orders;
-                return true;
-            }
-
-            if (word.category == ShipCommsKeywordCategory.Tactical)
-            {
-                cluster = MatrixCluster.Work;
-                return true;
-            }
-
-            if (word.category == ShipCommsKeywordCategory.Social)
-            {
-                cluster = MatrixCluster.React;
-                return true;
-            }
-
-            if (word.category == ShipCommsKeywordCategory.Subject
-                || word.category == ShipCommsKeywordCategory.Objects)
-            {
-                cluster = MatrixCluster.Gear;
-                return true;
-            }
-
-            if (word.category == ShipCommsKeywordCategory.Commander)
-            {
-                cluster = MatrixCluster.Orders;
-                return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// True when <paramref name="label"/> is listed on a themed row.
-        /// TEAM is skipped — those five color names use faction order, not this table.
-        /// </summary>
-        static bool TryMatchThemeLabel(string label, out MatrixCluster cluster)
-        {
-            for (int c = 1; c < ClusterThemeLabels.Length; c++)
-            {
-                string[] theme = ClusterThemeLabels[c];
-                for (int i = 0; i < theme.Length; i++)
-                {
-                    if (!string.Equals(theme[i], label, StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    cluster = (MatrixCluster)c;
-                    return true;
-                }
-            }
-
-            cluster = MatrixCluster.Team;
-            return false;
-        }
-
-        /// <summary>
-        /// Wire indices for one themed row. TEAM keeps catalog order (Red…Purple).
-        /// Other clusters follow <see cref="ClusterThemeLabels"/>, then leftover
-        /// unlisted words in catalog order. Indices themselves never move.
-        /// </summary>
-        static int[] CollectClusterOrder(IReadOnlyList<ShipCommsKeyword> words, MatrixCluster cluster)
-        {
-            int n = 0;
-            for (int i = 0; i < words.Count; i++)
-            {
-                if (TryGetCluster(words[i], out MatrixCluster found) && found == cluster)
-                    n++;
-            }
-
-            var order = new int[n];
-            int w = 0;
-            for (int i = 0; i < words.Count; i++)
-            {
-                if (!TryGetCluster(words[i], out MatrixCluster found) || found != cluster)
-                    continue;
-                order[w++] = i;
-            }
-
-            if (cluster == MatrixCluster.Team)
-                return order;
-
-            for (int a = 1; a < order.Length; a++)
-            {
-                int key = order[a];
-                int keyRank = ThemeRank(cluster, words[key].label);
-                int b = a - 1;
-                while (b >= 0)
-                {
-                    int other = order[b];
-                    int otherRank = ThemeRank(cluster, words[other].label);
-                    if (otherRank < keyRank || (otherRank == keyRank && other < key))
-                        break;
-                    order[b + 1] = other;
-                    b--;
-                }
-
-                order[b + 1] = key;
-            }
-
-            return order;
-        }
-
-        /// <summary>
-        /// Left-to-right slot on this themed row. Unlisted leftovers sort after
-        /// the designed five so a newly appended catalog word still appears.
-        /// </summary>
-        static int ThemeRank(MatrixCluster cluster, string label)
-        {
-            int index = (int)cluster;
-            if (index < 0 || index >= ClusterThemeLabels.Length)
-                return int.MaxValue;
-
-            string[] theme = ClusterThemeLabels[index];
-            for (int i = 0; i < theme.Length; i++)
-            {
-                if (string.Equals(theme[i], label, StringComparison.OrdinalIgnoreCase))
-                    return i;
-            }
-
-            return theme.Length;
-        }
-
-        /// <summary>How many tiles belong under this themed row.</summary>
-        static int CountCluster(IReadOnlyList<ShipCommsKeyword> words, MatrixCluster cluster)
-        {
-            int count = 0;
-            for (int i = 0; i < words.Count; i++)
-            {
-                if (TryGetCluster(words[i], out MatrixCluster found) && found == cluster)
-                    count++;
-            }
-
-            return count;
-        }
-
-        /// <summary>Wrapping tile rows for one themed cluster (no section or caption).</summary>
-        static float TileBlockHeight(int count)
-        {
-            int rows = Mathf.Max(1, Mathf.CeilToInt(count / (float)KeywordColumns));
-            return rows * TileHeight + Mathf.Max(0, rows - 1) * TileGap;
         }
 
         /// <summary>Child rect pinned to the parent's top-left, sized in canvas units.</summary>
@@ -2774,7 +1974,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Orbit Unlocked / remove-ads skips both comms videos for this match:
-        /// 4th + 5th keyword chips and every RECENT row past the free first three.
+        /// the verb and the place, and every RECENT row past the free first three.
         /// </summary>
         void GrantOwnedAdUnlocks()
         {
@@ -2786,7 +1986,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One rewarded ad unlocks both extra compose slots (4th and 5th) for this match.
+        /// One rewarded ad unlocks the verb and the place for this match.
         /// Orbit Unlocked / remove-ads grants both immediately.
         /// </summary>
         void TryUnlockNextSlot()
@@ -2797,8 +1997,7 @@ namespace TitanOrbit.UI
             if (TitanOrbitEntitlements.IsRemoveAdsOwned)
             {
                 ShipCommsClientState.SetExtraKeywordSlots(2);
-                PaintSequence();
-                PaintAudience();
+                FocusSentenceAfterUnlock();
                 return;
             }
 
@@ -2811,9 +2010,23 @@ namespace TitanOrbit.UI
                     return;
 
                 ShipCommsClientState.SetExtraKeywordSlots(2);
-                PaintSequence();
-                PaintAudience();
+                FocusSentenceAfterUnlock();
             });
+        }
+
+        /// <summary>
+        /// After the keyword ad, the wheel moves to the next empty slot (the verb,
+        /// once Who is filled) instead of staying on the WATCH AD row.
+        /// </summary>
+        void FocusSentenceAfterUnlock()
+        {
+            int cap = ShipCommsKeywordCatalog.ComposeMaxLength;
+            _activeSlot = _sequence.Count < cap ? _sequence.Count : cap - 1;
+            _wheelFocus = 0;
+            _wheelVisual = 0f;
+            PaintSequence();
+            PaintAudience();
+            RebuildComposeDraft();
         }
 
         /// <summary>
@@ -2821,12 +2034,12 @@ namespace TitanOrbit.UI
         /// After the video, a filled row that started the click is loaded onto the rail.
         /// </summary>
         /// <param name="pendingIndex">Row the player tapped, or -1 if none should auto-load.</param>
-        void TryUnlockRecentRows(int pendingIndex)
+        /// <param name="sendAfterLoad">True when a number key asked to transmit that row.</param>
+        void TryUnlockRecentRows(int pendingIndex, bool sendAfterLoad = false)
         {
             if (ShipCommsClientState.RecentRowsUnlocked)
             {
-                if (pendingIndex >= 0)
-                    ApplyRecentSentence(pendingIndex);
+                FinishRecentUnlock(pendingIndex, sendAfterLoad);
                 return;
             }
 
@@ -2834,8 +2047,7 @@ namespace TitanOrbit.UI
             {
                 ShipCommsClientState.SetRecentRowsUnlocked(true);
                 PaintRecent();
-                if (pendingIndex >= 0)
-                    ApplyRecentSentence(pendingIndex);
+                FinishRecentUnlock(pendingIndex, sendAfterLoad);
                 return;
             }
 
@@ -2849,9 +2061,29 @@ namespace TitanOrbit.UI
 
                 ShipCommsClientState.SetRecentRowsUnlocked(true);
                 PaintRecent();
-                if (pendingIndex >= 0)
-                    ApplyRecentSentence(pendingIndex);
+                FinishRecentUnlock(pendingIndex, sendAfterLoad);
             });
+        }
+
+        /// <summary>
+        /// Loads a RECENT row after its ad (or when it was already free). A number-key
+        /// request also sends that sentence and closes the card.
+        /// </summary>
+        void FinishRecentUnlock(int pendingIndex, bool sendAfterLoad)
+        {
+            if (pendingIndex < 0)
+                return;
+            if (IsRecentCommanderLocked(pendingIndex))
+                return;
+            if (!ShipCommsHistory.TryGet(pendingIndex, out ShipCommsHistory.Sentence sentence) || sentence.Count < 1)
+                return;
+
+            ApplyRecentSentence(pendingIndex);
+            if (!sendAfterLoad)
+                return;
+
+            TrySendSequence();
+            SetOpen(false, clearSequence: true);
         }
 
         /// <summary>
@@ -2887,22 +2119,27 @@ namespace TitanOrbit.UI
             // so hold-C never opened the matrix.
         }
 
-        /// <summary>Square card whose side matches the compose panel height.</summary>
+        /// <summary>
+        /// Smaller full-map card centered above the wheel. The compose card shifts
+        /// right so the wheel (not the RECENT column) stays on the screen center.
+        /// </summary>
         void LayoutMinimapDock(float panelHeight)
         {
-            float side = Mathf.Max(80f, panelHeight);
+            float side = MinimapDockSize;
             _dockSize = side;
-            // Shift the pair so minimap + matrix sit as one centered group.
-            float groupShift = (side + RootGap) * 0.5f;
+            float panelH = _panel != null ? _panel.sizeDelta.y : panelHeight;
+            const float gap = 12f;
+            float shiftDown = (side + gap) * 0.5f;
+            // Wheel is the left column. Moving the card right puts that column on center.
+            float sideShift = (RecentColWidth + RootGap) * 0.5f;
             if (_panel != null)
-                _panel.anchoredPosition = new Vector2(groupShift, 0f);
+                _panel.anchoredPosition = new Vector2(sideShift, -shiftDown);
 
             if (_minimapDock != null)
             {
                 _minimapDock.sizeDelta = new Vector2(side, side);
-                _minimapDock.anchoredPosition = new Vector2(
-                    groupShift - _overlayW * 0.5f - RootGap - side * 0.5f,
-                    0f);
+                float mapY = panelH * 0.5f + gap + side * 0.5f - shiftDown;
+                _minimapDock.anchoredPosition = new Vector2(0f, mapY);
             }
 
             if (_minimapHost != null)
@@ -2956,7 +2193,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Builds one clickable plate over a locked group. Compact mode is a single
-        /// chip (compose slots 4+5). Tall mode veils the paid RECENT block and
+        /// chip. Tall mode veils the paid RECENT block and
         /// centers a CTA so the extra rows stay visible underneath.
         /// </summary>
         UnlockGate CreateUnlockGate(

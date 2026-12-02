@@ -80,14 +80,19 @@ namespace TitanOrbit.Data
         public const string DefaultResourcesName = "ShipCommsKeywordCatalog";
 
         /// <summary>
-        /// Free sentence length (no ad). Slots 4 and 5 unlock together for the rest of
-        /// the match after one rewarded ad.
+        /// Free sentence length (no ad). One Who word. A rewarded ad unlocks the verb
+        /// and the place together — see <see cref="ComposeMaxLength"/>.
         /// </summary>
-        public const int DefaultSequenceLength = 3;
+        public const int DefaultSequenceLength = ShipCommsClientState.FreeSequenceLength;
 
         /// <summary>
-        /// [TITAN-ORBIT] Longest sentence the compose panel and RPCs accept after both
-        /// extra slots are unlocked.
+        /// [TITAN-ORBIT] Longest sentence the wheel and the server accept: who, verb, where.
+        /// </summary>
+        public const int ComposeMaxLength = ShipCommsClientState.FullSequenceLength;
+
+        /// <summary>
+        /// [TITAN-ORBIT] Wire and bubble capacity. RPCs still carry five keyword bytes so an
+        /// older packet deserializes. New sentences stop at <see cref="ComposeMaxLength"/>.
         /// </summary>
         public const int MaxSequenceLength = 5;
 
@@ -443,24 +448,31 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Server-side sequence check: count is 1–5 and every used index is in range.
-        /// Unused slots after <paramref name="count"/> are ignored (may be 0).
+        /// Server-side sequence check. Count is 1–3 (who, verb, where) and every used
+        /// index is in range. K3 and K4 stay on the RPC so an old five-word packet still
+        /// deserializes; a count above <see cref="ComposeMaxLength"/> is rejected.
         /// </summary>
+        /// <param name="count">How many keyword bytes the client claims are live.</param>
+        /// <param name="k0">First keyword index.</param>
+        /// <param name="k1">Second keyword index. Ignored when count is 1.</param>
+        /// <param name="k2">Third keyword index. Ignored when count is under 3.</param>
+        /// <param name="k3">Legacy fourth byte. Not read.</param>
+        /// <param name="k4">Legacy fifth byte. Not read.</param>
         public bool IsValidSequence(
             byte count, byte k0, byte k1, byte k2, byte k3, byte k4)
         {
-            if (count < 1 || count > MaxSequenceLength)
+            if (count < 1 || count > ComposeMaxLength)
                 return false;
+
+            // K3 / K4 remain on the signature so the server call site does not change.
+            _ = k3;
+            _ = k4;
 
             if (!IsValidIndex(k0))
                 return false;
             if (count >= 2 && !IsValidIndex(k1))
                 return false;
             if (count >= 3 && !IsValidIndex(k2))
-                return false;
-            if (count >= 4 && !IsValidIndex(k3))
-                return false;
-            if (count >= 5 && !IsValidIndex(k4))
                 return false;
 
             return true;

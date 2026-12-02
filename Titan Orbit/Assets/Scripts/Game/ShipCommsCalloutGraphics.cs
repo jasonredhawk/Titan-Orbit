@@ -131,6 +131,15 @@ namespace TitanOrbit.Game
         static float s_ExtraRockR;
         static bool s_ExtraRockOk;
 
+        /// <summary>True while the compose card is building a sentence that has at least one word.</summary>
+        static bool s_HasComposeDraft;
+
+        /// <summary>
+        /// Local sentence the minimap draws before SEND. Not broadcast. Cleared when the
+        /// card closes or the rail is emptied.
+        /// </summary>
+        static ShipCommsInbox.Callout s_ComposeDraft;
+
         /// <summary>
         /// Fills sender-resolved locks on <paramref name="callout"/> from the live
         /// sentence plus the last play-plane aim. Runs on every send, including
@@ -1278,6 +1287,124 @@ namespace TitanOrbit.Game
                     TryWriteUniqueTarget(
                         positions, colors, linger, start, ref written, max,
                         s_ExpandA[h], worldPaint, lingering);
+                }
+            }
+
+            return written;
+        }
+
+        /// <summary>
+        /// Remembers the sentence currently on the compose wheel so the docked minimap
+        /// can draw it before the player hits SEND. Call once per word change, not every
+        /// frame — <see cref="BindResolvedTargets"/> already ran on <paramref name="callout"/>.
+        /// </summary>
+        /// <param name="callout">Partial or finished sentence, with targets already resolved.</param>
+        public static void SetComposeDraft(in ShipCommsInbox.Callout callout)
+        {
+            s_ComposeDraft = callout;
+            s_HasComposeDraft = callout.Count > 0 && callout.NetworkId > 0;
+        }
+
+        /// <summary>Drops the compose-time line. The next minimap pass stops drawing it.</summary>
+        public static void ClearComposeDraft()
+        {
+            s_HasComposeDraft = false;
+            s_ComposeDraft = default;
+        }
+
+        /// <summary>
+        /// Full (not pulsed) path segments for the sentence still being typed.
+        /// Writes at <paramref name="start"/> so live sent lines can stay in front of the buffer.
+        /// Alpha is held under a live stroke so the draft reads as temporary.
+        /// </summary>
+        /// <param name="from">World start of each segment. Must be non-null.</param>
+        /// <param name="to">World end of each segment. Same length as <paramref name="from"/>.</param>
+        /// <param name="colors">Stroke color per segment.</param>
+        /// <param name="start">First free slot in those arrays.</param>
+        /// <param name="max">Array length. Writing stops before this index.</param>
+        /// <returns>How many segments were written.</returns>
+        public static int CopyComposeDraftPaths(
+            Vector3[] from, Vector3[] to, Color[] colors, int start, int max)
+        {
+            if (!s_HasComposeDraft || from == null || to == null || colors == null || start >= max)
+                return 0;
+            if (!LocalViewerCanSeePaths(s_ComposeDraft.NetworkId))
+                return 0;
+
+            // --- Full stroke ---
+            // Sent lines use a travel pulse that is blank for part of each cycle.
+            // A draft the player is still editing should stay on the disc the whole time.
+            ParseWords(in s_ComposeDraft, out ParsedWords words);
+            int n = BuildPaths(in s_ComposeDraft, in words, s_PathFrom, s_PathTo, s_PathFromR, s_PathToR, MaxPaths);
+            if (n <= 0)
+                return 0;
+
+            Color fallback = ResolveActionColor(in words);
+            int written = 0;
+            for (int i = 0; i < n && start + written < max; i++)
+            {
+                Vector3 a = s_PathFrom[i];
+                Vector3 b = UnwrapToward(a, s_PathTo[i]);
+                if (!TryTrimToRings(a, b, s_PathFromR[i], s_PathToR[i], out Vector3 ta, out Vector3 tb))
+                    continue;
+
+                int slot = start + written;
+                from[slot] = ta;
+                to[slot] = tb;
+                Color painted = s_PathColor[i].a > 0.01f ? s_PathColor[i] : fallback;
+                painted.a = 0.72f;
+                colors[slot] = painted;
+                written++;
+            }
+
+            return written;
+        }
+
+        /// <summary>
+        /// Destination points for the compose draft. Same seats as
+        /// <see cref="CopyVisibleTargets"/>, without the 4s lifetime window.
+        /// </summary>
+        /// <param name="positions">World XZ dests. Y is unused by the map.</param>
+        /// <param name="colors">Icon tint per dest.</param>
+        /// <param name="linger">Optional. Draft slots are written false so they do not use the ghost stroke.</param>
+        /// <param name="start">First free slot.</param>
+        /// <param name="max">Array length.</param>
+        /// <returns>How many dests were written.</returns>
+        public static int CopyComposeDraftTargets(
+            Vector3[] positions, Color[] colors, bool[] linger, int start, int max)
+        {
+            if (!s_HasComposeDraft || positions == null || colors == null || start >= max)
+                return 0;
+            if (!LocalViewerCanSeePaths(s_ComposeDraft.NetworkId))
+                return 0;
+
+            ParseWords(in s_ComposeDraft, out ParsedWords words);
+            int n = BuildPaths(in s_ComposeDraft, in words, s_PathFrom, s_PathTo, s_PathFromR, s_PathToR, MaxPaths);
+            Color fallback = ResolveActionColor(in words);
+            fallback.a = 0.85f;
+            int written = 0;
+            for (int i = 0; i < n && start + written < max; i++)
+            {
+                Color painted = s_PathColor[i].a > 0.01f ? s_PathColor[i] : fallback;
+                painted.a = 0.85f;
+                TryWriteUniqueTarget(
+                    positions, colors, linger, start, ref written, max,
+                    s_PathTo[i], painted, lingering: false);
+            }
+
+            if (written > 0)
+                return written;
+
+            // A who-word plus a place can still mark the place when no line grew yet.
+            int worldN = s_LastNodeCount;
+            for (int i = 0; i < worldN && start + written < max; i++)
+            {
+                int hits = ExpandAnchor(in s_ComposeDraft, in words, s_AnchorScratch[i], s_ExpandA, s_RadiusA);
+                for (int h = 0; h < hits && start + written < max; h++)
+                {
+                    TryWriteUniqueTarget(
+                        positions, colors, linger, start, ref written, max,
+                        s_ExpandA[h], fallback, lingering: false);
                 }
             }
 

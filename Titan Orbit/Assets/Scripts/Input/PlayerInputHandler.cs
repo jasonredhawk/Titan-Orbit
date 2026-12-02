@@ -9,8 +9,8 @@ namespace TitanOrbit.Input
     /// <summary>
     /// [UNITY] Cross-platform player input — New Input System actions plus keyboard/mouse fallbacks.
     /// Feeds ShipInputBridge with move, shoot, aim world position, Q (focused
-    /// rocket or mine), and toggle flags (space brakes, gem expel, troop drop). Hold-C is
-    /// sampled as <see cref="CommsHeld"/> for the keyword comms matrix.
+    /// rocket or mine), and toggle flags (space brakes, gem expel, troop drop). A C press
+    /// is <see cref="CommsPressed"/> and toggles the keyword comms matrix.
     /// SPACE holds fire the same way left mouse does.
     /// Client only — server has no player input handler.
     ///
@@ -136,10 +136,9 @@ namespace TitanOrbit.Input
         public bool OverdriveHeld => overdriveHeld;
 
         /// <summary>
-        /// [TITAN-ORBIT] C held — open the keyword comms matrix. Gameplay never reads WASD
-        /// for thrust (RMB does that). C is the comms key (S used to be). Desktop only;
-        /// mobile has no mapping yet. <c>ShipCommsPanel</c> owns show/send; this property
-        /// is the raw key sample. The on-screen COMMS button is a separate sticky path.
+        /// [TITAN-ORBIT] C held. The matrix used to open for the whole hold; it is now a
+        /// tap toggle (<see cref="CommsPressed"/>). Kept so a stuck key can still be seen.
+        /// Gameplay never reads WASD for thrust (RMB does that). Desktop only.
         /// </summary>
         public bool CommsHeld
         {
@@ -148,6 +147,20 @@ namespace TitanOrbit.Input
                 if (Application.isMobilePlatform || IsTextEntryFocused())
                     return false;
                 return TryResolveKeyboard(out var keyboard) && keyboard.cKey.isPressed;
+            }
+        }
+
+        /// <summary>
+        /// [TITAN-ORBIT] C pressed this frame. Opens the comms matrix, or closes it if
+        /// it is already up. Does not send — SEND and Enter do that.
+        /// </summary>
+        public bool CommsPressed
+        {
+            get
+            {
+                if (Application.isMobilePlatform || IsTextEntryFocused())
+                    return false;
+                return TryResolveKeyboard(out var keyboard) && keyboard.cKey.wasPressedThisFrame;
             }
         }
 

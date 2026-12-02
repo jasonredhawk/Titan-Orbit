@@ -11,10 +11,10 @@ namespace TitanOrbit.UI
     /// Top-left COMMS MATRIX keycap with a C hint chip, same corner treatment as
     /// BRAKES / CTRL. Sits under <see cref="SpaceBrakesHUD"/>
     /// (or the strip above it when brakes are hidden). Click opens the comms card
-    /// and leaves it up until SEND or CLOSE. Hold C is a different path: the card
-    /// stays only while the key is down and releasing C sends. This button does
-    /// not query ship entities — <see cref="ShipCommsPanel"/> still decides whether
-    /// a match is actually in progress.
+    /// and leaves it up until SEND, CLOSE, or another click. The C key is the same
+    /// toggle and does not send on release. This button does not query ship
+    /// entities — <see cref="ShipCommsPanel"/> still decides whether a match is
+    /// actually in progress.
     /// </summary>
     [DefaultExecutionOrder(66270)]
     public class ShipCommsLauncherHUD : MonoBehaviour
