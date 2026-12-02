@@ -613,11 +613,11 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Continuous thrust and optional space-brake deceleration on the XZ plane.
-        /// Thrust is added to the inherited (post-collision) velocity, then magnitude is
-        /// clamped to <paramref name="maxSpeed"/>. A ram leftover must not become the new
-        /// cruise — that ratchet, plus the 3× safety ceiling below, held hulls at 7–9 while
-        /// the speedometer cap stayed on the taxed MaxSpeed. Released thrust still leaves
-        /// bounce overspeed for <see cref="ApplyRecoilDecay"/>.
+        /// Thrust is added to the inherited (post-collision) velocity. Speed already under
+        /// <paramref name="maxSpeed"/> stays there. Speed a hit pushed above that cap is
+        /// kept through the steer and bled back by <see cref="ApplyRecoilDecay"/>, so the
+        /// impulse is not deleted on the next tick. Thrust cannot grow that leftover.
+        /// The 3× ceiling below still stops a runaway.
         /// When <paramref name="spaceBrakes"/> is false and the player is not thrusting,
         /// velocity is left alone (frictionless coast — Left Ctrl / AIR BRAKES toggle).
         /// Callers may still pass true while that toggle is off if the hull is free-falling
@@ -655,9 +655,8 @@ namespace TitanOrbit.ECS
                     }
                     else
                     {
-                        // Already at / above cruise (bounce leftover): steer only. The clamp
-                        // below still pulls magnitude back to MaxSpeed — do not add along-track
-                        // speed on the way there.
+                        // Already at / above cruise (bounce leftover): steer only.
+                        // Do not add along-track speed. Recoil decay bleeds the extra.
                         float3 velNorm = math.normalize(vel);
                         float3 accelVec = moveDirection * acceleration;
                         float alongVel = math.dot(accelVec, velNorm);
@@ -667,10 +666,17 @@ namespace TitanOrbit.ECS
                     vel += accel * dt;
                     vel.y = 0f;
 
-                    // Holding thrust is cruise (or OVERDRIVE), not a license to keep last
-                    // tick's magnitude. Side-step used to grow speed with no clamp; preserving
-                    // speedIn above MaxSpeed then ratcheted that leftover up to the 3× ceiling.
-                    ClampPlanarSpeed(ref vel, maxSpeed);
+                    // Cruise thrust does not invent overspeed. A hit's extra speed is already
+                    // in speedIn: keep it so this steer cannot grow it, and let recoil decay
+                    // bleed it back to MaxSpeed. Deleting it here cancelled the impulse.
+                    if (speedIn > maxSpeed)
+                    {
+                        float steered = math.length(vel);
+                        if (steered > 1e-4f)
+                            vel = math.normalize(vel) * math.min(steered, speedIn);
+                    }
+                    else
+                        ClampPlanarSpeed(ref vel, maxSpeed);
                 }
             }
             else if (spaceBrakes && math.lengthsq(vel) > 0.001f)

@@ -68,6 +68,11 @@ namespace TitanOrbit.ECS
 
                 byte team = (byte)ship.ValueRO.Team;
                 byte level = (byte)math.clamp(ship.ValueRO.ShipLevel, 0, 255);
+                // Branch + family name the regular hull. Catalog index names a Titan.
+                // A position packet stays lean — only the scoreboard row carries this.
+                byte branch = (byte)math.clamp(ship.ValueRO.BranchIndex, 0, 255);
+                byte family = ship.ValueRO.ShipFamilyConfigIndex;
+                ushort megaCatalog = mega.ValueRO.IsMega ? mega.ValueRO.CatalogIndex : (ushort)0;
                 float3 pos = transform.ValueRO.Position;
                 ships.Add(new ShipRow
                 {
@@ -86,6 +91,9 @@ namespace TitanOrbit.ECS
                         Team = team,
                         Level = level,
                         Flags = flags,
+                        Branch = branch,
+                        Family = family,
+                        MegaCatalog = megaCatalog,
                         Kills = stats.ValueRO.Kills,
                         GemsDeposited = stats.ValueRO.GemsDeposited,
                         PeopleDelivered = stats.ValueRO.PeopleDelivered,
@@ -141,6 +149,10 @@ namespace TitanOrbit.ECS
                 hash = hash * 31 + row.Flags;
                 hash = hash * 31 + row.Team;
                 hash = hash * 31 + row.Level;
+                // A hull purchase changes the name without changing the score.
+                hash = hash * 31 + row.Branch;
+                hash = hash * 31 + row.Family;
+                hash = hash * 31 + row.MegaCatalog;
             }
 
             return hash;

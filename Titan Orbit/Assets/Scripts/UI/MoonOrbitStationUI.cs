@@ -831,23 +831,21 @@ namespace TitanOrbit.UI
 
             UpgradeTree.GetNextLevelBranchTargets(currentLevel, currentBranch, _nextTargets);
             bool isNextChoice = view.Level == nextLevel && _nextTargets.Contains(view.BranchIndex);
-            // Level-7 cost is this card's parts. Levels 2–6 are the hull's gear sum.
+            // Level-7 cost is this card's parts. Levels 1–6 are the hull's gear sum.
+            // Every card is priced, including ones this moon cannot sell yet.
             // A slot with no chassis is not free — the button stays locked until a price exists.
             int titanGemCost = view.Level == 7 ? ResolveTitanCardGemCost(view.BranchIndex) : 0;
             float nodeCost = 0f;
             bool hasNodePrice = false;
-            if (isNextChoice)
+            if (view.Level == 7)
             {
-                if (nextLevel == 7)
-                {
-                    nodeCost = titanGemCost;
-                    hasNodePrice = true;
-                }
-                else if (TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out string nextChassis))
-                {
-                    nodeCost = StatGemPricing.PriceFamilyHull(null, nextChassis, view.Level);
-                    hasNodePrice = true;
-                }
+                nodeCost = titanGemCost;
+                hasNodePrice = true;
+            }
+            else if (TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out string pricedChassis))
+            {
+                nodeCost = StatGemPricing.PriceFamilyHull(null, pricedChassis, view.Level);
+                hasNodePrice = true;
             }
             bool hasChassis = TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out _);
             bool ownedSlot = view.Level < 7
@@ -925,9 +923,7 @@ namespace TitanOrbit.UI
             }
             else if (canReclaim)
                 view.SetPrice("Free");
-            else if (tierBlocked)
-                view.SetPrice($"Planet Lv {view.Level}+");
-            else if (isNextChoice)
+            else if (hasNodePrice)
                 view.SetPrice($"{nodeCost:0}g");
             else
                 view.SetPrice("—");

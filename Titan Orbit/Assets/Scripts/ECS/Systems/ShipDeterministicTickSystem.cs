@@ -437,18 +437,34 @@ namespace TitanOrbit.ECS
                     remoteMotor.Velocity = vel;
                     remoteMotor.DisplayPosition = pos;
                     remoteMotor.DisplayRotation = lt.Rotation;
-                    // The bounce discarded the cruise offset. Do not fly the pre-hit error
-                    // back through the wall. Samples from before this tick are ignored.
-                    remoteMotor.PendingPosError = float3.zero;
-                    remoteMotor.PendingYawError = 0f;
-                    remoteMotor.PendingVelError = float3.zero;
                     remoteMotor.CorrectionVelocity = float3.zero;
                     remoteMotor.StepPosX = 0f;
                     remoteMotor.StepPosZ = 0f;
                     remoteMotor.StepYaw = 0f;
                     remoteMotor.StepVelX = 0f;
                     remoteMotor.StepVelZ = 0f;
-                    remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
+                    bool transferred = math.lengthsq(_deltaV[i]) > 1e-6f;
+                    if (transferred)
+                    {
+                        // The impulse is the motor velocity now. A stale sample must not
+                        // blend the pre-hit speed back. The next newer sample flies any
+                        // leftover gap; this tick does not sit on that sample.
+                        remoteMotor.PendingPosError = float3.zero;
+                        remoteMotor.PendingYawError = 0f;
+                        remoteMotor.PendingVelError = float3.zero;
+                        remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
+                    }
+                    else
+                    {
+                        // Overlap slide only. Keep the same server point, shifted by the slide,
+                        // so the cruise step does not push the hull back into the other ship.
+                        float3 target = ToroidalMapEcs.Wrap(
+                            body.Position + remoteMotor.PendingPosError, mapW, mapH);
+                        float3 remain = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
+                        remain.y = 0f;
+                        remoteMotor.PendingPosError = remain;
+                    }
+
                     remoteMotorLookup[body.Entity] = remoteMotor;
                     if (remoteHistoryLookup.HasBuffer(body.Entity))
                         PatchRemoteHistory(remoteHistoryLookup[body.Entity], remoteMotor);

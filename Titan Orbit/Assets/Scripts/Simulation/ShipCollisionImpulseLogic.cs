@@ -40,14 +40,19 @@ namespace TitanOrbit.Simulation
         /// </summary>
         public const float ShipShipTickRestEpsilon = 0.05f;
 
-        /// <summary>Largest positional split applied to one hull along the normal in one tick.</summary>
+        /// <summary>
+        /// Largest positional split applied along the contact normal in one tick.
+        /// A deeper overlap slides out over later ticks. One tick does not jump the hull
+        /// to the fully separated pose.
+        /// </summary>
         public const float ShipShipTickMaxSeparation = 0.75f;
 
         /// <summary>
-        /// Safety cap on one tick of ship-vs-ship separation. Big enough to clear a real
-        /// hull overlap. Asteroid pops stay on <see cref="ShipShipTickMaxSeparation"/>.
+        /// Safety cap on one tick of stacked ship-vs-ship separation. Same slide as
+        /// <see cref="ShipShipTickMaxSeparation"/>, so several contacts in one tick
+        /// still cannot teleport a hull.
         /// </summary>
-        public const float ShipShipResolveMaxSeparation = 24f;
+        public const float ShipShipResolveMaxSeparation = ShipShipTickMaxSeparation;
 
         /// <summary>
         /// Client bounce against an interpolated remote (no <c>PhysicsVelocity</c>).
@@ -214,9 +219,10 @@ namespace TitanOrbit.Simulation
         /// One deterministic ship↔ship overlap. Both sides receive the same mass-weighted
         /// impulse and the same split of the overlap. Callers that do not own a hull
         /// (a client looking at an interpolated ship) discard that side's delta.
-        /// Equal mass exchanges the normal velocity. A heavier hull takes less of
-        /// that change, so the lighter hull rebounds farther. Resting overlap
-        /// still separates and does not add a bounce.
+        /// Equal mass exchanges the normal velocity on a real approach. A heavier hull
+        /// takes less of that change, so the lighter hull rebounds farther. A slow
+        /// re-contact shares the normal speed by mass and does not add another rebound.
+        /// Resting overlap still separates and does not change velocity.
         /// </summary>
         public static void ComputeDeterministicShipShip(
             float3 velocityA,
@@ -264,10 +270,17 @@ namespace TitanOrbit.Simulation
             if (vnRel >= -ShipShipTickRestEpsilon)
                 return;
 
+            // A real approach exchanges normal speed (elastic). A slow re-contact while
+            // the hulls are still overlapped only shares that speed by mass (inelastic),
+            // so thrust cannot bounce the pair again every tick.
+            float restitution = closingSpeed >= ShipShipTapClosingSpeed
+                ? ShipShipTickRestitution
+                : 0f;
+
             float3 bouncedA = vA;
             float3 bouncedB = vB;
             if (!ApplyTwoBodyImpulse(
-                    ref bouncedA, ref bouncedB, n, mA, mB, ShipShipTickRestitution))
+                    ref bouncedA, ref bouncedB, n, mA, mB, restitution))
                 return;
 
             deltaVelocityA = bouncedA - vA;

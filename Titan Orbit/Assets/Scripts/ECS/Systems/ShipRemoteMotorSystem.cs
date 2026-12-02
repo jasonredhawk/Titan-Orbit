@@ -148,8 +148,11 @@ namespace TitanOrbit.ECS
     /// It does not rewind a cruise or bounce miss and replay the gap. Sample error,
     /// including a bounce, is stored and flown out by the same cruise correction. The
     /// motor does not adopt an extrapolated post-hit pose.
-    /// <see cref="ShipDeterministicTickSystem"/> is the only collision write. A miss past
-    /// <see cref="SnapDistance"/> still sits on the sample (a respawn, not a bounce).
+    /// <see cref="ShipDeterministicTickSystem"/> is the only collision write. A contact
+    /// keeps the pending server offset, so the next step still flies toward that point.
+    /// A miss past <see cref="SnapDistance"/> still sits on the sample (a respawn, not a bounce).
+    /// A smaller miss uses <see cref="MaxPositionCorrectSpeed"/>. A large miss raises that
+    /// cap toward <see cref="MaxFastPositionCorrectSpeed"/> and still moves along the offset.
     /// Does not enable <see cref="Simulate"/> or <see cref="PredictedGhost"/>. Runs once
     /// on the newest predicting tick, before the local drive. Map size comes from
     /// <see cref="MapStateSingleton"/> / <see cref="ToroidalMapEcs"/>.
@@ -175,20 +178,44 @@ namespace TitanOrbit.ECS
         /// </summary>
         public const float CorrectTime = 0.33f;
 
-        /// <summary>Cap on the extra planar velocity that closes position error (world units / second).</summary>
+        /// <summary>Cap on the extra planar velocity that closes a small position error (world units / second).</summary>
         public const float MaxPositionCorrectSpeed = 8f;
 
+        /// <summary>Position error at or under this stays on <see cref="MaxPositionCorrectSpeed"/>.</summary>
+        public const float CruiseCorrectDistance = 4f;
+
         /// <summary>
-        /// How fast a velocity error blends into the motor (1/seconds). Slow so the
+        /// Cap once the miss is large (world units / second). Faster than cruise, still a fly
+        /// along the server offset.
+        /// </summary>
+        public const float MaxFastPositionCorrectSpeed = 22f;
+
+        /// <summary>Position error that reaches <see cref="MaxFastPositionCorrectSpeed"/>. Larger live misses stay at that cap.</summary>
+        public const float FastCorrectDistance = 24f;
+
+        /// <summary>
+        /// How fast a small velocity error blends into the motor (1/seconds). Slow so the
         /// one-tick render lead does not pop when a sample arrives.
         /// </summary>
         public const float VelocityCorrectSharpness = 3f;
 
-        /// <summary>Cap on yaw correction (radians / second).</summary>
+        /// <summary>Blend rate for a large velocity miss (1/seconds). The hull picks up the server direction sooner.</summary>
+        public const float FastVelocityCorrectSharpness = 8f;
+
+        /// <summary>Cap on yaw correction for a small facing error (radians / second).</summary>
         public const float MaxYawCorrectRate = 1.5f;
 
-        /// <summary>Gaps larger than this sit on the sample. A respawn, not a bounce.</summary>
-        public const float SnapDistance = 24f;
+        /// <summary>Facing error at or under this stays on <see cref="MaxYawCorrectRate"/>.</summary>
+        public const float CruiseYawError = 0.4f;
+
+        /// <summary>Faster yaw cap for a large facing miss (radians / second).</summary>
+        public const float MaxFastYawCorrectRate = 3.2f;
+
+        /// <summary>Facing error that reaches <see cref="MaxFastYawCorrectRate"/>.</summary>
+        public const float FastYawError = 1.2f;
+
+        /// <summary>Gaps larger than this sit on the sample. A respawn or abandon, not a ram.</summary>
+        public const float SnapDistance = 80f;
 
         /// <summary>Require a flight sample before scheduling.</summary>
         public void OnCreate(ref SystemState state)
@@ -444,7 +471,7 @@ namespace TitanOrbit.ECS
             return localOwners.HasComponent(entity) && localOwners.IsComponentEnabled(entity);
         }
 
-        /// <summary>Copies one server snapshot onto the motor. Used for acquire, death, and a 24u miss.</summary>
+        /// <summary>Copies one server snapshot onto the motor. Used for acquire, death, and a respawn-sized miss.</summary>
         static void AssignSamplePose(
             ref ShipRemoteMotorState motor,
             in ShipRemoteFlightSample sample,
@@ -743,8 +770,10 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Flies a cruise sample error out after the shared motor step. Position error
-        /// becomes a capped extra velocity in this same integration. Velocity error blends
-        /// in slowly. Yaw error becomes a capped yaw rate. The pending vectors shrink by
+        /// becomes extra velocity along the server offset in this same integration.
+        /// A small miss stays on the cruise cap. A large miss raises that cap and still
+        /// does not jump to the sample. Velocity error blends in slowly, faster when the
+        /// speed miss is large. Yaw error becomes a capped yaw rate. The pending vectors shrink by
         /// exactly the amount applied, position via the toroidal shortest offset, so the
         /// next sample does not apply that distance again. Dead, team-select, and a pinned
         /// moon dock skip the bias. The extra velocity is not written into
@@ -777,8 +806,9 @@ namespace TitanOrbit.ECS
                 float3 target = ToroidalMapEcs.Wrap(motor.Position + posErr, mapW, mapH);
                 float3 corrVel = posErr * gain;
                 float corrSpeed = math.length(corrVel);
-                if (corrSpeed > MaxPositionCorrectSpeed)
-                    corrVel *= MaxPositionCorrectSpeed / corrSpeed;
+                float posCap = PositionCorrectSpeedCap(errLen);
+                if (corrSpeed > posCap)
+                    corrVel *= posCap / corrSpeed;
                 float3 posStep = corrVel * dt;
                 float stepLen = math.length(posStep);
                 if (stepLen > errLen && stepLen > 1e-8f)
@@ -793,9 +823,9 @@ namespace TitanOrbit.ECS
                 motor.StepPosZ = posStep.z;
             }
 
-            float vBlend = 1f - math.exp(-VelocityCorrectSharpness * math.max(0f, dt));
             float3 velErr = motor.PendingVelError;
             velErr.y = 0f;
+            float vBlend = 1f - math.exp(-VelocitySharpness(math.length(velErr)) * math.max(0f, dt));
             float3 velStep = velErr * vBlend;
             motor.Velocity += velStep;
             motor.Velocity.y = 0f;
@@ -808,7 +838,8 @@ namespace TitanOrbit.ECS
             float yawErr = motor.PendingYawError;
             if (math.abs(yawErr) > 1e-6f)
             {
-                float yawRate = math.clamp(yawErr * gain, -MaxYawCorrectRate, MaxYawCorrectRate);
+                float yawCap = YawCorrectRateCap(math.abs(yawErr));
+                float yawRate = math.clamp(yawErr * gain, -yawCap, yawCap);
                 float yawStep = yawRate * dt;
                 if (math.abs(yawStep) > math.abs(yawErr))
                     yawStep = yawErr;
@@ -817,6 +848,38 @@ namespace TitanOrbit.ECS
                 motor.PendingYawError = WrapYaw(yawErr - yawStep);
                 motor.StepYaw = yawStep;
             }
+        }
+
+        /// <summary>
+        /// Extra speed cap for a position miss. Small gaps stay on the cruise cap.
+        /// Larger gaps rise toward the fast cap and still point at the server pose.
+        /// </summary>
+        static float PositionCorrectSpeedCap(float errLen)
+        {
+            if (errLen <= CruiseCorrectDistance)
+                return MaxPositionCorrectSpeed;
+            float span = math.max(1e-4f, FastCorrectDistance - CruiseCorrectDistance);
+            float t = math.saturate((errLen - CruiseCorrectDistance) / span);
+            return math.lerp(MaxPositionCorrectSpeed, MaxFastPositionCorrectSpeed, t);
+        }
+
+        /// <summary>Velocity blend rate. A large speed miss catches the server direction sooner.</summary>
+        static float VelocitySharpness(float speedErr)
+        {
+            if (speedErr <= MaxPositionCorrectSpeed)
+                return VelocityCorrectSharpness;
+            float t = math.saturate((speedErr - MaxPositionCorrectSpeed) / FastCorrectDistance);
+            return math.lerp(VelocityCorrectSharpness, FastVelocityCorrectSharpness, t);
+        }
+
+        /// <summary>Yaw rate cap. A large facing miss turns faster and still takes the short way.</summary>
+        static float YawCorrectRateCap(float absYawErr)
+        {
+            if (absYawErr <= CruiseYawError)
+                return MaxYawCorrectRate;
+            float span = math.max(1e-4f, FastYawError - CruiseYawError);
+            float t = math.saturate((absYawErr - CruiseYawError) / span);
+            return math.lerp(MaxYawCorrectRate, MaxFastYawCorrectRate, t);
         }
 
         /// <summary>Copies the motor pose onto the hull. Cruise error is already in that pose.</summary>

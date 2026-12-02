@@ -489,6 +489,30 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Gem chip for a hull the player is not flying and has not already bought.
+        /// Farther tiers and planet-locked cards still show this total. The grey
+        /// card is the lock. A ladder slot with no chassis stays on the dash.
+        /// </summary>
+        /// <param name="storePlanet">Moon whose family ladder owns this card.</param>
+        /// <param name="level">Tree level 1–7.</param>
+        /// <param name="branchIndex">Branch inside that level.</param>
+        /// <param name="chassisId">Resolved hull id, or empty when the slot has no ship.</param>
+        string FormatUpgradeSlotGemPrice(Planet storePlanet, int level, int branchIndex, string chassisId)
+        {
+            // Titans price from the catalog even before the slot resolves a hull.
+            if (level >= 7)
+                return FormatTitanCardGemCost(chassisId);
+
+            if (CardShopSystem.Instance == null || currentShip == null || storePlanet == null
+                || string.IsNullOrEmpty(chassisId))
+                return "—";
+
+            int gems = CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
+                currentShip, storePlanet.PlanetId, level, branchIndex);
+            return $"{gems}g";
+        }
+
+        /// <summary>
         /// Colors, prices, interactable state, and power bars for every tree node (and current-ship display).
         /// Called from <see cref="ShipUpgradeTreeUI.RefreshVisualState"/>.
         /// </summary>
@@ -648,15 +672,13 @@ namespace TitanOrbit.UI
                 view.SetPrice("Free");
             else if (isCurrent && storePlanetLevelBlocksSwap)
                 view.SetPrice($"Planet Lv {currentLevel}+");
-            else if (isNextChoice && tierBlockedByStore && !tierBlockedByHome)
-                view.SetPrice($"Planet Lv {view.Level}+");
-            else if (isNextChoice)
-            {
-                // Gem amount only on a hull this player still has to buy.
-                view.SetPrice($"{CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex)}g");
-            }
             else
-                view.SetPrice("—");
+            {
+                // Next buy, a later tier, and a moon that is still too low all
+                // show the same gem total. Only an empty slot keeps the dash.
+                view.SetPrice(FormatUpgradeSlotGemPrice(
+                    storePlanet, view.Level, view.BranchIndex, viewChassisId));
+            }
 
             // --- Power bar (regular vs MEGA pool) ---
             // [TITAN-ORBIT] Regular hulls fill against every family's L1–L6 chassis.
