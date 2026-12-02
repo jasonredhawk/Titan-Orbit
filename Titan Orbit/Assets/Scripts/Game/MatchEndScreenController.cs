@@ -24,7 +24,8 @@ namespace TitanOrbit.Game
     /// reads the server world on a local host and <see cref="MatchWonRpc"/> on a
     /// remote client. A complete planet list with only one team color also opens it.
     /// Stats are the ghosted <see cref="ShipMatchStats"/> already on each ship
-    /// (kills, gems deposited, troops delivered). We copy them once when the win
+    /// (kills, gems deposited, troops delivered) plus a one-shot honor roster
+    /// (damage, rocks, captures, and the rest). We copy them once when the win
     /// arrives — this overlay does not tick a scoreboard every frame.
     /// </para>
     /// Paired with <see cref="NceGameFlowController"/> (hides the gameplay HUD while
@@ -140,6 +141,27 @@ namespace TitanOrbit.Game
         /// <summary>Reused roster. Cleared on each snapshot attempt.</summary>
         readonly List<ScoreRow> _rows = new List<ScoreRow>(32);
 
+        /// <summary>Honor lines for the snapshot we are painting. Cleared each paint.</summary>
+        readonly List<HonorLine> _honorLines = new List<HonorLine>(14);
+
+        /// <summary>Token already shown. The next win waits for a newer roster.</summary>
+        int _lockedHonorToken;
+
+        /// <summary>Roster token at the moment this card opened. Equal means the old match.</summary>
+        int _honorBaseline;
+
+        /// <summary>Section caption. Hidden when nobody earned an honor.</summary>
+        GameObject _honorsLabel;
+
+        /// <summary>Two-column grid of honor cells.</summary>
+        RectTransform _honorsRoot;
+
+        /// <summary>One horizontal pair. Hidden when both cells are empty.</summary>
+        readonly GameObject[] _honorRows = new GameObject[7];
+
+        /// <summary>Fourteen honor cells, row-major. Unused cells stay inactive.</summary>
+        readonly HonorCell[] _honorCells = new HonorCell[14];
+
         /// <summary>Planet ids borrowed from <see cref="EcsGameBridge.CopyKnownPlanetIds"/>.</summary>
         readonly List<int> _planetIds = new List<int>(32);
 
@@ -193,6 +215,26 @@ namespace TitanOrbit.Game
 
             /// <summary>Winning stat, for example "12 KILLS".</summary>
             public TextMeshProUGUI Stat;
+        }
+
+        /// <summary>One painted honor: title, pilot, and the winning total.</summary>
+        struct HonorLine
+        {
+            public string Title;
+            public string Name;
+            public string Value;
+            public TeamId Team;
+            public bool IsLocal;
+        }
+
+        /// <summary>One cell in the honors grid. Built once, filled on snapshot.</summary>
+        struct HonorCell
+        {
+            public GameObject Root;
+            public Image Background;
+            public TextMeshProUGUI Title;
+            public TextMeshProUGUI Name;
+            public TextMeshProUGUI Value;
         }
 
         /// <summary>Build the card once and keep it hidden until a team wins.</summary>
@@ -256,6 +298,7 @@ namespace TitanOrbit.Game
             _frozenMatchSeconds = matchSeconds;
             _snapshotStartedAt = Time.unscaledTime;
             _snapshotLocked = false;
+            _honorBaseline = _lockedHonorToken;
 
             EnsureUi();
             if (overlayRoot != null)
@@ -264,6 +307,7 @@ namespace TitanOrbit.Game
 
             PaintHeader(team);
             PaintSeatsUnclaimed();
+            HideHonors();
             if (_boardStatus != null)
             {
                 _boardStatus.gameObject.SetActive(true);
@@ -288,7 +332,10 @@ namespace TitanOrbit.Game
             // Hold the "reading" line instead of freezing an empty roster.
             bool gatherBlocked = ClientJoinSettleCache.ShouldSkipShipEntityQueries;
             bool gotShips = !gatherBlocked && TryCopyShips();
-            if (!gotShips)
+            bool honorsFresh = MatchHonorRoster.HasArrived
+                && MatchHonorRoster.Token != 0
+                && MatchHonorRoster.Token != _honorBaseline;
+            if (!gotShips || !honorsFresh)
             {
                 float limit = gatherBlocked ? SnapshotBlockedSeconds : SnapshotRetrySeconds;
                 if (Time.unscaledTime - _snapshotStartedAt < limit)
@@ -301,7 +348,10 @@ namespace TitanOrbit.Game
             AssignGlobalRanks();
             PaintHeader(_shownWinner);
             PaintCommandDeck(_shownWinner);
+            PaintHonors(honorsFresh);
             PaintScoreboard(_shownWinner);
+            if (honorsFresh)
+                _lockedHonorToken = MatchHonorRoster.Token;
             _snapshotLocked = true;
         }
 
@@ -537,6 +587,213 @@ namespace TitanOrbit.Game
             PaintSeat(_seats[0], aceId > 0, aceName, FormatInt(aceStat) + " KILLS");
             PaintSeat(_seats[1], minerId > 0, minerName, FormatInt(minerStat) + " GEMS");
             PaintSeat(_seats[2], marshalId > 0, marshalName, FormatInt(marshalStat) + " TROOPS");
+        }
+
+        /// <summary>Hides the honors block while the roster is still in flight.</summary>
+        void HideHonors()
+        {
+            if (_honorsLabel != null)
+                _honorsLabel.SetActive(false);
+            if (_honorsRoot != null)
+                _honorsRoot.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Match-wide awards. Empty categories stay hidden. Bots compete for the
+        /// same lines as players.
+        /// <paramref name="useRoster"/> is false when the win RPC arrived without a
+        /// fresh honor broadcast, so the strip stays empty rather than repeating
+        /// the previous match.
+        /// </summary>
+        void PaintHonors(bool useRoster)
+        {
+            _honorLines.Clear();
+            if (useRoster)
+            {
+                AddBestInt("ASTEROIDS DESTROYED", static row => row.AsteroidsDestroyed, "");
+                AddBestInt("PLANETS CAPTURED", static row => row.PlanetsCaptured, "");
+                AddBestFloat("GEMS GIFTED", static row => row.GemsGifted, "");
+                AddBestFloat("DAMAGE TAKEN", static row => row.DamageTaken, "");
+                AddBestInt("MOST DEATHS", static row => row.Deaths, "");
+                AddBestFloat("DAMAGE DEALT", static row => row.DamageDealt, "");
+                AddBestFloat("BEST HEALER", static row => row.HealingDone, "");
+                AddBestFloat("GEMS MINED", static row => row.GemsMined, "");
+                AddBestInt("TROOPS STOLEN", static row => row.TroopsStolen, "");
+                AddBestFloat("RAM DAMAGE", static row => row.RamDamage, "");
+                AddBestInt("BIGGEST HAUL", static row => row.LargestDeposit, "");
+                AddNamed("FIRST BLOOD", MatchHonorRoster.FirstBloodNetworkId, "1ST KILL");
+                AddNamed("WINNING CAPTURE", MatchHonorRoster.MatchPointNetworkId, "LAST WORLD");
+            }
+
+            ApplyHonorLines();
+        }
+
+        void AddBestInt(string title, System.Func<MatchHonorRow, int> read, string suffix)
+        {
+            int bestId = 0;
+            int bestStat = 0;
+            MatchHonorRow best = default;
+            for (int i = 0; i < MatchHonorRoster.Count; i++)
+            {
+                MatchHonorRow row = MatchHonorRoster.Get(i);
+                if (row.NetworkId <= 0)
+                    continue;
+                int stat = read(row);
+                if (!TeamCommandRoleRules.IsBetterTop(stat, row.NetworkId, bestStat, bestId))
+                    continue;
+                bestStat = stat;
+                bestId = row.NetworkId;
+                best = row;
+            }
+
+            if (bestId <= 0)
+                return;
+            AddLine(title, best.NetworkId, best.Team, FormatInt(bestStat) + suffix);
+        }
+
+        void AddBestFloat(string title, System.Func<MatchHonorRow, float> read, string suffix)
+        {
+            int bestId = 0;
+            float bestStat = 0f;
+            MatchHonorRow best = default;
+            for (int i = 0; i < MatchHonorRoster.Count; i++)
+            {
+                MatchHonorRow row = MatchHonorRoster.Get(i);
+                if (row.NetworkId <= 0)
+                    continue;
+                float stat = read(row);
+                if (!IsBetterFloat(stat, row.NetworkId, bestStat, bestId))
+                    continue;
+                bestStat = stat;
+                bestId = row.NetworkId;
+                best = row;
+            }
+
+            if (bestId <= 0)
+                return;
+            AddLine(title, best.NetworkId, best.Team, FormatAmount(bestStat) + suffix);
+        }
+
+        void AddNamed(string title, int networkId, string value)
+        {
+            if (networkId <= 0)
+                return;
+
+            TeamId team = TeamId.None;
+            for (int i = 0; i < MatchHonorRoster.Count; i++)
+            {
+                MatchHonorRow row = MatchHonorRoster.Get(i);
+                if (row.NetworkId != networkId)
+                    continue;
+                team = row.Team;
+                break;
+            }
+
+            AddLine(title, networkId, team, value);
+        }
+
+        void AddLine(string title, int networkId, TeamId team, string value)
+        {
+            bool isLocal = false;
+            string name = "Pilot";
+            for (int i = 0; i < _rows.Count; i++)
+            {
+                if (_rows[i].NetworkId != networkId)
+                    continue;
+                name = _rows[i].Name;
+                isLocal = _rows[i].IsLocal;
+                if (team == TeamId.None)
+                    team = _rows[i].Team;
+                break;
+            }
+
+            if (name == "Pilot")
+                name = TruncateName(EcsGameBridge.GetCachedPlayerDisplayName(networkId));
+            if (!isLocal)
+                isLocal = networkId > 0 && networkId == EcsGameBridge.GetLocalNetworkId();
+            if (isLocal && name.IndexOf("YOU", System.StringComparison.Ordinal) < 0)
+                name += "  YOU";
+
+            _honorLines.Add(new HonorLine
+            {
+                Title = title,
+                Name = name,
+                Value = value,
+                Team = team,
+                IsLocal = isLocal,
+            });
+        }
+
+        void ApplyHonorLines()
+        {
+            if (_honorsRoot == null)
+                return;
+
+            int count = _honorLines.Count;
+            bool show = count > 0;
+            if (_honorsLabel != null)
+                _honorsLabel.SetActive(show);
+            _honorsRoot.gameObject.SetActive(show);
+            if (!show)
+                return;
+
+            int rowCount = (count + 1) / 2;
+            var rootLe = _honorsRoot.GetComponent<LayoutElement>();
+            if (rootLe != null)
+            {
+                float height = rowCount * 22f;
+                rootLe.preferredHeight = height;
+                rootLe.minHeight = height;
+            }
+
+            for (int i = 0; i < _honorRows.Length; i++)
+            {
+                if (_honorRows[i] != null)
+                    _honorRows[i].SetActive(i < rowCount);
+            }
+
+            for (int i = 0; i < _honorCells.Length; i++)
+            {
+                HonorCell cell = _honorCells[i];
+                if (cell.Root == null)
+                    continue;
+                bool on = i < count;
+                cell.Root.SetActive(on);
+                if (!on)
+                    continue;
+
+                HonorLine line = _honorLines[i];
+                Color teamColor = line.Team != TeamId.None ? line.Team.ToColor() : BodyText;
+                if (cell.Background != null)
+                {
+                    cell.Background.color = line.IsLocal
+                        ? new Color(teamColor.r, teamColor.g, teamColor.b, 0.22f)
+                        : new Color(0.03f, 0.04f, 0.07f, 0.9f);
+                }
+
+                if (cell.Title != null)
+                    cell.Title.text = line.Title;
+                if (cell.Name != null)
+                {
+                    cell.Name.text = line.Name;
+                    cell.Name.color = line.IsLocal ? Color.white : teamColor;
+                }
+
+                if (cell.Value != null)
+                    cell.Value.text = line.Value;
+            }
+        }
+
+        /// <summary>Higher value wins. Equal value → lower NetworkId.</summary>
+        static bool IsBetterFloat(float candidate, int candidateId, float current, int currentId)
+        {
+            if (currentId <= 0)
+                return candidate > 0.0001f;
+            if (candidate > current + 0.0001f)
+                return true;
+            if (candidate < current - 0.0001f)
+                return false;
+            return candidateId > 0 && candidateId < currentId;
         }
 
         /// <summary>Writes one Command Deck card. Gold wash only when the seat was earned.</summary>
@@ -847,7 +1104,7 @@ namespace TitanOrbit.Game
         /// </summary>
         void EnsureUi()
         {
-            if (overlayRoot != null && titleText != null && continueButton != null && _scrollContent != null)
+            if (overlayRoot != null && titleText != null && continueButton != null && _scrollContent != null && _honorsRoot != null)
                 return;
 
             Transform existing = transform.Find("MatchEndOverlay");
@@ -912,6 +1169,7 @@ namespace TitanOrbit.Game
             BuildTelemetryRow(card.transform);
             BuildSectionLabel(card.transform, "COMMAND DECK");
             BuildSeatRow(card.transform);
+            BuildHonors(card.transform);
             BuildSectionLabel(card.transform, "SCOREBOARD");
             BuildColumnHeader(card.transform);
             BuildScroll(card.transform);
@@ -1028,6 +1286,90 @@ namespace TitanOrbit.Game
                 Background = bg,
                 Name = name,
                 Stat = stat,
+            };
+        }
+
+        /// <summary>Match honors under the command deck. Cells stay hidden until a snapshot fills them.</summary>
+        void BuildHonors(Transform card)
+        {
+            var label = CreateText(card, "MATCH HONORS", 14f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            label.text = "MATCH HONORS";
+            label.color = IceCaption;
+            label.characterSpacing = 2.4f;
+            SetPreferredHeight(label.gameObject, 20f);
+            _honorsLabel = label.gameObject;
+
+            var root = new GameObject("Honors", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            root.transform.SetParent(card, false);
+            _honorsRoot = root.GetComponent<RectTransform>();
+            var layout = root.GetComponent<VerticalLayoutGroup>();
+            layout.spacing = 2f;
+            layout.childAlignment = TextAnchor.UpperCenter;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+
+            for (int row = 0; row < _honorRows.Length; row++)
+            {
+                var rowGo = new GameObject("HonorRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                rowGo.transform.SetParent(root.transform, false);
+                var rowLayout = rowGo.GetComponent<HorizontalLayoutGroup>();
+                rowLayout.spacing = 8f;
+                rowLayout.childAlignment = TextAnchor.MiddleCenter;
+                rowLayout.childControlWidth = true;
+                rowLayout.childControlHeight = true;
+                rowLayout.childForceExpandWidth = true;
+                rowLayout.childForceExpandHeight = true;
+                SetPreferredHeight(rowGo, 22f);
+                _honorRows[row] = rowGo;
+                _honorCells[row * 2] = BuildHonorCell(rowGo.transform);
+                _honorCells[row * 2 + 1] = BuildHonorCell(rowGo.transform);
+            }
+
+            HideHonors();
+        }
+
+        /// <summary>One honor cell: title, pilot, value.</summary>
+        static HonorCell BuildHonorCell(Transform parent)
+        {
+            var bg = CreateImage(parent, "Honor", new Color(0.03f, 0.04f, 0.07f, 0.9f));
+            var layout = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 0, 0);
+            layout.spacing = 6f;
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = true;
+
+            var title = CreateText(bg.transform, "Title", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            title.color = IceCaption;
+            title.text = "HONOR";
+            var titleLe = title.gameObject.AddComponent<LayoutElement>();
+            titleLe.preferredWidth = 196f;
+            titleLe.minWidth = 196f;
+
+            var name = CreateText(bg.transform, "Name", 14f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            name.text = "—";
+            var nameLe = name.gameObject.AddComponent<LayoutElement>();
+            nameLe.flexibleWidth = 1f;
+            nameLe.minWidth = 40f;
+
+            var value = CreateText(bg.transform, "Value", 13f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
+            value.color = BodyText;
+            value.text = "—";
+            var valueLe = value.gameObject.AddComponent<LayoutElement>();
+            valueLe.preferredWidth = 72f;
+            valueLe.minWidth = 72f;
+
+            return new HonorCell
+            {
+                Root = bg.gameObject,
+                Background = bg,
+                Title = title,
+                Name = name,
+                Value = value,
             };
         }
 
@@ -1224,6 +1566,15 @@ namespace TitanOrbit.Game
 
         /// <summary>Thousands separators so a 4-digit score scans as a score, not a blob.</summary>
         static string FormatInt(int value) => value.ToString("N0", CultureInfo.InvariantCulture);
+
+        /// <summary>Rounded honor total. A fraction that earned the line still reads as 1.</summary>
+        static string FormatAmount(float value)
+        {
+            int n = Mathf.RoundToInt(value);
+            if (n <= 0 && value > 0.0001f)
+                n = 1;
+            return FormatInt(n);
+        }
 
         /// <summary>Clock chip. Under a minute stays "42s"; longer matches read "12:05".</summary>
         static string FormatMatchTime(float seconds)

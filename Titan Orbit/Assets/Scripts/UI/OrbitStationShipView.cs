@@ -24,6 +24,12 @@ namespace TitanOrbit.Entities
         public TeamManager.Team ShipTeam { get; set; } = TeamManager.Team.None;
         public int ShipLevel { get; set; } = 1;
         public int BranchIndex { get; set; }
+
+        /// <summary>
+        /// L1–L6 cards this player can swap to for free. Resolved for the menu
+        /// (a Titan uses the parked hull so those cards still show Free).
+        /// </summary>
+        public uint OwnedLadderMask { get; private set; } = OwnedShipLadder.StarterMask;
         public string CurrentChassisId { get; set; }
         public bool GemMoonDocked { get; set; }
         public bool WantToDepositGems { get; private set; }
@@ -36,16 +42,27 @@ namespace TitanOrbit.Entities
         /// </summary>
         public int LoadoutBonusSlots { get; set; }
 
+        /// <summary>
+        /// Server's filled-slot count from <see cref="ShipLoadoutState.OccupiedSlotCount"/>,
+        /// or -1 when that ghost field has not been published yet.
+        /// The buy button uses this so a death clear frees the slot even when the
+        /// predicted equipment buffer still has the old gear.
+        /// </summary>
+        public int AuthoritativeOccupiedSlots { get; private set; } = -1;
+
         public int SlotCount => ShipLoadoutCapacity.GetCap(ShipLevel, LoadoutBonusSlots);
         public int EquipmentSlotCount => SlotCount;
         /// <summary>Cards + gear share one LOADOUT pool capped at ship level.</summary>
         /// <summary>
         /// Cards plus living gear. Destroyed drones (0 HP) are omitted from
         /// <see cref="EquippedEquipment"/>, so an empty menu row is a free slot.
+        /// When the server has published a count, that wins over these lists.
         /// </summary>
         public int LoadoutUsedCount =>
-            (EquippedCards != null ? EquippedCards.Count : 0)
-            + (EquippedEquipment != null ? EquippedEquipment.Count : 0);
+            AuthoritativeOccupiedSlots >= 0
+                ? AuthoritativeOccupiedSlots
+                : (EquippedCards != null ? EquippedCards.Count : 0)
+                  + (EquippedEquipment != null ? EquippedEquipment.Count : 0);
         public bool HasEmptyLoadoutSlot => LoadoutUsedCount < SlotCount;
         public bool HasEmptySlot => HasEmptyLoadoutSlot;
         public bool HasEmptyEquipmentSlot => HasEmptyLoadoutSlot;
@@ -55,6 +72,12 @@ namespace TitanOrbit.Entities
 
         /// <summary>Last loadout fingerprint — skip buffer rebuild when equipment/cards unchanged.</summary>
         int _lastLoadoutFingerprint = int.MinValue;
+
+        /// <summary>
+        /// Stand-in fingerprint while the server says the loadout is empty but this
+        /// client's buffer still has the old rows. Not a real equipment hash.
+        /// </summary>
+        const int HiddenStaleLoadoutFingerprint = unchecked((int)0xA11E0000);
 
         /// <summary>
         /// Last equipped-loadout hash from <see cref="SyncLoadoutBuffers"/>.
@@ -85,19 +108,72 @@ namespace TitanOrbit.Entities
         /// <summary>
         /// Pulls team, level, branch, moon-dock, deposit intent, chassis id, and equipment buffers from ECS.
         /// Called by orbit station UI each refresh frame.
+        /// Local Host reads the server ship. A buy writes that world immediately, and the
+        /// client ghost still has the old level, so the green chip stayed on a hull the
+        /// server had already sold and the next click was rejected.
         /// </summary>
         public void SyncFromEcs(int storePlanetId)
         {
             // --- SyncFromEcs ---
+            if (TryCopyLocalHostServerShip(storePlanetId))
+                return;
+
             if (!EcsGameBridge.TryGetLocalShipState(out var ship))
                 return;
 
+            bool hasMega = EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega);
+            ApplyMenuShip(storePlanetId, ship, mega, hasMega);
+            SyncLoadoutBuffers();
+        }
+
+        /// <summary>
+        /// Copies the authoritative server hull into this menu adapter.
+        /// False when this process is not the local host or the server ship is missing,
+        /// so the caller falls back to the client ghost.
+        /// </summary>
+        bool TryCopyLocalHostServerShip(int storePlanetId)
+        {
+            if (!EcsGameBridge.IsLocalHost())
+                return false;
+
+            World server = EcsGameBridge.ServerWorld;
+            if (server == null || !server.IsCreated)
+                return false;
+            if (!EcsGameBridge.TryGetLocalShipEntityOnWorld(server, out Entity shipEntity))
+                return false;
+
+            EntityManager em = server.EntityManager;
+            if (!em.HasComponent<ShipState>(shipEntity))
+                return false;
+
+            ShipState ship = em.GetComponentData<ShipState>(shipEntity);
+            bool hasMega = em.HasComponent<MegaShipState>(shipEntity);
+            MegaShipState mega = hasMega ? em.GetComponentData<MegaShipState>(shipEntity) : default;
+            ApplyMenuShip(storePlanetId, ship, mega, hasMega);
+            SyncLoadoutFromEntity(em, shipEntity);
+            return true;
+        }
+
+        /// <summary>
+        /// Writes hull identity onto this adapter from a <see cref="ShipState"/> already read.
+        /// <paramref name="hasMega"/> is the server or ghost <see cref="MegaShipState"/>, not a second query.
+        /// </summary>
+        void ApplyMenuShip(int storePlanetId, ShipState ship, MegaShipState mega, bool hasMega)
+        {
             ShipTeam = TeamManager.FromTeamId(ship.Team);
             ShipLevel = Mathf.Max(1, ship.ShipLevel);
             // [NETCODE] ShipState.BranchIndex is the authoritative ghosted upgrade-tree branch.
             // Loadout.BranchIndex alone used to leave the tree highlighting branch 0 while the
             // correct hull (ShipState branch) was already on screen after a purchase.
             BranchIndex = Mathf.Max(0, ship.BranchIndex);
+            bool flyingMega = hasMega && mega.IsMega;
+            OwnedLadderMask = OwnedShipLadder.ResolveMenuMask(
+                ship.OwnedLadderMask,
+                ShipLevel,
+                BranchIndex,
+                flyingMega,
+                flyingMega ? mega.PreviousLevel : 0,
+                flyingMega ? mega.PreviousBranch : 0);
 
             if (EcsGameBridge.TryGetLocalShipMoonDockState(out var moonDock))
                 GemMoonDocked = moonDock.MoonPlanetId != 0
@@ -109,22 +185,23 @@ namespace TitanOrbit.Entities
             if (EcsGameBridge.TryGetLocalShipDepositIntent(out bool depositIntent))
                 WantToDepositGems = depositIntent;
 
-            ResolveChassisId(storePlanetId);
-            SyncLoadoutBuffers();
+            ResolveChassisId(storePlanetId, ship, mega, hasMega);
         }
 
         /// <summary>
-        /// Resolves <see cref="CurrentChassisId"/> from the ship's ghosted family + ladder slot.
+        /// Resolves <see cref="CurrentChassisId"/> from the ship's family + ladder slot.
         /// Uses <see cref="ShipState.ShipFamilyConfigIndex"/> (not the store planet) so the "current hull"
         /// identity stays correct while browsing another family's tree at a captured moon.
+        /// The <see cref="ShipState"/> is the one <see cref="SyncFromEcs"/> already chose
+        /// (server world on a local host) so this does not read a stale client ghost.
         /// </summary>
-        void ResolveChassisId(int storePlanetId)
+        void ResolveChassisId(int storePlanetId, ShipState ship, MegaShipState mega, bool hasMega)
         {
             // --- Resolve value ---
             CurrentChassisId = null;
 
-            // MEGA hulls are not family ladder chassis — use the ghosted catalog index.
-            if (EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega) && mega.IsMega)
+            // MEGA hulls are not family ladder chassis — use the catalog index.
+            if (hasMega && mega.IsMega)
             {
                 CurrentChassisId = MegaShipCatalog.FormatChassisId(mega.CatalogIndex);
                 return;
@@ -143,9 +220,7 @@ namespace TitanOrbit.Entities
                 return;
 
             // Ship's owned family (0 = AstroEagle until a captured-planet purchase).
-            int familyIndex = PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
-            if (EcsGameBridge.TryGetLocalShipState(out var shipState))
-                familyIndex = shipState.ShipFamilyConfigIndex;
+            int familyIndex = ship.ShipFamilyConfigIndex;
 
             bool isHomeFamily = familyIndex == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
             int planetIdHint = isHomeFamily ? 0 : Mathf.Max(1, storePlanetId);
@@ -182,15 +257,52 @@ namespace TitanOrbit.Entities
             if (!EcsGameBridge.TryGetLocalShipEntityOnWorld(world, out var shipEntity))
                 return;
 
-            var em = world.EntityManager;
+            SyncLoadoutFromEntity(world.EntityManager, shipEntity);
+        }
+
+        /// <summary>
+        /// Copies equipment buffers from a ship entity already resolved.
+        /// Local Host passes the server entity so this does not query the ship set again.
+        /// </summary>
+        void SyncLoadoutFromEntity(EntityManager em, Entity shipEntity)
+        {
+            if (shipEntity == Entity.Null || !em.Exists(shipEntity))
+                return;
 
             // Bonus slot is capacity, not an equipped item — refresh it every sync so the
             // locked +1 row disappears as soon as the ghost arrives (even if fingerprint
             // early-out used to skip this method before bonus was part of the hash).
             if (em.HasComponent<ShipLoadoutState>(shipEntity))
-                LoadoutBonusSlots = em.GetComponentData<ShipLoadoutState>(shipEntity).LoadoutBonusSlots;
+            {
+                var loadoutState = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                LoadoutBonusSlots = loadoutState.LoadoutBonusSlots;
+                // 0 until the server publisher has run. Until then the lists below are the gate.
+                AuthoritativeOccupiedSlots = loadoutState.OccupancyValid != 0
+                    ? loadoutState.OccupiedSlotCount
+                    : -1;
+            }
             else
+            {
                 LoadoutBonusSlots = 0;
+                AuthoritativeOccupiedSlots = -1;
+            }
+
+            // [NETCODE] Death forfeit sets the ghosted count to 0 before this client's
+            // predicted buffer shrinks. Copying that buffer would paint the old drones
+            // back into the menu and the buy button would stay off. Trust the count
+            // and show an empty loadout. While the buffer still has those rows, pin
+            // one fingerprint the slot poll has not seen, so the widgets rebuild once
+            // as empty and do not flip back to the old gear hash on the next frame.
+            if (AuthoritativeOccupiedSlots == 0)
+            {
+                EquippedCards.Clear();
+                EquippedEquipment.Clear();
+                bool bufferStillHoldsRows = ShipLoadoutOccupancy.Count(em, shipEntity) > 0;
+                _lastLoadoutFingerprint = bufferStillHoldsRows
+                    ? HiddenStaleLoadoutFingerprint
+                    : ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, shipEntity);
+                return;
+            }
 
             int fingerprint = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, shipEntity);
             if (fingerprint == _lastLoadoutFingerprint)

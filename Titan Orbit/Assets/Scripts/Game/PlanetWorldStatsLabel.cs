@@ -1101,8 +1101,9 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Pulls planet state + triangle bonus, then writes world name, home stamp,
         /// ship family, gun type, capture credit, population, and stored gems over the
-        /// next-level cost when any of those values are dirty. The cost follows planet level
-        /// (100 at level 1, doubling each level) and the left number follows CurrentGems.
+        /// next-level cost when any of those values are dirty. Home size is 200 at level 1
+        /// and doubles each level. A smaller world multiplies that by its scale over home
+        /// size. The left number follows CurrentGems.
         /// </summary>
         /// <returns>True when TMP / layout need ApplyLayout.</returns>
         bool Refresh()
@@ -1168,7 +1169,7 @@ namespace TitanOrbit.Game
 
             // Stored gems over the cost to leave this level. 0 required means the level cap.
             int currentGems = Mathf.Max(0, Mathf.RoundToInt(state.CurrentGems));
-            int gemsToLevel = WorldBodyLabelTheme.GemsRequiredToLevelUp(state.PlanetLevel);
+            int gemsToLevel = WorldBodyLabelTheme.GemsRequiredToLevelUp(state.PlanetLevel, planetScale);
 
             // Roster cache first — avoids "Player N" string alloc every LateUpdate before announce.
             int contributorId = state.TopContributorNetworkId;
@@ -1278,7 +1279,8 @@ namespace TitanOrbit.Game
             // NEXT 240 / 3200. Rewritten when stored gems or the level cost changes.
             _gemRequirementText.gameObject.SetActive(true);
             _gemRequirementText.richText = true;
-            _gemRequirementText.text = WorldBodyLabelTheme.FormatGemProgressLine(currentGems, state.PlanetLevel);
+            _gemRequirementText.text = WorldBodyLabelTheme.FormatGemProgressLine(
+                currentGems, state.PlanetLevel, planetScale);
             _gemRequirementText.color = GemRequirementColor;
 
             if (_identityRule != null)

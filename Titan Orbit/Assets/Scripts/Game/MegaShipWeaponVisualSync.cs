@@ -310,8 +310,7 @@ namespace TitanOrbit.Game
             {
                 var localInput = em.GetComponentData<ShipInput>(shipEntity);
                 ownerFiring = localInput.Fire.IsSet;
-                localIdle = !localInput.Overdrive
-                    && MegaShipWeaponAim.AllowsPointWeaponAim(localInput.Thrust);
+                localIdle = !localInput.Overdrive;
             }
             var arm = ShipWeaponArmState.Resolve(em, shipEntity);
             if (localOwner && hasMounts)
@@ -359,8 +358,8 @@ namespace TitanOrbit.Game
                         em, shipEntity, yawRoot.position, out Vector3 ownerMouseDir)
                     && (!isCannon || !localIdle))
                 {
-                    // Projectile guns track the cursor while stopped. Lasers do
-                    // that only while Shift is held (localIdle is false then).
+                    // Projectile guns track the cursor while moving and while stopped.
+                    // Lasers do that only while Shift is held (localIdle is false then).
                     desiredBarrelWorld = Quaternion.LookRotation(ownerMouseDir, Vector3.up);
                     binding.RememberWorldYaw(i, PlanarYaw(ownerMouseDir));
                 }
@@ -562,8 +561,8 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Local MEGA owner: direction from this muzzle to the mouse world point
         /// so barrels converge. Shift aims even behind the nose, including lasers.
-        /// With Shift up, projectile guns use this only while the move button is
-        /// released and the point is in front. Callers keep lasers off this path
+        /// With Shift up, projectile guns use this while thrusting and while
+        /// gliding, when the point is in front. Callers keep lasers off this path
         /// unless Shift is held. A shared hull-center dir is only the Shift
         /// fallback when distance is missing.
         /// </summary>
@@ -581,8 +580,6 @@ namespace TitanOrbit.Game
 
             var input = em.GetComponentData<ShipInput>(shipEntity);
             bool shiftAim = input.Overdrive;
-            if (!shiftAim && !MegaShipWeaponAim.AllowsPointWeaponAim(input.Thrust))
-                return false;
 
             var hull = em.GetComponentData<LocalTransform>(shipEntity);
             float mapW = 0f;

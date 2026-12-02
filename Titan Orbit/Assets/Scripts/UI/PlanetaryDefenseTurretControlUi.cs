@@ -102,6 +102,7 @@ namespace TitanOrbit.UI
             var em = world.EntityManager;
             if (!TryGetMapSize(em, out float mapW, out float mapH))
             {
+                PlanetaryDefenseTurretClientState.SetInPadZone(false);
                 HideButton();
                 return;
             }
@@ -138,6 +139,7 @@ namespace TitanOrbit.UI
                         true, padPos, hasPad, viewRadius);
                     PlanetaryDefenseTurretClientState.SetEligibility(
                         false, 0, 0, 0f, padPos, hasPad);
+                    PlanetaryDefenseTurretClientState.SetInPadZone(true);
                     HideButton();
                     return;
                 }
@@ -145,19 +147,18 @@ namespace TitanOrbit.UI
 
             PlanetaryDefenseTurretClientState.SetControlling(false, Vector3.zero, false, 0f);
 
-            if (HUDController.MinimapExpandedObscuresHud || HUDController.CommsMatrixObscuresHud)
-            {
-                HideButton();
-                return;
-            }
-
             float3 shipPos = em.GetComponentData<LocalTransform>(shipEntity).Position;
             shipPos.y = PlanetaryDefenseMath.FixedY;
 
             // --- Eligibility via visualizer planet list (no CreateEntityQuery per frame) ---
-            if (!TryFindClosestEnterablePad(
-                    em, ship.Team, shipPos, mapW, mapH,
-                    out int planetId, out byte slotIndex, out float3 padWorld))
+            // inPadZone covers empty gem pads too. Take Control is only a built, free turret.
+            bool foundPad = TryFindClosestEnterablePad(
+                em, ship.Team, shipPos, mapW, mapH,
+                out bool inPadZone,
+                out int planetId, out byte slotIndex, out float3 padWorld);
+            PlanetaryDefenseTurretClientState.SetInPadZone(inPadZone);
+
+            if (!foundPad)
             {
                 PlanetaryDefenseTurretClientState.SetEligibility(
                     false, 0, 0, 0f, Vector3.zero, false);
@@ -168,6 +169,14 @@ namespace TitanOrbit.UI
             Vector3 padV = new Vector3(padWorld.x, padWorld.y, padWorld.z);
             PlanetaryDefenseTurretClientState.SetEligibility(
                 true, planetId, slotIndex, 0f, padV, true);
+
+            // Expanded minimap / comms hide the button. Eligibility and the pad
+            // flag above already updated, so the idle camera still sees the disc.
+            if (HUDController.MinimapExpandedObscuresHud || HUDController.CommsMatrixObscuresHud)
+            {
+                HideButton();
+                return;
+            }
 
             ShowButtonAbovePad(padV);
         }
@@ -300,6 +309,8 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Closest built/free/friendly pad in zone — walks visualizer planet proxies only
         /// (same pattern as <see cref="PlanetaryDefenseVisualDriver"/>; no EntityQuery alloc).
+        /// <paramref name="inAnyFriendlyPadZone"/> is true for every friendly disc the hull
+        /// is inside, including an empty pad that cannot be taken over yet.
         /// </summary>
         bool TryFindClosestEnterablePad(
             EntityManager em,
@@ -307,10 +318,12 @@ namespace TitanOrbit.UI
             float3 shipPos,
             float mapW,
             float mapH,
+            out bool inAnyFriendlyPadZone,
             out int planetId,
             out byte slotIndex,
             out float3 padWorldPos)
         {
+            inAnyFriendlyPadZone = false;
             planetId = 0;
             slotIndex = 0;
             padWorldPos = float3.zero;
@@ -355,15 +368,19 @@ namespace TitanOrbit.UI
                 for (int i = 0; i < buffer.Length; i++)
                 {
                     var slot = buffer[i];
-                    if (slot.TurretLevel == 0 || slot.Health <= 0f || slot.OccupiedByNetworkId != 0)
-                        continue;
-
                     float3 slotPos = PlanetaryDefenseMath.GetSlotWorldPositionNear(
                         shipPos, planetPos, planetSize, planet.PlanetLevel,
                         i, buffer.Length, mapW, mapH);
                     float3 delta = ToroidalMapEcs.ShortestOffsetXZ(shipPos, slotPos, mapW, mapH);
                     float distSq = math.lengthsq(new float3(delta.x, 0f, delta.z));
-                    if (distSq > zoneRSq || distSq >= bestDistSq)
+                    if (distSq > zoneRSq)
+                        continue;
+
+                    // Empty, damaged, and occupied discs still count. The hull is on the pad.
+                    inAnyFriendlyPadZone = true;
+                    if (slot.TurretLevel == 0 || slot.Health <= 0f || slot.OccupiedByNetworkId != 0)
+                        continue;
+                    if (distSq >= bestDistSq)
                         continue;
 
                     bestDistSq = distSq;

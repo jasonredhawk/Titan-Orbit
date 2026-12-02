@@ -47,6 +47,13 @@ namespace TitanOrbit.ECS
             /// </summary>
             public byte TeamOnly;
 
+            /// <summary>
+            /// 1 when an AI ship spoke this sentence to itself. Client presentation only —
+            /// never copied onto <see cref="ShipCommsRpc"/>. The path lingers like a
+            /// commander order, and the team is not retasked.
+            /// </summary>
+            public byte SelfOrder;
+
             /// <summary>1 when <see cref="WaypointX"/> / <see cref="WaypointZ"/> is valid.</summary>
             public byte HasWaypoint;
 

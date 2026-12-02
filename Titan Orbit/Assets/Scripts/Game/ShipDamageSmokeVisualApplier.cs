@@ -16,8 +16,9 @@ namespace TitanOrbit.Game
     /// tinted with the ship team color, so both can run together.
     /// Profile comes from <see cref="ShipDamageSmokeSettings"/> on
     /// <see cref="ShipFamilyDefinition.damageSmokeSettings"/> (shared asset today, per-family later).
-    /// Damage reads ghosted hull HP. Overdrive on this machine uses pending Shift/thrust;
-    /// other ships use ghosted <see cref="ShipState.OverdriveBurstActive"/>.
+    /// Damage reads ghosted hull HP. Overdrive on this machine uses pending Shift/thrust.
+    /// Idle theatrical autopilot and other ships use ghosted <see cref="ShipState.OverdriveBurstActive"/>,
+    /// because the local command is thrust-off while the server brain is flying.
     /// The team plume is created on the first burst and stays stopped afterward.
     /// Attached by <see cref="EcsWorldVisualizer"/> on hybrid ship proxies.
     /// <para>
@@ -894,8 +895,9 @@ namespace TitanOrbit.Game
         /// <summary>
         /// True while this hull's OVERDRIVE burst should pour nozzle smoke.
         /// Local owner uses pending Shift + thrust (same rule as engine bloom) so the plume
-        /// matches the button. Remotes use ghosted <see cref="ShipState.OverdriveBurstActive"/>
-        /// because their <see cref="ShipInput"/> is not in the client snapshot.
+        /// matches the button. Idle theatrical autopilot and remotes use ghosted
+        /// <see cref="ShipState.OverdriveBurstActive"/> — the local command is thrust-off
+        /// while the server brain flies, and remote <see cref="ShipInput"/> is not in the snapshot.
         /// MEGA hulls never burst — Shift is heading lock.
         /// </summary>
         bool ResolveOverdriveBurst(EntityManager em, in ShipState ship)
@@ -908,7 +910,9 @@ namespace TitanOrbit.Game
             if (isMega)
                 return false;
 
-            if (!IsLocalOwnerProxy(em))
+            // Same ghosted burst remotes use. Pending Shift/thrust stay false while the
+            // server brain flies this hull, so the nozzle plume would never start.
+            if (!IsLocalOwnerProxy(em) || IsLocalTheatricalAutopilot(em))
                 return ship.OverdriveBurstActive;
 
             bool thrustHeld;
@@ -961,6 +965,17 @@ namespace TitanOrbit.Game
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// This machine's hull while the idle cinematic asked the server to fly.
+        /// Pending input is global, so only the local proxy may treat it as autopilot.
+        /// </summary>
+        bool IsLocalTheatricalAutopilot(EntityManager em)
+        {
+            return IsLocalOwnerProxy(em)
+                && ShipPendingInput.HasValue
+                && ShipPendingInput.Latest.TheatricalAutopilot;
         }
 
         /// <summary>

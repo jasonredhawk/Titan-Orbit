@@ -227,8 +227,21 @@ namespace TitanOrbit.Game
 
             var lt = EntityManager.GetComponentData<LocalTransform>(localShip);
             // --- Canonical wrapped sim pose — camera follows this ---
+            // Idle theatrical: the remote motor already stepped the server sample.
+            // Prediction smoothing on LocalTransform would trail that pose.
             float3 targetPos = lt.Position;
             quaternion targetRot = lt.Rotation;
+            if (EntityManager.HasComponent<ShipInput>(localShip) &&
+                EntityManager.GetComponentData<ShipInput>(localShip).TheatricalAutopilot &&
+                EntityManager.HasComponent<ShipRemoteMotorState>(localShip))
+            {
+                ShipRemoteMotorState motor = EntityManager.GetComponentData<ShipRemoteMotorState>(localShip);
+                if (motor.Valid != 0)
+                {
+                    targetPos = motor.DisplayPosition;
+                    targetRot = motor.DisplayRotation;
+                }
+            }
 
             bool shipChanged = _smoothInitialized && _smoothShipEntity != Entity.Null && localShip != _smoothShipEntity;
             _smoothShipEntity = localShip;

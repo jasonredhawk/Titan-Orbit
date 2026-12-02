@@ -420,6 +420,15 @@ namespace TitanOrbit.Game
             }
         }
 
+        /// <summary>Destroys placed mine meshes when the match ends. The driver stays.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_instance == null)
+                return;
+            s_instance.ClearAll();
+            MineViewClientCache.Clear();
+        }
+
         /// <summary>Destroys every live mesh (world teardown / no client world).</summary>
         void ClearAll()
         {

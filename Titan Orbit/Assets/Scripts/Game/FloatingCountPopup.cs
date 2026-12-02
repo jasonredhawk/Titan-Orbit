@@ -35,6 +35,9 @@ namespace TitanOrbit.Game
         /// Low play-plane height. A tall world-Y lift pulls top-down text back over the hull.
         /// </summary>
         const float LocalShipPopupHeight = 0.4f;
+
+        /// <summary>Extra screen-up gap so a kill line sits just above the hull, not through it.</summary>
+        const float KillCreditAboveShipGap = 0.7f;
         const float LocalShipTextClearanceMin = 0.45f;
         const float LocalShipTextClearanceMax = 2.4f;
 
@@ -78,6 +81,10 @@ namespace TitanOrbit.Game
         Vector3 _lockedWorldPos;
         bool _hasLockedWorldPos;
         bool _clearShipHull;
+        /// <summary>Kill lines sit on the hull pivot. Damage numbers stay aft of the nose.</summary>
+        bool _pinToAnchorCenter;
+        /// <summary>1 for damage numbers. Kill lines use a larger multiple.</summary>
+        float _worldScaleMul = 1f;
         bool _layoutDirty;
         bool _iconMaterialReady;
         string _cachedMessage;
@@ -144,6 +151,8 @@ namespace TitanOrbit.Game
             _popScaleSettled = false;
             _layoutDirty = true;
             _clearShipHull = clearShipHull;
+            _pinToAnchorCenter = false;
+            _worldScaleMul = 1f;
             SetFollow(followAnchor, followWorldOffset, stackLane, stackSpacing, bodyRadius);
             worldMotionOffset = Vector3.zero;
             EnsureTextAndIcon();
@@ -363,6 +372,8 @@ namespace TitanOrbit.Game
             worldPosition += _worldOffset;
             lockedY = worldPosition.y;
             worldPosition.y = LiftAboveLocalShipIfOverlapping(worldPosition);
+            if (_pinToAnchorCenter)
+                worldPosition = KillCreditAboveShipPosition(worldPosition);
             transform.position = worldPosition;
             _lockedWorldPos = worldPosition;
             _hasLockedWorldPos = true;
@@ -595,6 +606,77 @@ namespace TitanOrbit.Game
             text.fontStyle = FontStyles.Bold;
         }
 
+        /// <summary>
+        /// Top-down cameras read world +Y as "back onto the hull". Screen-up on the play
+        /// plane is what looks higher, so the label clears the ship and stays centered on it.
+        /// </summary>
+        void PlaceKillCreditAboveShip(Vector3 shipCenter)
+        {
+            Vector3 pos = KillCreditAboveShipPosition(shipCenter);
+            transform.position = pos;
+            _lockedWorldPos = pos;
+            lockedY = pos.y;
+            _hasLockedWorldPos = true;
+        }
+
+        Vector3 KillCreditAboveShipPosition(Vector3 shipCenter)
+        {
+            if (_cachedCamera == null)
+                _cachedCamera = Camera.main;
+
+            Vector3 screenUp = GetRiseDirectionOnPlayPlane(_cachedCamera);
+            float zoom = Mathf.Max(0.01f, WorldFloatingCountManager.ResolveCameraZoomScale());
+            float halfH = 0f;
+            float halfW = 0f;
+            if (tmpText != null)
+            {
+                Vector3 size = tmpText.textBounds.size;
+                halfW = Mathf.Max(0f, size.x) * 0.5f;
+                halfH = Mathf.Max(0f, size.y) * 0.5f;
+            }
+
+            if (halfH < 0.01f)
+                halfH = Mathf.Max(4f, _fontSize * 0.35f);
+
+            float scale = _baseWorldScale * _worldScaleMul * zoom;
+            float along = Mathf.Abs(Vector3.Dot(screenUp, transform.right)) * halfW * scale
+                        + Mathf.Abs(Vector3.Dot(screenUp, transform.up)) * halfH * scale;
+            if (along < 0.15f)
+                along = halfH * scale;
+
+            // Collider / mesh radius in world units, live with the proxy scale, so a bigger
+            // ship pushes the label out instead of letting the hull grow through the words.
+            float hullRadius = ResolveLiveHullRadius(followAnchor, ref shipCenter);
+            shipCenter += screenUp * (hullRadius + along + KillCreditAboveShipGap * zoom);
+            return shipCenter;
+        }
+
+        /// <summary>
+        /// World XZ radius of the hull. Uses the fitted footprint (mesh, which matches the
+        /// covering collider) scaled to the proxy's current size, and never smaller than the
+        /// live collider sphere from <see cref="BodyCollisionMath.GetShipHullRadiusWorld"/>.
+        /// </summary>
+        static float ResolveLiveHullRadius(Transform hull, ref Vector3 shipCenter)
+        {
+            if (hull == null)
+                return 0f;
+
+            float presentation = Mathf.Max(0.0001f, hull.lossyScale.x);
+            float ecsScale = presentation / Mathf.Max(0.0001f, BodyCollisionMath.ShipPresentationScale);
+            float radius = BodyCollisionMath.GetShipHullRadiusWorld(ecsScale);
+
+            if (ShipWeaponProxyRegistry.TryGetCachedHullFootprint(
+                    hull, out float footprint, out Vector3 localCenter))
+            {
+                radius = Mathf.Max(radius, footprint);
+                Vector3 visualCenter = hull.TransformPoint(localCenter);
+                shipCenter.x = visualCenter.x;
+                shipCenter.z = visualCenter.z;
+            }
+
+            return radius;
+        }
+
         static Vector3 GetRiseDirectionOnPlayPlane(Camera cam)
         {
             if (cam == null)
@@ -687,6 +769,22 @@ namespace TitanOrbit.Game
             ApplyPopScale();
         }
 
+        /// <summary>
+        /// Kill credit only: draw over the hull center, larger than a damage number.
+        /// Pooled popups clear this in <see cref="Initialize"/>.
+        /// </summary>
+        public void ConfigureKillCreditPresentation(float scaleMultiplier)
+        {
+            _pinToAnchorCenter = true;
+            _clearShipHull = false;
+            stackLane = 0;
+            _worldScaleMul = Mathf.Max(1f, scaleMultiplier);
+            _cachedZoom = -1f;
+            ApplyZoomScale();
+            if (!IsUsableAnchor(followAnchor))
+                PlaceKillCreditAboveShip(transform.position);
+        }
+
         void ApplyFollowPosition()
         {
             if (!IsUsableAnchor(followAnchor))
@@ -697,6 +795,14 @@ namespace TitanOrbit.Game
 
             if (_cachedCamera == null)
                 _cachedCamera = Camera.main;
+
+            if (_pinToAnchorCenter)
+            {
+                Vector3 centered = followAnchor.position + _worldOffset + worldMotionOffset;
+                centered.y = followAnchor.position.y + LocalShipPopupHeight + _worldOffset.y;
+                PlaceKillCreditAboveShip(centered);
+                return;
+            }
 
             Vector3 pos = followAnchor.position + followWorldOffset + _worldOffset;
             bool parkAft = TryGetShipAftOffset(out Vector3 aftOffset, out Vector3 aftDir);
@@ -826,7 +932,7 @@ namespace TitanOrbit.Game
             if (Mathf.Abs(zoom - _cachedZoom) < 0.0001f)
                 return;
             _cachedZoom = zoom;
-            transform.localScale = Vector3.one * (_baseWorldScale * zoom);
+            transform.localScale = Vector3.one * (_baseWorldScale * _worldScaleMul * zoom);
         }
 
         void ApplyPopScale()

@@ -219,12 +219,15 @@ namespace TitanOrbit.UI
             }
 
             UpdateRow(ref _rows[2], displayGems, ship.GemCapacity, 2);
-            UpdateRow(ref _rows[3], ship.CurrentPeople, ship.PeopleCapacity, 3);
+            // X on the troop counter is the drop key. Hidden when the hold is empty.
+            string troopHint = ship.CurrentPeople > 0 ? "  X" : null;
+            UpdateRow(ref _rows[3], ship.CurrentPeople, ship.PeopleCapacity, 3, troopHint);
         }
 
-        void UpdateRow(ref StatBarRow row, float current, float max, int dirtyIndex)
+        void UpdateRow(ref StatBarRow row, float current, float max, int dirtyIndex, string suffix = null)
         {
             // --- Per-frame refresh ---
+            // suffix is a short key hint (troop row shows X while anyone is aboard).
             float displayCurrent = max > 0.0001f ? Mathf.Min(current, max) : current;
             float fill01 = max > 0.0001f ? Mathf.Clamp01(displayCurrent / max) : 0f;
             SetBarFill(row.Bar, fill01);
@@ -234,7 +237,8 @@ namespace TitanOrbit.UI
 
             int curInt = Mathf.RoundToInt(displayCurrent);
             int maxInt = Mathf.RoundToInt(max);
-            string text = maxInt > 0 ? $"{curInt}/{maxInt}" : curInt.ToString();
+            string hint = suffix ?? string.Empty;
+            string text = maxInt > 0 ? $"{curInt}/{maxInt}{hint}" : curInt.ToString() + hint;
             if (_lastValueText[dirtyIndex] == text)
                 return;
 

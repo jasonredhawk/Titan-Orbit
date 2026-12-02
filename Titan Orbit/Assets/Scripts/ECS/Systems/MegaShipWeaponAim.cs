@@ -189,20 +189,11 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when regular-ship guns may leave the nose. The move button is
-        /// <see cref="ShipInput.Thrust"/>. Holding it keeps every barrel forward.
-        /// Releasing it tracks the cursor or bot target even while the hull is
-        /// still gliding, including with space brakes off. Speed does not decide this.
-        /// </summary>
-        public static bool AllowsPointWeaponAim(bool thrustHeld) => !thrustHeld;
-
-        /// <summary>
-        /// Titan projectile guns use the regular-ship point rule when Shift is up:
-        /// the move button is released, the cursor sample is usable, and that
-        /// point sits in front of the nose. A glide still counts. Cannon lasers
-        /// do not use this — they auto-aim until Shift is held. Holding the move
-        /// button stays on the nose (or on auto-aim). Shift heading-lock returns
-        /// false here so it can still aim behind the hull.
+        /// Titan projectile guns aim at the cursor when Shift is up, the cursor
+        /// sample is usable, and that point sits in front of the nose, while
+        /// thrusting and while gliding. Cannon lasers do not use this — they
+        /// auto-aim until Shift is held. A point behind the nose stays forward.
+        /// Shift heading-lock returns false here so it can still aim behind the hull.
         /// </summary>
         public static bool TryGetIdleMouseAimPoint(
             in LocalTransform hull,
@@ -212,7 +203,7 @@ namespace TitanOrbit.ECS
             out float3 aimPoint)
         {
             aimPoint = default;
-            if (input.Overdrive || !AllowsPointWeaponAim(input.Thrust))
+            if (input.Overdrive)
                 return false;
             if (!TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint))
                 return false;

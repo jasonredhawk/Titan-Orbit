@@ -21,7 +21,8 @@ namespace TitanOrbit.UI
     /// <para>
     /// Shows a player list only: a gold Command Deck for earned commanders (living
     /// top killer / miner / troop mover), then the crew. Role icons, rank, profile
-    /// badge, name, combined score, and a small Comms Matrix mute toggle. No per-stat K/G/P
+    /// badge, name, the hull they are flying (ship name and level), combined score,
+    /// and a speaker mute toggle (waves while you hear them, a slash when muted). No per-stat K/G/P
     /// columns. Client presentation only — reads <see cref="MinimapBlipAnchor"/> caches from
     /// <see cref="MinimapEcsEntitySync"/> (no ship-entity gathers) and identity from
     /// <see cref="EcsGameBridge.RefreshPlayerDisplayNameCache"/>. Mute is local
@@ -198,9 +199,13 @@ namespace TitanOrbit.UI
         /// <summary>Gap between picker rows.</summary>
         const float GemPickRowGap = 3f;
         const float TopChromePad = 4f;
-        const float RowHeight = 40f;
+        /// <summary>
+        /// Crew row. Tall enough for the player name and a second line (hull name + level)
+        /// inside the 5px vertical padding.
+        /// </summary>
+        const float RowHeight = 44f;
         /// <summary>Command-deck rows sit a little taller so the gold rail and star rank read.</summary>
-        const float CommanderRowHeight = 46f;
+        const float CommanderRowHeight = 50f;
         const float SectionBannerHeight = 20f;
         const float RowSpacing = 3f;
         const float CommandDeckAfterGap = 7f;
@@ -232,10 +237,14 @@ namespace TitanOrbit.UI
         static readonly Color KeycapFill = new Color(0.04f, 0.10f, 0.16f, 0.96f);
         /// <summary>Green glyph on the keycap. Matches the ready hint on brakes and fire types.</summary>
         static readonly Color KeycapGlyph = new Color(0.45f, 0.92f, 0.62f, 1f);
-        /// <summary>Ice caption when this client still hears that speaker.</summary>
+        /// <summary>Speaker tint while this client still hears that pilot.</summary>
         static readonly Color MuteOpenCaption = new Color(0.62f, 0.78f, 0.95f, 0.95f);
-        /// <summary>Dimmer caption + slash when that speaker is muted.</summary>
+        /// <summary>Dimmer speaker with a slash when that pilot is muted.</summary>
         static readonly Color MuteClosedCaption = new Color(0.42f, 0.52f, 0.62f, 0.88f);
+        /// <summary>Shared speaker glyph, waves on. Built once; Image.color tints it.</summary>
+        static Sprite s_SpeakerOpen;
+        /// <summary>Shared speaker glyph with a slash cut through it.</summary>
+        static Sprite s_SpeakerMuted;
 
         /// <summary>
         /// One colored slice of the planet-control bar (a team, or the leftover unowned worlds).
@@ -294,6 +303,8 @@ namespace TitanOrbit.UI
             public Image PlayerBadgeImage;
             public TextMeshProUGUI RankText;
             public TextMeshProUGUI NameText;
+            /// <summary>Hull name and level under the player name. Ice caption, not a second score.</summary>
+            public TextMeshProUGUI ShipText;
             public TextMeshProUGUI ScoreText;
             /// <summary>GhostOwner.NetworkId painted this refresh. Mute click reads this, not the sort index.</summary>
             public int OwnerNetworkId;
@@ -303,9 +314,8 @@ namespace TitanOrbit.UI
             public GameObject MuteRoot;
             public Button MuteButton;
             public Image MuteFill;
-            public TextMeshProUGUI MuteMark;
-            /// <summary>Diagonal slash over the speaker mark while muted.</summary>
-            public Image MuteSlash;
+            /// <summary>Speaker glyph. Waves while heard; a slash through the horn when muted.</summary>
+            public Image MuteIcon;
         }
 
         /// <summary>
@@ -324,6 +334,8 @@ namespace TitanOrbit.UI
         {
             public int OwnerNetworkId;
             public string Name;
+            /// <summary>Ship name and level under the player name. Example: "Astro Eagle  ·  Lv 4".</summary>
+            public string HullCaption;
             public int BadgeId;
             public int Kills;
             public int Gems;
@@ -338,6 +350,28 @@ namespace TitanOrbit.UI
             /// <summary>1-based place by combined score. Gold chrome uses <see cref="IsCommander"/>, not this.</summary>
             public int ScoreRank;
         }
+
+        /// <summary>
+        /// Last hull line built for one owner. A refresh every quarter-second reuses this
+        /// string while the ship stays the same, so the name lookup does not allocate.
+        /// </summary>
+        struct HullCaptionSlot
+        {
+            public int OwnerNetworkId;
+            public int Level;
+            public int Branch;
+            public int Family;
+            public int MegaCatalog;
+            public bool IsMega;
+            public bool Known;
+            public string Caption;
+        }
+
+        /// <summary>One slot per recent owner. A full team fits; overflow replaces the oldest.</summary>
+        readonly HullCaptionSlot[] _hullCaptions = new HullCaptionSlot[48];
+
+        /// <summary>Next slot to overwrite once <see cref="_hullCaptions"/> is full.</summary>
+        int _hullCaptionCursor;
 
         // =========================================================================
         // Unity lifecycle
@@ -380,6 +414,13 @@ namespace TitanOrbit.UI
             PaintPlanetControlBar(3, 0, demoCounts, 10);
 
             string[] names = { "Nova", "Viper", "Echo", "Ranger" };
+            string[] hulls =
+            {
+                "Astro Eagle  ·  Lv 4",
+                "Cosmic Shark  ·  Lv 2",
+                "Space Excalibur  ·  Lv 6",
+                "Titan  ·  Lv 7",
+            };
             int[] scores = { 1280, 640, 210, 40 };
             int[] demoBadgeIds = { 1, 2, 3, 0 };
             EnsureRowCount(names.Length);
@@ -392,6 +433,7 @@ namespace TitanOrbit.UI
                     w,
                     i + 1,
                     names[i],
+                    hulls[i],
                     scores[i],
                     commander,
                     i == 0,
@@ -728,7 +770,7 @@ namespace TitanOrbit.UI
 
             // --- That world's reservoir ---
             int level = Mathf.Max(1, planet.PlanetLevel);
-            float max = PlanetEconomyMath.GetMaxGemsForLevel(level);
+            float max = EcsGameBridge.GetPlanetLevelGemCap(planet.PlanetId, level);
             float current = Mathf.Clamp(planet.CurrentGems, 0f, max);
             PaintPlanetGemBar(
                 ResolveWorldName(planet.PlanetId, planet.IsHomePlanet, planet.ShipFamilyConfigIndex),
@@ -1074,7 +1116,7 @@ namespace TitanOrbit.UI
                 return;
 
             int level = Mathf.Max(1, planet.PlanetLevel);
-            float max = PlanetEconomyMath.GetMaxGemsForLevel(level);
+            float max = EcsGameBridge.GetPlanetLevelGemCap(planet.PlanetId, level);
             int cap = Mathf.Max(0, Mathf.RoundToInt(max));
             int shown = Mathf.Clamp(Mathf.RoundToInt(planet.CurrentGems), 0, cap);
             bool rebound = row.PlanetId != planet.PlanetId || row.ShownLevel != level;
@@ -1436,6 +1478,7 @@ namespace TitanOrbit.UI
                 {
                     OwnerNetworkId = a.OwnerNetworkId,
                     Name = name,
+                    HullCaption = ResolveHullCaption(a),
                     BadgeId = EcsGameBridge.GetCachedPlayerBadgeId(a.OwnerNetworkId),
                     Kills = kills,
                     Gems = gems,
@@ -1529,6 +1572,7 @@ namespace TitanOrbit.UI
                     w,
                     r.ScoreRank,
                     r.Name,
+                    r.HullCaption,
                     r.Score,
                     r.IsCommander,
                     r.OwnerNetworkId == bestKillerId,
@@ -1545,6 +1589,142 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Second line for one player: authored ship name and ladder level.
+        /// Live ghosts already store branch, family, and Titan index on the blip.
+        /// Off-screen ships get the same fields from the scoreboard packet.
+        /// A position-only blip has a level but not which hull, so we print the level
+        /// alone instead of guessing the home-family starter.
+        /// </summary>
+        string ResolveHullCaption(MinimapBlipAnchor anchor)
+        {
+            if (anchor == null)
+                return string.Empty;
+
+            int level = Mathf.Max(1, anchor.ShipLevel);
+            int branch = anchor.BranchIndex;
+            int family = anchor.ShipFamilyConfigIndex;
+            int mega = anchor.MegaCatalogIndex;
+            bool isMega = anchor.IsMega;
+            bool known = anchor.HullIdentityKnown;
+            int ownerId = anchor.OwnerNetworkId;
+
+            // --- Reuse the last line while this hull has not changed ---
+            if (ownerId > 0)
+            {
+                for (int i = 0; i < _hullCaptions.Length; i++)
+                {
+                    HullCaptionSlot slot = _hullCaptions[i];
+                    if (slot.OwnerNetworkId != ownerId || slot.Caption == null)
+                        continue;
+                    if (slot.Level == level
+                        && slot.Branch == branch
+                        && slot.Family == family
+                        && slot.MegaCatalog == mega
+                        && slot.IsMega == isMega
+                        && slot.Known == known)
+                        return slot.Caption;
+                    break;
+                }
+            }
+
+            string caption = BuildHullCaption(known, isMega, level, branch, family, mega);
+            if (ownerId > 0)
+                StoreHullCaption(ownerId, level, branch, family, mega, isMega, known, caption);
+            return caption;
+        }
+
+        /// <summary>
+        /// Writes one caption into the reuse table. An existing owner keeps their slot.
+        /// A new owner takes an empty slot, then the oldest once the table is full.
+        /// </summary>
+        void StoreHullCaption(
+            int ownerId,
+            int level,
+            int branch,
+            int family,
+            int mega,
+            bool isMega,
+            bool known,
+            string caption)
+        {
+            int empty = -1;
+            for (int i = 0; i < _hullCaptions.Length; i++)
+            {
+                int id = _hullCaptions[i].OwnerNetworkId;
+                if (id == ownerId)
+                {
+                    empty = i;
+                    break;
+                }
+
+                if (id == 0 && empty < 0)
+                    empty = i;
+            }
+
+            if (empty < 0)
+            {
+                empty = _hullCaptionCursor % _hullCaptions.Length;
+                _hullCaptionCursor++;
+            }
+
+            _hullCaptions[empty] = new HullCaptionSlot
+            {
+                OwnerNetworkId = ownerId,
+                Level = level,
+                Branch = branch,
+                Family = family,
+                MegaCatalog = mega,
+                IsMega = isMega,
+                Known = known,
+                Caption = caption,
+            };
+        }
+
+        /// <summary>
+        /// Builds "Astro Eagle  ·  Lv 4", or "Lv 4" when the hull name is not known yet.
+        /// Titans use the catalog display name. Everyone else uses the upgrade-tree name
+        /// for that family, level, and branch — the same string the Orbit Menu prints.
+        /// </summary>
+        static string BuildHullCaption(bool known, bool isMega, int level, int branch, int family, int megaCatalog)
+        {
+            if (!known)
+                return "Lv " + level;
+
+            string hull = null;
+            if (isMega)
+            {
+                MegaShipCatalog catalog = MegaShipCatalog.Load();
+                if (catalog != null)
+                    hull = catalog.GetDisplayName(megaCatalog);
+            }
+            else
+            {
+                if (s_PlanetNames == null)
+                    s_PlanetNames = Resources.Load<PlanetShipFamilyConfig>("PlanetShipFamilyConfig");
+
+                if (s_PlanetNames != null)
+                {
+                    // Same hint ShipStatApplyLogic uses: planet id is ignored once the family index is valid.
+                    bool isHome = family == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
+                    int planetIdHint = isHome ? 0 : 100;
+                    string chassisId = s_PlanetNames.GetChassisIdForLadderSlot(
+                        planetIdHint,
+                        level,
+                        branch,
+                        isHome,
+                        family);
+                    if (!string.IsNullOrEmpty(chassisId))
+                        hull = s_PlanetNames.GetUpgradeTreeShipNameForChassisId(chassisId);
+                }
+            }
+
+            if (string.IsNullOrEmpty(hull))
+                return "Lv " + level;
+
+            return hull + "  ·  Lv " + level;
+        }
+
+        /// <summary>
         /// Paints one scoreboard row. Earned Command Deck seats get gold wash,
         /// a left rail, and a CDR pip. Crew rows stay ice-dark.
         /// </summary>
@@ -1552,6 +1732,7 @@ namespace TitanOrbit.UI
             RowWidgets w,
             int rank,
             string name,
+            string hullCaption,
             int score,
             bool commander,
             bool isKiller,
@@ -1574,6 +1755,15 @@ namespace TitanOrbit.UI
             {
                 w.NameText.text = name;
                 w.NameText.color = commander ? CommanderName : Color.white;
+            }
+
+            // Hull line stays a caption so the gold score and the player name stay the scan line.
+            if (w.ShipText != null)
+            {
+                w.ShipText.text = string.IsNullOrEmpty(hullCaption) ? string.Empty : hullCaption;
+                w.ShipText.color = commander
+                    ? new Color(0.85f, 0.74f, 0.42f, 0.95f)
+                    : CrewCaption;
             }
 
             if (w.ScoreText != null)
@@ -1627,22 +1817,17 @@ namespace TitanOrbit.UI
             if (!show)
                 return;
 
-            // --- Open vs muted chrome ---
-            // "C" = comms still heard. Slash over the mark = this client dropped their chips.
+            // --- Heard vs muted ---
+            // Open speaker = this client still shows their callouts.
+            // Slashed speaker = this client dropped their chips and path pings.
             bool muted = CommsMuteList.IsMuted(ownerId);
             if (w.MuteFill != null)
                 w.MuteFill.color = MuteFill;
 
-            if (w.MuteMark != null)
+            if (w.MuteIcon != null)
             {
-                w.MuteMark.text = "C";
-                w.MuteMark.color = muted ? MuteClosedCaption : MuteOpenCaption;
-            }
-
-            if (w.MuteSlash != null)
-            {
-                w.MuteSlash.enabled = muted;
-                w.MuteSlash.color = muted ? MuteClosedCaption : MuteOpenCaption;
+                w.MuteIcon.sprite = GetCommsSpeakerSprite(muted);
+                w.MuteIcon.color = muted ? MuteClosedCaption : MuteOpenCaption;
             }
         }
 
@@ -2500,8 +2685,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One pooled row: role icons | rank | profile badge | name | combined score | mute.
-        /// Mute is the only Graphic that can receive pointer hits.
+        /// One pooled row: role icons | rank | profile badge | name and hull | combined score | mute.
+        /// The hull line is the ship name and its level. Mute is the only Graphic that can receive pointer hits.
         /// </summary>
         RowWidgets CreateRow(int index)
         {
@@ -2562,8 +2747,21 @@ namespace TitanOrbit.UI
 
             var nameCell = CreateCell(rowGo.transform, "Name", -1f);
             nameCell.GetComponent<LayoutElement>().flexibleWidth = 1f;
+            // Two lines in the flexible column: player name, then ship name and level.
+            var nameStack = nameCell.gameObject.AddComponent<VerticalLayoutGroup>();
+            nameStack.spacing = 0f;
+            nameStack.padding = new RectOffset(0, 0, 0, 0);
+            nameStack.childAlignment = TextAnchor.MiddleLeft;
+            nameStack.childControlWidth = true;
+            nameStack.childControlHeight = true;
+            nameStack.childForceExpandWidth = true;
+            nameStack.childForceExpandHeight = false;
             var name = CreateRowLabel(nameCell, 14, TextAlignmentOptions.Left);
             name.color = Color.white;
+            PinRowLineHeight(name, 16f);
+            var ship = CreateRowLabel(nameCell, 11, TextAlignmentOptions.Left);
+            ship.color = CrewCaption;
+            PinRowLineHeight(ship, 13f);
 
             var score = CreateRowLabel(CreateCell(rowGo.transform, "Score", 64f), 15, TextAlignmentOptions.Right);
             score.color = new Color(0.95f, 0.86f, 0.55f);
@@ -2589,19 +2787,15 @@ namespace TitanOrbit.UI
             muteButton.colors = muteColors;
             muteButton.navigation = new Navigation { mode = Navigation.Mode.None };
 
-            var muteMark = CreateRowLabel(muteCell, 11, TextAlignmentOptions.Center);
-            muteMark.text = "C";
-            muteMark.fontStyle = FontStyles.Bold;
-            muteMark.color = MuteOpenCaption;
-
-            var slash = CreateUiImage(muteCell, "Slash", MuteClosedCaption);
-            var slashRt = slash.rectTransform;
-            StretchFull(slashRt);
-            slashRt.offsetMin = new Vector2(5f, 8f);
-            slashRt.offsetMax = new Vector2(-5f, -8f);
-            slash.rectTransform.localEulerAngles = new Vector3(0f, 0f, -38f);
-            slash.raycastTarget = false;
-            slash.enabled = false;
+            // Speaker sits inside the hit target. The button fill stays the click graphic.
+            var speaker = CreateUiImage(muteCell, "Speaker", MuteOpenCaption);
+            var speakerRt = speaker.rectTransform;
+            StretchFull(speakerRt);
+            speakerRt.offsetMin = new Vector2(3f, 3f);
+            speakerRt.offsetMax = new Vector2(-3f, -3f);
+            speaker.preserveAspect = true;
+            speaker.raycastTarget = false;
+            speaker.sprite = GetCommsSpeakerSprite(false);
 
             muteCell.gameObject.SetActive(false);
 
@@ -2616,12 +2810,12 @@ namespace TitanOrbit.UI
                 PlayerBadgeImage = playerBadgeImage,
                 RankText = rank,
                 NameText = name,
+                ShipText = ship,
                 ScoreText = score,
                 MuteRoot = muteCell.gameObject,
                 MuteButton = muteButton,
                 MuteFill = muteFill,
-                MuteMark = muteMark,
-                MuteSlash = slash,
+                MuteIcon = speaker,
             };
 
             muteButton.onClick.AddListener(() => OnMuteClicked(widgets));
@@ -2658,6 +2852,24 @@ namespace TitanOrbit.UI
             }
 
             return go.GetComponent<RectTransform>();
+        }
+
+        /// <summary>
+        /// Keeps one line of a two-line name stack at a fixed height so the player name
+        /// does not swallow the hull caption.
+        /// </summary>
+        static void PinRowLineHeight(TextMeshProUGUI tmp, float height)
+        {
+            if (tmp == null)
+                return;
+
+            var layout = tmp.gameObject.GetComponent<LayoutElement>();
+            if (layout == null)
+                layout = tmp.gameObject.AddComponent<LayoutElement>();
+            layout.preferredHeight = height;
+            layout.minHeight = height;
+            layout.flexibleHeight = 0f;
+            layout.flexibleWidth = 1f;
         }
 
         /// <summary>TMP label that fills its cell; ellipsis when names are long.</summary>
@@ -2709,6 +2921,124 @@ namespace TitanOrbit.UI
             rt.anchorMax = Vector2.one;
             rt.offsetMin = Vector2.zero;
             rt.offsetMax = Vector2.zero;
+        }
+
+        /// <summary>
+        /// Speaker icon for the mute cell. Built once and tinted by the row.
+        /// Open has two sound arcs. Muted cuts a slash through the horn so the
+        /// dark button shows through — the usual "speaker off" mark, not a letter.
+        /// </summary>
+        static Sprite GetCommsSpeakerSprite(bool muted)
+        {
+            if (muted)
+            {
+                if (s_SpeakerMuted == null)
+                    s_SpeakerMuted = BuildCommsSpeakerSprite(true);
+                return s_SpeakerMuted;
+            }
+
+            if (s_SpeakerOpen == null)
+                s_SpeakerOpen = BuildCommsSpeakerSprite(false);
+            return s_SpeakerOpen;
+        }
+
+        /// <summary>
+        /// Paints a 24×24 speaker into a point-filtered sprite. White pixels only;
+        /// the Image color supplies ice (heard) or dim (muted).
+        /// </summary>
+        static Sprite BuildCommsSpeakerSprite(bool muted)
+        {
+            const int Size = 24;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            tex.name = muted ? "LeaderboardSpeakerMuted" : "LeaderboardSpeakerOpen";
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.hideFlags = HideFlags.HideAndDontSave;
+
+            var pixels = new Color32[Size * Size];
+            var clear = new Color32(0, 0, 0, 0);
+            var ink = new Color32(255, 255, 255, 255);
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = clear;
+
+            // Sketch y grows downward. Texture y grows upward, so flip on write.
+            void Plot(int x, int y)
+            {
+                if ((uint)x >= Size || (uint)y >= Size)
+                    return;
+                pixels[x + (Size - 1 - y) * Size] = ink;
+            }
+
+            // Cabinet on the left, horn opening to the right.
+            for (int y = 9; y <= 14; y++)
+                for (int x = 2; x <= 6; x++)
+                    Plot(x, y);
+            for (int y = 10; y <= 13; y++)
+                for (int x = 7; x <= 8; x++)
+                    Plot(x, y);
+            for (int step = 0; step <= 5; step++)
+            {
+                int x = 9 + step;
+                for (int y = 9 - step; y <= 14 + step; y++)
+                    Plot(x, y);
+            }
+
+            if (!muted)
+            {
+                // Two ")" arcs. The gap between them reads as sound, not a second horn.
+                PlotArc(17, 7, 16);
+                PlotArc(20, 4, 19);
+            }
+            else
+            {
+                // Slash across the cabinet and horn. A dark gap separates it from
+                // the white speaker so the bar still reads where they overlap.
+                CutSlash(pixels, Size);
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            var sprite = Sprite.Create(tex, new Rect(0f, 0f, Size, Size), new Vector2(0.5f, 0.5f), 100f);
+            sprite.name = tex.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            return sprite;
+
+            void PlotArc(int x, int top, int bottom)
+            {
+                Plot(x - 1, top);
+                Plot(x - 1, bottom);
+                for (int y = top + 1; y <= bottom - 1; y++)
+                    Plot(x, y);
+            }
+
+            void CutSlash(Color32[] buffer, int size)
+            {
+                // From the top of the cabinet to past the horn. Wide cut first,
+                // then a one-pixel white bar down the middle.
+                const float X0 = 3f;
+                const float Y0 = 2f;
+                const float X1 = 21f;
+                const float Y1 = 21f;
+                float dx = X1 - X0;
+                float dy = Y1 - Y0;
+                float lenSq = dx * dx + dy * dy;
+                for (int y = 0; y < size; y++)
+                {
+                    for (int x = 0; x < size; x++)
+                    {
+                        float t = ((x - X0) * dx + (y - Y0) * dy) / lenSq;
+                        if (t < 0f || t > 1f)
+                            continue;
+                        float px = X0 + t * dx;
+                        float py = Y0 + t * dy;
+                        float distSq = (x - px) * (x - px) + (y - py) * (y - py);
+                        if (distSq > 3.2f)
+                            continue;
+                        int index = x + (size - 1 - y) * size;
+                        buffer[index] = distSq <= 1.05f ? ink : clear;
+                    }
+                }
+            }
         }
 
         /// <summary>Shared 1×1 white sprite for UGUI Image color tints.</summary>

@@ -277,8 +277,27 @@ namespace TitanOrbit.Game
             go.AddComponent<BulletVfxDriver>();
         }
 
+        static BulletVfxDriver s_Instance;
+
+        /// <summary>Destroys live tracers when the match ends. The driver itself stays.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_Instance == null)
+                return;
+            s_Instance.ClearAllTracers();
+            BulletVfxBridge.Clear();
+            s_Instance._indexBySequence.Clear();
+        }
+
+        void OnEnable()
+        {
+            s_Instance = this;
+        }
+
         void OnDisable()
         {
+            if (s_Instance == this)
+                s_Instance = null;
             ClearAllTracers();
             BulletVfxBridge.Clear();
             BulletCosmeticHitQuery.Clear();

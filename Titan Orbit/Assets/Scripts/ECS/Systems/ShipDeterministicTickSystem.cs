@@ -15,7 +15,8 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// One ship-motion step shared by the server and the predicting client.
     /// The motor has already written velocity. This system integrates that velocity,
-    /// then resolves ship-vs-ship and ship-vs-asteroid overlap from the same formulas.
+    /// then resolves ship-vs-ship circles and ship-vs-asteroid overlap against the
+    /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
     /// Asteroids stay put (infinite-mass wall). The ship takes the bounce and a capped
     /// separation. Unity Physics must not depenetrate that pose afterward — the eased
     /// PhysX pop was the ghost snapshot, and it walked the hull off the predicted path.
@@ -196,12 +197,14 @@ namespace TitanOrbit.ECS
             var ownerLookup = SystemAPI.GetComponentLookup<GhostOwner>(true);
             var radiusLookup = SystemAPI.GetComponentLookup<ShipPlanarHullRadius>(true);
             var colliderLookup = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
+            var hullLookup = SystemAPI.GetComponentLookup<ShipHullColliderState>(true);
             var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
             var loadoutLookup = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
             var territoryLookup = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
             var asteroidContactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             var remoteMotorLookup = SystemAPI.GetComponentLookup<ShipRemoteMotorState>(false);
             var remoteHistoryLookup = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false);
+            var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
 
             _bodies.Clear();
             foreach (var (transform, velocity, shipState, entity) in SystemAPI
@@ -223,10 +226,13 @@ namespace TitanOrbit.ECS
                     ? ownerLookup[entity].NetworkId
                     : entity.Index;
 
-                // Client bots that still have a physics body must take their half of the
-                // bounce. Leaving them unwritable made an equal-mass AI hull plow through.
+                // Client bots, and the owner while idle theatrical lets the server fly,
+                // still have a physics body and must take their half of the bounce.
+                // Leaving them unwritable made an equal-mass hull plow through.
                 // A remote motor, when present, is the pose the next step continues from.
-                if (isClient && BotShipIds.IsBot(networkId))
+                bool theatricalAutopilot = inputLookup.HasComponent(entity)
+                                           && inputLookup[entity].TheatricalAutopilot;
+                if (isClient && (BotShipIds.IsBot(networkId) || theatricalAutopilot))
                 {
                     if (!forwardTick)
                         continue;
@@ -237,7 +243,7 @@ namespace TitanOrbit.ECS
                         ShipRemoteMotorState botPose = remoteMotorLookup[entity];
                         AddBody(
                             ref _bodies, entity, transform.ValueRO, kinematicsLookup, motorLookup,
-                            shipLookup, radiusLookup, colliderLookup, networkId,
+                            shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                             mobility, write: true, integrate: false, dt, mapW, mapH,
                             remote: true, usePose: true,
                             posePosition: botPose.Position, poseVelocity: botPose.Velocity);
@@ -249,7 +255,7 @@ namespace TitanOrbit.ECS
                         : velocity.ValueRO.Linear;
                     AddBody(
                         ref _bodies, entity, transform.ValueRO, kinematicsLookup, motorLookup,
-                        shipLookup, radiusLookup, colliderLookup, networkId,
+                        shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                         mobility, write: true, integrate: true, dt, mapW, mapH,
                         integratedVelocity: botFlight);
                     continue;
@@ -260,7 +266,7 @@ namespace TitanOrbit.ECS
                     : velocity.ValueRO.Linear;
                 AddBody(
                     ref _bodies, entity, transform.ValueRO, kinematicsLookup, motorLookup,
-                    shipLookup, radiusLookup, colliderLookup, networkId,
+                    shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: true, integrate: true, dt, mapW, mapH,
                     integratedVelocity: flight);
             }
@@ -316,7 +322,7 @@ namespace TitanOrbit.ECS
 
                 AddBody(
                     ref _bodies, entity, transform.ValueRO, kinematicsLookup, motorLookup,
-                    shipLookup, radiusLookup, colliderLookup, networkId,
+                    shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: writeRemote, integrate: false, dt, mapW, mapH,
                     remote: useMotor, usePose: useMotor, posePosition: motorPos, poseVelocity: motorVel);
             }
@@ -431,18 +437,34 @@ namespace TitanOrbit.ECS
                     remoteMotor.Velocity = vel;
                     remoteMotor.DisplayPosition = pos;
                     remoteMotor.DisplayRotation = lt.Rotation;
-                    // The bounce discarded the cruise offset. Do not fly the pre-hit error
-                    // back through the wall. Samples from before this tick are ignored.
-                    remoteMotor.PendingPosError = float3.zero;
-                    remoteMotor.PendingYawError = 0f;
-                    remoteMotor.PendingVelError = float3.zero;
                     remoteMotor.CorrectionVelocity = float3.zero;
                     remoteMotor.StepPosX = 0f;
                     remoteMotor.StepPosZ = 0f;
                     remoteMotor.StepYaw = 0f;
                     remoteMotor.StepVelX = 0f;
                     remoteMotor.StepVelZ = 0f;
-                    remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
+                    bool transferred = math.lengthsq(_deltaV[i]) > 1e-6f;
+                    if (transferred)
+                    {
+                        // The impulse is the motor velocity now. A stale sample must not
+                        // blend the pre-hit speed back. The next newer sample flies any
+                        // leftover gap; this tick does not sit on that sample.
+                        remoteMotor.PendingPosError = float3.zero;
+                        remoteMotor.PendingYawError = 0f;
+                        remoteMotor.PendingVelError = float3.zero;
+                        remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
+                    }
+                    else
+                    {
+                        // Overlap slide only. Keep the same server point, shifted by the slide,
+                        // so the cruise step does not push the hull back into the other ship.
+                        float3 target = ToroidalMapEcs.Wrap(
+                            body.Position + remoteMotor.PendingPosError, mapW, mapH);
+                        float3 remain = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
+                        remain.y = 0f;
+                        remoteMotor.PendingPosError = remain;
+                    }
+
                     remoteMotorLookup[body.Entity] = remoteMotor;
                     if (remoteHistoryLookup.HasBuffer(body.Entity))
                         PatchRemoteHistory(remoteHistoryLookup[body.Entity], remoteMotor);
@@ -627,9 +649,11 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Asteroid bounce on the same tick as ship-vs-ship. Rocks are binned once.
         /// A writable ship tests its cell and the eight toroidal neighbors. The rock
-        /// does not move. MEGA plows (overlap only). A killing blow reduces into-rock
-        /// speed instead of reflecting. Every other overlap reflects with the asteroid
-        /// restitution and pushes the ship out by at most one ship-ship separation cap.
+        /// does not move. Overlap is the yaw-aligned covering box, so a long Titan
+        /// does not plow rocks that sit beside the hull. MEGA plows (overlap only).
+        /// A killing blow reduces into-rock speed instead of reflecting. Every other
+        /// overlap reflects with the asteroid restitution and pushes the ship out by
+        /// at most one ship-ship separation cap.
         /// Neighbor rocks are applied in canonical XZ order so a multi-rock tick matches
         /// on every peer. Hash-map walk order is not that order.
         /// </summary>
@@ -762,9 +786,15 @@ namespace TitanOrbit.ECS
             float3 shipPos = ship.Position + _deltaP[shipIndex];
             float3 offset = ToroidalMapEcs.ShortestOffsetXZ(rock.Position, shipPos, mapW, mapH);
             offset.y = 0f;
-            float reach = ship.Radius + rock.Radius;
+            // Broadphase only. The hit itself is the covering box, so a rock beside a
+            // long hull (inside the nose-radius circle, outside the collider) is skipped.
+            float broad = rock.Radius;
+            if (ship.HasHullFootprint != 0)
+                broad += math.length(ship.HullHalfExtents);
+            else
+                broad += ship.Radius;
             float distSq = offset.x * offset.x + offset.z * offset.z;
-            if (distSq >= reach * reach || reach <= 0f)
+            if (distSq >= broad * broad || broad <= 0f)
                 return;
 
             // This rock's resistance was already taken on an earlier tick. The server
@@ -773,8 +803,30 @@ namespace TitanOrbit.ECS
             if (_clientBreaksActive && ClientRockBrokenOnEarlierTick(rock.Entity))
                 return;
 
-            float dist = math.sqrt(distSq);
-            float3 normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
+            float3 normal;
+            float penetration;
+            if (ship.HasHullFootprint != 0)
+            {
+                var footprint = new GemCollectMath.HullCollectFootprint
+                {
+                    HalfExtents = ship.HullHalfExtents,
+                    Bevel = ship.HullBevel,
+                    LocalCenter = ship.HullLocalCenter,
+                };
+                if (!GemCollectMath.TryCircleOverlapsHull(
+                        rock.Position, rock.Radius, shipPos, ship.Rotation, footprint,
+                        mapW, mapH, out normal, out penetration))
+                    return;
+            }
+            else
+            {
+                float dist = math.sqrt(distSq);
+                float reach = ship.Radius + rock.Radius;
+                if (dist >= reach)
+                    return;
+                normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
+                penetration = reach - dist;
+            }
             // A remote punch-through that has not cleared the rock yet must not reflect.
             // Predicted hulls clear this flag in the friction pass; remotes do not.
             if (ship.Remote != 0
@@ -827,7 +879,7 @@ namespace TitanOrbit.ECS
                     float3 bounced = vel;
                     if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(ref bounced, normal, restitution))
                         _deltaV[shipIndex] += bounced - vel;
-                    float depth = math.max(0f, reach - dist) + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
+                    float depth = math.max(0f, penetration) + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
                     depth = math.min(depth, ShipCollisionImpulseLogic.ShipShipTickMaxSeparation);
                     _deltaP[shipIndex] += normal * depth;
                 }
@@ -968,6 +1020,7 @@ namespace TitanOrbit.ECS
             ComponentLookup<ShipState> ships,
             ComponentLookup<ShipPlanarHullRadius> radii,
             ComponentLookup<PhysicsCollider> colliders,
+            ComponentLookup<ShipHullColliderState> hulls,
             int networkId,
             ShipCargoMobilitySettings mobility,
             bool write,
@@ -1016,18 +1069,61 @@ namespace TitanOrbit.ECS
                 position = ToroidalMapEcs.Wrap(position, mapW, mapH);
             }
 
+            ReadHullFootprint(
+                entity, transform.Scale, hulls,
+                out float2 halfExtents, out float bevel, out float2 localCenter);
             bodies.Add(new ShipTickBody
             {
                 Entity = entity,
                 Position = position,
                 PrePosition = start,
                 Velocity = velocity,
+                Rotation = transform.Rotation,
                 Mass = RammingMass(entity, motors, ships, mobility),
                 Radius = HullRadius(entity, transform.Scale, radii, colliders),
+                HullHalfExtents = halfExtents,
+                HullBevel = bevel,
+                HullLocalCenter = localCenter,
                 NetworkId = networkId,
                 Write = write ? (byte)1 : (byte)0,
                 Remote = remote ? (byte)1 : (byte)0,
+                HasHullFootprint = halfExtents.x > 0.05f && halfExtents.y > 0.05f ? (byte)1 : (byte)0,
             });
+        }
+
+        /// <summary>
+        /// World XZ covering box from the last hull bake. Extents are presentation
+        /// space × <paramref name="scale"/>, same bevel as the physics box. Empty
+        /// when the bake has not run yet — callers then use the planar circle.
+        /// </summary>
+        static void ReadHullFootprint(
+            Entity entity,
+            float scale,
+            ComponentLookup<ShipHullColliderState> hulls,
+            out float2 halfExtents,
+            out float bevel,
+            out float2 localCenter)
+        {
+            halfExtents = float2.zero;
+            bevel = 0f;
+            localCenter = float2.zero;
+            if (!hulls.HasComponent(entity))
+                return;
+            ShipHullColliderState hull = hulls[entity];
+            if (!GemCollectMath.TryMakeHullFootprint(
+                    hull.AppliedCoveringExtentX,
+                    hull.AppliedCoveringExtentY,
+                    hull.AppliedCoveringExtentZ,
+                    hull.AppliedCoveringCenterX,
+                    hull.AppliedCoveringCenterZ,
+                    scale,
+                    ShipHullColliderLogic.CoveringBoxBevelFraction,
+                    out GemCollectMath.HullCollectFootprint footprint))
+                return;
+
+            halfExtents = footprint.HalfExtents;
+            bevel = footprint.Bevel;
+            localCenter = footprint.LocalCenter;
         }
 
         static float RammingMass(
@@ -1310,12 +1406,21 @@ namespace TitanOrbit.ECS
             /// <summary>Pose at the start of this tick, before <see cref="Position"/>.</summary>
             public float3 PrePosition;
             public float3 Velocity;
+            /// <summary>Yaw of the covering box. Asteroid tests use this, not a circle.</summary>
+            public quaternion Rotation;
             public float Mass;
+            /// <summary>Planar circle radius. Ship-vs-ship only. Asteroids use the box.</summary>
             public float Radius;
+            /// <summary>World XZ half extents of the covering collider. X is right, Y is forward.</summary>
+            public float2 HullHalfExtents;
+            public float HullBevel;
+            public float2 HullLocalCenter;
             public int NetworkId;
             public byte Write;
             /// <summary>1 for a client remote motor hull. 0 for a predicted or server hull.</summary>
             public byte Remote;
+            /// <summary>1 when <see cref="HullHalfExtents"/> is the baked covering box.</summary>
+            public byte HasHullFootprint;
         }
 
         struct AsteroidTickBody
@@ -1364,7 +1469,7 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// One analytic ship-vs-asteroid overlap this tick. Replaces the PhysX asteroid
-    /// event so ram, friction, and plow see the same pair the kinematic tick bounced.
+    /// event so ram, friction, and plow see the covering-box pair the kinematic tick bounced.
     /// </summary>
     public struct ShipTickAsteroidContactElement : IBufferElementData
     {

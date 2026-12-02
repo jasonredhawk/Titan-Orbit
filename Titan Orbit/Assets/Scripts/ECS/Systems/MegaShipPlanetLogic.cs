@@ -52,7 +52,16 @@ namespace TitanOrbit.ECS
         /// Gems stored on the planet. This is the number the moon label shows, not
         /// <see cref="PlanetGemMoonState.CurrentMoonGems"/>.
         /// </param>
-        public static bool IsMegaPurchaseUnlocked(int planetLevel, float currentPlanetGems)
+        /// <param name="planetScale">This world's body scale.</param>
+        /// <param name="referenceHomeScale">
+        /// Home-planet body scale for this match. The level-6 bank a Titan waits on
+        /// is the same size-scaled cap deposits use, so a small moon fills sooner.
+        /// </param>
+        public static bool IsMegaPurchaseUnlocked(
+            int planetLevel,
+            float currentPlanetGems,
+            float planetScale,
+            float referenceHomeScale)
         {
             // --- Level 6 only ---
             // A full bar below 6 levels the planet up and zeroes the bank in the same
@@ -60,10 +69,12 @@ namespace TitanOrbit.ECS
             if (planetLevel < PlanetEconomyMath.MaxPlanetLevel)
                 return false;
 
-            // --- Bank must sit on the level-6 cap ---
+            // --- Bank must sit on this world's level-6 cap ---
             // Same epsilon the deposit math uses when it decides the bar is full.
-            // Level 6 is 100 × 2^5 = 3200. Damage that expels even a few gems fails this.
-            float maxGems = PlanetEconomyMath.GetMaxGemsForLevel(planetLevel);
+            // Home size is 6400 at level 6. A smaller world uses planetScale / home size.
+            // Damage that expels even a few gems fails this.
+            float maxGems = PlanetEconomyMath.GetMaxGemsForLevel(
+                planetLevel, planetScale, referenceHomeScale);
             if (maxGems <= PlanetaryDefenseMath.MoonGemFullEpsilon)
                 return false;
 

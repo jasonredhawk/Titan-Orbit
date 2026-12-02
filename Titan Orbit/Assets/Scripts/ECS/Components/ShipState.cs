@@ -42,6 +42,14 @@ namespace TitanOrbit.ECS
         [GhostField] public int BranchIndex;
 
         /// <summary>
+        /// [TITAN-ORBIT] Bits of L1–L6 upgrade cards this player has already bought.
+        /// Bit layout is <see cref="Data.OwnedShipLadder"/>. A set bit swaps back for
+        /// free on any owned moon, including a moon whose level is lower than that
+        /// hull. One uint keeps the ghost small. Titans are not stored here.
+        /// </summary>
+        [GhostField] public uint OwnedLadderMask;
+
+        /// <summary>
         /// [TITAN-ORBIT] Which <see cref="Data.PlanetShipFamilyConfig"/> list index this ship is flying
         /// (0 = AstroEagle home family). Set to the docked planet's <c>ShipFamilyConfigIndex</c> when
         /// buying a hull at a captured neutral so stats / visuals / Orbit Menu match that family's tree —
@@ -115,9 +123,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Regular-ship weapon components are tracking the owner's aim point.
-        /// On only while Game Manager guns are Point, the move button is released,
-        /// and that point is in front of the nose. A glide with the brakes off still
-        /// counts. Forward, thrust, and a cursor behind the ship leave this false.
+        /// On while Game Manager guns are Point and that point is in front of the
+        /// nose, including while the move button is held and while the hull is
+        /// gliding. Forward and a cursor behind the ship leave this false.
         /// MEGA hulls leave this false and use gunner slots.
         /// Ghosted so remote clients can yaw the weapon meshes; <see cref="ShipInput"/>
         /// is not on other players' snapshots.
@@ -422,12 +430,29 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [ECS/DOTS] Server-only timestamp for health regen delay tracking.
+    /// [ECS/DOTS] Server-only hull-regen memory. Not replicated — each machine
+    /// keeps its own copy, and only the server copy is read by regen.
     /// </summary>
     public struct ShipVitalsState : IComponentData
     {
-        /// <summary>[UNITY] Server world ElapsedTime of last hull damage.</summary>
+        /// <summary>
+        /// [UNITY] Server <c>World.ElapsedTime</c> of the last hull loss.
+        /// Health regen stays off until this plus the delay (1 second) is in the past.
+        /// </summary>
         public double LastHullDamageTime;
+
+        /// <summary>
+        /// Hull points at the end of the last <see cref="ShipHullRegenSystem"/> pass.
+        /// The next pass treats a drop from this value as a hit, even when the
+        /// damage system forgot to stamp <see cref="LastHullDamageTime"/>.
+        /// </summary>
+        public float HealthAtLastRegenPass;
+
+        /// <summary>
+        /// 0 until the first regen pass stores <see cref="HealthAtLastRegenPass"/>.
+        /// Stops a brand-new ship (sample still 0) from looking like it took damage.
+        /// </summary>
+        public byte HasHealthSample;
     }
 
     /// <summary>

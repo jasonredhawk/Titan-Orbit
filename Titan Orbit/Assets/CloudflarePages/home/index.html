@@ -3,61 +3,311 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Titan Orbit</title>
-  <meta name="description" content="Titan Orbit is a multiplayer space game played in the browser. Sign in with Google is optional and is used only to keep your player and purchases.">
+  <title>Titan Orbit — a multiplayer space game in the browser</title>
+  <meta name="description" content="Titan Orbit is a free multiplayer space game in the browser. Pick a team, fly from your home world, mine gems, move people, and fight for planets. Sign in with Google is optional and is used only to keep your player and purchases.">
+  <link rel="preload" as="image" href="/vibe-code-media/field.jpg">
   <style>
-    body { margin: 0; background: #070b12; color: #d5e0ec; font: 16px/1.55 Georgia, "Times New Roman", serif; }
-    main { max-width: 42rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
-    h1, h2 { font-family: "Segoe UI", sans-serif; line-height: 1.25; color: #f2f6fb; }
-    h1 { font-size: 2rem; margin: 0 0 0.35rem; }
-    h2 { font-size: 1.15rem; margin: 2rem 0 0.4rem; }
-    p, li { margin: 0.55rem 0; }
-    a { color: #9ec4ef; }
-    .updated { font-family: "Segoe UI", sans-serif; font-size: 0.85rem; color: #8ea0b5; }
-    nav { font-family: "Segoe UI", sans-serif; font-size: 0.9rem; margin: 0 0 1.5rem; }
-    .play { font-family: "Segoe UI", sans-serif; display: inline-block; margin-top: 0.5rem; padding: 0.55rem 0.9rem; background: #16324f; color: #f2f6fb; text-decoration: none; border-radius: 4px; }
+    :root {
+      --bg: #070b12;
+      --panel: #0c1420;
+      --line: #23415f;
+      --text: #d7e3ef;
+      --muted: #8ea3b8;
+      --ice: #9ec4ef;
+      --white: #f4f8fc;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 17px/1.6 "Segoe UI", "Helvetica Neue", sans-serif; }
+    a { color: var(--ice); }
+    img { max-width: 100%; display: block; }
+    .wrap { max-width: 72rem; margin: 0 auto; padding: 0 1.4rem; }
+    .hero {
+      background:
+        linear-gradient(105deg, rgba(7,11,18,0.97) 0%, rgba(7,11,18,0.9) 36%, rgba(7,11,18,0.42) 70%, rgba(7,11,18,0.55) 100%),
+        url("/vibe-code-media/field.jpg") center right / cover no-repeat;
+      border-bottom: 1px solid #15283c;
+    }
+    .top {
+      display: flex; justify-content: space-between; align-items: center; gap: 1rem;
+      padding: 1rem 0 0.2rem; font-size: 0.92rem;
+    }
+    .brand { display: block; line-height: 0; }
+    .brand img { width: 210px; height: auto; }
+    .top nav, .foot nav { display: flex; gap: 1.1rem; flex-wrap: wrap; }
+    .top nav a, .foot nav a { color: var(--ice); text-decoration: none; }
+    .hero-copy { max-width: 40rem; padding: 1.2rem 0 3rem; }
+    .kicker { margin: 0 0 0.7rem; font-size: 0.75rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ice); }
+    h1 { margin: 0 0 0.9rem; font-size: 2.65rem; line-height: 1.12; letter-spacing: -0.02em; color: var(--white); font-weight: 650; }
+    h2 { margin: 0 0 0.7rem; font-size: 1.7rem; line-height: 1.2; color: var(--white); font-weight: 650; }
+    h3 { margin: 0.15rem 0 0.35rem; color: var(--white); font-size: 1.05rem; }
+    .lead { margin: 0; font-size: 1.12rem; color: #e4edf6; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.3rem; }
+    .play {
+      display: inline-block; padding: 0.7rem 1rem; border-radius: 6px;
+      text-decoration: none; font-weight: 600; background: #1a4f7a; color: var(--white);
+    }
+    .play:hover { background: #22608f; }
+    .ghost {
+      display: inline-block; padding: 0.7rem 1rem; border-radius: 6px;
+      text-decoration: none; font-weight: 600; color: var(--ice);
+      background: transparent; border: 1px solid #2a3d52;
+    }
+    .ghost:hover { border-color: var(--ice); }
+    section { padding: 3.2rem 0; }
+    section + section { border-top: 1px solid #142433; }
+    .intro { max-width: 42rem; margin-top: 0; }
+    .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-top: 1.4rem; }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 1.05rem 1.05rem 1.15rem;
+    }
+    .card p { margin: 0; }
+    .num { display: block; color: var(--ice); font-size: 0.78rem; letter-spacing: 0.12em; }
+    .teams { display: grid; grid-template-columns: repeat(5, 1fr); gap: 0.75rem; margin-top: 1.4rem; }
+    .team {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      padding: 0.95rem 0.9rem 1.05rem;
+    }
+    .swatch { width: 0.7rem; height: 0.7rem; border-radius: 50%; display: inline-block; margin-right: 0.4rem; vertical-align: 0.05rem; }
+    .team p { margin: 0.35rem 0 0; color: var(--muted); font-size: 0.92rem; }
+    .ships { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.75rem; margin-top: 1.4rem; }
+    .ship { margin: 0; background: #05080e; border: 1px solid #1b3146; border-radius: 8px; overflow: hidden; }
+    .ship img { width: 100%; height: 210px; object-fit: contain; background: #05080e; }
+    .ship figcaption { padding: 0.65rem 0.8rem 0.8rem; }
+    .ship strong { display: block; color: var(--white); font-weight: 650; }
+    .ship span { display: block; color: var(--muted); font-size: 0.9rem; margin-top: 0.15rem; }
+    .gallery { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; margin-top: 1.4rem; }
+    .shot { margin: 0; background: #05080e; border: 1px solid #1b3146; border-radius: 8px; overflow: hidden; }
+    .shot img { width: 100%; height: auto; aspect-ratio: 1600 / 780; object-fit: cover; }
+    figcaption { padding: 0.55rem 0.75rem 0.7rem; color: var(--muted); font-size: 0.88rem; }
+    .account { display: grid; grid-template-columns: 1fr 1fr; gap: 0.85rem; margin-top: 1.4rem; }
+    .account ul { margin: 0.4rem 0 0; padding-left: 1.1rem; }
+    .account li { margin: 0.35rem 0; }
+    .foot { padding: 0.2rem 0 2.4rem; color: var(--muted); font-size: 0.92rem; }
+    .closing { display: flex; justify-content: space-between; gap: 1.5rem; align-items: end; }
+    .updated { margin: 0.8rem 0 0; color: var(--muted); font-size: 0.88rem; }
+    @media (max-width: 980px) {
+      .cards, .account, .ships { grid-template-columns: 1fr 1fr; }
+      .teams { grid-template-columns: 1fr 1fr; }
+    }
+    @media (max-width: 860px) {
+      h1 { font-size: 2.05rem; }
+      .hero {
+        background:
+          linear-gradient(180deg, rgba(7,11,18,0.72) 0%, rgba(7,11,18,0.94) 58%),
+          url("/vibe-code-media/field.jpg") center 30% / cover no-repeat;
+      }
+      .gallery, .cards, .account { grid-template-columns: 1fr; }
+      .closing { flex-direction: column; align-items: start; }
+    }
+    @media (max-width: 560px) {
+      .ships, .teams { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body>
-  <main>
-    <nav>
-      <a href="https://titanorbit.io/vibe-code">Vibe Code</a>
-      ·
-      <a href="https://titanorbit.io/privacy">Privacy policy</a>
-      ·
-      <a href="https://titanorbit.io/terms">Terms of service</a>
-    </nav>
-    <h1>Titan Orbit</h1>
-    <p class="updated">titanorbit.io · October 12, 2026</p>
-    <p>Titan Orbit is a multiplayer space game played in the browser. This page describes the game and why it asks for a Google account. You can read it without signing in.</p>
-    <p><a class="play" href="https://titanorbit.io/">Play Titan Orbit</a></p>
+  <header class="hero">
+    <div class="wrap">
+      <div class="top">
+        <a class="brand" href="https://titanorbit.io/">
+          <img src="/vibe-code-media/logo.png" width="640" height="474" alt="Titan Orbit">
+        </a>
+        <nav>
+          <a href="#match">The match</a>
+          <a href="#ships">Ships</a>
+          <a href="#account">Account</a>
+          <a href="https://titanorbit.io/vibe-code">Vibe Code</a>
+        </nav>
+      </div>
+      <div class="hero-copy">
+        <p class="kicker">Free in the browser · Five teams · One shared match</p>
+        <h1>Fly from your home world. Take the planets with your team.</h1>
+        <p class="lead">Titan Orbit is a multiplayer space game. You join a team, leave a capital in a small ship, and spend the match mining gems, carrying people, and fighting over worlds that build bigger hulls. It runs at titanorbit.io. You can read this page without signing in.</p>
+        <div class="actions">
+          <a class="play" href="https://titanorbit.io/">Play Titan Orbit</a>
+          <a class="ghost" href="#match">See how a match works</a>
+        </div>
+      </div>
+    </div>
+  </header>
 
-    <h2>What the game does</h2>
-    <p>You fly a ship, mine, and fight with other players in the same match. The game itself is at <a href="https://titanorbit.io/">https://titanorbit.io/</a>.</p>
-    <p>You can play as a guest, create a username and password, or sign in with Google when that option is offered. A name you type in the game is shown to other players. While you play, the game server receives your ship controls, position, and match actions so other players see the same match.</p>
+  <section id="match">
+    <div class="wrap">
+      <p class="kicker">A match</p>
+      <h2>The same star field, with other players in it.</h2>
+      <p class="intro">Everyone in the match shares one map. Your team starts on a home world. Neutral worlds sit out in the field, each with its own store. The score comes from gems you bank, people you deliver, and fights you win.</p>
+      <div class="cards">
+        <article class="card">
+          <span class="num">01</span>
+          <h3>Pick a team</h3>
+          <p>Five teams share the match. Each one has a home world and a color on the map, the trails, and the score. You spawn at that capital.</p>
+        </article>
+        <article class="card">
+          <span class="num">02</span>
+          <h3>Mine, carry, fight</h3>
+          <p>Gems fill a world when your team banks them. People move between worlds on the orbit ring. Other ships are in the same space, and a kill moves score to the pilot who landed it.</p>
+        </article>
+        <article class="card">
+          <span class="num">03</span>
+          <h3>Take a world</h3>
+          <p>Neutral planets can change hands. The team that holds one keeps its gems and the store in orbit around it. Home worlds are the capitals you fall back to.</p>
+        </article>
+        <article class="card">
+          <span class="num">04</span>
+          <h3>Dock and refit</h3>
+          <p>Orbit a world you hold and open its store. Home worlds sell the Astro Eagle line. A world you capture sells the family it rolled for that match, and buying there moves your ship onto that tree.</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <h2>Why Titan Orbit requests Google account data</h2>
-    <p>Sign in with Google is optional. If you choose it, Google gives Titan Orbit your Google account ID, your name, and your email address. We use those only to:</p>
-    <ul>
-      <li>sign you into the game and recognize you on a later visit</li>
-      <li>keep your game progress and Orbit Unlocked purchase on that same player</li>
-      <li>reply if you ask about your account</li>
-    </ul>
-    <p>We store that identity with Unity Authentication, tied to a Titan Orbit player ID. We do not sell Google user data. We do not use your Google account data to choose ads or to build an advertising profile. Advertising in the free game is separate and is covered in the privacy policy.</p>
-    <p>The full explanation is in the <a href="https://titanorbit.io/privacy">privacy policy</a> at <a href="https://titanorbit.io/privacy">https://titanorbit.io/privacy</a>. That is the same privacy policy linked from the Google sign-in screen.</p>
+  <section id="teams">
+    <div class="wrap">
+      <p class="kicker">The teams</p>
+      <h2>Five capitals. One of them is yours.</h2>
+      <p class="intro">Every home world starts you in an Astro Eagle. The name on the capital is the place, and the color is the team. Neutrals out in the field — Aetheris, Kryos, Halcyon, and the rest — are the worlds the match is fought over.</p>
+      <div class="teams">
+        <article class="team">
+          <h3><span class="swatch" style="background:#e64040"></span>Helios</h3>
+          <p>Team A · red</p>
+        </article>
+        <article class="team">
+          <h3><span class="swatch" style="background:#4066e6"></span>Thalassa</h3>
+          <p>Team B · blue</p>
+        </article>
+        <article class="team">
+          <h3><span class="swatch" style="background:#33b347"></span>Viridia</h3>
+          <p>Team C · green</p>
+        </article>
+        <article class="team">
+          <h3><span class="swatch" style="background:#f28c1f"></span>Solara</h3>
+          <p>Team D · orange</p>
+        </article>
+        <article class="team">
+          <h3><span class="swatch" style="background:#a640d9"></span>Nyxara</h3>
+          <p>Team E · purple</p>
+        </article>
+      </div>
+    </div>
+  </section>
 
-    <h2>Orbit Unlocked</h2>
-    <p>The free game shows Google ads. Orbit Unlocked is a one-time purchase for the signed-in player. It removes those ads and unlocks the full hangar cosmetics. Stripe processes the payment. The unlock stays on that player.</p>
+  <section id="ships">
+    <div class="wrap">
+      <p class="kicker">The ships</p>
+      <h2>You start on one hull. The map sells the rest.</h2>
+      <p class="intro">A family is an upgrade tree: wings, engines, cockpits, and the guns that go with them. Astro Eagle is the line on every capital. The others show up on worlds that rolled that family when the match began. Dock there, buy in, and the next hull is the one you fly out.</p>
+      <div class="ships">
+        <figure class="ship">
+          <img src="/vibe-code-media/astro-eagle.jpg" alt="The Astro Eagle, the ship every home world starts you in">
+          <figcaption><strong>Astro Eagle</strong><span>Every capital. The first ship you fly.</span></figcaption>
+        </figure>
+        <figure class="ship">
+          <img src="/vibe-code-media/cosmic-shark.jpg" alt="The Cosmic Shark ship family">
+          <figcaption><strong>Cosmic Shark</strong><span>A tree you buy on a world that rolled it.</span></figcaption>
+        </figure>
+        <figure class="ship">
+          <img src="/vibe-code-media/galaxy-raptor.jpg" alt="The Galaxy Raptor ship family">
+          <figcaption><strong>Galaxy Raptor</strong><span>A tree you buy on a world that rolled it.</span></figcaption>
+        </figure>
+        <figure class="ship">
+          <img src="/vibe-code-media/hyper-falcon.jpg" alt="The Hyper Falcon ship family">
+          <figcaption><strong>Hyper Falcon</strong><span>A tree you buy on a world that rolled it.</span></figcaption>
+        </figure>
+        <figure class="ship">
+          <img src="/vibe-code-media/meteor-mantis.jpg" alt="The Meteor Mantis ship family">
+          <figcaption><strong>Meteor Mantis</strong><span>A tree you buy on a world that rolled it.</span></figcaption>
+        </figure>
+        <figure class="ship">
+          <img src="/vibe-code-media/night-aye.jpg" alt="The Night Aye ship family">
+          <figcaption><strong>Night Aye</strong><span>A tree you buy on a world that rolled it.</span></figcaption>
+        </figure>
+      </div>
+    </div>
+  </section>
 
-    <nav>
-      <a href="https://titanorbit.io/vibe-code">Vibe Code</a>
-      ·
-      <a href="https://titanorbit.io/privacy">Privacy policy</a>
-      ·
-      <a href="https://titanorbit.io/terms">Terms of service</a>
-      ·
-      <a href="https://titanorbit.io/">Play Titan Orbit</a>
-    </nav>
-  </main>
+  <section id="look">
+    <div class="wrap">
+      <p class="kicker">In the game</p>
+      <h2>Flight, worlds, and the store you dock at.</h2>
+      <p class="intro">These are stills from Titan Orbit. The live match is the same view, with other players on the map.</p>
+      <div class="gallery">
+        <figure class="shot">
+          <img src="/vibe-code-media/flight.jpg" width="1600" height="780" alt="A ship in flight in Titan Orbit">
+          <figcaption>Out in the field, between worlds.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/vibe-code-media/rings.jpg" width="1600" height="780" alt="A planet and its rings in Titan Orbit">
+          <figcaption>A world and the ring you orbit to dock.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/vibe-code-media/territory.jpg" width="1600" height="780" alt="Worlds on the Titan Orbit map">
+          <figcaption>A claimed stretch of the map. Your team’s color fills the space you hold.</figcaption>
+        </figure>
+        <figure class="shot">
+          <img src="/vibe-code-media/upgrades.jpg" width="1800" height="878" alt="The ship upgrade screen in Titan Orbit">
+          <figcaption>The store. This is where a family becomes the ship you are flying.</figcaption>
+        </figure>
+      </div>
+      <div class="actions">
+        <a class="play" href="https://titanorbit.io/">Play the live game</a>
+      </div>
+    </div>
+  </section>
+
+  <section id="account">
+    <div class="wrap">
+      <p class="kicker">Your player</p>
+      <h2>Play as a guest, or keep the same pilot.</h2>
+      <p class="intro">The game is at <a href="https://titanorbit.io/">https://titanorbit.io/</a>. A name you type is shown to other players. While you play, the server receives your ship controls, position, and match actions so everyone sees the same match.</p>
+      <div class="account">
+        <article class="card">
+          <h3>How you sign in</h3>
+          <ul>
+            <li>Guest, if you just want into the match.</li>
+            <li>A username and password, if you want the same player next time.</li>
+            <li>Sign in with Google, when that option is on the screen. It is optional.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Why Titan Orbit requests Google account data</h3>
+          <p>If you choose Google, Google gives Titan Orbit your Google account ID, your name, and your email address. We use those only to:</p>
+          <ul>
+            <li>sign you into the game and recognize you on a later visit</li>
+            <li>keep your game progress and Orbit Unlocked purchase on that same player</li>
+            <li>reply if you ask about your account</li>
+          </ul>
+          <p>We store that identity with Unity Authentication, tied to a Titan Orbit player ID. We do not sell Google user data. We do not use your Google account data to choose ads or to build an advertising profile. Advertising in the free game is separate and is covered in the <a href="https://titanorbit.io/privacy">privacy policy</a>.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section id="unlocked">
+    <div class="wrap">
+      <p class="kicker">Orbit Unlocked</p>
+      <h2>The free game, and the one-time unlock.</h2>
+      <p class="intro">The free game shows Google ads. Orbit Unlocked is a one-time purchase for the signed-in player. It removes those ads and unlocks the full hangar cosmetics. Stripe processes the payment. The unlock stays on that player.</p>
+      <p class="updated">titanorbit.io · November 28, 2026</p>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap closing">
+      <div>
+        <p class="kicker">Titan Orbit</p>
+        <p>A multiplayer space game in the browser. Read the rules of the account on the <a href="https://titanorbit.io/privacy">privacy policy</a> and the <a href="https://titanorbit.io/terms">terms of service</a>.</p>
+      </div>
+      <nav>
+        <a href="https://titanorbit.io/">Play</a>
+        <a href="https://titanorbit.io/vibe-code">Vibe Code</a>
+        <a href="https://titanorbit.io/privacy">Privacy</a>
+        <a href="https://titanorbit.io/terms">Terms</a>
+      </nav>
+    </div>
+  </footer>
 </body>
 </html>

@@ -116,6 +116,24 @@ namespace TitanOrbit.UI
                 return;
             }
 
+            // Idle theatrical: the bot brain is landing to bank gems. The store
+            // overlay stays shut. HideMenuImmediate would also clear deposit intent
+            // and stop the transfer the brain just started.
+            if (CameraFollowEcs.Instance != null &&
+                CameraFollowEcs.Instance.IsIdleTheatricalAutopilot)
+            {
+                if (_menuVisible)
+                {
+                    if (_ui != null)
+                        _ui.Hide();
+                    _menuVisible = false;
+                }
+
+                _landingCompleteTime = -1f;
+                _undockPendingSince = -1f;
+                return;
+            }
+
             // --- Resolve living local ship (tagged path works during GhostSpawnBacklog) ---
             if (!EcsGameBridge.TryGetLocalShipState(out var ship))
             {

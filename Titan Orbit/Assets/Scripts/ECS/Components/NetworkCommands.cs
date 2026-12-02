@@ -742,6 +742,44 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → all clients: one ship's match-end honor totals.
+    /// Sent once per scored ship when the match is won, plus a zero-id trailer
+    /// when nobody scored. Not a ghost. Wire layout must match Linux headless.
+    /// </summary>
+    public struct MatchHonorPlayerRpc : IRpcCommand
+    {
+        /// <summary>Broadcast id. A new value replaces the previous match's roster.</summary>
+        public int Token;
+
+        /// <summary>How many player rows this broadcast contains. 0 is the empty trailer.</summary>
+        public int RosterCount;
+
+        /// <summary>Ship <see cref="GhostOwner.NetworkId"/>. 0 is the empty trailer.</summary>
+        public int NetworkId;
+
+        /// <summary>Team as a byte (<see cref="TeamId"/>).</summary>
+        public byte Team;
+
+        public int AsteroidsDestroyed;
+        public int PlanetsCaptured;
+        public float GemsGifted;
+        public float DamageTaken;
+        public int Deaths;
+        public float DamageDealt;
+        public float HealingDone;
+        public float GemsMined;
+        public int LargestDeposit;
+        public int TroopsStolen;
+        public float RamDamage;
+
+        /// <summary>Network id of the first enemy kill. 0 if nobody scored a kill.</summary>
+        public int FirstBloodNetworkId;
+
+        /// <summary>Network id of the capture that last changed ownership. 0 if none.</summary>
+        public int MatchPointNetworkId;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → clients still on the congrats card: the finished match is closed
     /// and the next game is published. The card stays up until this arrives, then the
     /// client disconnects and the main menu is allowed on screen.
@@ -1123,7 +1161,7 @@ namespace TitanOrbit.ECS
         /// <summary>Extra world velocity (usually ship velocity on V-dump).</summary>
         public float3 AddVelocity;
 
-        /// <summary>Burst / nudge speed multiplier (V-dump uses 2).</summary>
+        /// <summary>Burst / nudge speed multiplier. V-dump suppresses this; throw speed is in AddVelocity.</summary>
         public float LaunchSpeedMul;
     }
 
@@ -1440,6 +1478,8 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// [NETCODE] Server → one client: up to 4 scoreboard rows. No positions.
     /// Keeps the leaderboard and top-of-team dots when the ship ghost is off-screen.
+    /// Each row also carries branch, family, and Titan catalog index so the board can
+    /// name the hull without the ghost.
     /// </summary>
     public struct ShipRosterSnapshotRpc : IRpcCommand
     {
@@ -1463,6 +1503,12 @@ namespace TitanOrbit.ECS
         public byte Level0;
         /// <summary>Mega / dead / awaiting-team bits, slot 0.</summary>
         public byte Flags0;
+        /// <summary>Upgrade-tree branch, slot 0. With family and level this names the hull.</summary>
+        public byte Branch0;
+        /// <summary>Ship family config index, slot 0. 0 is the home family.</summary>
+        public byte Family0;
+        /// <summary>Titan catalog index when the mega flag is set, slot 0. Otherwise 0.</summary>
+        public ushort Mega0;
         /// <summary>Match kills, slot 0.</summary>
         public int Kills0;
         /// <summary>Gems deposited, slot 0.</summary>
@@ -1480,6 +1526,12 @@ namespace TitanOrbit.ECS
         public byte Level1;
         /// <summary>Mega / dead / awaiting-team bits, slot 1.</summary>
         public byte Flags1;
+        /// <summary>Upgrade-tree branch, slot 1. With family and level this names the hull.</summary>
+        public byte Branch1;
+        /// <summary>Ship family config index, slot 1. 0 is the home family.</summary>
+        public byte Family1;
+        /// <summary>Titan catalog index when the mega flag is set, slot 1. Otherwise 0.</summary>
+        public ushort Mega1;
         /// <summary>Match kills, slot 1.</summary>
         public int Kills1;
         /// <summary>Gems deposited, slot 1.</summary>
@@ -1497,6 +1549,12 @@ namespace TitanOrbit.ECS
         public byte Level2;
         /// <summary>Mega / dead / awaiting-team bits, slot 2.</summary>
         public byte Flags2;
+        /// <summary>Upgrade-tree branch, slot 2. With family and level this names the hull.</summary>
+        public byte Branch2;
+        /// <summary>Ship family config index, slot 2. 0 is the home family.</summary>
+        public byte Family2;
+        /// <summary>Titan catalog index when the mega flag is set, slot 2. Otherwise 0.</summary>
+        public ushort Mega2;
         /// <summary>Match kills, slot 2.</summary>
         public int Kills2;
         /// <summary>Gems deposited, slot 2.</summary>
@@ -1514,6 +1572,12 @@ namespace TitanOrbit.ECS
         public byte Level3;
         /// <summary>Mega / dead / awaiting-team bits, slot 3.</summary>
         public byte Flags3;
+        /// <summary>Upgrade-tree branch, slot 3. With family and level this names the hull.</summary>
+        public byte Branch3;
+        /// <summary>Ship family config index, slot 3. 0 is the home family.</summary>
+        public byte Family3;
+        /// <summary>Titan catalog index when the mega flag is set, slot 3. Otherwise 0.</summary>
+        public ushort Mega3;
         /// <summary>Match kills, slot 3.</summary>
         public int Kills3;
         /// <summary>Gems deposited, slot 3.</summary>

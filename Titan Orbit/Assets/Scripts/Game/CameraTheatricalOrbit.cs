@@ -5,9 +5,10 @@ namespace TitanOrbit.Game
 {
     /// <summary>
     /// Closed Catmull-Rom camera path orbiting the local ship for idle theatrical shots.
-    /// Waypoints live in ship-local space so the orbit stays locked to the hull when the
-    /// ship wraps or drifts. Paired with <see cref="CameraFollowEcs"/>, which owns idle
-    /// detection and enter/exit blends. Client presentation only — never drives sim.
+    /// Waypoints are world-up offsets from the focus (Y is world up). The hull can yaw,
+    /// pitch, and bank without swinging the camera; only the focus moving carries the
+    /// shot, including a toroidal wrap. Paired with <see cref="CameraFollowEcs"/>, which
+    /// owns idle detection and enter/exit blends. Client presentation only — never drives sim.
     /// Same assembly as the gameplay camera — do not use namespace TitanOrbit.Camera
     /// (that shadows UnityEngine.Camera for every TitanOrbit.Game script).
     /// <para>
@@ -18,7 +19,7 @@ namespace TitanOrbit.Game
     /// </summary>
     internal sealed class CameraTheatricalOrbit
     {
-        /// <summary>Ship-local waypoints for the current closed loop (waypoint 0 is the start).</summary>
+        /// <summary>World-up offsets from the focus for the current closed loop (waypoint 0 is the start).</summary>
         private readonly List<Vector3> localWaypoints = new List<Vector3>(14);
 
         /// <summary>0 at the start of the loop, 1 when the path should rebuild.</summary>
@@ -94,10 +95,10 @@ namespace TitanOrbit.Game
         /// Shared pullback distance used by the enter blend and the first orbit waypoint.
         /// Farther than the live camera along the same local offset, so the intro backs away.
         /// </summary>
-        /// <param name="anchorLocal">Current camera offset from focus, in ship-local space.</param>
+        /// <param name="anchorLocal">Current camera offset from focus, world axes, Y up.</param>
         /// <param name="characteristicRadius">Ship visual size in world units.</param>
         /// <param name="radiusMaxMultiplier">Far-orbit multiplier (same as path generation).</param>
-        /// <returns>Ship-local offset farther from the hull than <paramref name="anchorLocal"/>.</returns>
+        /// <returns>World-up offset farther from the hull than <paramref name="anchorLocal"/>.</returns>
         public static Vector3 ComputePullbackLocal(
             Vector3 anchorLocal,
             float characteristicRadius,
@@ -125,19 +126,18 @@ namespace TitanOrbit.Game
         /// </summary>
         /// <param name="cameraWorldPosition">World pose to start from (gameplay camera or last sample).</param>
         /// <param name="focusWorld">Ship focus the path orbits.</param>
-        /// <param name="shipRotation">Ship orientation for local-space waypoints.</param>
         /// <param name="pullBackFirstWaypoint">True for the idle-enter intro; false when looping.</param>
         public void BeginPathFromCamera(
             Vector3 cameraWorldPosition,
             Vector3 focusWorld,
-            Quaternion shipRotation,
             bool pullBackFirstWaypoint = false)
         {
             if (rng == null)
                 rng = new System.Random(Random.Range(int.MinValue, int.MaxValue));
 
-            Quaternion invRot = Quaternion.Inverse(shipRotation);
-            Vector3 anchorLocal = invRot * (cameraWorldPosition - focusWorld);
+            // World-up offset. Hull yaw is intentionally not in this frame — a turn
+            // must not orbit the camera around the ship.
+            Vector3 anchorLocal = cameraWorldPosition - focusWorld;
 
             localWaypoints.Clear();
             Vector3 startLocal = anchorLocal;
@@ -201,8 +201,7 @@ namespace TitanOrbit.Game
         /// </summary>
         /// <param name="deltaTime">Frame delta in seconds.</param>
         /// <param name="focusWorld">Ship/world focus point the path orbits.</param>
-        /// <param name="shipRotation">Ship orientation for local-space waypoint conversion.</param>
-        public void Advance(float deltaTime, Vector3 focusWorld, Quaternion shipRotation)
+        public void Advance(float deltaTime, Vector3 focusWorld)
         {
             // --- Advance ---
             if (!hasPath || pathDurationSeconds <= 0.0001f)
@@ -212,8 +211,8 @@ namespace TitanOrbit.Game
             if (pathProgress < 1f)
                 return;
 
-            Sample(focusWorld, shipRotation, out Vector3 endPosition, out _, out _);
-            BeginPathFromCamera(endPosition, focusWorld, shipRotation, pullBackFirstWaypoint: false);
+            Sample(focusWorld, out Vector3 endPosition, out _, out _);
+            BeginPathFromCamera(endPosition, focusWorld, pullBackFirstWaypoint: false);
         }
 
         /// <summary>
@@ -222,7 +221,6 @@ namespace TitanOrbit.Game
         /// </summary>
         public void Sample(
             Vector3 focusWorld,
-            Quaternion shipRotation,
             out Vector3 cameraPosition,
             out Vector3 lookTarget,
             out float zoomT)
@@ -261,7 +259,7 @@ namespace TitanOrbit.Game
                     segmentT);
             }
 
-            cameraPosition = focusWorld + shipRotation * localPosition;
+            cameraPosition = focusWorld + localPosition;
 
             float dist = Vector3.Distance(cameraPosition, focusWorld);
             float nearRadius = Mathf.Max(2f, characteristicRadiusCached * pathRadiusMinMultiplier);
@@ -276,8 +274,8 @@ namespace TitanOrbit.Game
         /// </summary>
         /// <param name="index">0-based waypoint among the random surround points.</param>
         /// <param name="count">How many surround points this loop uses.</param>
-        /// <param name="startAzimuth">Ship-local azimuth of the current camera (0 = +Z).</param>
-        /// <param name="startElevRad">Ship-local elevation of the current camera.</param>
+        /// <param name="startAzimuth">World-up azimuth of the current camera (0 = +Z).</param>
+        /// <param name="startElevRad">World-up elevation of the current camera.</param>
         /// <param name="startRadius">Distance from focus to the current camera.</param>
         /// <param name="orbitSign">+1 or −1 — one consistent yaw direction for this loop.</param>
         private Vector3 GenerateSurroundLocalOffset(
@@ -311,7 +309,7 @@ namespace TitanOrbit.Game
             return SphericalLocal(azimuth, elevRad, radius);
         }
 
-        /// <summary>Ship-local offset from azimuth (0 = +Z), elevation, and radius.</summary>
+        /// <summary>World-up offset from azimuth (0 = +Z), elevation, and radius.</summary>
         static Vector3 SphericalLocal(float azimuth, float elevRad, float radius)
         {
             float cosElev = Mathf.Cos(elevRad);

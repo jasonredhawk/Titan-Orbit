@@ -47,6 +47,14 @@ namespace TitanOrbit.Shared
         /// </summary>
         public static bool CanTakeControl { get; private set; }
 
+        /// <summary>
+        /// True when the local hull is inside a friendly pad disc, including an
+        /// empty pad that is still taking gems. <see cref="CanTakeControl"/> is
+        /// only the built, free pads. The idle camera reads this so theatrical
+        /// mode does not start while the ship is standing on the pad.
+        /// </summary>
+        public static bool IsInPadZone { get; private set; }
+
         /// <summary>Reserved (deposit still-time lives on the server). Kept for API stability.</summary>
         public static float StillSecondsInZone { get; private set; }
 
@@ -94,6 +102,12 @@ namespace TitanOrbit.Shared
             }
         }
 
+        /// <summary>
+        /// Writes whether the local hull is standing inside a friendly pad disc.
+        /// Independent of <see cref="CanTakeControl"/> so an unfinished pad still counts.
+        /// </summary>
+        public static void SetInPadZone(bool inPadZone) => IsInPadZone = inPadZone;
+
         /// <summary>Clears all client mirror state (disconnect / leave game).</summary>
         public static void Clear()
         {
@@ -104,6 +118,7 @@ namespace TitanOrbit.Shared
             EligiblePlanetId = 0;
             EligibleSlotIndex = 0;
             CanTakeControl = false;
+            IsInPadZone = false;
             StillSecondsInZone = 0f;
         }
     }

@@ -675,8 +675,20 @@ namespace TitanOrbit.UI
             // [NETCODE] MegaShipState is baked on StarshipGhost and ghosted, so late joiners
             // already see IsMega. Per-entity HasComponent matches ShipMatchStats below —
             // not a map-body gather, so this stays quarantine-safe.
-            anchor.IsMega = em.HasComponent<MegaShipState>(entity)
-                            && em.GetComponentData<MegaShipState>(entity).IsMega;
+            // Catalog index names that Titan on the leaderboard. Index 0 is a real hull,
+            // so we only store it while IsMega is true.
+            anchor.IsMega = false;
+            anchor.MegaCatalogIndex = 0;
+            if (em.HasComponent<MegaShipState>(entity))
+            {
+                MegaShipState megaState = em.GetComponentData<MegaShipState>(entity);
+                anchor.IsMega = megaState.IsMega;
+                if (megaState.IsMega)
+                    anchor.MegaCatalogIndex = megaState.CatalogIndex;
+            }
+
+            // Live ghost: branch and family on ShipState are the real hull, not defaults.
+            anchor.HullIdentityKnown = true;
 
             // --- Live vitals / cargo (nameplates + minimap consumers) ---
             anchor.Health = ship.Health;
@@ -1037,6 +1049,11 @@ namespace TitanOrbit.UI
             anchor.OwnerNetworkId = row.NetworkId;
             anchor.Team = (TeamId)row.Team;
             anchor.ShipLevel = row.Level;
+            anchor.BranchIndex = row.Branch;
+            anchor.ShipFamilyConfigIndex = row.Family;
+            anchor.MegaCatalogIndex = row.MegaCatalog;
+            // Scoreboard packet carried the hull. Safe to name it even with no ghost.
+            anchor.HullIdentityKnown = true;
             anchor.IsMega = (row.Flags & ViewInterestTuning.FlagMega) != 0;
             anchor.IsDead = (row.Flags & ViewInterestTuning.FlagDead) != 0;
             anchor.AwaitingTeamSelection = (row.Flags & ViewInterestTuning.FlagAwaiting) != 0;
@@ -1048,7 +1065,12 @@ namespace TitanOrbit.UI
             anchor.PeopleCapacity = 0;
         }
 
-        /// <summary>Identity from a position packet when the roster has not arrived yet.</summary>
+        /// <summary>
+        /// Identity from a position packet when the roster has not arrived yet.
+        /// Level and the Titan flag travel on this packet. Branch, family, and catalog
+        /// index do not, so <see cref="MinimapBlipAnchor.HullIdentityKnown"/> stays false
+        /// and the leaderboard prints the level alone until the scoreboard row arrives.
+        /// </summary>
         static void ApplyBlipIdentity(MinimapBlipAnchor anchor, in ShipWireBlip blip)
         {
             anchor.IsRosterOnly = true;

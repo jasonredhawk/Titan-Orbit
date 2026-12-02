@@ -54,6 +54,20 @@ namespace TitanOrbit.UI
         public int BranchIndex;
 
         /// <summary>
+        /// [TITAN-ORBIT] Catalog index of a Titan hull (<c>MegaShipState.CatalogIndex</c>).
+        /// Meaningful only when <see cref="IsMega"/> is true — index 0 is a real Titan.
+        /// The leaderboard uses this to print that hull's name.
+        /// </summary>
+        public ushort MegaCatalogIndex;
+
+        /// <summary>
+        /// [TITAN-ORBIT] True after a live ghost or a scoreboard packet copied branch, family,
+        /// and Titan index. A position-only packet has level and the Titan flag, but not which
+        /// hull, so the leaderboard shows the level alone until this is set.
+        /// </summary>
+        public bool HullIdentityKnown;
+
+        /// <summary>
         /// [TITAN-ORBIT] Index into <c>PlanetShipFamilyConfig.families</c>.
         /// Ships copy <c>ShipState.ShipFamilyConfigIndex</c>; planets copy
         /// <c>PlanetState.ShipFamilyConfigIndex</c> so the minimap hover tip can name the family.
@@ -78,7 +92,7 @@ namespace TitanOrbit.UI
         /// Ships: cargo in the hold (<c>ShipState.CurrentGems</c>).
         /// Planets and home worlds: the surface reservoir (<c>PlanetState.CurrentGems</c>),
         /// which the leaderboard gem bar reads. The cap is not stored here — it comes from
-        /// <see cref="PlanetLevel"/> via <c>PlanetEconomyMath.GetMaxGemsForLevel</c>.
+        /// this world's level and body scale via <c>EcsGameBridge.GetPlanetLevelGemCap</c>.
         /// </summary>
         public float CurrentGems;
 

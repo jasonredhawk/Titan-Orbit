@@ -327,8 +327,8 @@ namespace TitanOrbit.Systems
                 // Live ghost bank, not the moon combat reservoir. A level-6 world
                 // with a partial bar (or gems just expelled by moon damage) stays closed.
                 if (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var planetBank)
-                    || !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                        planetBank.PlanetLevel, planetBank.CurrentGems))
+                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                        storePlanet.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
                     return false;
             }
 
@@ -389,8 +389,8 @@ namespace TitanOrbit.Systems
             if (targetLevel >= 7)
             {
                 if (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var planetBank)
-                    || !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                        planetBank.PlanetLevel, planetBank.CurrentGems))
+                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                        storePlanet.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
                     return false;
             }
             else

@@ -6,12 +6,14 @@ using Unity.NetCode;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Server-authoritative health and energy regeneration from ship-family vitals config.
-    /// Runs each simulation tick before <see cref="BulletSimulationSystem"/> so regen applies
-    /// before shots consume energy. Skips dead ships and ships awaiting team selection.
+    /// Server-authoritative energy regeneration from ship-family vitals config.
+    /// Runs each simulation tick before <see cref="BulletSimulationSystem"/> so the
+    /// pool refills before shots spend it. Hull regen is
+    /// <see cref="ShipHullRegenSystem"/>, which runs after damage so a hit
+    /// cannot be healed on the same tick. Skips dead ships and ships awaiting team selection.
     /// <para>
     /// [TITAN-ORBIT] Dual-resource death: if hull and cargo are both empty, mark dead
-    /// <b>before</b> hull regen so a 0/0 frame cannot heal out of death (legacy Starship order).
+    /// <b>before</b> weapons run so a 0/0 frame cannot shoot or heal out of death.
     /// </para>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -19,19 +21,15 @@ namespace TitanOrbit.ECS
     [UpdateBefore(typeof(BulletSimulationSystem))]
     public partial struct ShipVitalsRegenSystem : ISystem
     {
-        /// <summary>Regen pass for every living ship with vitals config.</summary>
+        /// <summary>Energy regen pass for every living ship with vitals config.</summary>
         public void OnUpdate(ref SystemState state)
         {
             float dt = SystemAPI.Time.DeltaTime;
             if (dt <= 0f)
                 return;
 
-            double now = SystemAPI.Time.ElapsedTime;
-            // One read per tick — Inspector edits on ShipVitalsSettings apply on the next tick.
-            float hullRegenDelay = ShipVitalsSettingsCache.HealthRegenDelayAfterDamage;
-
-            foreach (var (ship, vitals, vitalsState, entity) in SystemAPI
-                         .Query<RefRW<ShipState>, RefRO<ShipVitalsConfig>, RefRW<ShipVitalsState>>()
+            foreach (var (ship, vitals, entity) in SystemAPI
+                         .Query<RefRW<ShipState>, RefRO<ShipVitalsConfig>>()
                          .WithAll<ShipTag>()
                          .WithEntityAccess())
             {
@@ -40,7 +38,7 @@ namespace TitanOrbit.ECS
 
                 ref var s = ref ship.ValueRW;
 
-                // --- Death latch before regen ---
+                // --- Death latch before weapons ---
                 // Deposit / combat may leave Health=0 and Gems=0 without setting IsDead yet.
                 float health = s.Health;
                 float gems = s.CurrentGems;
@@ -57,7 +55,7 @@ namespace TitanOrbit.ECS
 
                 // A live cannon burn spends energy in BulletSimulationSystem this tick.
                 // Regen used to replace that cost before the bar was drawn, so the
-                // pool sat on full while the beams were on. Health regen still runs.
+                // pool sat on full while the beams were on.
                 bool laserBurning = SystemAPI.HasComponent<MegaShipState>(entity)
                     && SystemAPI.GetComponent<MegaShipState>(entity).IsMega
                     && SystemAPI.GetComponent<MegaShipState>(entity).CannonLaserPulseOn;
@@ -69,19 +67,92 @@ namespace TitanOrbit.ECS
                         s.MaxEnergy,
                         s.CurrentEnergy + cfg.EnergyRegenPerSecond * dt);
                 }
+            }
+        }
+    }
 
-                // --- Health regen (delayed after last hull damage) ---
-                // Delay lives on Resources/ShipVitalsSettings so designers can retune it
-                // without a code change. Allowed while cargo remains even if hull is briefly 0.
-                // Docked-hull card add bypasses the delay.
+    /// <summary>
+    /// Server hull regeneration. Runs after bullets, burns, mines, rams, and the
+    /// cannon laser so this tick's damage is already on <see cref="ShipState.Health"/>.
+    /// <para>
+    /// [TITAN-ORBIT] Regen stops the moment hull points fall, then stays off until
+    /// <see cref="ShipVitalsSettings.healthRegenDelayAfterDamage"/> seconds (1 by default)
+    /// pass with no further loss. The pause is taken from the health drop itself,
+    /// on this system's clock — a hit still counts when a damage system stamped a
+    /// different timer or none at all. Docked-hull card regen still heals immediately.
+    /// </para>
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    [UpdateAfter(typeof(BulletSimulationSystem))]
+    [UpdateAfter(typeof(CannonLaserCombatSystem))]
+    [UpdateAfter(typeof(MineSimulationSystem))]
+    [UpdateAfter(typeof(BulletBankStatusTickSystem))]
+    public partial struct ShipHullRegenSystem : ISystem
+    {
+        /// <summary>Hull regen pass. One ship loop, no per-tick allocations.</summary>
+        public void OnUpdate(ref SystemState state)
+        {
+            float dt = SystemAPI.Time.DeltaTime;
+            if (dt <= 0f)
+                return;
+
+            // Same World.ElapsedTime the damage systems outside the fixed step use.
+            // A health drop stamps THIS clock, so a ram's fixed-step timestamp cannot
+            // look "long ago" and let regen run through the grind.
+            double now = SystemAPI.Time.ElapsedTime;
+            float delay = ShipVitalsSettingsCache.HealthRegenDelayAfterDamage;
+
+            foreach (var (ship, vitals, vitalsState, entity) in SystemAPI
+                         .Query<RefRW<ShipState>, RefRO<ShipVitalsConfig>, RefRW<ShipVitalsState>>()
+                         .WithAll<ShipTag>()
+                         .WithEntityAccess())
+            {
+                if (ship.ValueRO.IsDead || ship.ValueRO.AwaitingTeamSelection)
+                    continue;
+
+                ref var s = ref ship.ValueRW;
+
+                // Laser / mine may have emptied hull and cargo after the early death latch.
+                float health = s.Health;
+                float gems = s.CurrentGems;
+                bool isDead = s.IsDead;
+                if (ShipDamageLogic.TryMarkDeadIfHullAndGemsDepleted(ref health, ref gems, ref isDead))
+                {
+                    s.Health = health;
+                    s.CurrentGems = gems;
+                    s.IsDead = isDead;
+                    continue;
+                }
+
+                ref var tracked = ref vitalsState.ValueRW;
+                float healthNow = s.Health;
+
+                // --- Any hull loss restarts the quiet period ---
+                // Compare against last pass, not only LastHullDamageTime. That timestamp
+                // is written by each weapon, sometimes with a different clock, and a miss
+                // used to let regen climb the bar while shots were still landing.
+                // The first pass has no sample yet: a hull already under max (hit earlier
+                // this tick) still starts the 1 second wait.
+                bool hullFell = tracked.HasHealthSample != 0 &&
+                    healthNow < tracked.HealthAtLastRegenPass - ShipDamageLogic.DeathThreshold;
+                bool firstLookAlreadyHurt = tracked.HasHealthSample == 0 &&
+                    healthNow < s.MaxHealth - ShipDamageLogic.DeathThreshold;
+                if (hullFell || firstLookAlreadyHurt)
+                    tracked.LastHullDamageTime = now;
+
+                var cfg = vitals.ValueRO;
                 float dockRegen = 0f;
                 if (ShipMoonDockState.IsFullyLandedOnMoon(state.EntityManager, entity))
                     dockRegen = CardEffectQuery.GetValue(state.EntityManager, entity, CardEffectKind.DockedHullRegenAdd);
+
+                // Allowed while cargo remains even if hull is briefly 0.
+                // Docked-hull card add bypasses the delay (landed hulls are damage-immune).
                 if (s.Health < s.MaxHealth && (cfg.HealthRegenPerSecond > 0f || dockRegen > 0f))
                 {
-                    float delay = hullRegenDelay;
                     float regen = 0f;
-                    if (cfg.HealthRegenPerSecond > 0f && now >= vitalsState.ValueRO.LastHullDamageTime + delay)
+                    bool quietPeriodOver = now >= tracked.LastHullDamageTime + delay;
+                    if (cfg.HealthRegenPerSecond > 0f && quietPeriodOver)
                         regen += cfg.HealthRegenPerSecond;
                     regen += dockRegen;
                     if (regen > 0f)
@@ -91,6 +162,11 @@ namespace TitanOrbit.ECS
                             s.Health + regen * dt);
                     }
                 }
+
+                // Store post-regen hull so the next tick's drop is a real hit,
+                // not the healing we just applied.
+                tracked.HealthAtLastRegenPass = s.Health;
+                tracked.HasHealthSample = 1;
             }
         }
     }

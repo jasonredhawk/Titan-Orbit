@@ -22,11 +22,15 @@ namespace TitanOrbit.Game
     /// <c>WasPressedThisFrame</c>), and relies on <see cref="ShipCycleBulletSystem"/> +
     /// baked <see cref="ShipLoadoutState"/> for the sticky index. The HUD caret is the
     /// only player-facing feedback — no world-space category name.
-    /// V-key hold sets <see cref="ShipInput.WantExpelGems"/> so the server dumps cargo
+    /// V-key hold sets <see cref="ShipInput.WantExpelGems"/> so the server dumps cargo.
+    /// X-key hold sets <see cref="ShipInput.WantDropTroops"/> so the server drops troop spheres.
     /// forward of the hull. T-key (when GameManager Cycle All Thruster VFX is on) walks
     /// <see cref="ThrusterVfxBank"/> on live ship proxies only — no ghost / RPC.
-    /// During idle theatrical orbit, aim is held (zero <c>AimPlanarDir</c>) so the
-    /// mouse does not yaw the hull. Gameplay follow always unprojects the cursor.
+    /// During idle theatrical orbit the server bot brain flies the hull
+    /// (<see cref="ShipInput.TheatricalAutopilot"/>). Aim, thrust, fire, rockets,
+    /// mines, and gem-expel stay clear so the owner does not fight that brain.
+    /// The thrust button clears the flag on that same frame. Death theatrical
+    /// does not set it. Gameplay follow always unprojects the cursor.
     /// </para>
     /// </summary>
     [DefaultExecutionOrder(-10000)]
@@ -85,12 +89,17 @@ namespace TitanOrbit.Game
             if (_input == null)
                 return;
 
+            // Idle cinematic: the bot brain owns weapons. Do not latch a click that
+            // would fire on the tick thrust hands the hull back.
+            bool idleAutopilot = WantsIdleTheatricalAutopilot();
+
             // --- B / CycleBullet ---
             // [TITAN-ORBIT] Orbit Menu and turret pads do not cycle hull guns. Prefer
             // SetBulletBank for the next Weapons-HUD row so the caret and the ghost
             // write the same index. CycleBullet increment is only a fallback when we
             // cannot see the local ship yet (join / Instantiates).
-            bool cyclePressed = _input.CycleBulletPressed
+            bool cyclePressed = !idleAutopilot
+                && _input.CycleBulletPressed
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && !PlanetaryDefenseTurretClientState.IsControlling;
 
@@ -101,7 +110,8 @@ namespace TitanOrbit.Game
             // [TITAN-ORBIT] One key for the whole left-side list. Up/Down (and clicks)
             // move the caret across rocket levels and mine packs. When the caret sits on
             // a mine, Q places that mine. Otherwise Q fires the selected rocket.
-            bool activatePressed = _input.RocketPressed
+            bool activatePressed = !idleAutopilot
+                && _input.RocketPressed
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && !PlanetaryDefenseTurretClientState.IsControlling;
             bool rocketPressed = activatePressed && !MineSlotSelection.HudFocused;
@@ -119,16 +129,38 @@ namespace TitanOrbit.Game
                 TryCycleThrusterVfx();
             }
 
-            bool setBankPressed = ShipPendingInput.SetBulletBankLatched
+            bool setBankPressed = !idleAutopilot
+                && ShipPendingInput.SetBulletBankLatched
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && !PlanetaryDefenseTurretClientState.IsControlling;
-            bool setArmPressed = ShipPendingInput.SetWeaponArmLatched
+            bool setArmPressed = !idleAutopilot
+                && ShipPendingInput.SetWeaponArmLatched
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && !PlanetaryDefenseTurretClientState.IsControlling;
 
             ShipPendingInput.Set(
                 BuildInput(rocketPressed, minePressed, setBankPressed, setArmPressed),
                 localHostMode: false);
+        }
+
+        /// <summary>
+        /// Living idle cinematic, thrust up. Death orbit, the exit blend, and a
+        /// held thrust button are the player flying (or about to).
+        /// </summary>
+        bool WantsIdleTheatricalAutopilot()
+        {
+            if (_input != null && _input.MoveForwardPressed)
+                return false;
+            // Taking the gun stays on the player's stick. A pad or a ring does not
+            // end a shot that is already up — the same test the camera uses, so the
+            // bot flag stays on while the hull flies through, matching other AI.
+            if (CameraFollowEcs.LocalHullBlocksIdleTheatrical())
+                return false;
+            if (CameraFollowEcs.Instance == null || !CameraFollowEcs.Instance.IsIdleTheatricalAutopilot)
+                return false;
+            if (!EcsGameBridge.TryGetLocalShipState(out var ship) || ship.IsDead)
+                return false;
+            return true;
         }
 
         /// <summary>
@@ -156,9 +188,23 @@ namespace TitanOrbit.Game
             // [TITAN-ORBIT] Turret control aims from the pad pose (hull is stowed/hidden).
             bool turretControl = PlanetaryDefenseTurretClientState.IsControlling;
 
+            // Idle cinematic hands the hull to the server brain. This tick carries
+            // the flag and nothing else, so prediction does not thrust or shoot.
+            // Thrust-down takes the normal path below and clears the flag together
+            // with the stick. Death theatrical is not this path.
+            if (WantsIdleTheatricalAutopilot())
+            {
+                return new ShipInput
+                {
+                    TheatricalAutopilot = true,
+                    DisableSpaceBrakes = !_input.SpaceBrakesEnabled,
+                };
+            }
+
             // [TITAN-ORBIT] Theatrical: do not unproject. A still-or-moving cursor plus
             // the orbiting camera would slide the world aim point and yaw the hull.
             // Zero AimPlanarDir → motor keeps current facing. Gameplay always aims.
+            // Death orbit still freezes aim. Idle orbit already returned above.
             bool freezeAimForTheatrical = CameraFollowEcs.Instance != null
                 && CameraFollowEcs.Instance.IsTheatricalEngaged;
             if (!freezeAimForTheatrical &&
@@ -234,6 +280,12 @@ namespace TitanOrbit.Game
                 && !MoonOrbitClientState.IsOrbitMenuVisible
                 && _input.ExpelGemsHeld;
 
+            // [TITAN-ORBIT] Hold X to drop one troop sphere astern per pulse.
+            // Same menu / turret gates as the gem dump — a typed X or a stowed hull must not fire it.
+            bool wantDropTroops = !turretControl
+                && !MoonOrbitClientState.IsOrbitMenuVisible
+                && _input.DropTroopsHeld;
+
             return new ShipInput
             {
                 AimPlanarDir = aimDir,
@@ -256,6 +308,7 @@ namespace TitanOrbit.Game
                 WeaponArmMode = WeaponArmSelection.RequestedMode,
                 WeaponArmIndex = WeaponArmSelection.RequestedIndex,
                 WeaponArmEnabled = WeaponArmSelection.RequestedEnabled,
+                WantDropTroops = wantDropTroops,
             };
         }
 

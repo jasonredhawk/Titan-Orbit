@@ -761,8 +761,10 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Resting overlap after PhysX events go quiet. Uses covering hull + rock radius
-        /// so a jammed L6 ellipsoid still counts.
+        /// Resting overlap after contact events go quiet. Uses the yaw-aligned covering
+        /// box (same bevel as the hull collider) so a long Titan does not keep grinding
+        /// a rock that is only beside the hull. Falls back to the planar circle before
+        /// extents are baked.
         /// </summary>
         static bool IsStillOverlappingAsteroid(ref SystemState state, Entity shipEntity, Entity asteroid)
         {
@@ -774,10 +776,37 @@ namespace TitanOrbit.ECS
 
             var shipLt = state.EntityManager.GetComponentData<LocalTransform>(shipEntity);
             var rockLt = state.EntityManager.GetComponentData<LocalTransform>(asteroid);
+            float rockR = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockLt.Scale)
+                          + ShipComponentRammingSuggestions.GrindOverlapSkin;
+            if (state.EntityManager.HasComponent<ShipHullColliderState>(shipEntity))
+            {
+                var hull = state.EntityManager.GetComponentData<ShipHullColliderState>(shipEntity);
+                if (GemCollectMath.TryMakeHullFootprint(
+                        hull.AppliedCoveringExtentX,
+                        hull.AppliedCoveringExtentY,
+                        hull.AppliedCoveringExtentZ,
+                        hull.AppliedCoveringCenterX,
+                        hull.AppliedCoveringCenterZ,
+                        shipLt.Scale,
+                        ShipHullColliderLogic.CoveringBoxBevelFraction,
+                        out GemCollectMath.HullCollectFootprint footprint))
+                {
+                    return GemCollectMath.TryCircleOverlapsHull(
+                        rockLt.Position,
+                        rockR,
+                        shipLt.Position,
+                        shipLt.Rotation,
+                        footprint,
+                        mapW,
+                        mapH,
+                        out _,
+                        out _);
+                }
+            }
+
             float d = ToroidalMapEcs.ToroidalDistance(shipLt.Position, rockLt.Position, mapW, mapH);
             float shipR = ReadShipGrindRadius(ref state, shipEntity, shipLt.Scale);
-            float rockR = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockLt.Scale);
-            return d <= shipR + rockR + ShipComponentRammingSuggestions.GrindOverlapSkin;
+            return d <= shipR + rockR;
         }
 
         static float ReadShipGrindRadius(ref SystemState state, Entity shipEntity, float transformScale)
@@ -1340,6 +1369,30 @@ namespace TitanOrbit.ECS
             ship.Health = health;
             ship.CurrentGems = gems;
             ship.IsDead = isDead;
+
+            float hullLost = -result.HealthDelta;
+            if (hullLost > 0.0001f)
+            {
+                TeamId attackerTeam = TeamId.None;
+                bool ram = false;
+                if (damagerNetworkId > 0
+                    && sourceEntity != Entity.Null
+                    && state.EntityManager.Exists(sourceEntity)
+                    && state.EntityManager.HasComponent<ShipState>(sourceEntity))
+                {
+                    attackerTeam = state.EntityManager.GetComponentData<ShipState>(sourceEntity).Team;
+                    ram = true;
+                }
+
+                ShipHonorStatsLogic.RecordHullLoss(
+                    state.EntityManager,
+                    shipEntity,
+                    damagerNetworkId,
+                    ship.Team,
+                    attackerTeam,
+                    hullLost,
+                    ram);
+            }
 
             if (result.AppliedHullDamage &&
                 state.EntityManager.HasComponent<ShipVitalsState>(shipEntity))

@@ -151,9 +151,9 @@ namespace TitanOrbit.ECS
                 MinAccel = mobility.minAccel,
                 MinTurn = mobility.minTurn,
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
-                // Owner-predicted hulls with a bot network id have no owning client.
-                // Running the motor here applies empty input, then the snapshot yanks
-                // the pose back. Leave the interpolated transform alone.
+                // Bots, and the owner while TheatricalAutopilot is set, are flown from
+                // the server flight sample. Running this motor on the owner's stick
+                // would hold the hull still and then snap it to the AI pose.
                 SkipBots = 1,
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint ? (byte)1 : (byte)0,
             };

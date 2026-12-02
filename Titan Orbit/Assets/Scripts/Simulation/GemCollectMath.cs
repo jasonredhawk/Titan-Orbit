@@ -151,6 +151,62 @@ namespace TitanOrbit.Simulation
             return DistanceSegmentToAabb(fromLocal, toLocal, inner) <= footprint.Bevel + pad;
         }
 
+        /// <summary>
+        /// Circle vs the yaw-aligned covering box. The circle is expanded into the
+        /// bevel, matching <see cref="HullReachesGem"/>: distance to the inner box
+        /// versus bevel + radius. A long hull therefore hits on its sides at the
+        /// short half-extent, not out at the nose radius.
+        /// </summary>
+        /// <param name="normalFromCircleToHull">
+        /// Unit XZ direction from the circle center toward the hull. Zero-length
+        /// inputs become +Z.
+        /// </param>
+        /// <param name="penetration">How far the circle overlaps the rounded box.</param>
+        public static bool TryCircleOverlapsHull(
+            float3 circleWorld,
+            float circleRadius,
+            float3 hullWorld,
+            quaternion hullRotation,
+            in HullCollectFootprint footprint,
+            float mapW,
+            float mapH,
+            out float3 normalFromCircleToHull,
+            out float penetration)
+        {
+            normalFromCircleToHull = new float3(0f, 0f, 1f);
+            penetration = 0f;
+            float radius = math.max(0f, circleRadius);
+
+            if (footprint.IsCircle)
+            {
+                float3 toHull = ToroidalMapEcs.ShortestOffsetXZ(circleWorld, hullWorld, mapW, mapH);
+                float dist = math.length(toHull);
+                float reach = footprint.CircleRadius + radius;
+                if (dist >= reach)
+                    return false;
+                if (dist > 1e-4f)
+                    normalFromCircleToHull = toHull / dist;
+                penetration = reach - dist;
+                return true;
+            }
+
+            float2 local = GemToHullLocal(
+                circleWorld, hullWorld, hullRotation, footprint.LocalCenter, mapW, mapH);
+            float2 inner = math.max(footprint.HalfExtents - new float2(footprint.Bevel), float2.zero);
+            float signed = DistancePointToAabb(local, inner);
+            float margin = footprint.Bevel + radius;
+            if (signed > margin)
+                return false;
+
+            penetration = margin - signed;
+            float2 outward = OutwardAabbDirection(local, inner);
+            float3 worldOut = math.mul(hullRotation, new float3(outward.x, 0f, outward.y));
+            worldOut.y = 0f;
+            if (math.lengthsq(worldOut) > 1e-8f)
+                normalFromCircleToHull = -math.normalize(worldOut);
+            return true;
+        }
+
         /// <summary>Gem XZ in the ship's local frame (toroidal). Local +X is right, +Z is forward.</summary>
         static float2 GemToHullLocal(
             float3 gemPos,
@@ -182,6 +238,28 @@ namespace TitanOrbit.Simulation
             d = math.min(d, DistanceSegmentToSegment(a, b, new float2(half.x, half.y), new float2(-half.x, half.y)));
             d = math.min(d, DistanceSegmentToSegment(a, b, new float2(-half.x, half.y), new float2(-half.x, -half.y)));
             return d;
+        }
+
+        /// <summary>
+        /// Unit direction in local XZ that leaves the AABB. Outside, that is from the
+        /// closest point to the sample. Inside, it is the nearest face.
+        /// </summary>
+        static float2 OutwardAabbDirection(float2 p, float2 half)
+        {
+            float2 closest = math.clamp(p, -half, half);
+            float2 outDelta = p - closest;
+            if (math.lengthsq(outDelta) > 1e-10f)
+                return math.normalize(outDelta);
+
+            float2 toFace = half - math.abs(p);
+            float2 sign = math.sign(p);
+            if (sign.x == 0f)
+                sign.x = 1f;
+            if (sign.y == 0f)
+                sign.y = 1f;
+            if (toFace.x <= toFace.y)
+                return new float2(sign.x, 0f);
+            return new float2(0f, sign.y);
         }
 
         /// <summary>Signed distance to an AABB. Negative means the point is inside.</summary>

@@ -11,8 +11,8 @@ namespace TitanOrbit.Game
     /// <summary>
     /// World-space label above the orbiting gem moon. Matches the planet cockpit stack:
     /// Rajdhani place name, <c>FLEET</c> / <c>GUN</c> rails, then labeled GEMS and SHIELD.
-    /// Gems show stored amount over the cost to reach the next planet level
-    /// (<see cref="PlanetEconomyMath.GetMaxGemsForLevel"/> — 3200 at level 5).
+    /// Gems show stored amount over the cost to reach the next planet level.
+    /// A home-sized world is 3200 at level 5. Smaller worlds need fewer gems.
     /// Shield stays current over MAX.
     /// World / family / gun strings match <see cref="PlanetWorldStatsLabel"/>.
     /// Client presentation only. During idle theatrical camera,
@@ -71,6 +71,8 @@ namespace TitanOrbit.Game
         int _cachedGemPlanetLevel = int.MinValue;
         /// <summary>Planet stored gems last painted as the live gem count.</summary>
         int _cachedCurrentGems = int.MinValue;
+        /// <summary>Body scale last used for the next-level gem cost. 0 forces a repaint.</summary>
+        float _cachedPlanetScale;
         int _cachedCurrentShield = int.MinValue;
         int _cachedMaxShield = int.MinValue;
         int _cachedFamilyConfigIndex = int.MinValue;
@@ -125,6 +127,7 @@ namespace TitanOrbit.Game
         {
             _cachedGemPlanetLevel = int.MinValue;
             _cachedCurrentGems = int.MinValue;
+            _cachedPlanetScale = 0f;
             if (Refresh())
                 ApplyLayout();
         }
@@ -536,7 +539,7 @@ namespace TitanOrbit.Game
         /// (<see cref="PlanetState.CurrentGems"/>). The small line is the cost
         /// to reach the next level. The moon's 500-point combat reservoir stays off this label.
         /// </summary>
-        static void PaintGemRequirement(ref StatRow row, int currentGems, int planetLevel)
+        static void PaintGemRequirement(ref StatRow row, int currentGems, int planetLevel, float planetScale)
         {
             if (row.CaptionText != null)
             {
@@ -555,7 +558,7 @@ namespace TitanOrbit.Game
             {
                 row.MaxText.gameObject.SetActive(true);
                 row.MaxText.richText = true;
-                row.MaxText.text = WorldBodyLabelTheme.FormatNextLevelGemLine(planetLevel);
+                row.MaxText.text = WorldBodyLabelTheme.FormatNextLevelGemLine(planetLevel, planetScale);
                 row.MaxText.color = GemsMaxColor;
             }
         }
@@ -718,6 +721,8 @@ namespace TitanOrbit.Game
             // is a combat pool and stays off the label.
             int planetLevel = Mathf.Max(1, state.PlanetLevel);
             int currentGems = Mathf.Max(0, Mathf.RoundToInt(state.CurrentGems));
+            // Home size until the ghost pose arrives, then this moon's real body scale.
+            float planetScale = EcsGameBridge.GetPlanetBodyScaleOrHome(planetId);
             int currentShield;
             int maxShield;
             if (EcsGameBridge.TryGetPlanetGemMoonStateByPlanetId(planetId, out PlanetGemMoonState moonState))
@@ -736,6 +741,7 @@ namespace TitanOrbit.Game
             if (_hasCachedPaint &&
                 _cachedGemPlanetLevel == planetLevel &&
                 _cachedCurrentGems == currentGems &&
+                Mathf.Abs(_cachedPlanetScale - planetScale) < 0.01f &&
                 _cachedCurrentShield == currentShield &&
                 _cachedMaxShield == maxShield &&
                 _cachedFamilyConfigIndex == state.ShipFamilyConfigIndex &&
@@ -773,6 +779,7 @@ namespace TitanOrbit.Game
             _hasCachedPaint = true;
             _cachedGemPlanetLevel = planetLevel;
             _cachedCurrentGems = currentGems;
+            _cachedPlanetScale = planetScale;
             _cachedCurrentShield = currentShield;
             _cachedMaxShield = maxShield;
             _cachedFamilyConfigIndex = state.ShipFamilyConfigIndex;
@@ -799,7 +806,7 @@ namespace TitanOrbit.Game
             _bulletTypeText.text = hasBulletType ? WorldBodyLabelTheme.FormatGunLine(bulletType) : string.Empty;
             _bulletTypeText.color = WithAlpha(teamColor, BulletTypeAlpha);
 
-            PaintGemRequirement(ref _gemRow, currentGems, planetLevel);
+            PaintGemRequirement(ref _gemRow, currentGems, planetLevel, planetScale);
             PaintStatRow(
                 ref _shieldRow,
                 WorldBodyLabelTheme.ShieldCaption,

@@ -90,6 +90,7 @@ namespace TitanOrbit.UI
         private RectTransform _loadoutHost;
         private RectTransform _equipmentHost;
         private TextMeshProUGUI _bankText;
+        private TextMeshProUGUI _storeNoticeText;
         /// <summary>
         /// Caption above the reservoir track: place name plus level
         /// ("Helios  LV.2"). Set by <see cref="ApplyPlanetHeaderTitle"/>.
@@ -992,6 +993,42 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// One line under GEM DEPOSITS when a buy did not go through.
+        /// Empty or null clears it. Raycasts stay off so the bank plate is not a button.
+        /// </summary>
+        public void ShowStoreNotice(string message)
+        {
+            EnsureBuilt();
+            if (_bankText == null)
+                return;
+
+            if (_storeNoticeText == null)
+            {
+                var go = new GameObject("StoreNotice");
+                go.transform.SetParent(_bankText.transform.parent, false);
+                go.transform.SetAsLastSibling();
+                var le = go.AddComponent<LayoutElement>();
+                le.preferredHeight = 28f;
+                le.minHeight = 16f;
+                le.flexibleHeight = 0f;
+                _storeNoticeText = go.AddComponent<TextMeshProUGUI>();
+                _storeNoticeText.fontSize = 11f;
+                _storeNoticeText.fontStyle = FontStyles.Bold;
+                _storeNoticeText.alignment = TextAlignmentOptions.Center;
+                _storeNoticeText.color = new Color(0.95f, 0.72f, 0.45f, 1f);
+                _storeNoticeText.enableWordWrapping = true;
+                _storeNoticeText.raycastTarget = false;
+                ApplyFont(_storeNoticeText);
+            }
+
+            bool show = !string.IsNullOrEmpty(message);
+            if (_storeNoticeText.gameObject.activeSelf != show)
+                _storeNoticeText.gameObject.SetActive(show);
+            if (show && _storeNoticeText.text != message)
+                _storeNoticeText.text = message;
+        }
+
+        /// <summary>
         /// Caption above the track: place name, then the level in the same ice
         /// color the leaderboard uses. A dash until a planet name has arrived.
         /// </summary>
@@ -1024,17 +1061,18 @@ namespace TitanOrbit.UI
         /// Skips TMP writes when the numbers have not changed.
         /// </summary>
         /// <param name="planetGems">Gems currently stored on the docked planet.</param>
-        /// <param name="planetLevel">Planet level (at least 1). Cap doubles each level from 100.</param>
+        /// <param name="planetLevel">Planet level (at least 1). Home size starts at 200 and doubles. Smaller worlds cost less.</param>
         void PaintDockedPlanetGemBar(float planetGems, int planetLevel)
         {
             if (_planetGemFill == null)
                 return;
 
             // --- Cap and fill ---
-            // [TITAN-ORBIT] Same math as the leaderboard: level 1 holds 100, each
-            // level doubles. The filled image clips that fraction from the left.
+            // [TITAN-ORBIT] Home size is 200 at level 1 and doubles. A smaller docked
+            // world uses body scale / home size. The filled image clips that fraction.
             planetLevel = Mathf.Max(1, planetLevel);
-            int cap = Mathf.Max(0, Mathf.RoundToInt(PlanetEconomyMath.GetMaxGemsForLevel(planetLevel)));
+            int cap = Mathf.Max(0, Mathf.RoundToInt(
+                EcsGameBridge.GetPlanetLevelGemCap(_shownPlanetId, planetLevel)));
             int shown = Mathf.Clamp(Mathf.RoundToInt(planetGems), 0, cap);
             _planetGemFill.fillAmount = cap > 0 ? shown / (float)cap : 0f;
 

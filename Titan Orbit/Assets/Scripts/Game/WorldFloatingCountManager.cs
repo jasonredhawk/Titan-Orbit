@@ -66,6 +66,13 @@ namespace TitanOrbit.Game
         const int TargetKindPlanet = unchecked((int)0x02000000);
         const int TargetKindDefenseTurret = unchecked((int)0x03000000);
         const int TargetKindWorld = unchecked((int)0x04000000);
+        const int TargetKindKillCredit = unchecked((int)0x05000000);
+
+        /// <summary>How long a kill line stays readable before the shared fade.</summary>
+        const float KillCreditHoldSeconds = 2.4f;
+
+        /// <summary>Kill lines are larger than a damage number and sit on the hull center.</summary>
+        const float KillCreditScale = 2.25f;
 
         [Tooltip("Icons, colors, type toggles, layout, and streak timing. Defaults to Resources/FloatingText.")]
         [SerializeField] FloatingText floatingText;
@@ -332,6 +339,103 @@ namespace TitanOrbit.Game
                 signedAmount,
                 team,
                 clearShipHull: true);
+        }
+
+        /// <summary>
+        /// One-shot kill line ("You killed …" / "… killed me"). Follows a live hull when
+        /// <paramref name="anchor"/> is active; otherwise parks at <paramref name="worldFallback"/>.
+        /// Drawn larger than damage numbers and pinned to the hull center.
+        /// Client presentation only — does not touch sim or ghosts.
+        /// </summary>
+        public void ShowKillCredit(
+            int victimNetworkId,
+            Transform anchor,
+            Vector3 worldFallback,
+            string message,
+            Color color)
+        {
+            if (string.IsNullOrEmpty(message) || victimNetworkId <= 0)
+                return;
+            if (TitanOrbitDebugFlags.IsolateDisableFloatingCounts)
+                return;
+
+            var settings = Settings;
+            TMP_FontAsset fontToUse = settings != null ? settings.ResolveFont() : TMP_Settings.defaultFontAsset;
+            if (fontToUse == null)
+                return;
+
+            bool follow = anchor != null && anchor.gameObject.activeInHierarchy;
+            int targetId = TargetKindKillCredit | (victimNetworkId & 0x00FFFFFF);
+            var key = new FloatingCountKey(targetId, FloatingCountChannel.DamageShipOrDrone, 1);
+            float now = Time.unscaledTime;
+            float bodyRadius = follow ? ResolveShipBodyRadius(anchor) : 0f;
+            float spacing = settings != null ? settings.StackLineSpacing : 1.25f;
+
+            if (_slots.TryGetValue(key, out LiveSlot existing) && existing.Popup != null)
+            {
+                existing.Expired = false;
+                existing.StreakDeadline = now + KillCreditHoldSeconds;
+                existing.LabeledMessage = message;
+                existing.PendingColor = color;
+                existing.PendingIcon = null;
+                existing.Anchor = follow ? anchor : null;
+                existing.ParkWorld = worldFallback;
+                existing.BodyRadius = bodyRadius;
+                existing.ClearShipHull = false;
+                existing.WorldParked = !follow;
+                existing.PendingWorldRelocate = !follow;
+                existing.Accumulated = 1f;
+                existing.VisualDirty = true;
+                existing.Popup.ConfigureKillCreditPresentation(KillCreditScale);
+                return;
+            }
+
+            FloatingCountPopup popup = follow
+                ? SpawnPopupAttached(
+                    message,
+                    null,
+                    color,
+                    "KillCreditPopup",
+                    anchor,
+                    Vector3.zero,
+                    stackLane: 0,
+                    spacing,
+                    fontToUse,
+                    bodyRadius,
+                    clearShipHull: false,
+                    magnitude: 1f)
+                : SpawnPopupAtWorldPosition(
+                    message,
+                    null,
+                    color,
+                    "KillCreditPopup",
+                    worldFallback,
+                    fontToUse,
+                    bodyRadius: 0f,
+                    magnitude: 1f);
+            if (popup == null)
+                return;
+
+            popup.ConfigureKillCreditPresentation(KillCreditScale);
+
+            LiveSlot slot = RentSlot();
+            slot.Popup = popup;
+            slot.Accumulated = 1f;
+            slot.StreakDeadline = now + KillCreditHoldSeconds;
+            slot.Expired = false;
+            slot.Channel = FloatingCountChannel.DamageShipOrDrone;
+            slot.Anchor = follow ? anchor : null;
+            slot.ParkWorld = worldFallback;
+            slot.BodyRadius = bodyRadius;
+            slot.ClearShipHull = false;
+            slot.WorldParked = !follow;
+            slot.LabeledMessage = message;
+            slot.PendingColor = color;
+            slot.PendingIcon = null;
+            slot.LastVisualFlushTime = now;
+            slot.LastPopTime = now;
+            _slots[key] = slot;
+            _keyByPopup[popup] = key;
         }
 
         /// <summary>

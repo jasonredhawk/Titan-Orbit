@@ -97,6 +97,9 @@ namespace TitanOrbit.ECS
             if (match.WinningTeam == TeamId.None)
                 return;
 
+            // Honor totals are server-only. Ship them with the win, before the
+            // store closes and drops disconnect snapshots.
+            MatchHonorNet.Broadcast(state.EntityManager);
             MatchWinNetNotify.Broadcast(match.WinningTeam, match.MatchTimer);
             // Dedicated host reads this and closes the lobby. Local host disposes
             // ServerWorld when the player returns to the menu. A new play is a new map.

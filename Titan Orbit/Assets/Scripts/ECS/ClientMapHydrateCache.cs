@@ -94,9 +94,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Latches the match recipe. Identical in-flight resends (same seed, hydrate not finished)
-        /// are idempotent so the server can retry the RPC without restarting Instantiates.
-        /// A leftover complete session, a seed change, or Clear() starts a new generation.
+        /// Latches the match recipe. Resends of the same seed are idempotent so the server
+        /// can retry the RPC without spawning a second asteroid field.
+        /// A different seed, or <see cref="Clear"/>, starts a new generation.
         /// </summary>
         public static void ApplyRecipe(
             uint matchSeed,
@@ -106,11 +106,13 @@ namespace TitanOrbit.ECS
             bool hasFullRecipe)
         {
             bool full = hasFullRecipe && matchSeed != 0;
-            bool sameInFlight = HasFullRecipe &&
-                                full &&
-                                MatchSeed == matchSeed &&
-                                HydrateStarted &&
-                                !IsComplete;
+            // Same seed, hydrate already started: this is a resend of the match we are
+            // building or already finished. Spawning again stacked a second asteroid field
+            // on the first, and the next map then drew both.
+            bool sameMatch = HasFullRecipe &&
+                             full &&
+                             MatchSeed == matchSeed &&
+                             HydrateStarted;
 
             MatchSeed = matchSeed;
             // Same roll the server published in map generation. Home stays 1×.
@@ -120,15 +122,20 @@ namespace TitanOrbit.ECS
             AsteroidBody = asteroidBody;
             HasFullRecipe = full;
             HasRecipe = HasFullRecipe || expectedBodies > 0;
-            ExpectedBodies = Mathf.Max(ExpectedBodies, Mathf.Max(0, expectedBodies));
 
-            if (sameInFlight)
+            if (sameMatch)
+            {
+                if (!IsComplete)
+                    ExpectedBodies = Mathf.Max(ExpectedBodies, Mathf.Max(0, expectedBodies));
                 return;
+            }
 
             // --- Fresh hydrate generation ---
             // [TITAN-ORBIT] Previous Play (no Domain Reload) or a completed join can leave
             // IsComplete/HydrateStarted true. Forcing a new generation makes the ISystem
-            // dispose stale lists and spawn again.
+            // dispose stale lists and spawn again. ExpectedBodies is this recipe only —
+            // Max() used to keep the previous map's larger count and the bar never finished.
+            ExpectedBodies = Mathf.Max(0, expectedBodies);
             BuiltBodies = 0;
             IsComplete = false;
             HydrateStarted = false;

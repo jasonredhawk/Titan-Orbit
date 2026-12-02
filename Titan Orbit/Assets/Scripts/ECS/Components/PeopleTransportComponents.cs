@@ -52,7 +52,11 @@ namespace TitanOrbit.ECS
         /// <summary>[TITAN-ORBIT] Source planet <see cref="PlanetState.PlanetId"/>.</summary>
         public int SourcePlanetId;
 
-        /// <summary>[TITAN-ORBIT] Destination planet <see cref="PlanetState.PlanetId"/>.</summary>
+        /// <summary>
+        /// Destination planet <see cref="PlanetState.PlanetId"/>.
+        /// <see cref="PeopleTransportConstants.SpaceDropPlanetId"/> (-1) is not a planet:
+        /// the sphere was dropped in open space and rests at <see cref="AdriftAnchor"/>.
+        /// </summary>
         public int TargetPlanetId;
 
         /// <summary>Source ship network id when launched from a ship cargo hold.</summary>
@@ -121,6 +125,19 @@ namespace TitanOrbit.ECS
         /// A change rebases the offset so the world position stays continuous.
         /// </summary>
         public byte FormationAnchor;
+
+        /// <summary>
+        /// World XZ where a hold-X or death-released space drop comes to rest. Wrapped
+        /// into the map rectangle. Ignored for planet hops (<see cref="TargetPlanetId"/> ≥ 0).
+        /// </summary>
+        public float3 AdriftAnchor;
+
+        /// <summary>
+        /// Hop-clock seconds when <see cref="SourceShipNetworkId"/> may scoop this pod.
+        /// Other friendly hulls may scoop as soon as they overlap it. Enemy hulls may
+        /// scoop only after <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/>.
+        /// </summary>
+        public float AdriftScoopReadyTime;
     }
 
     /// <summary>

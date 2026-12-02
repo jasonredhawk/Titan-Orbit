@@ -58,14 +58,18 @@ namespace TitanOrbit.ECS
 
         [ReadOnly] public ComponentLookup<PhysicsCollider> PhysicsColliders;
 
-        /// <summary>1 on clients so unowned AI hulls stay on the interpolated snapshot.</summary>
+        /// <summary>
+        /// 1 on clients so unowned AI hulls, and the owner's hull while
+        /// <see cref="ShipInput.TheatricalAutopilot"/> is set, stay on the flight sample.
+        /// The server leaves this 0 and drives every hull, including that autopilot.
+        /// </summary>
         public byte SkipBots;
 
         /// <summary>
-        /// 1 when Game Manager regular-ship guns are Point. Releasing the move button
-        /// may then converge on the aim point, including a glide. 0 keeps barrels on
-        /// the nose. Holding the move button stays on the nose either way. Copied on
-        /// the main thread — this Burst job cannot read GameManager.
+        /// 1 when Game Manager regular-ship guns are Point. Barrels may then
+        /// converge on the aim point while thrusting and while gliding, as long
+        /// as that point is in front of the nose. 0 keeps barrels on the nose.
+        /// Copied on the main thread — this Burst job cannot read GameManager.
         /// </summary>
         public byte PointGuns;
 
@@ -92,10 +96,12 @@ namespace TitanOrbit.ECS
             RefRO<GhostOwner> ghostOwner,
             Entity entity)
         {
-            if (SkipBots != 0 && BotShipIds.IsBot(ghostOwner.ValueRO.NetworkId))
+            if (SkipBots != 0 &&
+                (BotShipIds.IsBot(ghostOwner.ValueRO.NetworkId) || input.ValueRO.TheatricalAutopilot))
             {
                 // Leave the ghost velocity alone. Zero only the solver body so Unity Physics
-                // cannot walk an interpolated bot off the snapshot.
+                // cannot walk an interpolated bot, or a theatrical owner, off the snapshot.
+                // The remote motor is the pose the camera follows.
                 physicsVelocity.ValueRW = PhysicsVelocity.Zero;
                 return;
             }

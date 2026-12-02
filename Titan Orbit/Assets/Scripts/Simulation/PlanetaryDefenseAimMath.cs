@@ -275,6 +275,29 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
+        /// World distance a shot must be allowed to fly so a moving shooter still
+        /// reaches the intercept. Lead solves in the muzzle-relative frame, where
+        /// <paramref name="relativeFlight"/> is the distance to the virtual aim point
+        /// (<c>muzzleSpeed × time</c>). Spawn velocity is
+        /// <c>aimDir * muzzleSpeed + shooterVel</c>, and the sim retires the round by
+        /// world distance traveled. While the hull is moving, that path is longer than
+        /// the relative aim distance, and a cap at the authored range despawns the
+        /// bullet short of a target it was already aimed at.
+        /// </summary>
+        /// <param name="relativeFlight">Muzzle → virtual aim point, planar.</param>
+        /// <param name="muzzleSpeed">Speed along the aim, before shooter velocity is added.</param>
+        /// <param name="worldSpeed">Length of the spawned velocity (aim plus shooter).</param>
+        public static float ComputeInheritedVelocityTravel(
+            float relativeFlight,
+            float muzzleSpeed,
+            float worldSpeed)
+        {
+            float muzzle = math.max(MinBulletSpeed, muzzleSpeed);
+            float stretch = math.max(1f, math.max(0f, worldSpeed) / muzzle);
+            return math.max(0f, relativeFlight) * stretch;
+        }
+
+        /// <summary>
         /// Same intercept as <see cref="TryComputeFireDirection"/>, but returns the predicted
         /// world aim point (muzzle + lead offset) for presentation / debug. Y is forced to
         /// <see cref="PlanetaryDefenseMath.FixedY"/>.

@@ -1,4 +1,5 @@
 using TitanOrbit.Core;
+using TitanOrbit.Generation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -11,10 +12,11 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Spawns one AI hull per open team slot, the same way <see cref="PlayerShipSpawn.TrySpawn"/>
     /// spawns a player. A living bot is left alone. It is destroyed only when a human takes
-    /// the slot, or when AI ships are turned off. Death sends it home in place — it is not
-    /// replaced with a new ghost.
+    /// the slot, or when AI ships are turned off. Death sends it to the closest friendly
+    /// planet in place — it is not replaced with a new ghost. Home is only the fallback
+    /// when the map size is missing.
     /// Runs on the dedicated server (WebGL clients only render the ghosts).
-    /// Map size is not required here — home placement comes from <see cref="ShipHomeSpawnLogic"/>.
+    /// Map width and height come from <see cref="MapStateSingleton"/>.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -58,6 +60,15 @@ namespace TitanOrbit.ECS
                 : TitanOrbitDebugFlags.AiShipsPerTeamCap;
 
             float now = (float)SystemAPI.Time.ElapsedTime;
+            float mapW = 0f;
+            float mapH = 0f;
+            bool haveMap = SystemAPI.TryGetSingleton<MapStateSingleton>(out var map)
+                && ToroidalMapEcs.IsValidMapSize(map.MapWidth, map.MapHeight);
+            if (haveMap)
+            {
+                mapW = map.MapWidth;
+                mapH = map.MapHeight;
+            }
             int hz = 0;
             if (SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate))
                 hz = tickRate.SimulationTickRate;
@@ -105,7 +116,7 @@ namespace TitanOrbit.ECS
                     Entity ship = entities[found];
                     if (!em.Exists(ship))
                         continue;
-                    TryRespawn(em, ship, ships[found], team, now, orbitElapsed);
+                    TryRespawn(em, ship, ships[found], team, now, orbitElapsed, haveMap, mapW, mapH);
                 }
             }
         }
@@ -189,8 +200,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Sends a dead bot home after the same delay players wait, without a respawn RPC.
-        /// Eliminated hulls (team owns no planets) stay dead.
+        /// Sends a dead bot to the closest friendly planet after the same delay players wait,
+        /// without a respawn RPC. Eliminated hulls (team owns no planets) stay dead.
+        /// <paramref name="mapW"/> / <paramref name="mapH"/> come from <see cref="MapStateSingleton"/>.
         /// </summary>
         static void TryRespawn(
             EntityManager em,
@@ -198,7 +210,10 @@ namespace TitanOrbit.ECS
             in ShipState shipState,
             TeamId team,
             float now,
-            double orbitElapsed)
+            double orbitElapsed,
+            bool haveMap,
+            float mapW,
+            float mapH)
         {
             if (!shipState.IsDead || shipState.IsEliminated)
                 return;
@@ -206,7 +221,23 @@ namespace TitanOrbit.ECS
                 return;
             if (now < em.GetComponentData<ShipDeathState>(ship).RespawnAtTime)
                 return;
-            if (!ShipHomeSpawnLogic.TryFindHomeSpawnPosition(em, team, orbitElapsed, out float3 spawnPos))
+
+            float3 from = em.HasComponent<LocalTransform>(ship)
+                ? em.GetComponentData<LocalTransform>(ship).Position
+                : float3.zero;
+            float3 spawnPos = float3.zero;
+            bool haveSpawn = false;
+            if (haveMap
+                && ShipHomeSpawnLogic.TryFindClosestFriendlyPlanet(
+                    em, team, from, mapW, mapH, out int planetId))
+            {
+                haveSpawn = ShipHomeSpawnLogic.TryFindPlanetSpawnPosition(
+                    em, planetId, orbitElapsed, out spawnPos);
+            }
+
+            if (!haveSpawn)
+                haveSpawn = ShipHomeSpawnLogic.TryFindHomeSpawnPosition(em, team, orbitElapsed, out spawnPos);
+            if (!haveSpawn)
                 return;
 
             if (em.HasComponent<MegaShipState>(ship)
@@ -287,6 +318,8 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipDeathVfxState>(ship))
                 em.SetComponentData(ship, new ShipDeathVfxState());
 
+            if (em.HasComponent<ShipAutoClosestRespawn>(ship))
+                em.RemoveComponent<ShipAutoClosestRespawn>(ship);
             em.RemoveComponent<ShipDeathState>(ship);
         }
     }

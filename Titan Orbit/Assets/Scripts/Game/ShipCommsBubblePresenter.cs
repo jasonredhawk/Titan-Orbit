@@ -30,8 +30,9 @@ namespace TitanOrbit.Game
     /// idle orbit billboards them at the lens like nameplates and scales by camera-to-hull
     /// distance so remote callouts stay readable. A thin Shapes billboard line in the
     /// speaker's team color ties the chip row back to the hull.
-    /// Commander-keyword paths keep drawing for 10s after the 4s chips fade, thinner
-    /// and partly transparent so the order stays visible without blocking the fight.
+    /// Commander-keyword paths, and an AI ship's order to itself, keep drawing for 10s
+    /// after the 4s chips fade, thinner and partly transparent so the order stays
+    /// visible without blocking the fight.
     /// Minimap dest icons use the same window so the target stays on the radar disc.
     /// Incoming chips, stems, and radar dests hide while the local hull is jammed in
     /// enemy territory. Borders are a sliced AA frame Image — not UGUI <c>Outline</c>,
@@ -42,7 +43,7 @@ namespace TitanOrbit.Game
     public sealed class ShipCommsBubblePresenter : ImmediateModeShapeDrawer
     {
         /// <summary>Chip row + full-opacity path. After this, commander ghosts may linger.</summary>
-        const float LifetimeSeconds = 4f;
+        const float LifetimeSeconds = ShipCommsCalloutGraphics.CalloutChipLifetimeSeconds;
         const float FadeSeconds = 0.65f;
         /// <summary>
         /// Same tiny Y lift as <see cref="ShipWorldNameplate"/> so gameplay chips sit on the
@@ -114,6 +115,8 @@ namespace TitanOrbit.Game
         readonly Dictionary<int, Bubble> _echo = new Dictionary<int, Bubble>(16);
         readonly int[] _tagScratch = new int[ShipCommsCalloutGraphics.MaxTaggedPlayers];
         readonly List<int> _deadIds = new List<int>(8);
+        /// <summary>Bots whose self-order path is still drawing, so the quiet aim line stays off.</summary>
+        readonly int[] _selfOrderSkip = new int[BotShipAimLines.Max];
         Camera _cachedCamera;
 
         /// <summary>One player's active chip row.</summary>
@@ -322,11 +325,20 @@ namespace TitanOrbit.Game
                 {
                 }
 
+                BotSelfCommsNotices.Clear();
                 SetBubblesVisible(false);
                 return;
             }
 
             SetBubblesVisible(true);
+
+            // AI ships speak a keyword sentence when their aim changes. Build it here
+            // (catalog lives on this assembly) and let the inbox paint the chips.
+            while (BotSelfCommsNotices.TryPop(out BotSelfCommsNotice notice))
+            {
+                if (BotSelfCommsSpeech.TryBuild(in notice, out ShipCommsInbox.Callout selfOrder))
+                    ShipCommsInbox.Enqueue(selfOrder);
+            }
 
             // --- Inbox ---
             // [HYBRID] Client simulation enqueued rows; we Instantiates UI on the main thread.
@@ -738,7 +750,10 @@ namespace TitanOrbit.Game
             bool pendingPing = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingWaypoint;
             bool pendingYou = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingYou;
             bool pendingUs = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingUs;
-            if (_live.Count <= 0 && _echo.Count <= 0 && !pendingPing && !pendingYou && !pendingUs)
+            bool captureGuide = OrbitRingTroopPrompt.HasCaptureGuide;
+            bool botAims = BotShipAimLines.Count > 0;
+            if (_live.Count <= 0 && _echo.Count <= 0 && !pendingPing && !pendingYou && !pendingUs &&
+                !captureGuide && !botAims)
                 return;
 
             using (Draw.Command(cam))
@@ -767,7 +782,69 @@ namespace TitanOrbit.Game
                     ShipCommsCalloutGraphics.DrawPendingYou(1f);
                 if (pendingUs)
                     ShipCommsCalloutGraphics.DrawPendingUs(1f);
+
+                // Full troop hold: same Capture path a commander order draws, ship → planet.
+                if (captureGuide)
+                    DrawCaptureGuide();
+
+                // Local team only. DrawTeamBotAims drops every other team's bots.
+                // A bot that just spoke keeps that path and hides the quiet aim line.
+                if (botAims)
+                {
+                    // Jammed listeners hide the comms path, so the quiet aim line stays.
+                    int skip = jammed ? 0 : CollectSelfOrderSpeakers(_selfOrderSkip);
+                    ShipCommsCalloutGraphics.DrawTeamBotAims(_selfOrderSkip, skip);
+                }
             }
+        }
+
+        /// <summary>
+        /// Ship → nearest capturable planet while the local hull is full of troops.
+        /// Uses the live poses so the stroke follows both bodies. No-op if either is missing.
+        /// </summary>
+        void DrawCaptureGuide()
+        {
+            Transform hull = EcsWorldVisualizer.LocalPlayerShipVisualRoot;
+            if (hull == null)
+                return;
+            if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(
+                    OrbitRingTroopPrompt.CaptureGuidePlanetId,
+                    out Unity.Mathematics.float3 planetPos,
+                    out float planetScale,
+                    out _))
+                return;
+
+            var planetWorld = new Vector3(planetPos.x, planetPos.y, planetPos.z);
+            ShipCommsCalloutGraphics.DrawLocalCaptureGuide(
+                hull.position,
+                planetWorld,
+                planetScale,
+                OrbitRingTroopPrompt.CaptureGuideAge);
+        }
+
+        /// <summary>
+        /// Network ids whose self-order chips or lingering path are still up.
+        /// Those hulls skip the quiet aim line until the sentence expires.
+        /// </summary>
+        int CollectSelfOrderSpeakers(int[] dst)
+        {
+            if (dst == null || dst.Length == 0)
+                return 0;
+
+            int n = 0;
+            foreach (var pair in _live)
+            {
+                Bubble bubble = pair.Value;
+                if (bubble == null || bubble.Callout.SelfOrder == 0)
+                    continue;
+                if (bubble.Age >= ResolveExpireSeconds(bubble))
+                    continue;
+                if (n >= dst.Length)
+                    break;
+                dst[n++] = bubble.NetworkId;
+            }
+
+            return n;
         }
 
         /// <summary>

@@ -329,6 +329,15 @@ namespace TitanOrbit.Game
             public readonly List<SlotVisual> Slots = new List<SlotVisual>(6);
             public int LayoutFingerprint = int.MinValue;
 
+            /// <summary>Planet owner this frame. Empty when the world is neutral.</summary>
+            public TeamId OwnerTeam;
+
+            /// <summary>Seconds a hull must sit still before gems move. From the family recipe.</summary>
+            public float StillSeconds;
+
+            /// <summary>Planar speed below this counts as stopped (world units per second).</summary>
+            public float StillSpeed;
+
             /// <summary>Frames this planet was missing from the proxy list. Reaped after the grace.</summary>
             public int MissFrames;
 
@@ -620,6 +629,10 @@ namespace TitanOrbit.Game
 
                 group.MissFrames = 0;
                 group.DropImmediately = false;
+                // Prompt reads these instead of resolving the recipe again per pad.
+                group.OwnerTeam = planet.Ownership;
+                group.StillSeconds = math.max(0f, config.depositRequireStillSeconds);
+                group.StillSpeed = math.max(0.01f, config.depositStillSpeedEpsilon);
 
                 int fingerprint = ComputeFingerprint(buffer);
                 // Level-up changes length. If the hub/slots were destroyed with a planet proxy
@@ -694,6 +707,9 @@ namespace TitanOrbit.Game
                     var vis = group.Slots[i];
                     if (vis.SlotRoot == null)
                         continue;
+
+                    // Live level for the gem prompt. RebuildSlots only stamps this at create.
+                    vis.TurretLevel = slot.TurretLevel;
 
                     float3 slotWorld = PlanetaryDefenseMath.GetSlotWorldPosition(
                         planetDisplay, planetSize, planet.PlanetLevel, i, slotCount);
@@ -1995,9 +2011,99 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Closest friendly pad zone this ship is inside that can still accept gems.
-        /// Toroidal shortest path — same placement as server deposit.
+        /// One friendly pad the local ship is standing in, for the gem prompt above the hull.
+        /// Built from pads already drawn this frame — no extra planet or ship query.
         /// </summary>
+        public struct PadDepositCue
+        {
+            /// <summary>Ghosted planet id. 0 when the cue is empty.</summary>
+            public int PlanetId;
+
+            /// <summary>Slot index on that planet.</summary>
+            public int SlotIndex;
+
+            /// <summary>Gems already poured into the current rung (floored).</summary>
+            public int GemCurrent;
+
+            /// <summary>Gems required to finish that rung.</summary>
+            public int GemCost;
+
+            /// <summary>How long the hull must stay under <see cref="StillSpeed"/> before gems move.</summary>
+            public float StillSeconds;
+
+            /// <summary>Planar speed that still counts as stopped.</summary>
+            public float StillSpeed;
+
+            /// <summary>Current turret level. 0 means the gems are building the first turret.</summary>
+            public byte TurretLevel;
+        }
+
+        /// <summary>
+        /// Closest friendly pad whose deposit disc contains <paramref name="shipWorld"/>.
+        /// Skips a pad that is already at its level cap — gems will not go in.
+        /// Pads are the hybrid discs parented to planet proxies, so pass the ship's
+        /// visual position (same tile), not a raw sim pose from another wrap copy.
+        /// </summary>
+        /// <param name="shipWorld">Local hull position in the same space as the pad meshes.</param>
+        /// <param name="team">Ship team. Neutral ships never match.</param>
+        /// <param name="cue">Fill of the pad under the hull.</param>
+        /// <returns>True when the hull is inside a pad that can still take gems.</returns>
+        public static bool TryGetPadDepositCue(Vector3 shipWorld, TeamId team, out PadDepositCue cue)
+        {
+            cue = default;
+            if (s_Instance == null || team == TeamId.None)
+                return false;
+
+            float best = float.MaxValue;
+            bool found = false;
+            foreach (var kv in s_Instance._groupsByPlanetId)
+            {
+                PlanetDefenseGroup group = kv.Value;
+                if (group == null || group.OwnerTeam != team)
+                    continue;
+
+                float stillSpeed = group.StillSpeed > 0.01f ? group.StillSpeed : 0.15f;
+                float stillSeconds = group.StillSeconds > 0f ? group.StillSeconds : 2f;
+
+                for (int i = 0; i < group.Slots.Count; i++)
+                {
+                    SlotVisual vis = group.Slots[i];
+                    if (vis.SlotRoot == null || vis.CachedAtCap)
+                        continue;
+
+                    float radius = vis.ZoneVisual != null
+                        ? Mathf.Max(0.25f, vis.ZoneVisual.RadiusLocal)
+                        : 1.1f;
+                    float dist = ToroidalMap.ToroidalDistance(shipWorld, vis.SlotRoot.position);
+                    if (dist > radius || dist >= best)
+                        continue;
+
+                    int cost = vis.CachedCostMax;
+                    if (cost <= 0)
+                        continue;
+
+                    int poured = Mathf.FloorToInt(Mathf.Max(0f, vis.LastSeenBuildProgress));
+                    if (poured > cost)
+                        poured = cost;
+
+                    best = dist;
+                    found = true;
+                    cue = new PadDepositCue
+                    {
+                        PlanetId = group.PlanetId,
+                        SlotIndex = vis.SlotIndex,
+                        GemCurrent = poured,
+                        GemCost = cost,
+                        StillSeconds = stillSeconds,
+                        StillSpeed = stillSpeed,
+                        TurretLevel = vis.TurretLevel,
+                    };
+                }
+            }
+
+            return found;
+        }
+
         /// <summary>
         /// Closest live pad or turret to <paramref name="aim"/> on the torus.
         /// Walks hybrid slot roots only — no ECS gather. Optional team filter uses
@@ -2141,6 +2247,12 @@ namespace TitanOrbit.Game
             return 1.1f;
         }
 
+        /// <summary>
+        /// Closest friendly pad zone this ship is inside that can still accept gems.
+        /// Toroidal shortest path — same placement as server deposit. The ship must
+        /// already be under the still-speed gate; flying hulls are ignored here
+        /// (the gem prompt uses <see cref="TryGetPadDepositCue"/> instead).
+        /// </summary>
         bool TryFindClosestDepositSlotForShip(
             EntityManager em,
             TeamId shipTeam,
@@ -2362,6 +2474,15 @@ namespace TitanOrbit.Game
             }
 
             return false;
+        }
+
+        /// <summary>Destroys turret pads from the match that just ended.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_Instance == null)
+                return;
+            s_Instance.ClearAllGroups();
+            s_Instance._defenseMapReadyLatched = false;
         }
 
         /// <summary>

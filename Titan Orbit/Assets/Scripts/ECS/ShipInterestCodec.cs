@@ -42,6 +42,24 @@ namespace TitanOrbit.ECS
         /// <summary><see cref="ViewInterestTuning"/> flag bits.</summary>
         public byte Flags;
 
+        /// <summary>
+        /// Upgrade-tree branch within <see cref="Level"/> (0-based). The leaderboard
+        /// combines this with <see cref="Family"/> to name the hull. Clamped to a byte.
+        /// </summary>
+        public byte Branch;
+
+        /// <summary>
+        /// Index into <c>PlanetShipFamilyConfig.families</c>. 0 is the home family
+        /// (Astro Eagle). Copied from <c>ShipState.ShipFamilyConfigIndex</c>.
+        /// </summary>
+        public byte Family;
+
+        /// <summary>
+        /// Titan catalog index when the mega flag is set. 0 is a real catalog slot,
+        /// so callers must also check the mega flag before using this.
+        /// </summary>
+        public ushort MegaCatalog;
+
         /// <summary>Match kills.</summary>
         public int Kills;
 
@@ -103,18 +121,22 @@ namespace TitanOrbit.ECS
             {
                 case 0:
                     rpc.N0 = row.NetworkId; rpc.Team0 = row.Team; rpc.Level0 = row.Level; rpc.Flags0 = row.Flags;
+                    rpc.Branch0 = row.Branch; rpc.Family0 = row.Family; rpc.Mega0 = row.MegaCatalog;
                     rpc.Kills0 = row.Kills; rpc.Gems0 = row.GemsDeposited; rpc.People0 = row.PeopleDelivered; rpc.Score0 = row.Score;
                     break;
                 case 1:
                     rpc.N1 = row.NetworkId; rpc.Team1 = row.Team; rpc.Level1 = row.Level; rpc.Flags1 = row.Flags;
+                    rpc.Branch1 = row.Branch; rpc.Family1 = row.Family; rpc.Mega1 = row.MegaCatalog;
                     rpc.Kills1 = row.Kills; rpc.Gems1 = row.GemsDeposited; rpc.People1 = row.PeopleDelivered; rpc.Score1 = row.Score;
                     break;
                 case 2:
                     rpc.N2 = row.NetworkId; rpc.Team2 = row.Team; rpc.Level2 = row.Level; rpc.Flags2 = row.Flags;
+                    rpc.Branch2 = row.Branch; rpc.Family2 = row.Family; rpc.Mega2 = row.MegaCatalog;
                     rpc.Kills2 = row.Kills; rpc.Gems2 = row.GemsDeposited; rpc.People2 = row.PeopleDelivered; rpc.Score2 = row.Score;
                     break;
                 default:
                     rpc.N3 = row.NetworkId; rpc.Team3 = row.Team; rpc.Level3 = row.Level; rpc.Flags3 = row.Flags;
+                    rpc.Branch3 = row.Branch; rpc.Family3 = row.Family; rpc.Mega3 = row.MegaCatalog;
                     rpc.Kills3 = row.Kills; rpc.Gems3 = row.GemsDeposited; rpc.People3 = row.PeopleDelivered; rpc.Score3 = row.Score;
                     break;
             }
@@ -126,13 +148,13 @@ namespace TitanOrbit.ECS
             switch (index)
             {
                 case 0:
-                    return new ShipWireRoster { NetworkId = rpc.N0, Team = rpc.Team0, Level = rpc.Level0, Flags = rpc.Flags0, Kills = rpc.Kills0, GemsDeposited = rpc.Gems0, PeopleDelivered = rpc.People0, Score = rpc.Score0 };
+                    return new ShipWireRoster { NetworkId = rpc.N0, Team = rpc.Team0, Level = rpc.Level0, Flags = rpc.Flags0, Branch = rpc.Branch0, Family = rpc.Family0, MegaCatalog = rpc.Mega0, Kills = rpc.Kills0, GemsDeposited = rpc.Gems0, PeopleDelivered = rpc.People0, Score = rpc.Score0 };
                 case 1:
-                    return new ShipWireRoster { NetworkId = rpc.N1, Team = rpc.Team1, Level = rpc.Level1, Flags = rpc.Flags1, Kills = rpc.Kills1, GemsDeposited = rpc.Gems1, PeopleDelivered = rpc.People1, Score = rpc.Score1 };
+                    return new ShipWireRoster { NetworkId = rpc.N1, Team = rpc.Team1, Level = rpc.Level1, Flags = rpc.Flags1, Branch = rpc.Branch1, Family = rpc.Family1, MegaCatalog = rpc.Mega1, Kills = rpc.Kills1, GemsDeposited = rpc.Gems1, PeopleDelivered = rpc.People1, Score = rpc.Score1 };
                 case 2:
-                    return new ShipWireRoster { NetworkId = rpc.N2, Team = rpc.Team2, Level = rpc.Level2, Flags = rpc.Flags2, Kills = rpc.Kills2, GemsDeposited = rpc.Gems2, PeopleDelivered = rpc.People2, Score = rpc.Score2 };
+                    return new ShipWireRoster { NetworkId = rpc.N2, Team = rpc.Team2, Level = rpc.Level2, Flags = rpc.Flags2, Branch = rpc.Branch2, Family = rpc.Family2, MegaCatalog = rpc.Mega2, Kills = rpc.Kills2, GemsDeposited = rpc.Gems2, PeopleDelivered = rpc.People2, Score = rpc.Score2 };
                 default:
-                    return new ShipWireRoster { NetworkId = rpc.N3, Team = rpc.Team3, Level = rpc.Level3, Flags = rpc.Flags3, Kills = rpc.Kills3, GemsDeposited = rpc.Gems3, PeopleDelivered = rpc.People3, Score = rpc.Score3 };
+                    return new ShipWireRoster { NetworkId = rpc.N3, Team = rpc.Team3, Level = rpc.Level3, Flags = rpc.Flags3, Branch = rpc.Branch3, Family = rpc.Family3, MegaCatalog = rpc.Mega3, Kills = rpc.Kills3, GemsDeposited = rpc.Gems3, PeopleDelivered = rpc.People3, Score = rpc.Score3 };
             }
         }
     }

@@ -15,8 +15,10 @@ namespace TitanOrbit.Game
     /// <summary>
     /// Client-side engine and thruster jet VFX on ship GameObject proxies (ported from legacy Starship).
     /// Thruster flames follow the <b>held thrust button</b> on the local hull, not hull speed.
-    /// Local owner reads <see cref="ShipPendingInput"/> (written every Unity Update). Remotes
-    /// cannot see owner <see cref="IInputComponentData"/> commands — they use server
+    /// Local owner reads <see cref="ShipPendingInput"/> (written every Unity Update), except
+    /// while idle theatrical autopilot is on: that command is thrust-off on purpose, and the
+    /// jets follow ghosted <see cref="ShipRemoteFlightSample"/> (the input the remote motor flies).
+    /// Remotes cannot see owner <see cref="IInputComponentData"/> commands — they use server
     /// <see cref="ShipInput"/> on Local Host, else ghosted <see cref="ShipKinematics"/> speed.
     /// Does not drive simulation.
     /// Attached by <see cref="EcsWorldVisualizer"/> when spawning ship hull proxies.
@@ -831,8 +833,10 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Whether this ship should show thrust jets right now.
-        /// Local owner: <see cref="ShipPendingInput"/>. Remotes: Local Host server input,
-        /// else ghosted <see cref="ShipInput.Thrust"/>, else <see cref="ShipKinematics"/> speed.
+        /// Local owner: <see cref="ShipPendingInput"/>, unless theatrical autopilot left
+        /// that command thrust-off — then <see cref="ShipRemoteFlightSample"/>.
+        /// Remotes: Local Host server input, else ghosted <see cref="ShipInput.Thrust"/>,
+        /// else <see cref="ShipKinematics"/> speed.
         /// </summary>
         /// <param name="em">Visualization world entity manager for this proxy's ship.</param>
         /// <returns>True while the thrust control is held (local) or the remote hull is thrusting / moving.</returns>
@@ -845,19 +849,56 @@ namespace TitanOrbit.Game
             // [TITAN-ORBIT] ShipInputApplySystem skips under ShouldSkipShipEntityQueries
             // (GhostSpawnBacklog). Grinding chips asteroids → gem Instantiates → backlog → ghost
             // ShipInput.Thrust can sit false while the player still holds the button. Pending stays true.
-            if (IsLocalOwnerProxy(em) && ShipPendingInput.HasValue)
+            // Idle cinematic writes TheatricalAutopilot with thrust cleared so prediction does not
+            // fly the stick. The brain's thrust is on the flight sample the remote motor steps.
+            bool localAutopilot = IsLocalTheatricalAutopilot(em);
+            if (IsLocalOwnerProxy(em) && ShipPendingInput.HasValue && !localAutopilot)
                 return ShipPendingInput.Latest.Thrust;
+
+            if (localAutopilot && TryReadFlightSampleInput(em, out ShipInput flight))
+                return flight.Thrust;
 
             // --- Remotes: IInputComponentData is owner→server commands, not a client snapshot ---
             // Interpolated ghosts usually have Thrust=false. Local Host can read ServerWorld.
+            // The owner's own client ShipInput stays the empty cinematic command, so it is not
+            // a thrust source above — host server input and speed still cover a late first sample.
             if (TryReadLocalHostRemoteThrust(em, out bool hostThrust))
                 return hostThrust;
 
-            if (em.HasComponent<ShipInput>(_shipEntity) &&
+            if (!localAutopilot &&
+                em.HasComponent<ShipInput>(_shipEntity) &&
                 em.GetComponentData<ShipInput>(_shipEntity).Thrust)
                 return true;
 
             return IsRemoteMovingFromKinematics(em);
+        }
+
+        /// <summary>
+        /// This machine's hull while <see cref="ShipInput.TheatricalAutopilot"/> is set.
+        /// The flag lives on the global pending command, so a remote proxy must not read it.
+        /// </summary>
+        bool IsLocalTheatricalAutopilot(EntityManager em)
+        {
+            return IsLocalOwnerProxy(em)
+                && ShipPendingInput.HasValue
+                && ShipPendingInput.Latest.TheatricalAutopilot;
+        }
+
+        /// <summary>
+        /// Server flight input ghosted onto this hull. False until the first sample arrives.
+        /// </summary>
+        bool TryReadFlightSampleInput(EntityManager em, out ShipInput flight)
+        {
+            flight = default;
+            if (!em.HasComponent<ShipRemoteFlightSample>(_shipEntity))
+                return false;
+
+            ShipRemoteFlightSample sample = em.GetComponentData<ShipRemoteFlightSample>(_shipEntity);
+            if (!sample.HasSample)
+                return false;
+
+            flight = sample.ToFlightInput();
+            return true;
         }
 
         /// <summary>
@@ -892,6 +933,14 @@ namespace TitanOrbit.Game
         bool TryResolveAimPlanar(EntityManager em, out float2 aim)
         {
             aim = float2.zero;
+            // Autopilot pending aim is zero so the stick cannot yaw the hull. The sample
+            // aim is what the remote motor turns toward, so the jet differential matches.
+            if (IsLocalTheatricalAutopilot(em) && TryReadFlightSampleInput(em, out ShipInput flight))
+            {
+                aim = flight.AimPlanarDir;
+                return math.lengthsq(aim) > 0.01f;
+            }
+
             if (IsLocalOwnerProxy(em) && ShipPendingInput.HasValue)
             {
                 aim = ShipPendingInput.Latest.AimPlanarDir;

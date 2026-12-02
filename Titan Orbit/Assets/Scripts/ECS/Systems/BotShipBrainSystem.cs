@@ -11,7 +11,9 @@ using Unity.Transforms;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Server brain for AI ships. Decides a task about twice a second, then writes
+    /// Server brain for AI ships and for a player hull in idle theatrical mode
+    /// (<see cref="TheatricalAutopilotTag"/> plus <see cref="BotShipBrain"/>, never
+    /// <see cref="BotShipTag"/>). Decides a task about twice a second, then writes
     /// <see cref="ShipInput"/> every tick so the existing motor, guns, moon dock,
     /// deposit, and troop systems do the work. Home-planet mining stays the goal until
     /// this hull matches the highest level that planet can sell right now (its planet
@@ -26,11 +28,29 @@ namespace TitanOrbit.ECS
     /// hull is reached. Ready teammates add their troop
     /// holds together, so a planet one ship
     /// cannot zero is still taken when the fleet can carry the garrison in one wave.
+    /// A load already in a friendly ring stays there until the hold is full or that
+    /// planet can no longer pack a full sphere (surplus under ship level × planet level).
+    /// People still in flight seat before the hull thrusts out. A short sphere sends
+    /// it to the nearest friendly world in capture range that can still fill one.
+    /// The 50% reserve is only the floor when no such world is in range.
+    /// An unload already in the capture ring stays there until the hold is empty
+    /// or the planet is captured, then until that world reaches its 49% garrison.
     /// An enemy inside this hull's bullet range retasks immediately, ahead of mining,
-    /// capture, and commander orders. With nobody in range the previous job resumes.
+    /// capture, and commander orders, except during those troop dwells. With nobody
+    /// in range the previous job resumes.
     /// A landed gem deposit still finishes, because one thrust tick resets that metronome.
-    /// While the attack holds, commit alternates thrust and a short stop, and a bullet
-    /// on a collision course turns the hull out of the way. Loot from a rock that
+    /// While the attack holds, one enemy stays the target for a few seconds unless
+    /// that ship dies or leaves gun range. Commit spends longer facing a lead
+    /// intercept than sliding beside it, and the guns fire only while the nose is
+    /// on that point. A bullet on a collision course turns the hull out of the way.
+    /// Asteroids on the way are avoided by sampling headings toward the goal
+    /// and taking the one that stays clear the longest. A rock on that line
+    /// that is quicker to destroy than to go around is shot, which opens the
+    /// lane. The asteroid being mined stays a straight approach.
+    /// A run of about 20 units or more holds afterburn — the same Shift overdrive a
+    /// player uses — while the energy bar can pay for it, and lets go inside that
+    /// so the last stretch is cruise speed.
+    /// Loot from a rock that
     /// just broke is followed every tick so the hull does not sit out the scan
     /// while the gems coast away. An attack intercept
     /// cycles <see cref="BotEngagePhase"/> (acquire, approach, commit, re-evaluate).
@@ -71,14 +91,28 @@ namespace TitanOrbit.ECS
         const float EngageWindow = 4f;
         /// <summary>How long re-evaluate thrusts out of a ring before it retargets anyway.</summary>
         const float OrbitBreakWindow = 1.5f;
-        /// <summary>Commit thrusts along a circling aim for this long, then brakes.</summary>
-        const float AttackMoveSeconds = 0.85f;
-        /// <summary>Commit brakes and faces the enemy so the guns can land before the next move.</summary>
-        const float AttackStopSeconds = 0.95f;
+        /// <summary>Commit slides beside the lead for this long, then brakes and tracks the shot.</summary>
+        const float AttackMoveSeconds = 1.35f;
+        /// <summary>Commit faces the intercept and fires. Longer than the slide so the nose can settle.</summary>
+        const float AttackStopSeconds = 2.05f;
+        /// <summary>
+        /// A living attack target is not replaced before this, even if another hull is closer.
+        /// Death, landing, and leaving gun range do not wait it out.
+        /// </summary>
+        const float CombatStickSeconds = 3.25f;
+        /// <summary>
+        /// After the stick expires, a new hull must be this much closer or the current one stays.
+        /// A few units of crossing is not a new priority.
+        /// </summary>
+        const float CombatSwitchMargin = 12f;
+        /// <summary>Lateral offset of the commit slide, in world units. Small so the next stop is a short turn.</summary>
+        const float CommitSlideLateral = 3.5f;
+        /// <summary>Nose must be this close to the lead (dot) before a ship shot is fired. About 20 degrees.</summary>
+        const float ShotFacingDot = 0.94f;
         /// <summary>A bullet that will pass inside this radius of the hull is dodged.</summary>
-        const float EvadeRadius = 4.5f;
-        /// <summary>Shots that arrive later than this are left to the move/stop cycle.</summary>
-        const float EvadeHorizon = 0.6f;
+        const float EvadeRadius = 2.75f;
+        /// <summary>Shots that arrive later than this are left to the slide/track cycle.</summary>
+        const float EvadeHorizon = 0.4f;
         /// <summary>
         /// Ignore bullets farther than this on the toroidal XZ plane. Map width and
         /// height come from <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
@@ -156,6 +190,35 @@ namespace TitanOrbit.ECS
         /// Scooping uses <see cref="CollectResumeGap"/> instead.
         /// </summary>
         const float CruiseResumeGap = 7f;
+        /// <summary>
+        /// Afterburn (Shift) only while the toroidal run to the goal is at least this long.
+        /// Shorter hops stay at cruise so the arrive brake is unchanged.
+        /// </summary>
+        const float OverdriveMinDistance = 20f;
+        /// <summary>
+        /// Let go of afterburn below this fraction of <see cref="ShipState.MaxEnergy"/>
+        /// when regen cannot cover the burn, so a shot is still paid for.
+        /// </summary>
+        const float OverdriveEnergyFloor = 0.32f;
+        /// <summary>Grab afterburn again only after regen climbs back to this fraction.</summary>
+        const float OverdriveEnergyResume = 0.5f;
+        /// <summary>
+        /// Extra gap past the bullet-sweep radius while the goal is still far.
+        /// The sweep sits near the physics sphere; the drawn rock puffs past it.
+        /// </summary>
+        const float AsteroidAvoidWidePad = 0.85f;
+        /// <summary>Pad once the hull is close to its goal, so a gem beside a rock can still be reached.</summary>
+        const float AsteroidAvoidTightPad = 0.45f;
+        /// <summary>Radians between path samples around the goal. Five steps each side, about 75 degrees.</summary>
+        const float AsteroidFanStep = 0.26f;
+        const int AsteroidFanSteps = 5;
+        /// <summary>
+        /// A rock that dies within this many seconds is worth shooting when the
+        /// way around it takes longer. A corridor that is blocked on every heading
+        /// may spend <see cref="AsteroidShootBlockedSeconds"/> to open a hole.
+        /// </summary>
+        const float AsteroidShootMaxSeconds = 2.4f;
+        const float AsteroidShootBlockedSeconds = 4.2f;
 
         struct PlanetSnap
         {
@@ -176,6 +239,8 @@ namespace TitanOrbit.ECS
             public int NetworkId;
             public TeamId Team;
             public float3 Position;
+            /// <summary>Planar velocity from <see cref="ShipKinematics"/>. Zero when that component is missing.</summary>
+            public float3 Velocity;
             public byte Dead;
             public byte Landed;
             public int PeopleCapacity;
@@ -183,6 +248,11 @@ namespace TitanOrbit.ECS
             public int CurrentPeople;
             /// <summary>Planet a bot is already hauling troops toward. 0 when it is not.</summary>
             public int CapturePlanetId;
+            /// <summary>
+            /// 1 for a spawned bot or a player hull in idle theatrical mode.
+            /// Capture math counts that hold. Other <see cref="BotShipIds.IsBot"/> checks stay put.
+            /// </summary>
+            public byte Commandable;
         }
 
         struct RockSnap
@@ -205,8 +275,11 @@ namespace TitanOrbit.ECS
 
         public void OnCreate(ref SystemState state)
         {
+            // Spawned bots and theatrical player hulls both carry BotShipBrain.
+            // BotShipTag stays on spawned bots only — a player hull must not take it,
+            // or disconnect cleanup and the roster would treat that player as a bot.
             _bots = state.GetEntityQuery(
-                ComponentType.ReadOnly<BotShipTag>(),
+                ComponentType.ReadOnly<BotShipBrain>(),
                 ComponentType.ReadOnly<ShipTag>());
             _planets = state.GetEntityQuery(
                 ComponentType.ReadOnly<PlanetTag>(),
@@ -226,7 +299,9 @@ namespace TitanOrbit.ECS
                 ComponentType.ReadOnly<GemState>(),
                 ComponentType.ReadOnly<LocalTransform>(),
                 ComponentType.ReadOnly<GemMotionState>());
-            state.RequireForUpdate(_bots);
+            // No RequireForUpdate on the brain query. A theatrical hull can be the
+            // first brain this match, added earlier this tick by
+            // TheatricalAutopilotServerSystem. An empty list returns below.
             _mineRocks = new NativeList<RockSnap>(64, Allocator.Persistent);
             _nearbyRocks = new NativeList<int>(32, Allocator.Persistent);
             _nearbySeen = new NativeHashSet<int>(32, Allocator.Persistent);
@@ -268,6 +343,9 @@ namespace TitanOrbit.ECS
             }
 
             using var bots = _bots.ToEntityArray(Allocator.Temp);
+            if (bots.Length == 0)
+                return;
+
             // No human hull in the match: keep the bots spawned, but do not mine, haul, or fight.
             if (!MatchHasHuman())
             {
@@ -275,6 +353,9 @@ namespace TitanOrbit.ECS
                 return;
             }
 
+            // Ownership is what ends a capture order. Gather before the early scan so a
+            // planet that just flipped retasks this tick, not half a second later.
+            using var planets = GatherPlanets(em);
             bool anyDecide = false;
             bool anyLoot = false;
             for (int i = 0; i < bots.Length; i++)
@@ -300,11 +381,9 @@ namespace TitanOrbit.ECS
                 if (earlyOrder.IsActive(now) && earlyOrder.Includes(earlyId) &&
                     !OrderAlreadyFinished(earlyOrder, earlyBrain) &&
                     (OrderNeedsRetask(earlyOrder, earlyBrain) ||
-                     CommanderTaskDone(earlyOrder, earlyShip)))
+                     CommanderTaskDone(earlyOrder, earlyBrain, earlyShip, planets.AsArray())))
                     anyDecide = true;
             }
-
-            using var planets = GatherPlanets(em);
             using var ships = GatherShips(em);
             // Rocks every loot tick so a kill is noticed on the next tick, not half a
             // second later. The bullet hash stays on the decision scan. Gems are built
@@ -343,8 +422,13 @@ namespace TitanOrbit.ECS
                     ClearDeposit(em, shipEntity);
                     int idleId = em.GetComponentData<GhostOwner>(shipEntity).NetworkId;
                     BotTeamOrder idleOrder = haveOrders ? orders.Get(ship.Team) : default;
-                    BotShipPresentation.ApplyCommanderSkin(
-                        em, shipEntity, idleId, idleOrder, now, commanderShips, commanderOwners);
+                    // A player's paint stays theirs. Commander skin is a bot-only copy.
+                    if (BotShipIds.IsBot(idleId))
+                    {
+                        BotShipAimLogic.Clear(em, shipEntity);
+                        BotShipPresentation.ApplyCommanderSkin(
+                            em, shipEntity, idleId, idleOrder, now, commanderShips, commanderOwners);
+                    }
                     continue;
                 }
 
@@ -397,11 +481,11 @@ namespace TitanOrbit.ECS
                 BotTeamOrder liveOrder = haveOrders ? orders.Get(ship.Team) : default;
                 bool orderOpen = liveOrder.IsActive(now) && liveOrder.Includes(networkId)
                                  && !OrderAlreadyFinished(liveOrder, brain);
-                // A finished mine or deposit order must not wait out the half-second
-                // scan. The hold is full, or already empty, on this tick.
+                // A finished mine, deposit, or capture must not wait out the half-second
+                // scan. The hold is full, already empty, or the planet is already friendly.
                 bool orderNow = orderOpen &&
                                 (OrderNeedsRetask(liveOrder, brain) ||
-                                 CommanderTaskDone(liveOrder, ship));
+                                 CommanderTaskDone(liveOrder, brain, ship, planets.AsArray()));
                 // A hull still short of the level its home planet sells should not finish
                 // a capture that started before the level check. Transport orders are
                 // the exception.
@@ -415,7 +499,9 @@ namespace TitanOrbit.ECS
                 bool finishingDeposit = landed && ship.CurrentGems > 0.05f && dockedPlanetId != 0 &&
                                         TryPlanet(planets.AsArray(), dockedPlanetId, out PlanetSnap dockedMoon) &&
                                         dockedMoon.Ownership == ship.Team;
-                float gunRange = GunRange(em, shipEntity);
+                ReadGuns(
+                    em, shipEntity, out float gunRange, out float bulletSpeed,
+                    out float rockDps, out float shotCost);
                 // Assigned before the call. The && can skip TryCombatTarget, and the
                 // compiler then treats the out variable as unassigned inside if (combat).
                 ShipSnap combatTarget = default;
@@ -423,6 +509,15 @@ namespace TitanOrbit.ECS
                               TryCombatTarget(
                                   ref brain, ships.AsArray(), pos, ship.Team, networkId, gunRange,
                                   mapW, mapH, now, out combatTarget);
+                // Jets off in this ring until a load finishes, or until an unload
+                // empties the hold or the planet is captured. A gun-range retask
+                // would thrust out and end the dwell after the first sphere.
+                bool holdTroopOrbit = HoldOrbitForTroopLoad(
+                        brain, ship, inOrbit, orbitPlanetId, inbound, planets.AsArray())
+                    || HoldOrbitForTroopUnload(
+                        brain, ship, inOrbit, orbitPlanetId, planets.AsArray());
+                if (holdTroopOrbit)
+                    combat = false;
                 // The target left gun range. Pick the next job this tick instead of
                 // coasting at the last intercept until the half-second scan.
                 bool lostAttack = !combat &&
@@ -436,7 +531,7 @@ namespace TitanOrbit.ECS
                 {
                     int taskBefore = (int)brain.Task;
                     float3 goalBefore = brain.Goal;
-                    SetAttack(ref brain, combatTarget);
+                    SetAttack(ref brain, combatTarget, now);
                     if ((int)brain.Task != taskBefore ||
                         math.distancesq(goalBefore, brain.Goal) > 16f)
                         brain.ThrustHeld = 1;
@@ -463,7 +558,7 @@ namespace TitanOrbit.ECS
                         planets.AsArray(), ships.AsArray(),
                         rocks,
                         in lootGems, _nearbyRocks, _nearbySeen,
-                        mapW, mapH, gunRange, em, now, claimNow);
+                        mapW, mapH, gunRange, em, now, claimNow, holdTroopOrbit);
                     if (landed && (brain.Task == BotTaskKind.Deposit || brain.Task == BotTaskKind.Upgrade))
                     {
                         // Hull buys adopt the moon they are purchased on. Only the home
@@ -484,12 +579,16 @@ namespace TitanOrbit.ECS
                 }
                 else if (brain.Task == BotTaskKind.LoadTroops || brain.Task == BotTaskKind.UnloadTroops)
                 {
-                    // The half-second scan left a full hold sitting on the friendly ring.
-                    // Leave for the capture as soon as the gather step is done.
+                    // Keep the load decision current between scans: seat inbound troops,
+                    // fill the hold, or leave a planet that can no longer pack a full sphere.
                     int taskBefore = (int)brain.Task;
                     float3 goalBefore = brain.Goal;
+                    // A hull that already finished this sentence must not keep the
+                    // ordered planet. The team order can still be timing out for
+                    // teammates who have not delivered yet.
                     bool transport = liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
-                                     liveOrder.Task == BotTaskKind.Transport;
+                                     liveOrder.Task == BotTaskKind.Transport &&
+                                     !OrderAlreadyFinished(liveOrder, brain);
                     if (!AdvanceTroops(
                             ref brain, ship, networkId, pos, planets.AsArray(), ships.AsArray(),
                             mapW, mapH, inbound,
@@ -535,7 +634,8 @@ namespace TitanOrbit.ECS
                     velocity.y = 0f;
                 }
 
-                quaternion rotation = em.GetComponentData<LocalTransform>(shipEntity).Rotation;
+                LocalTransform shipTransform = em.GetComponentData<LocalTransform>(shipEntity);
+                quaternion rotation = shipTransform.Rotation;
                 DynamicBuffer<BulletElement> liveBullets = default;
                 bool hasBullets = false;
                 if (SystemAPI.TryGetSingletonEntity<ActiveBulletsTag>(out Entity bulletEntity) &&
@@ -556,15 +656,48 @@ namespace TitanOrbit.ECS
                 if (landed && !boughtHull && (!hullForSale || attemptedHullBuy))
                     TrySpendHelpfulAbility(em, shipEntity, ref ship, ref brain);
 
+                bool allowOverdrive = true;
+                if (em.HasComponent<MegaShipState>(shipEntity) &&
+                    em.GetComponentData<MegaShipState>(shipEntity).IsMega)
+                    allowOverdrive = false;
+                float energyRegen = 5f;
+                float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
+                if (em.HasComponent<ShipVitalsConfig>(shipEntity))
+                    energyRegen = em.GetComponentData<ShipVitalsConfig>(shipEntity).EnergyRegenPerSecond;
+                if (em.HasComponent<ShipMotorConfig>(shipEntity))
+                {
+                    float drain = em.GetComponentData<ShipMotorConfig>(shipEntity).ThrustEnergyDrainPerSecond;
+                    if (drain > 0.01f)
+                        energyDrain = drain;
+                }
+
                 var input = BuildInput(
                     ref brain, ship, networkId, pos, rotation, velocity, landed, docking, inOrbit,
                     orbitPlanetId, inbound,
                     planets.AsArray(), ships.AsArray(),
-                    mapW, mapH, gunRange, orbitElapsed, now, hasBullets, liveBullets);
-                BotShipPresentation.ApplyCommanderSkin(
-                    em, shipEntity, networkId, liveOrder, now, commanderShips, commanderOwners);
+                    mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, hasBullets, liveBullets,
+                    allowOverdrive, energyRegen, energyDrain);
+                // Map size is the same MapStateSingleton read at the top of OnUpdate.
+                SteerAroundAsteroids(
+                    ref input, ref brain, pos, rotation, velocity, shipTransform.Scale,
+                    landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
+                    ship.CurrentEnergy, shotCost, em);
+                // Commander material replaces bot paint while this hull is still on
+                // the order. A finished objective drops it the same tick the ship
+                // goes back to its own program. The same write on a player hull
+                // would wipe their accents when the order ends.
+                if (BotShipIds.IsBot(networkId))
+                {
+                    BotTeamOrder skinOrder = OrderAlreadyFinished(liveOrder, brain) ? default : liveOrder;
+                    BotShipPresentation.ApplyCommanderSkin(
+                        em, shipEntity, networkId, skinOrder, now, commanderShips, commanderOwners);
+                }
                 em.SetComponentData(shipEntity, input);
                 em.SetComponentData(shipEntity, brain);
+                // Teammate aim line, including a player hull this brain is flying in
+                // theatrical mode. Identity only — a chased hull is a network id,
+                // not a position rewritten every tick.
+                BotShipAimLogic.Write(em, shipEntity, brain);
 
                 bool wantDeposit = input.WantDepositGems;
                 if (em.HasComponent<ShipDepositIntent>(shipEntity))
@@ -624,6 +757,7 @@ namespace TitanOrbit.ECS
                 }
 
                 ClearDeposit(em, ship);
+                BotShipAimLogic.Clear(em, ship);
                 BotShipPresentation.ClearCommanderSkin(em, ship);
             }
         }
@@ -653,15 +787,17 @@ namespace TitanOrbit.ECS
             float gunRange,
             EntityManager em,
             float now,
-            float claimNow)
+            float claimNow,
+            bool holdTroopOrbit)
         {
             // A mine order ends when the hold cannot take another gem. A deposit order
-            // ends when the hold is empty. This ship then uses its own program. The
-            // team order stays up so a hull that is not done yet keeps following it.
-            // A new sentence has a new ExpireTime and retasks this ship.
+            // ends when the hold is empty. A capture order ends once that planet is
+            // friendly, after any garrison drop still aboard. This ship then uses its
+            // own program. The team order stays up so a hull that is not done yet
+            // keeps following it. A new sentence has a new ExpireTime and retasks this ship.
             if (order.Task != BotTaskKind.None && order.Includes(networkId) &&
                 !OrderAlreadyFinished(order, brain) &&
-                CommanderTaskDone(order, ship))
+                CommanderTaskDone(order, brain, ship, planets))
             {
                 brain.FinishedOrderExpireTime = order.ExpireTime;
                 brain.FinishedOrderTask = order.Task;
@@ -683,12 +819,15 @@ namespace TitanOrbit.ECS
 
             // Gun range is the top priority. Mining, capture, and a commander order
             // resume on the tick that ship leaves range. CapturePlanetId is left set
-            // so the haul continues after the fight.
-            if (TryCombatTarget(
+            // so the haul continues after the fight. A troop dwell is the exception:
+            // leaving a load drops spheres that have not seated, and leaving an
+            // unload stops the drop before the hold is empty.
+            if (!holdTroopOrbit &&
+                TryCombatTarget(
                     ref brain, ships, pos, ship.Team, networkId, gunRange, mapW, mapH, now,
                     out ShipSnap combat))
             {
-                SetAttack(ref brain, combat);
+                SetAttack(ref brain, combat, now);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
             }
@@ -789,9 +928,10 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Mine asteroids and bring the gems home until <paramref name="ship"/> can buy
         /// the next hull <paramref name="origin"/> already sells. A deposit fills the
-        /// bank that purchase spends. When that hull is unlocked and the last landing
-        /// did not refuse it, the ship goes home before it starts another rock.
-        /// One helpful ability may be skimmed from the hold on the way into the bank.
+        /// bank that purchase spends, and that buy runs on the landing. An empty hold
+        /// does not fly home just to try the store — that was every ship's first job.
+        /// The moon is a full hold, or gems with no rock left. One helpful ability
+        /// may be skimmed from the hold on the way into the bank.
         /// </summary>
         static bool ContinueOriginGrind(
             ref BotShipBrain brain,
@@ -808,15 +948,6 @@ namespace TitanOrbit.ECS
             EntityManager em,
             float claimNow)
         {
-            if (ship.ShipLevel < origin.Level && brain.LevelBuyBlocked == 0)
-            {
-                if (ship.CurrentGems > 0.05f)
-                    SetDeposit(ref brain, origin);
-                else
-                    SetPlanet(ref brain, BotTaskKind.Upgrade, origin);
-                return true;
-            }
-
             bool nearFull = ship.GemCapacity > 1f && ship.CurrentGems >= ship.GemCapacity * DepositFill;
             if (nearFull)
             {
@@ -917,14 +1048,14 @@ namespace TitanOrbit.ECS
                         marked.Team != TeamId.None &&
                         ToroidalMapEcs.ToroidalDistance(pos, marked.Position, mapW, mapH) <= gunRange)
                     {
-                        SetAttack(ref brain, marked);
+                        SetAttack(ref brain, marked, now);
                         return;
                     }
 
                     int skip = brain.AvoidUntil > now ? brain.AvoidNetworkId : 0;
                     if (TryNearestEnemy(ships, pos, ship.Team, networkId, gunRange, mapW, mapH, out ShipSnap enemy, skip))
                     {
-                        SetAttack(ref brain, enemy);
+                        SetAttack(ref brain, enemy, now);
                         return;
                     }
 
@@ -1223,10 +1354,14 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH,
             float gunRange,
+            float bulletSpeed,
             double orbitElapsed,
             float now,
             bool hasBullets,
-            DynamicBuffer<BulletElement> bullets)
+            DynamicBuffer<BulletElement> bullets,
+            bool allowOverdrive,
+            float energyRegen,
+            float energyDrain)
         {
             // Heading and thrust are separate, same as a player. AimPlanarDir is the
             // direction to face. ShipPhysicsDriveLogic turns the hull toward it at the
@@ -1270,29 +1405,15 @@ namespace TitanOrbit.ECS
                     if (TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap orbitPlanet))
                     {
                         aim = RingPoint(pos, orbitPlanet, mapW, mapH);
-                        // InOrbitRing alone is not arrival. The old check compared the goal
-                        // id to itself, so a hull still on the friendly ring cut thrust and
-                        // never flew on to the planet it was supposed to capture.
-                        bool atGoalRing = inOrbit && orbitPlanetId != 0 && orbitPlanetId == orbitPlanet.PlanetId;
-                        // Stay through every pickup, not the first sphere. Thrust in the ring
-                        // ends the dwell, so a shortfall has to keep the jets off until the
-                        // people aboard cover the garrison. Inbound crew is still on the way.
-                        bool gatheringShort = brain.Task == BotTaskKind.LoadTroops &&
-                                              brain.CapturePeopleNeeded > 0 &&
-                                              ship.CurrentPeople < brain.CapturePeopleNeeded;
-                        bool stayForLoad = gatheringShort &&
-                                           atGoalRing &&
-                                           orbitPlanet.Ownership == ship.Team;
-                        // Hostile worlds drain until they flip. A friendly world under 49%
-                        // keeps the jets off so the drop can finish; thrust would end the dwell.
-                        bool garrisonDrop = orbitPlanet.Ownership == ship.Team &&
-                                            ship.CurrentPeople > 0 &&
-                                            PlanetPopulationMath.NeedsFriendlyGarrison(
-                                                orbitPlanet.Population, orbitPlanet.MaxPopulation);
-                        bool stayForUnload = brain.Task == BotTaskKind.UnloadTroops &&
-                                             atGoalRing &&
-                                             ship.CurrentPeople > 0 &&
-                                             (orbitPlanet.Ownership != ship.Team || garrisonDrop);
+                        // Thrust in the ring ends the dwell. Stay on a load until the hold
+                        // is full or this planet can no longer pack a full sphere. Stay on
+                        // an unload until the hold is empty or the planet is captured. The
+                        // hold helpers require this ring to be the goal planet, so a hull
+                        // still on the friendly ring keeps thrusting toward the world it is taking.
+                        bool stayForLoad = HoldOrbitForTroopLoad(
+                            brain, ship, inOrbit, orbitPlanetId, inbound, planets);
+                        bool stayForUnload = HoldOrbitForTroopUnload(
+                            brain, ship, inOrbit, orbitPlanetId, planets);
                         bool stayForTransfer = stayForLoad || stayForUnload;
                         thrust = !stayForTransfer;
                         releaseThrust = stayForTransfer;
@@ -1334,8 +1455,8 @@ namespace TitanOrbit.ECS
                             break;
                         }
 
-                        // A shot on a collision course beats the circle. The hull turns
-                        // across the bullet and thrusts. Guns wait until it faces the enemy again.
+                        // A shot on a collision course beats the attack. The hull turns
+                        // across the bullet and thrusts. Guns wait until it faces the lead again.
                         if (TryEvadeBullet(
                                 hasBullets, bullets, pos, velocity, ship.Team, mapW, mapH,
                                 out float3 dodgeAim))
@@ -1350,15 +1471,26 @@ namespace TitanOrbit.ECS
                         bool coast = AttackCoast(now, networkId);
                         PlanetSnap orbiting = default;
                         bool leavingRing = inOrbit && TryPlanet(planets, orbitPlanetId, out orbiting);
+                        float3 targetVel = float3.zero;
+                        if (TryShip(ships, brain.GoalNetworkId, out ShipSnap aimed))
+                            targetVel = aimed.Velocity;
+                        float3 lead = LeadAim(
+                            pos, velocity, brain.Goal, targetVel, bulletSpeed, gunRange, mapW, mapH);
                         if (leavingRing)
                             aim = HoldOutsideRing(pos, orbiting, mapW, mapH);
                         else if (brain.EngagePhase == BotEngagePhase.Approach ||
                                  brain.EngagePhase == BotEngagePhase.Reevaluate)
                             aim = ApproachAim(pos, brain.Goal, brain.ApproachSide, mapW, mapH);
                         else if (coast)
-                            aim = brain.Goal;
+                            aim = lead;
                         else
-                            aim = StrafeAim(pos, brain.Goal, now, networkId, mapW, mapH);
+                        {
+                            // Scale the slide down when the hull is close, so the turn
+                            // back onto the lead stays inside the track window.
+                            float slide = math.min(CommitSlideLateral, math.max(1.2f, dist * 0.18f));
+                            aim = ApproachAim(
+                                pos, lead, brain.ApproachSide, mapW, mapH, slide);
+                        }
 
                         if (inOrbit ||
                             brain.EngagePhase == BotEngagePhase.Approach ||
@@ -1378,13 +1510,14 @@ namespace TitanOrbit.ECS
                             brain.ThrustHeld = 1;
                         }
 
-                        // Barrels fire along hull forward. The stop window faces the enemy.
-                        // A strafe tick only shoots when that circle still points at them.
+                        // Barrels fire along the nose, or at this aim point in point mode.
+                        // Only the track half is on the intercept. The slide and the
+                        // approach offset are movement, so those ticks do not shoot.
                         fire = !inOrbit &&
                                dist <= gunRange &&
-                               (brain.EngagePhase == BotEngagePhase.Commit ||
-                                brain.EngagePhase == BotEngagePhase.Approach) &&
-                               HullFaces(rotation, pos, brain.Goal, mapW, mapH);
+                               brain.EngagePhase == BotEngagePhase.Commit &&
+                               coast &&
+                               HullFaces(rotation, pos, lead, mapW, mapH, ShotFacingDot);
                     }
                     break;
                 case BotTaskKind.Defend:
@@ -1394,14 +1527,24 @@ namespace TitanOrbit.ECS
                         aim = brain.Goal;
                     {
                         float hold = HoldDistance;
-                        if (TryStickyEnemy(ref brain, ships, pos, ship.Team, networkId, mapW, mapH, out ShipSnap hostile))
+                        float3 cruise = aim;
+                        if (TryStickyEnemy(ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap hostile))
                         {
-                            aim = hostile.Position;
+                            // Close on the ship. The aim point is the intercept, which
+                            // sits ahead of a moving hull and is the wrong place to stop.
+                            cruise = hostile.Position;
+                            aim = LeadAim(
+                                pos, velocity, hostile.Position, hostile.Velocity,
+                                bulletSpeed, gunRange, mapW, mapH);
                             hold = FollowDistance;
-                            fire = !inOrbit;
+                            float shotDist = ToroidalMapEcs.ToroidalDistance(
+                                pos, hostile.Position, mapW, mapH);
+                            fire = !inOrbit &&
+                                   shotDist <= gunRange &&
+                                   HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
                         }
 
-                        float dist = ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH);
+                        float dist = ToroidalMapEcs.ToroidalDistance(pos, cruise, mapW, mapH);
                         thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld);
                     }
                     break;
@@ -1465,9 +1608,11 @@ namespace TitanOrbit.ECS
             if (!chasingLoot && !landed && !docking && !inOrbit && !unloadCargo &&
                 (brain.Task == BotTaskKind.Mine || brain.Task == BotTaskKind.Collect) &&
                 TrySecondaryShip(
-                    ref brain, ships, pos, ship.Team, networkId, mapW, mapH, out ShipSnap threat))
+                    ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap threat))
             {
-                aim = threat.Position;
+                aim = LeadAim(
+                    pos, velocity, threat.Position, threat.Velocity,
+                    bulletSpeed, gunRange, mapW, mapH);
                 shootShip = true;
                 thrust = false;
                 releaseThrust = true;
@@ -1487,7 +1632,7 @@ namespace TitanOrbit.ECS
             {
                 // Barrels fire along hull forward. Wait until the turn finishes so
                 // the burst does not dump into the rock the ship was mining.
-                fire = HullFaces(rotation, pos, aim, mapW, mapH);
+                fire = HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
             }
             else if (brain.Task == BotTaskKind.Mine && !inOrbit)
             {
@@ -1500,11 +1645,9 @@ namespace TitanOrbit.ECS
                                   new float2(offset.x / len, offset.z / len),
                                   new float2(toRock.x / rockDist, toRock.z / rockDist)) > 0.8f;
                 // Guns use the same aim the hull is facing. A dodge or a brake-out
-                // points elsewhere, so those ticks do not shoot. While thrust is
-                // held those barrels stay parallel to the nose. Once the move
-                // button is released they converge on this rock, including while
-                // the hull is still gliding, so a small asteroid between the
-                // muzzles can be hit.
+                // points elsewhere, so those ticks do not shoot. Point mode
+                // converges the barrels on this rock while thrusting and while
+                // gliding, so a small asteroid between the muzzles can be hit.
                 fire = facing && rockDist <= stop + MineShotReach;
             }
 
@@ -1516,7 +1659,711 @@ namespace TitanOrbit.ECS
             }
 
             input.WantDepositGems = deposit && !thrust;
+            // Same Shift flag a player holds. The run is the shorter of the nose aim
+            // and the task goal, so a close dodge or a close enemy does not burn
+            // afterburn while the old goal is still far away. Map width and height
+            // are the MapStateSingleton values already passed into this tick.
+            float goalDist = ToroidalMapEcs.ToroidalDistance(pos, brain.Goal, mapW, mapH);
+            float travel = len > 0.05f ? math.min(len, goalDist) : goalDist;
+            input.Overdrive = allowOverdrive && WantAfterburn(
+                ref brain, ship, thrust, landed, docking, inOrbit,
+                travel, energyRegen, energyDrain);
             return input;
+        }
+
+        /// <summary>
+        /// Holds afterburn on a thrust run of <see cref="OverdriveMinDistance"/> or more,
+        /// the way a player holds Shift. Lets go inside that distance, in orbit, and
+        /// while braking, docking, or landed.
+        /// When energy regen covers <paramref name="energyDrain"/>, the bar stays full
+        /// and the key stays down for the whole run. When the burn wins, the key
+        /// releases near <see cref="OverdriveEnergyFloor"/> and comes back at
+        /// <see cref="OverdriveEnergyResume"/> so the guns still have a shot.
+        /// </summary>
+        static bool WantAfterburn(
+            ref BotShipBrain brain,
+            in ShipState ship,
+            bool thrust,
+            bool landed,
+            bool docking,
+            bool inOrbit,
+            float travel,
+            float energyRegen,
+            float energyDrain)
+        {
+            bool eligible = thrust && !landed && !docking && !inOrbit && travel >= OverdriveMinDistance;
+            if (!eligible)
+            {
+                brain.OverdriveHeld = 0;
+                return false;
+            }
+
+            float max = math.max(1f, ship.MaxEnergy);
+            float energy = ship.CurrentEnergy;
+            // Empty pool locks burst until the engage floor. Releasing Shift clears it,
+            // so stay off until that floor rather than tapping the key on a dead bar.
+            if (ship.OverdriveLockout && energy < ShipOverdriveTuning.EngageEnergyThreshold(max))
+            {
+                brain.OverdriveHeld = 0;
+                return false;
+            }
+
+            bool sustainable = energyRegen + 0.25f >= math.max(0f, energyDrain);
+            if (sustainable)
+            {
+                if (energy <= 1f)
+                {
+                    brain.OverdriveHeld = 0;
+                    return false;
+                }
+
+                brain.OverdriveHeld = 1;
+                return true;
+            }
+
+            float frac = energy / max;
+            if (brain.OverdriveHeld != 0)
+            {
+                if (frac < OverdriveEnergyFloor)
+                {
+                    brain.OverdriveHeld = 0;
+                    return false;
+                }
+
+                return true;
+            }
+
+            if (frac < OverdriveEnergyResume ||
+                energy < ShipOverdriveTuning.EngageEnergyThreshold(max))
+                return false;
+
+            brain.OverdriveHeld = 1;
+            return true;
+        }
+
+        /// <summary>
+        /// Picks a heading toward the goal that stays clear of asteroids for as long
+        /// as possible, and shoots a rock on that line when destroying it is quicker
+        /// than going around. The hull thrusts along its nose, so the aim is the path.
+        /// The asteroid being mined is not an obstacle. Map width and height come from
+        /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// Nearby rocks come from the asteroid hash built on the decision scan — this
+        /// does not walk the map.
+        /// </summary>
+        void SteerAroundAsteroids(
+            ref ShipInput input,
+            ref BotShipBrain brain,
+            float3 pos,
+            quaternion rotation,
+            float3 velocity,
+            float shipScale,
+            bool landed,
+            bool docking,
+            bool inOrbit,
+            float mapW,
+            float mapH,
+            float gunRange,
+            float rockDps,
+            float energy,
+            float shotCost,
+            EntityManager em)
+        {
+            if (landed || docking || !_asteroidHash.IsCreated || _asteroidHash.Count == 0)
+            {
+                brain.AvoidSide = 0;
+                return;
+            }
+
+            float2 goalDir = input.AimPlanarDir;
+            if (math.lengthsq(goalDir) < 0.01f)
+            {
+                brain.AvoidSide = 0;
+                return;
+            }
+
+            goalDir = math.normalizesafe(goalDir);
+            float2 velFlat = new float2(velocity.x, velocity.z);
+            float speed = math.length(velFlat);
+            float2 velDir = speed > 1.5f ? velFlat / speed : goalDir;
+            // Start the turn before the nose meets the rock. Faster hulls look farther.
+            float look = math.clamp(22f + speed * 1.35f, 24f, 58f);
+            float lead = math.min(11f, speed * 0.5f);
+            float shipR = BodyCollisionMath.GetShipHullRadiusWorld(math.max(0.25f, shipScale));
+            float goalDist = ToroidalMapEcs.ToroidalDistance(pos, brain.Goal, mapW, mapH);
+            // Far from the goal, clear the drawn puff. Close in, only clear the collider
+            // so a crystal sitting beside a rock can still be scooped.
+            float relax = math.saturate((goalDist - 3.5f) / 12f);
+
+            _asteroidHash.GatherNearby(pos, look + 8f, _nearbyRocks, _nearbySeen);
+            var entries = _asteroidHash.Entries;
+
+            int insideIndex = -1;
+            float insideDistSq = float.MaxValue;
+            float insideClear = 0f;
+            float2 insideTo = default;
+
+            int block0 = -1;
+            int block1 = -1;
+            float enter0 = float.MaxValue;
+            float enter1 = float.MaxValue;
+            float rad0 = 0f;
+            float rad1 = 0f;
+            float2 to0 = default;
+            float2 to1 = default;
+
+            int velIndex = -1;
+            float velEnter = float.MaxValue;
+            float velRad = 0f;
+            float2 velTo = default;
+
+            for (int n = 0; n < _nearbyRocks.Length; n++)
+            {
+                int index = _nearbyRocks[n];
+                BulletObstacleEntry rock = entries[index];
+                if (rock.Kind != BulletObstacleKind.Asteroid)
+                    continue;
+                if (IsMineGoalRock(brain, rock.Position, mapW, mapH))
+                    continue;
+
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, rock.Position, mapW, mapH);
+                float2 to = new float2(off.x, off.z);
+                float clearance = AsteroidClearance(rock.Radius, shipR, relax);
+                float distSq = math.lengthsq(to);
+                if (distSq < clearance * clearance && distSq < insideDistSq)
+                {
+                    insideIndex = index;
+                    insideDistSq = distSq;
+                    insideClear = clearance;
+                    insideTo = to;
+                }
+
+                if (RayEnter(to, goalDir, clearance, look, out float goalEnter) &&
+                    goalEnter <= goalDist + 0.8f)
+                {
+                    if (goalEnter < enter0)
+                    {
+                        block1 = block0;
+                        enter1 = enter0;
+                        rad1 = rad0;
+                        to1 = to0;
+                        block0 = index;
+                        enter0 = goalEnter;
+                        rad0 = clearance;
+                        to0 = to;
+                    }
+                    else if (goalEnter < enter1)
+                    {
+                        block1 = index;
+                        enter1 = goalEnter;
+                        rad1 = clearance;
+                        to1 = to;
+                    }
+                }
+
+                if (speed > 2f &&
+                    RayEnter(to, velDir, clearance, look, out float vEnter) &&
+                    vEnter < velEnter)
+                {
+                    velIndex = index;
+                    velEnter = vEnter;
+                    velRad = clearance;
+                    velTo = to;
+                }
+            }
+
+            if (insideIndex < 0 && block0 < 0 && velIndex < 0)
+            {
+                brain.AvoidSide = 0;
+                return;
+            }
+
+            float2 forward = HullForward(rotation);
+            float travelClear = HeadingClear(
+                forward, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries);
+            if (speed > 2f)
+            {
+                travelClear = math.min(
+                    travelClear,
+                    HeadingClear(velDir, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries));
+            }
+
+            // A coast at a hold keeps its facing. A coast that is about to meet a rock
+            // still turns. Orbit rings keep the passive motor unless the hull is inside a rock.
+            bool imminent = insideIndex >= 0 || travelClear < math.max(8f, speed * 0.55f);
+            if (insideIndex < 0)
+            {
+                if (!input.Thrust && !imminent)
+                    return;
+                if (!input.Thrust && inOrbit)
+                    return;
+            }
+
+            if (insideIndex >= 0)
+            {
+                PushOutOfRock(
+                    ref input, ref brain, insideTo, goalDir, goalDist, look, relax, shipR,
+                    pos, mapW, mapH, entries);
+                return;
+            }
+
+            float bestScore = -4f;
+            float2 bestDir = goalDir;
+            sbyte bestSide = 0;
+            float pathClear = 0f;
+            for (int s = -AsteroidFanSteps; s <= AsteroidFanSteps; s++)
+            {
+                AcceptHeading(
+                    Rotate(goalDir, s * AsteroidFanStep), 0.2f, goalDir, goalDist, look, relax,
+                    shipR, pos, brain.AvoidSide, mapW, mapH, brain, entries,
+                    ref bestScore, ref bestDir, ref bestSide, ref pathClear);
+            }
+
+            if (block0 >= 0)
+            {
+                AddRockTangents(
+                    to0, rad0, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
+            }
+
+            if (block1 >= 0)
+            {
+                AddRockTangents(
+                    to1, rad1, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
+            }
+
+            if (velIndex >= 0 && velIndex != block0 && velIndex != block1)
+            {
+                AddRockTangents(
+                    velTo, velRad, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
+            }
+
+            if (math.dot(bestDir, goalDir) > 0.985f)
+                bestSide = 0;
+
+            bool goalOpen = math.dot(bestDir, goalDir) > 0.985f &&
+                            pathClear >= math.min(goalDist, look) - 1.25f;
+            bool travelOpen = travelClear >= math.max(10f, speed * 0.55f);
+            if (goalOpen && travelOpen)
+            {
+                brain.AvoidSide = 0;
+                return;
+            }
+
+            bool mayShoot = block0 >= 0 && !inOrbit && brain.GoalNetworkId == 0 &&
+                            brain.Task != BotTaskKind.Attack &&
+                            brain.Task != BotTaskKind.Defend &&
+                            energy >= shotCost &&
+                            rockDps >= 4f;
+            if (mayShoot &&
+                TryShootBlocker(
+                    ref input, entries[block0], to0, goalDir, bestDir, goalDist, look, pathClear,
+                    rad0, shipR, speed, gunRange, rockDps, energy, shotCost, pos, rotation,
+                    mapW, mapH, em))
+            {
+                brain.AvoidSide = bestSide;
+                return;
+            }
+
+            brain.AvoidSide = bestSide;
+            input.AimPlanarDir = bestDir;
+            float face = math.dot(forward, bestDir);
+            // Thrust is along the nose. A rock still in front of that nose means the
+            // hull should brake and yaw onto the open heading before it adds speed.
+            bool noseIntoRock = face < 0.9f && travelClear < math.max(8f, speed * 0.5f);
+            bool closingFast = pathClear < math.max(6.5f, speed * 0.38f);
+            if (noseIntoRock || closingFast)
+            {
+                // Thrust is along the nose. Braking lets the hull yaw off the rock
+                // before more speed is added into it.
+                input.Thrust = false;
+                input.Overdrive = false;
+                input.WantDepositGems = false;
+            }
+            else if (!input.Thrust && imminent && face > 0.72f && !inOrbit)
+            {
+                input.Thrust = true;
+                input.WantDepositGems = false;
+            }
+
+            // Point-mode guns follow this aim. A hard skirt would dump the burst
+            // into the rock being avoided. A small bend still faces the goal.
+            if (math.dot(bestDir, goalDir) < 0.8f)
+                input.Fire = default;
+        }
+
+        /// <summary>
+        /// Already overlapping a rock. Aim out of it and thrust. Map width and height
+        /// come from <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// </summary>
+        void PushOutOfRock(
+            ref ShipInput input,
+            ref BotShipBrain brain,
+            float2 toRock,
+            float2 goalDir,
+            float goalDist,
+            float look,
+            float relax,
+            float shipR,
+            float3 pos,
+            float mapW,
+            float mapH,
+            NativeList<BulletObstacleEntry> entries)
+        {
+            float dist = math.length(toRock);
+            float2 dir = dist > 0.05f ? toRock / dist : goalDir;
+            float2 perp = new float2(-dir.y, dir.x);
+            float2 left = math.normalizesafe(-dir + perp, perp);
+            float2 right = math.normalizesafe(-dir - perp, -perp);
+            float clearL = HeadingClear(
+                left, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries);
+            float clearR = HeadingClear(
+                right, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries);
+            sbyte sideL = (sbyte)(goalDir.x * left.y - goalDir.y * left.x >= 0f ? 1 : -1);
+            sbyte sideR = (sbyte)(goalDir.x * right.y - goalDir.y * right.x >= 0f ? 1 : -1);
+            bool keepLeft = brain.AvoidSide != 0 && math.abs(clearL - clearR) < 1.5f &&
+                            (sideL == brain.AvoidSide || sideR == brain.AvoidSide)
+                ? brain.AvoidSide == sideL
+                : clearL >= clearR;
+            float2 steered = keepLeft ? left : right;
+            brain.AvoidSide = keepLeft ? sideL : sideR;
+            input.AimPlanarDir = steered;
+            input.Thrust = true;
+            input.Overdrive = false;
+            input.WantDepositGems = false;
+            if (math.dot(steered, goalDir) < 0.8f)
+                input.Fire = default;
+        }
+
+        /// <summary>
+        /// True for the rock this mine task is flying to. Its center is
+        /// <see cref="BotShipBrain.Goal"/>.
+        /// </summary>
+        static bool IsMineGoalRock(in BotShipBrain brain, float3 rockPos, float mapW, float mapH)
+        {
+            if (brain.Task != BotTaskKind.Mine)
+                return false;
+            return ToroidalMapEcs.ToroidalDistance(rockPos, brain.Goal, mapW, mapH) <= 1.25f;
+        }
+
+        /// <summary>
+        /// World clearance around one hashed asteroid. <paramref name="sweepRadius"/> is
+        /// the bullet sweep stored on the hash (near the physics sphere).
+        /// <paramref name="relax"/> is 1 far from the goal and 0 beside it.
+        /// </summary>
+        static float AsteroidClearance(float sweepRadius, float shipRadius, float relax)
+        {
+            float wide = sweepRadius * 1.5f + shipRadius + AsteroidAvoidWidePad;
+            float tight = sweepRadius + shipRadius + AsteroidAvoidTightPad;
+            return math.lerp(tight, wide, relax);
+        }
+
+        /// <summary>
+        /// Distance along <paramref name="dir"/> until the circle around
+        /// <paramref name="toCenter"/> is entered. 0 when the origin is already inside.
+        /// False when the circle misses the ray or sits entirely behind it.
+        /// <paramref name="toCenter"/> is a toroidal shortest offset on XZ.
+        /// </summary>
+        static bool RayEnter(float2 toCenter, float2 dir, float radius, float horizon, out float enter)
+        {
+            enter = horizon;
+            float along = math.dot(toCenter, dir);
+            float lat2 = math.lengthsq(toCenter - dir * along);
+            float r2 = radius * radius;
+            if (lat2 >= r2)
+                return false;
+            float half = math.sqrt(math.max(0f, r2 - lat2));
+            if (along + half < 0f)
+                return false;
+            float hit = along - half;
+            if (hit > horizon)
+                return false;
+            enter = math.max(0f, hit);
+            return true;
+        }
+
+        /// <summary>Yaw <paramref name="dir"/> by <paramref name="radians"/> on XZ.</summary>
+        static float2 Rotate(float2 dir, float radians)
+        {
+            float s = math.sin(radians);
+            float c = math.cos(radians);
+            return new float2(dir.x * c - dir.y * s, dir.x * s + dir.y * c);
+        }
+
+        /// <summary>Planar nose (+Z). Falls back to +Z when the hull is pitched straight up.</summary>
+        static float2 HullForward(quaternion rotation)
+        {
+            float3 forward = math.mul(rotation, new float3(0f, 0f, 1f));
+            return math.normalizesafe(new float2(forward.x, forward.z), new float2(0f, 1f));
+        }
+
+        /// <summary>Unit tangents of a circle. <paramref name="sinA"/> is radius / distance, clamped.</summary>
+        static void TangentPair(float2 dir, float sinA, out float2 left, out float2 right)
+        {
+            sinA = math.saturate(sinA);
+            float cosA = math.sqrt(math.max(0f, 1f - sinA * sinA));
+            left = new float2(dir.x * cosA - dir.y * sinA, dir.x * sinA + dir.y * cosA);
+            right = new float2(dir.x * cosA + dir.y * sinA, -dir.x * sinA + dir.y * cosA);
+        }
+
+        /// <summary>
+        /// How far <paramref name="dir"/> stays clear of hashed asteroids, capped at
+        /// <paramref name="look"/>. Rocks past the goal are ignored. The mine target
+        /// is not an obstacle. Map width and height come from
+        /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// </summary>
+        float HeadingClear(
+            float2 dir,
+            float goalDist,
+            float look,
+            float relax,
+            float shipR,
+            float3 pos,
+            float mapW,
+            float mapH,
+            in BotShipBrain brain,
+            NativeList<BulletObstacleEntry> entries)
+        {
+            float clear = look;
+            for (int n = 0; n < _nearbyRocks.Length; n++)
+            {
+                int index = _nearbyRocks[n];
+                BulletObstacleEntry rock = entries[index];
+                if (rock.Kind != BulletObstacleKind.Asteroid)
+                    continue;
+                if (IsMineGoalRock(brain, rock.Position, mapW, mapH))
+                    continue;
+
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, rock.Position, mapW, mapH);
+                float2 to = new float2(off.x, off.z);
+                float clearance = AsteroidClearance(rock.Radius, shipR, relax);
+                if (!RayEnter(to, dir, clearance, look, out float enter))
+                    continue;
+                if (enter > goalDist + 0.8f)
+                    continue;
+                clear = math.min(clear, enter);
+            }
+
+            return clear;
+        }
+
+        /// <summary>
+        /// Keeps <paramref name="dir"/> when it points enough toward the goal and
+        /// stays clear longer than the heading already chosen. A matching
+        /// <paramref name="stickySide"/> gets a small bonus so the nose does not
+        /// flip across a rock.
+        /// </summary>
+        void AcceptHeading(
+            float2 dir,
+            float minAlign,
+            float2 goalDir,
+            float goalDist,
+            float look,
+            float relax,
+            float shipR,
+            float3 pos,
+            sbyte stickySide,
+            float mapW,
+            float mapH,
+            in BotShipBrain brain,
+            NativeList<BulletObstacleEntry> entries,
+            ref float bestScore,
+            ref float2 bestDir,
+            ref sbyte bestSide,
+            ref float bestClear)
+        {
+            dir = math.normalizesafe(dir);
+            if (math.lengthsq(dir) < 0.25f)
+                return;
+            float align = math.dot(dir, goalDir);
+            if (align < minAlign)
+                return;
+
+            float clear = HeadingClear(
+                dir, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries);
+            float need = math.max(4f, math.min(goalDist, look));
+            float score = align * 0.55f + math.saturate(clear / need) * 1.45f;
+            sbyte side = (sbyte)(goalDir.x * dir.y - goalDir.y * dir.x >= 0f ? 1 : -1);
+            if (stickySide != 0 && side == stickySide)
+                score += 0.1f;
+            if (score <= bestScore)
+                return;
+
+            bestScore = score;
+            bestDir = dir;
+            bestSide = side;
+            bestClear = clear;
+        }
+
+        /// <summary>
+        /// Left and right grazes of one rock, widened by <paramref name="lead"/> while
+        /// the hull is still far so the turn starts early.
+        /// </summary>
+        void AddRockTangents(
+            float2 to,
+            float clearance,
+            float lead,
+            float2 goalDir,
+            float goalDist,
+            float look,
+            float relax,
+            float shipR,
+            float3 pos,
+            sbyte stickySide,
+            float mapW,
+            float mapH,
+            in BotShipBrain brain,
+            NativeList<BulletObstacleEntry> entries,
+            ref float bestScore,
+            ref float2 bestDir,
+            ref sbyte bestSide,
+            ref float bestClear)
+        {
+            float dist = math.length(to);
+            float2 left;
+            float2 right;
+            if (dist <= clearance || dist < 0.05f)
+            {
+                float2 dir = dist > 0.05f ? to / dist : goalDir;
+                float2 perp = new float2(-dir.y, dir.x);
+                left = math.normalizesafe(-dir + perp, perp);
+                right = math.normalizesafe(-dir - perp, -perp);
+            }
+            else
+            {
+                float steerR = clearance + lead;
+                float useR = math.max(clearance, math.min(steerR, dist * 0.92f));
+                TangentPair(to / dist, useR / dist, out left, out right);
+            }
+
+            AcceptHeading(
+                left, -0.05f, goalDir, goalDist, look, relax, shipR, pos, stickySide,
+                mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref bestClear);
+            AcceptHeading(
+                right, -0.05f, goalDir, goalDist, look, relax, shipR, pos, stickySide,
+                mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref bestClear);
+        }
+
+        /// <summary>
+        /// Aim at <paramref name="rock"/> and fire when that kill is quicker than the
+        /// detour already scored into <paramref name="pathClear"/>. Brakes when the
+        /// hull would arrive before the rock breaks. Returns false when the rock
+        /// should be steered around instead. Map width and height come from
+        /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// </summary>
+        static bool TryShootBlocker(
+            ref ShipInput input,
+            in BulletObstacleEntry rock,
+            float2 toRock,
+            float2 goalDir,
+            float2 steerDir,
+            float goalDist,
+            float look,
+            float pathClear,
+            float clearance,
+            float shipR,
+            float speed,
+            float gunRange,
+            float rockDps,
+            float energy,
+            float shotCost,
+            float3 pos,
+            quaternion rotation,
+            float mapW,
+            float mapH,
+            EntityManager em)
+        {
+            float center = math.length(toRock);
+            float surface = center - rock.Radius - shipR;
+            if (surface < 0.8f || surface > gunRange)
+                return false;
+            if (energy < shotCost)
+                return false;
+            if (!TryLiveRockHealth(em, rock.Entity, rock.Position, mapW, mapH, out float health, out bool inProgress))
+                return false;
+            // A fresh rock needs a few shots in the bank. One already being broken
+            // is finished on whatever energy is left, so the hull does not abort
+            // into the rock it just opened.
+            if (!inProgress && energy < shotCost * 3f)
+                return false;
+
+            bool corridorBlocked = pathClear < math.min(math.max(8f, goalDist * 0.55f), 16f);
+            // How far the open heading leaves the goal line. A gentle weave stays
+            // under the floor below and is flown, not shot.
+            float bend = 1f - math.saturate(math.dot(steerDir, goalDir));
+            float detourSeconds = (bend * math.max(clearance, 4f) * 3.2f) / math.max(7f, speed);
+            if (corridorBlocked)
+                detourSeconds += (math.min(goalDist, look) - pathClear) / math.max(7f, speed);
+
+            float kill = health / math.max(4f, rockDps);
+            float maxKill = corridorBlocked ? AsteroidShootBlockedSeconds : AsteroidShootMaxSeconds;
+            if (kill > maxKill || kill + 0.35f >= detourSeconds || detourSeconds <= 0.55f)
+                return false;
+
+            float brake = math.max(0.5f, ShipMassLogic.DefaultBrakeDeceleration);
+            float brakeDist = (speed * speed) / (2f * brake);
+            bool killInTime = kill * math.max(speed, 4f) < surface * 0.8f;
+            bool canStop = surface > brakeDist * 0.8f;
+            bool facing = HullFaces(rotation, pos, rock.Position, mapW, mapH, 0.86f);
+            if ((!killInTime && !canStop) || (!facing && !canStop))
+                return false;
+
+            input.AimPlanarDir = math.normalizesafe(toRock, goalDir);
+            input.AimDistance = center;
+            input.Overdrive = false;
+            if (facing && killInTime)
+                input.Thrust = true;
+            else
+            {
+                input.Thrust = false;
+                input.WantDepositGems = false;
+            }
+
+            if (facing)
+            {
+                var fireEvent = new InputEvent();
+                fireEvent.Set();
+                input.Fire = fireEvent;
+            }
+            else
+                input.Fire = default;
+
+            return true;
+        }
+
+        /// <summary>
+        /// Live health of one hashed asteroid. A recycled entity or a rock that
+        /// moved off the stored pose is treated as gone. One lookup — the hash
+        /// itself is rebuilt on the decision scan, not every tick.
+        /// </summary>
+        static bool TryLiveRockHealth(
+            EntityManager em,
+            Entity rock,
+            float3 hashPos,
+            float mapW,
+            float mapH,
+            out float health,
+            out bool inProgress)
+        {
+            health = 0f;
+            inProgress = false;
+            if (rock == Entity.Null || !em.Exists(rock))
+                return false;
+            if (!em.HasComponent<AsteroidState>(rock) || !em.HasComponent<LocalTransform>(rock))
+                return false;
+
+            AsteroidState state = em.GetComponentData<AsteroidState>(rock);
+            if (!state.IsAliveForCombat)
+                return false;
+            float3 live = em.GetComponentData<LocalTransform>(rock).Position;
+            if (ToroidalMapEcs.ToroidalDistance(live, hashPos, mapW, mapH) > 4f)
+                return false;
+
+            health = state.Health;
+            float maxHealth = math.max(health, state.MaxHealth);
+            inProgress = maxHealth > 1f && health < maxHealth * 0.9f;
+            return health > 0.5f;
         }
 
         /// <summary>
@@ -1543,8 +2390,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Enemy hull to shoot while a rock or gem stays the goal. Keeps the current
-        /// ship until they leave <see cref="SecondaryShotRange"/> plus a small pad, so
-        /// two crossing hulls do not swap the nose every tick. Clears
+        /// ship through <see cref="CombatStickSeconds"/>, and until they leave
+        /// <see cref="SecondaryShotRange"/> plus a small pad. After the stick, a new
+        /// hull must be <see cref="CombatSwitchMargin"/> closer. Clears
         /// <see cref="BotShipBrain.GoalNetworkId"/> when nobody is close.
         /// </summary>
         static bool TrySecondaryShip(
@@ -1555,6 +2403,7 @@ namespace TitanOrbit.ECS
             int selfId,
             float mapW,
             float mapH,
+            float now,
             out ShipSnap best)
         {
             const float stickPad = 4f;
@@ -1568,15 +2417,19 @@ namespace TitanOrbit.ECS
                 ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
             {
                 best = current;
-                if (TryNearestEnemy(ships, from, team, selfId, SecondaryShotRange, mapW, mapH, out ShipSnap nearer) &&
+                bool locked = now < brain.CombatStickUntil;
+                if (!locked &&
+                    TryNearestEnemy(ships, from, team, selfId, SecondaryShotRange, mapW, mapH, out ShipSnap nearer) &&
                     nearer.NetworkId != current.NetworkId)
                 {
                     float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
                     float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
-                    if (nearerDist + stickPad < currentDist)
+                    if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
 
+                if (best.NetworkId != brain.GoalNetworkId)
+                    brain.CombatStickUntil = now + CombatStickSeconds;
                 brain.GoalNetworkId = best.NetworkId;
                 return true;
             }
@@ -1587,14 +2440,18 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
+            if (best.NetworkId != brain.GoalNetworkId)
+                brain.CombatStickUntil = now + CombatStickSeconds;
             brain.GoalNetworkId = best.NetworkId;
             return true;
         }
 
         /// <summary>
-        /// True when hull forward (+Z) is within about 37 degrees of <paramref name="target"/>.
+        /// True when hull forward (+Z) is within <paramref name="minDot"/> of <paramref name="target"/>.
+        /// The default 0.8 is about 37 degrees. Ship shots pass <see cref="ShotFacingDot"/>.
         /// </summary>
-        static bool HullFaces(quaternion rotation, float3 from, float3 target, float mapW, float mapH)
+        static bool HullFaces(
+            quaternion rotation, float3 from, float3 target, float mapW, float mapH, float minDot = 0.8f)
         {
             float3 toTarget = ToroidalMapEcs.ShortestOffsetXZ(from, target, mapW, mapH);
             toTarget.y = 0f;
@@ -1608,7 +2465,43 @@ namespace TitanOrbit.ECS
             if (forwardLen < 0.01f)
                 return false;
 
-            return math.dot(forward / forwardLen, toTarget / targetLen) > 0.8f;
+            return math.dot(forward / forwardLen, toTarget / targetLen) > minDot;
+        }
+
+        /// <summary>
+        /// World point a shot should fly toward. Bullets spawn as aim × muzzle speed
+        /// plus the shooter's velocity, so the intercept is solved in that relative frame.
+        /// Map width and height come from <see cref="MapStateSingleton"/> via
+        /// <see cref="ToroidalMapEcs.TryGetMapSize"/>. A coincident target stays where it is.
+        /// </summary>
+        static float3 LeadAim(
+            float3 from,
+            float3 shooterVel,
+            float3 targetPos,
+            float3 targetVel,
+            float bulletSpeed,
+            float gunRange,
+            float mapW,
+            float mapH)
+        {
+            shooterVel.y = 0f;
+            targetVel.y = 0f;
+            if (MegaShipLeadAim.TryComputeFireSolution(
+                    from,
+                    shooterVel,
+                    targetPos,
+                    targetVel,
+                    math.max(bulletSpeed, PlanetaryDefenseAimMath.MinBulletSpeed),
+                    mapW,
+                    mapH,
+                    math.max(0.5f, gunRange),
+                    out _,
+                    out _,
+                    out _,
+                    out float3 aim))
+                return aim;
+
+            return targetPos;
         }
 
         /// <summary>
@@ -1623,6 +2516,7 @@ namespace TitanOrbit.ECS
             int selfId,
             float mapW,
             float mapH,
+            float now,
             out ShipSnap best)
         {
             float stickRange = EngageRange * 1.35f;
@@ -1635,15 +2529,19 @@ namespace TitanOrbit.ECS
                 ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
             {
                 best = current;
-                if (TryNearestEnemy(ships, from, team, selfId, EngageRange, mapW, mapH, out ShipSnap nearer) &&
+                bool locked = now < brain.CombatStickUntil;
+                if (!locked &&
+                    TryNearestEnemy(ships, from, team, selfId, EngageRange, mapW, mapH, out ShipSnap nearer) &&
                     nearer.NetworkId != current.NetworkId)
                 {
                     float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
                     float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
-                    if (nearerDist + 4f < currentDist)
+                    if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
 
+                if (best.NetworkId != brain.GoalNetworkId)
+                    brain.CombatStickUntil = now + CombatStickSeconds;
                 brain.GoalNetworkId = best.NetworkId;
                 return true;
             }
@@ -1651,6 +2549,8 @@ namespace TitanOrbit.ECS
             if (!TryNearestEnemy(ships, from, team, selfId, EngageRange, mapW, mapH, out best))
                 return false;
 
+            if (best.NetworkId != brain.GoalNetworkId)
+                brain.CombatStickUntil = now + CombatStickSeconds;
             brain.GoalNetworkId = best.NetworkId;
             return true;
         }
@@ -1732,16 +2632,51 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
-        /// the hold is empty. Other commander tasks stay in force until they expire.
+        /// the hold is empty. Capture is done once the target world belongs to this
+        /// team. Hold, follow, defend, and advance have no separate finish — they
+        /// stay in force until the sentence expires.
         /// </summary>
-        static bool CommanderTaskDone(in BotTeamOrder order, in ShipState ship)
+        static bool CommanderTaskDone(
+            in BotTeamOrder order,
+            in BotShipBrain brain,
+            in ShipState ship,
+            NativeArray<PlanetSnap> planets)
         {
             if (order.Task == BotTaskKind.Mine)
                 return ship.GemCapacity > 1f &&
                        ship.CurrentGems >= ship.GemCapacity - MineOrderFullGap;
             if (order.Task == BotTaskKind.Deposit)
                 return ship.CurrentGems <= 0.05f;
+            if (order.Task == BotTaskKind.Transport)
+                return TransportOrderAccomplished(order, brain, ship, planets);
             return false;
+        }
+
+        /// <summary>
+        /// The capture sentence is over once its world is friendly. A named planet
+        /// is that world. A sentence with no planet uses the world this hull is
+        /// already hauling to, so one capture does not chain into the next for the
+        /// rest of the timer. A hull still dropping people onto a garrison under
+        /// the 49% line finishes that drop first — the same crew must not be loaded
+        /// straight back off the world it just took.
+        /// </summary>
+        static bool TransportOrderAccomplished(
+            in BotTeamOrder order,
+            in BotShipBrain brain,
+            in ShipState ship,
+            NativeArray<PlanetSnap> planets)
+        {
+            int planetId = order.PlanetId != 0 ? order.PlanetId : brain.CapturePlanetId;
+            if (planetId == 0 || !TryPlanet(planets, planetId, out PlanetSnap planet))
+                return false;
+            if (planet.Ownership != ship.Team)
+                return false;
+
+            bool toppingGarrison = ship.CurrentPeople > 0 &&
+                (brain.Task == BotTaskKind.UnloadTroops || brain.DeliverTroops != 0) &&
+                brain.CapturePlanetId == planetId &&
+                PlanetPopulationMath.NeedsFriendlyGarrison(planet.Population, planet.MaxPopulation);
+            return !toppingGarrison;
         }
 
         static void SetMine(ref BotShipBrain brain, in RockSnap rock)
@@ -1763,7 +2698,7 @@ namespace TitanOrbit.ECS
             // GoalNetworkId stays. It is the secondary ship, not the gem.
         }
 
-        static void SetAttack(ref BotShipBrain brain, in ShipSnap enemy)
+        static void SetAttack(ref BotShipBrain brain, in ShipSnap enemy, float now)
         {
             bool same = brain.Task == BotTaskKind.Attack && brain.GoalNetworkId == enemy.NetworkId;
             brain.Task = BotTaskKind.Attack;
@@ -1773,6 +2708,7 @@ namespace TitanOrbit.ECS
             if (same)
                 return;
 
+            brain.CombatStickUntil = now + CombatStickSeconds;
             brain.EngagePhase = BotEngagePhase.Acquire;
             brain.EngageTries = 0;
             brain.ApproachSide = 0;
@@ -1899,7 +2835,8 @@ namespace TitanOrbit.ECS
         /// Point beside the target so the intercept is not a straight tangent into a ring.
         /// The offset is world XZ; steering wraps it with the toroidal shortest path.
         /// </summary>
-        static float3 ApproachAim(float3 pos, float3 target, sbyte side, float mapW, float mapH)
+        static float3 ApproachAim(
+            float3 pos, float3 target, sbyte side, float mapW, float mapH, float lateral = ApproachLateral)
         {
             float3 toTarget = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
             float2 flat = new float2(toTarget.x, toTarget.z);
@@ -1910,30 +2847,101 @@ namespace TitanOrbit.ECS
             float2 dir = flat / len;
             float sign = side >= 0 ? 1f : -1f;
             float2 perp = new float2(-dir.y, dir.x) * sign;
-            float3 aim = target + new float3(perp.x, 0f, perp.y) * ApproachLateral;
+            float3 aim = target + new float3(perp.x, 0f, perp.y) * lateral;
             aim.y = 0f;
             return aim;
         }
 
         /// <summary>
-        /// This hull's gun reach. Attack acquires and fires inside it.
-        /// A missing or zero config uses <see cref="ShipWeaponConfig.DefaultBulletMaxDistance"/>.
+        /// Gun reach, muzzle speed, and a rough asteroid DPS (damage × rate × barrels).
+        /// Range falls back to
+        /// <see cref="ShipWeaponConfig.DefaultBulletMaxDistance"/>. Speed falls back to 20,
+        /// then to the first mount that carries its own <see cref="ShipWeaponMountElement.BulletSpeed"/>
+        /// (regular hulls leave that at 0 and use the hull config). Bank modifiers are
+        /// applied last, the same multiply <see cref="BulletShotMath.Build"/> uses at
+        /// spawn. Leading with the chassis speed while Fireballs (0.65) or Ion Bolts
+        /// (1.3) leave the barrel is a miss on any moving hull and a hit on a still one.
         /// </summary>
-        static float GunRange(EntityManager em, Entity ship)
+        static void ReadGuns(
+            EntityManager em,
+            Entity ship,
+            out float range,
+            out float bulletSpeed,
+            out float rockDps,
+            out float shotCost)
         {
+            range = ShipWeaponConfig.DefaultBulletMaxDistance;
+            bulletSpeed = 20f;
+            float bulletDamage = 8f;
+            float shotsPerSecond = 2f;
+            shotCost = 8f;
+            int barrels = 1;
             if (em.HasComponent<ShipWeaponConfig>(ship))
             {
-                float range = em.GetComponentData<ShipWeaponConfig>(ship).BulletMaxDistance;
-                if (range > 0.5f)
-                    return range;
+                ShipWeaponConfig cfg = em.GetComponentData<ShipWeaponConfig>(ship);
+                if (cfg.BulletMaxDistance > 0.5f)
+                    range = cfg.BulletMaxDistance;
+                if (cfg.BulletSpeed > 0.5f)
+                    bulletSpeed = cfg.BulletSpeed;
+                if (cfg.BulletDamage > 0.5f)
+                    bulletDamage = cfg.BulletDamage;
+                if (cfg.FireRate > 0.05f)
+                    shotsPerSecond = cfg.FireRate;
+                if (cfg.EnergyCostPerShot > 0.01f)
+                    shotCost = cfg.EnergyCostPerShot;
             }
 
-            return ShipWeaponConfig.DefaultBulletMaxDistance;
+            if (em.HasBuffer<ShipWeaponMountElement>(ship))
+            {
+                DynamicBuffer<ShipWeaponMountElement> mounts =
+                    em.GetBuffer<ShipWeaponMountElement>(ship, true);
+                if (mounts.Length > 0)
+                    barrels = math.min(mounts.Length, 4);
+                for (int i = 0; i < mounts.Length; i++)
+                {
+                    float mountSpeed = mounts[i].BulletSpeed;
+                    if (mountSpeed <= 0.01f)
+                        continue;
+                    bulletSpeed = BulletShotMath.ResolveMuzzleSpeed(mountSpeed, bulletSpeed);
+                    if (mounts[i].BulletRange > 0.5f)
+                        range = mounts[i].BulletRange;
+                    break;
+                }
+            }
+
+            // Same bank the bullet sim will stamp on this shot. Chassis BulletSpeed
+            // does not include the category multiplier.
+            int bankIndex = 0;
+            if (em.HasComponent<ShipLoadoutState>(ship))
+                bankIndex = BulletBankFireResolve.ResolveFireBankIndex(
+                    em.GetComponentData<ShipLoadoutState>(ship));
+
+            int extras = 0;
+            if (em.HasComponent<ShipState>(ship))
+            {
+                ShipState hull = em.GetComponentData<ShipState>(ship);
+                int ability = 0;
+                if (em.HasComponent<ShipAttributeUpgradeState>(ship))
+                    ability = em.GetComponentData<ShipAttributeUpgradeState>(ship).FirePower;
+                extras = BulletBankCombatLogic.CountFirePowerExtraLevels(hull.ShipLevel, ability);
+            }
+
+            float lifetime = 0f;
+            BulletBankCombatLogic.ApplyFireModifiers(
+                bankIndex, ref bulletDamage, ref bulletSpeed, ref range, ref lifetime, ref shotsPerSecond, extras);
+            bulletSpeed = math.max(PlanetaryDefenseAimMath.MinBulletSpeed, bulletSpeed);
+            range = math.max(0.5f, range);
+            // One barrel's catalog rate, times a small barrel cap. Used only to decide
+            // whether a blocking rock dies faster than the detour — not to spawn shots.
+            rockDps = math.max(1f, bulletDamage) * math.max(0.25f, shotsPerSecond) * barrels;
+            shotCost = math.max(1f, shotCost);
         }
 
         /// <summary>
-        /// Enemy to fight. Keeps the hull already being shot while it stays a few units
-        /// past gun range, so two crossing ships do not swap the nose every tick.
+        /// Enemy to fight. Keeps the hull already being shot through
+        /// <see cref="CombatStickSeconds"/>, and for a few units past gun range after that,
+        /// unless a different hull is <see cref="CombatSwitchMargin"/> closer.
+        /// Death, landing, and leaving that pad do not wait the clock out.
         /// Distances are toroidal. Map width and height come from
         /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
         /// </summary>
@@ -1949,7 +2957,7 @@ namespace TitanOrbit.ECS
             float now,
             out ShipSnap best)
         {
-            const float stickPad = 6f;
+            const float stickPad = 8f;
             int skip = brain.AvoidUntil > now ? brain.AvoidNetworkId : 0;
             float stickRange = gunRange + stickPad;
             if (brain.GoalNetworkId != 0 &&
@@ -1962,12 +2970,16 @@ namespace TitanOrbit.ECS
                 ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
             {
                 best = current;
-                if (TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out ShipSnap nearer, skip) &&
+                // The lock is a clock compare. A closer hull waits it out, then still
+                // has to be clearly nearer. Dying or leaving range falls through below.
+                bool locked = now < brain.CombatStickUntil;
+                if (!locked &&
+                    TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out ShipSnap nearer, skip) &&
                     nearer.NetworkId != current.NetworkId)
                 {
                     float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
                     float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
-                    if (nearerDist + 4f < currentDist)
+                    if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
 
@@ -1977,31 +2989,12 @@ namespace TitanOrbit.ECS
             return TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out best, skip);
         }
 
-        /// <summary>True during the brake half of an attack, so the hull stops and faces its target.</summary>
+        /// <summary>True during the track half of an attack, so the hull stops and faces the lead.</summary>
         static bool AttackCoast(float now, int networkId)
         {
             float cycle = AttackMoveSeconds + AttackStopSeconds;
             float phase = math.fmod(now + (networkId & 31) * 0.11f, cycle);
             return phase >= AttackMoveSeconds;
-        }
-
-        /// <summary>
-        /// A point circling the enemy. Chasing it keeps thrust on and the hull off a straight line.
-        /// The offset is world XZ. Steering uses the toroidal shortest path from
-        /// <see cref="ToroidalMapEcs.TryGetMapSize"/> (passed in as map width and height).
-        /// </summary>
-        static float3 StrafeAim(float3 pos, float3 target, float now, int networkId, float mapW, float mapH)
-        {
-            float3 toTarget = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
-            float2 flat = new float2(toTarget.x, toTarget.z);
-            float len = math.length(flat);
-            float2 dir = len > 0.05f ? flat / len : new float2(0f, 1f);
-            float2 perp = new float2(-dir.y, dir.x);
-            float ang = now * 1.35f + (networkId & 7) * 0.77f;
-            float2 offset = perp * (math.sin(ang) * 10f) + dir * (math.cos(ang) * 6f);
-            float3 aim = target + new float3(offset.x, 0f, offset.y);
-            aim.y = 0f;
-            return aim;
         }
 
         /// <summary>
@@ -2132,9 +3125,18 @@ namespace TitanOrbit.ECS
                 if (em.HasComponent<ShipMoonDockState>(entities[i]) &&
                     em.GetComponentData<ShipMoonDockState>(entities[i]).IsFullyLanded)
                     landed = 1;
+                float3 velocity = float3.zero;
+                if (em.HasComponent<ShipKinematics>(entities[i]))
+                {
+                    velocity = em.GetComponentData<ShipKinematics>(entities[i]).Velocity;
+                    velocity.y = 0f;
+                }
+                byte commandable = (byte)(BotShipIds.IsBot(owners[i].NetworkId) ||
+                                        em.HasComponent<TheatricalAutopilotTag>(entities[i])
+                    ? 1
+                    : 0);
                 int capturePlanet = 0;
-                if (BotShipIds.IsBot(owners[i].NetworkId) &&
-                    em.HasComponent<BotShipBrain>(entities[i]))
+                if (commandable != 0 && em.HasComponent<BotShipBrain>(entities[i]))
                 {
                     BotShipBrain mate = em.GetComponentData<BotShipBrain>(entities[i]);
                     if (mate.SeekTroops != 0)
@@ -2146,12 +3148,14 @@ namespace TitanOrbit.ECS
                     NetworkId = owners[i].NetworkId,
                     Team = states[i].Team,
                     Position = transforms[i].Position,
+                    Velocity = velocity,
                     Dead = (byte)(states[i].IsDead || states[i].AwaitingTeamSelection ? 1 : 0),
                     Landed = landed,
                     PeopleCapacity = states[i].PeopleCapacity,
                     ShipLevel = states[i].ShipLevel,
                     CurrentPeople = states[i].CurrentPeople,
                     CapturePlanetId = capturePlanet,
+                    Commandable = commandable,
                 });
             }
 
@@ -2165,6 +3169,7 @@ namespace TitanOrbit.ECS
 
             using var states = _rocks.ToComponentDataArray<AsteroidState>(Allocator.Temp);
             using var transforms = _rocks.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            using var rockEntities = _rocks.ToEntityArray(Allocator.Temp);
             _asteroidHash = BulletObstacleSpatialHash.Create(mapW, mapH, states.Length, Allocator.Persistent);
             _mineRocks.Clear();
             for (int i = 0; i < states.Length; i++)
@@ -2174,8 +3179,11 @@ namespace TitanOrbit.ECS
 
                 float scale = math.max(0.1f, transforms[i].Scale);
                 float sweep = BulletCollision.AsteroidHitRadiusForSweep(scale, 1f);
+                // Entity lets a later tick read live health for one blocker without
+                // rebuilding this hash. Positions are static between decision scans.
                 _asteroidHash.Insert(new BulletObstacleEntry
                 {
+                    Entity = i < rockEntities.Length ? rockEntities[i] : Entity.Null,
                     Position = transforms[i].Position,
                     Radius = sweep,
                     Kind = BulletObstacleKind.Asteroid,
@@ -2594,6 +3602,7 @@ namespace TitanOrbit.ECS
             brain.CapturePlanetId = 0;
             brain.CapturePeopleNeeded = 0;
             brain.DeliverTroops = 0;
+            brain.PausePartialLoad = 0;
         }
 
         /// <summary>
@@ -2651,9 +3660,11 @@ namespace TitanOrbit.ECS
                 return true;
             }
 
-            // Solo hauls still need a crew that can zero the garrison. A shared haul
-            // keeps unloading any people already aboard — no single hold will match
-            // the population, and turning back would strand the drop.
+            // The launch quota was already met. Do not apply it again. The ship
+            // debits a sphere on dispatch, before that sphere lands, so CurrentPeople
+            // falls under pop+2 after the first launch and the old check flew home
+            // with the rest of the hold. Stay until the hold is empty. Capture
+            // (ownership flip) is handled above and tops the planet up to 49%.
             if ((brain.Task == BotTaskKind.UnloadTroops || brain.DeliverTroops != 0) &&
                 brain.CapturePlanetId != 0 &&
                 (forcedPlanetId == 0 || forcedPlanetId == brain.CapturePlanetId) &&
@@ -2662,19 +3673,10 @@ namespace TitanOrbit.ECS
                 dropping.Population > 0 &&
                 ship.CurrentPeople > 0)
             {
-                int fleet = TeamCaptureCapacity(ships, planets, ship.Team, dropping.PlanetId, networkId);
-                bool solo = ship.PeopleCapacity >= dropping.Population &&
-                            ship.CurrentPeople >= CaptureQuota(dropping, ship.PeopleCapacity);
-                bool shared = ship.PeopleCapacity > 0 &&
-                              ship.PeopleCapacity < dropping.Population &&
-                              fleet >= dropping.Population;
-                if (solo || shared)
-                {
-                    brain.SeekTroops = 1;
-                    brain.CapturePeopleNeeded = CaptureQuota(dropping, ship.PeopleCapacity);
-                    SetPlanet(ref brain, BotTaskKind.UnloadTroops, dropping);
-                    return true;
-                }
+                brain.SeekTroops = 1;
+                brain.CapturePeopleNeeded = CaptureQuota(dropping, ship.PeopleCapacity);
+                SetPlanet(ref brain, BotTaskKind.UnloadTroops, dropping);
+                return true;
             }
 
             if (ship.PeopleCapacity <= 0)
@@ -2707,10 +3709,12 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Point the hull at a friendly surplus world until this ship's share is aboard,
-        /// then at the enemy ring. A shared capture leaves once the hold is full, or
-        /// once the surplus is dry and anyone is already aboard. A sphere still in
-        /// flight does not count.
+        /// Point the hull at a friendly surplus world until the hold is full, then at
+        /// the enemy ring. Leave a loading ring when the hold is full, or when that
+        /// planet's surplus can no longer fill one sphere (ship level × planet level).
+        /// The next stop is the nearest friendly world in capture range that still can. A sphere still
+        /// in flight seats before either departure. With no full sphere left anywhere,
+        /// the hull trickles down to the 50% reserve, then delivers a partial crew.
         /// </summary>
         static bool BeginCaptureTrip(
             ref BotShipBrain brain,
@@ -2725,50 +3729,93 @@ namespace TitanOrbit.ECS
         {
             int boarded = math.max(0, ship.CurrentPeople);
             int incoming = math.max(0, inbound);
-            bool holdFull = ship.PeopleCapacity > 0 && boarded + incoming >= ship.PeopleCapacity;
+            int capacity = math.max(0, ship.PeopleCapacity);
             int stickSource = brain.Task == BotTaskKind.LoadTroops ? brain.GoalPlanetId : 0;
-            bool canLoad = false;
-            PlanetSnap source = default;
-            if (!holdFull && ship.PeopleCapacity > 0)
-                canLoad = TryLoadSource(planets, pos, ship.Team, mapW, mapH, stickSource, out source);
-
-            int pop = math.max(0, target.Population);
-            // Pad when the hold and the surplus can spare it. Otherwise the live garrison is the bar.
-            bool haveEnough = pop > 0 && boarded >= needed;
-            bool canZeroNow = pop > 0 && boarded >= pop && !canLoad && incoming == 0;
-            bool waitingToBoard = !haveEnough && !canZeroNow && needed > 0 && incoming > 0 &&
-                                  boarded + incoming >= math.max(pop, needed);
 
             brain.SeekTroops = 1;
             brain.CapturePlanetId = target.PlanetId;
-            brain.CapturePeopleNeeded = math.max(1, needed);
+            // The bar to leave a loading world is a full hold, not the garrison quota.
+            brain.CapturePeopleNeeded = math.max(1, capacity > 0 ? capacity : needed);
 
-            if (haveEnough || canZeroNow)
+            int shipLevel = math.max(1, ship.ShipLevel);
+            PlanetSnap loading = default;
+            bool haveStick = stickSource != 0 &&
+                TryPlanet(planets, stickSource, out loading) &&
+                loading.Ownership == ship.Team;
+            bool stickFullRate = haveStick && SuppliesAtFullRate(loading, shipLevel);
+            // Nearest other friendly world that can still pack a full sphere.
+            // Map size is the caller's MapStateSingleton. Declared up front: the &&
+            // can skip the call, and the later hop still reads this snap.
+            PlanetSnap nextFull = default;
+            bool hopToFullRate = !stickFullRate &&
+                TryNextFullRate(
+                    planets, pos, ship.Team, shipLevel, mapW, mapH, stickSource, out nextFull);
+            // Hold the next partial while spheres already in flight seat. Cleared
+            // once this world can fill a sphere again, or once no other world can.
+            brain.PausePartialLoad = (byte)(hopToFullRate ? 1 : 0);
+
+            // Launched transports have not locked into a seat yet. Thrust would end
+            // the dwell and drop them. Stay on this ring until PeopleInTransit clears.
+            // PausePartialLoad stops a new partial, so this wait ends and the hop runs.
+            if (incoming > 0 && brain.Task == BotTaskKind.LoadTroops && brain.GoalPlanetId != 0)
+                return true;
+
+            bool holdFull = capacity > 0 && boarded >= capacity;
+            if (holdFull)
             {
+                brain.PausePartialLoad = 0;
+                brain.CapturePeopleNeeded = math.max(1, needed);
                 SetPlanet(ref brain, BotTaskKind.UnloadTroops, target);
                 return true;
             }
 
-            if (waitingToBoard && brain.Task == BotTaskKind.LoadTroops && brain.GoalPlanetId != 0)
+            // Surplus still covers one full sphere. Keep this world until the hold fills.
+            if (stickFullRate)
+            {
+                SetPlanet(ref brain, BotTaskKind.LoadTroops, loading);
                 return true;
+            }
 
-            if (canLoad)
+            if (hopToFullRate)
+            {
+                SetPlanet(ref brain, BotTaskKind.LoadTroops, nextFull);
+                return true;
+            }
+
+            // No world left that can fill a sphere. Keep trickling above the 50% reserve.
+            bool sourceDry = haveStick && loading.Population <= loading.HalfPopulation;
+            if (!sourceDry && capacity > 0 &&
+                TryLoadSource(planets, pos, ship.Team, mapW, mapH, stickSource, out PlanetSnap source))
             {
                 SetPlanet(ref brain, BotTaskKind.LoadTroops, source);
                 return true;
             }
 
-            // The surplus ran out before this hold filled. Deliver what is aboard.
-            // Teammates carry the rest of a garrison this ship cannot zero alone.
-            bool shared = ship.PeopleCapacity > 0 && target.Population > ship.PeopleCapacity;
-            if (shared && boarded > 0 && incoming == 0)
+            // Reserve hit and the hold still has room. Next planet that can spare troops.
+            if (TryNextSurplus(planets, pos, ship.Team, mapW, mapH, stickSource, out PlanetSnap next))
             {
+                SetPlanet(ref brain, BotTaskKind.LoadTroops, next);
+                return true;
+            }
+
+            // No world left above 50%. Deliver a partial crew. An empty hold stays
+            // on the friendly ring until the reserve climbs again.
+            if (boarded > 0)
+            {
+                brain.CapturePeopleNeeded = math.max(1, needed);
                 SetPlanet(ref brain, BotTaskKind.UnloadTroops, target);
                 return true;
             }
 
-            // Surplus is dry this tick. Hold the friendly ring so the next person
-            // above the reserve loads, instead of attacking with a short crew.
+            if (stickSource != 0 &&
+                TryPlanet(planets, stickSource, out PlanetSnap stay) &&
+                stay.Ownership == ship.Team)
+            {
+                if (brain.Task != BotTaskKind.LoadTroops || brain.GoalPlanetId != stay.PlanetId)
+                    SetPlanet(ref brain, BotTaskKind.LoadTroops, stay);
+                return true;
+            }
+
             if (TryNearestFriendly(planets, pos, ship.Team, mapW, mapH, out PlanetSnap wait))
             {
                 if (brain.Task != BotTaskKind.LoadTroops || brain.GoalPlanetId != wait.PlanetId)
@@ -2777,6 +3824,68 @@ namespace TitanOrbit.ECS
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Jets stay off while this hull is in the ring it is unloading into and
+        /// the hold still has people. A hostile world keeps the drop until it is
+        /// captured. A world that just flipped keeps it until the 49% garrison line,
+        /// so the 50% load reserve does not pick the same crew back up. Thrust
+        /// would end the dwell. Map size is not used here.
+        /// </summary>
+        static bool HoldOrbitForTroopUnload(
+            in BotShipBrain brain,
+            in ShipState ship,
+            bool inOrbit,
+            int orbitPlanetId,
+            NativeArray<PlanetSnap> planets)
+        {
+            if (!inOrbit || brain.Task != BotTaskKind.UnloadTroops)
+                return false;
+            if (orbitPlanetId == 0 || orbitPlanetId != brain.GoalPlanetId)
+                return false;
+            if (ship.CurrentPeople <= 0)
+                return false;
+            if (!TryPlanet(planets, orbitPlanetId, out PlanetSnap planet))
+                return false;
+            if (planet.Ownership != ship.Team)
+                return true;
+            return PlanetPopulationMath.NeedsFriendlyGarrison(planet.Population, planet.MaxPopulation);
+        }
+
+        /// <summary>
+        /// Jets stay off while this hull is in the friendly ring it is loading from
+        /// and the hold is not yet full. People still in flight keep the jets off
+        /// so they can lock into a seat. Returns false once the goal is another
+        /// planet (hold full, or this world can no longer pack a full sphere) so the hull can thrust.
+        /// The orbit flag is the ring test. Map size is not used here.
+        /// </summary>
+        static bool HoldOrbitForTroopLoad(
+            in BotShipBrain brain,
+            in ShipState ship,
+            bool inOrbit,
+            int orbitPlanetId,
+            int inbound,
+            NativeArray<PlanetSnap> planets)
+        {
+            if (!inOrbit || brain.Task != BotTaskKind.LoadTroops)
+                return false;
+            if (orbitPlanetId == 0 || orbitPlanetId != brain.GoalPlanetId)
+                return false;
+            if (!TryPlanet(planets, orbitPlanetId, out PlanetSnap planet) ||
+                planet.Ownership != ship.Team)
+                return false;
+
+            if (inbound > 0)
+                return true;
+
+            if (ship.PeopleCapacity > 0 && ship.CurrentPeople >= ship.PeopleCapacity)
+                return false;
+
+            // Still the load goal. Leaving for a world that can still pack a full
+            // sphere changes GoalPlanetId first, which fails the match above and
+            // lets the hull thrust. An empty hold with nowhere else to load keeps this ring.
+            return true;
         }
 
         static bool TryPickCaptureTarget(
@@ -2891,7 +4000,7 @@ namespace TitanOrbit.ECS
                     ShipSnap mate = ships[s];
                     if (mate.NetworkId == selfId || mate.Dead != 0 || mate.Team != team)
                         continue;
-                    if (!BotShipIds.IsBot(mate.NetworkId) || mate.CapturePlanetId != planet.PlanetId)
+                    if (mate.Commandable == 0 || mate.CapturePlanetId != planet.PlanetId)
                         continue;
                     count++;
                 }
@@ -2943,12 +4052,13 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when this bot's hold can be sent at <paramref name="planetId"/>.
-        /// A loaded haul to a different world is left to finish that delivery.
+        /// True when this bot's hold, or a theatrical autopilot hull's hold, can be
+        /// sent at <paramref name="planetId"/>. A loaded haul to a different world
+        /// is left to finish that delivery.
         /// </summary>
         static bool CountsForCapture(in ShipSnap other, TeamId team, int levelCap, int planetId, int selfId)
         {
-            if (other.Dead != 0 || other.Team != team || !BotShipIds.IsBot(other.NetworkId))
+            if (other.Dead != 0 || other.Team != team || other.Commandable == 0)
                 return false;
             bool loadedElsewhere = other.CapturePlanetId != 0 &&
                                    other.CapturePlanetId != planetId &&
@@ -3041,6 +4151,92 @@ namespace TitanOrbit.ECS
             }
 
             return TryFriendlySurplus(planets, from, team, mapW, mapH, out best);
+        }
+
+        /// <summary>
+        /// True when surplus above the 50% reserve still covers one full load sphere.
+        /// That sphere is <c>shipLevel × planetLevel</c>, the same pack
+        /// <see cref="PeopleTransportMath.GetTransferChunk"/> dispatches. Below it the
+        /// planet can only send a partial, which is the slow rate.
+        /// </summary>
+        static bool SuppliesAtFullRate(in PlanetSnap planet, int shipLevel)
+        {
+            int chunk = PeopleTransportMath.GetTransferChunk(shipLevel, planet.Level);
+            return planet.Population - planet.HalfPopulation >= chunk;
+        }
+
+        /// <summary>
+        /// Nearest friendly world that can still pack a full sphere for
+        /// <paramref name="shipLevel"/>, within the same nearby reach capture
+        /// uses, skipping <paramref name="excludePlanetId"/> (the planet that
+        /// just dropped under that rate). Distance is toroidal on the map size
+        /// from <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// </summary>
+        static bool TryNextFullRate(
+            NativeArray<PlanetSnap> planets,
+            float3 from,
+            TeamId team,
+            int shipLevel,
+            float mapW,
+            float mapH,
+            int excludePlanetId,
+            out PlanetSnap best)
+        {
+            best = default;
+            float span = math.max(1f, math.min(mapW, mapH));
+            float range = math.min(CaptureNearbyRange, math.max(100f, span * 0.34f));
+            float bestDist = range;
+            bool found = false;
+            for (int i = 0; i < planets.Length; i++)
+            {
+                PlanetSnap planet = planets[i];
+                if (planet.PlanetId == excludePlanetId || planet.Ownership != team)
+                    continue;
+                if (!SuppliesAtFullRate(planet, shipLevel))
+                    continue;
+                float dist = ToroidalMapEcs.ToroidalDistance(from, planet.Position, mapW, mapH);
+                if (dist > range || dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                best = planet;
+                found = true;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// Nearest friendly world still above its 50% reserve, skipping
+        /// <paramref name="excludePlanetId"/> (the planet that just hit the line).
+        /// </summary>
+        static bool TryNextSurplus(
+            NativeArray<PlanetSnap> planets,
+            float3 from,
+            TeamId team,
+            float mapW,
+            float mapH,
+            int excludePlanetId,
+            out PlanetSnap best)
+        {
+            best = default;
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < planets.Length; i++)
+            {
+                PlanetSnap planet = planets[i];
+                if (planet.PlanetId == excludePlanetId || planet.Ownership != team)
+                    continue;
+                if (planet.Population <= planet.HalfPopulation)
+                    continue;
+                float dist = ToroidalMapEcs.ToroidalDistance(from, planet.Position, mapW, mapH);
+                if (dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                best = planet;
+                found = true;
+            }
+
+            return found;
         }
 
         static bool TryNearestFriendly(

@@ -58,6 +58,25 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// True when <paramref name="candidate"/> should become this team's gem bank.
+        /// The spawn capital wins over any other owned home. A captured enemy
+        /// capital still has <c>HomePlanetTag</c>, and taking the first one spent
+        /// an empty ledger while the menu showed the spawn balance.
+        /// </summary>
+        public static bool PreferAsTeamBank(
+            in PlanetState candidate,
+            bool haveCurrent,
+            in PlanetState current,
+            TeamId team)
+        {
+            if (candidate.Ownership != team || candidate.PlanetId <= 0)
+                return false;
+            if (!haveCurrent)
+                return true;
+            return IsTeamSpawnHome(candidate, team) && !IsTeamSpawnHome(current, team);
+        }
+
+        /// <summary>
         /// True when this connection may use a non-home store: they bought the
         /// game, or they already watched this match's ad for <paramref name="planetId"/>.
         /// </summary>

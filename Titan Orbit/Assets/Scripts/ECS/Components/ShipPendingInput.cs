@@ -68,6 +68,21 @@ namespace TitanOrbit.ECS
         /// <param name="localHostMode">True when running as local host (client + server same process).</param>
         public static void Set(ShipInput input, bool localHostMode)
         {
+            // The AI owns the hull this frame. A latched click must not ride along
+            // and fire on the tick the player takes the stick back.
+            if (input.TheatricalAutopilot)
+            {
+                s_cycleBulletLatched = false;
+                s_fireRocketLatched = false;
+                s_placeMineLatched = false;
+                s_setBulletBankLatched = false;
+                s_setWeaponArmLatched = false;
+                Latest = input;
+                HasValue = true;
+                LocalHostMode = localHostMode;
+                return;
+            }
+
             // --- Merge latched one-shots into this frame's snapshot ---
             // BuildInput may have already Set CycleBullet this frame; keep latch OR until Apply clears.
             if (s_cycleBulletLatched)

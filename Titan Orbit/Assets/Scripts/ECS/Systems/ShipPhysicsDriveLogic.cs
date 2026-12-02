@@ -39,8 +39,8 @@ namespace TitanOrbit.ECS
     /// put while the mouse moves) so guns can fire at the cursor. Regular hulls
     /// keep turning toward the cursor and still burst. Their guns follow
     /// Game Manager → Regular Ships — Guns: Forward stays on the nose, Point
-    /// ghosts the mouse point while the move button is released and that point
-    /// is in front of the hull, including a glide with the brakes off.
+    /// ghosts the mouse point while thrusting and while gliding, as long as that
+    /// point is in front of the hull.
     /// Live subtractive mass tax (<see cref="ShipMobilityResolution"/>) converts untaxed motor
     /// baselines into MaxSpeed / accel / turn from current gems/people + ComponentSize.
     /// While <see cref="ShipAsteroidContactState"/> reports contact from the previous physics
@@ -120,10 +120,10 @@ namespace TitanOrbit.ECS
         /// </param>
         /// <param name="shipPhysicsRadius">Live PhysX covering radius for moon-dock attach only.</param>
         /// <param name="pointGuns">
-        /// True when Game Manager regular-ship guns are Point. Holding the move
-        /// button still clears the ghosted aim point so barrels stay on the nose.
-        /// Releasing it writes the aim point so each muzzle can converge on the
-        /// cursor or bot target, including while the hull is still gliding.
+        /// True when Game Manager regular-ship guns are Point. Writes the aim
+        /// point so each muzzle can converge on the cursor or bot target while
+        /// thrusting and while gliding. A point behind the nose clears it so
+        /// barrels stay forward. False keeps barrels on the nose.
         /// </param>
         public static void Step(
             in ShipInput input,
@@ -501,11 +501,11 @@ namespace TitanOrbit.ECS
             physicsVelocity.Linear = vel;
             physicsVelocity.Angular = float3.zero;
 
-            // Nose while the move button is held. Releasing it ghosts the aim point
-            // (cursor, or the bot's target) even while the hull is still gliding, so
-            // wide barrels can meet on a small asteroid. mapW/mapH come from the drive tick.
-            if (isMegaShip || !pointGuns
-                || !MegaShipWeaponAim.AllowsPointWeaponAim(input.Thrust))
+            // Point mode ghosts the aim point (cursor, or the bot's target) while
+            // thrusting and while gliding, so wide barrels can meet on a small
+            // asteroid. A point behind the nose, Forward mode, and MEGA hulls
+            // clear it. mapW/mapH come from the drive tick.
+            if (isMegaShip || !pointGuns)
                 ClearManualAim(ref shipState);
             else if (MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in transform, in input, out float3 mousePoint)
                      && MegaShipWeaponAim.IsInFrontOfHull(in transform, mousePoint, mapW, mapH))
@@ -613,11 +613,11 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Continuous thrust and optional space-brake deceleration on the XZ plane.
-        /// Thrust is added to the inherited (post-collision) velocity, then magnitude is
-        /// clamped to <paramref name="maxSpeed"/>. A ram leftover must not become the new
-        /// cruise — that ratchet, plus the 3× safety ceiling below, held hulls at 7–9 while
-        /// the speedometer cap stayed on the taxed MaxSpeed. Released thrust still leaves
-        /// bounce overspeed for <see cref="ApplyRecoilDecay"/>.
+        /// Thrust is added to the inherited (post-collision) velocity. Speed already under
+        /// <paramref name="maxSpeed"/> stays there. Speed a hit pushed above that cap is
+        /// kept through the steer and bled back by <see cref="ApplyRecoilDecay"/>, so the
+        /// impulse is not deleted on the next tick. Thrust cannot grow that leftover.
+        /// The 3× ceiling below still stops a runaway.
         /// When <paramref name="spaceBrakes"/> is false and the player is not thrusting,
         /// velocity is left alone (frictionless coast — Left Ctrl / AIR BRAKES toggle).
         /// Callers may still pass true while that toggle is off if the hull is free-falling
@@ -655,9 +655,8 @@ namespace TitanOrbit.ECS
                     }
                     else
                     {
-                        // Already at / above cruise (bounce leftover): steer only. The clamp
-                        // below still pulls magnitude back to MaxSpeed — do not add along-track
-                        // speed on the way there.
+                        // Already at / above cruise (bounce leftover): steer only.
+                        // Do not add along-track speed. Recoil decay bleeds the extra.
                         float3 velNorm = math.normalize(vel);
                         float3 accelVec = moveDirection * acceleration;
                         float alongVel = math.dot(accelVec, velNorm);
@@ -667,10 +666,17 @@ namespace TitanOrbit.ECS
                     vel += accel * dt;
                     vel.y = 0f;
 
-                    // Holding thrust is cruise (or OVERDRIVE), not a license to keep last
-                    // tick's magnitude. Side-step used to grow speed with no clamp; preserving
-                    // speedIn above MaxSpeed then ratcheted that leftover up to the 3× ceiling.
-                    ClampPlanarSpeed(ref vel, maxSpeed);
+                    // Cruise thrust does not invent overspeed. A hit's extra speed is already
+                    // in speedIn: keep it so this steer cannot grow it, and let recoil decay
+                    // bleed it back to MaxSpeed. Deleting it here cancelled the impulse.
+                    if (speedIn > maxSpeed)
+                    {
+                        float steered = math.length(vel);
+                        if (steered > 1e-4f)
+                            vel = math.normalize(vel) * math.min(steered, speedIn);
+                    }
+                    else
+                        ClampPlanarSpeed(ref vel, maxSpeed);
                 }
             }
             else if (spaceBrakes && math.lengthsq(vel) > 0.001f)

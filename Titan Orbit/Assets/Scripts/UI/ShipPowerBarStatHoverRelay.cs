@@ -146,7 +146,36 @@ namespace TitanOrbit.UI
         {
             Button button = GetComponentInParent<Button>();
             if (button != null && button.interactable)
+            {
                 button.OnPointerClick(eventData);
+                return;
+            }
+
+            // The tree card's root Button is disarmed. The price chip and the
+            // gear Action button sit beside the bar, not above this pad. Climb
+            // to the card that owns those buttons and stop there so a miss
+            // cannot press a different card in the list.
+            Transform walk = transform.parent;
+            for (int depth = 0; depth < 6 && walk != null; depth++)
+            {
+                Button[] buttons = walk.GetComponentsInChildren<Button>(false);
+                if (buttons.Length == 0)
+                {
+                    walk = walk.parent;
+                    continue;
+                }
+
+                for (int i = 0; i < buttons.Length; i++)
+                {
+                    Button candidate = buttons[i];
+                    if (candidate == null || !candidate.interactable || !candidate.gameObject.activeInHierarchy)
+                        continue;
+                    candidate.OnPointerClick(eventData);
+                    return;
+                }
+
+                return;
+            }
         }
 
         /// <summary>Forwards potential-drag so a ScrollRect parent can still start a flick.</summary>

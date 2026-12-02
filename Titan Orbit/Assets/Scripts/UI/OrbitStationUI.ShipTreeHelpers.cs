@@ -186,7 +186,8 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Identity of what the 24 cards show. Gem totals are not included — only
         /// which next-tier hulls the Bank can currently buy — so a deposit beat does
-        /// not redo every power bar. Each fork target has its own bit: the two ships
+        /// not redo every power bar. The store lock is included, so finishing the
+        /// ad repaints chips that were grey while the plate was up. Each fork target has its own bit: the two ships
         /// you can upgrade into often cost different amounts, and one shared
         /// "next hull is affordable" flag left the dearer button grey after the
         /// cheaper one had already unlocked. The beta free-ship switch is included:
@@ -215,8 +216,8 @@ namespace TitanOrbit.UI
             bool megaOpen = false;
             if (store != null &&
                 EcsGameBridge.TryGetPlanetStateByPlanetId(store.PlanetId, out var planetBank))
-                megaOpen = MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                    planetBank.PlanetLevel, planetBank.CurrentGems);
+                megaOpen = EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                    store.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems);
 
             unchecked
             {
@@ -232,6 +233,8 @@ namespace TitanOrbit.UI
                 hash = hash * 31 + (megaOpen ? 1 : 0);
                 hash = hash * 31 + (GameManager.IsDebugFreeShipUpgradeTreeActive ? 1 : 0);
                 hash = hash * 31 + (int)ShipFamilyMatchBonuses.ActiveMatchSeed;
+                hash = hash * 31 + (currentShip != null ? (int)currentShip.OwnedLadderMask : 0);
+                hash = hash * 31 + (IsPlanetStoreLocked() ? 1 : 0);
                 return hash;
             }
         }
@@ -264,7 +267,7 @@ namespace TitanOrbit.UI
             {
                 int cost = CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
                     currentShip, store.PlanetId, nextLevel, _shipTreeNextTargets[i]);
-                if (contributedGems >= cost)
+                if (SpendableBankGems >= cost)
                     mask |= 1 << i;
             }
 
@@ -486,6 +489,30 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Gem chip for a hull the player is not flying and has not already bought.
+        /// Farther tiers and planet-locked cards still show this total. The grey
+        /// card is the lock. A ladder slot with no chassis stays on the dash.
+        /// </summary>
+        /// <param name="storePlanet">Moon whose family ladder owns this card.</param>
+        /// <param name="level">Tree level 1–7.</param>
+        /// <param name="branchIndex">Branch inside that level.</param>
+        /// <param name="chassisId">Resolved hull id, or empty when the slot has no ship.</param>
+        string FormatUpgradeSlotGemPrice(Planet storePlanet, int level, int branchIndex, string chassisId)
+        {
+            // Titans price from the catalog even before the slot resolves a hull.
+            if (level >= 7)
+                return FormatTitanCardGemCost(chassisId);
+
+            if (CardShopSystem.Instance == null || currentShip == null || storePlanet == null
+                || string.IsNullOrEmpty(chassisId))
+                return "—";
+
+            int gems = CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
+                currentShip, storePlanet.PlanetId, level, branchIndex);
+            return $"{gems}g";
+        }
+
+        /// <summary>
         /// Colors, prices, interactable state, and power bars for every tree node (and current-ship display).
         /// Called from <see cref="ShipUpgradeTreeUI.RefreshVisualState"/>.
         /// </summary>
@@ -530,8 +557,8 @@ namespace TitanOrbit.UI
                         storePlanet.PlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
                 if (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var planetBank)
-                    || !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
-                        planetBank.PlanetLevel, planetBank.CurrentGems))
+                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                        storePlanet.PlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
                     megaUnlockBlocked = true;
             }
 
@@ -551,13 +578,25 @@ namespace TitanOrbit.UI
             bool canApplyPurchase = ladderOk || (view.Node != null && view.Node.shipData != null);
             bool canSwapHull = isCurrent && !tierBlockedByHome
                 && CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(currentShip, storePlanet, view.Level, view.BranchIndex, out _);
+            // Bought cards stay Free on every moon, including one whose level is below that hull.
+            bool ownedSlot = view.Level < 7
+                && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, view.Level, view.BranchIndex);
+            bool canReclaim = ownedSlot
+                && canApplyPurchase
+                && !megaOccupied
+                && !megaUnarmed
+                && !IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex);
+            bool freeSwap = canSwapHull || canReclaim;
             int nodeCost = isNextChoice
                 ? CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
                     currentShip, storePlanet.PlanetId, nextLevel, view.BranchIndex)
                 : 0;
-            bool canPurchase = isNextChoice && canBuyAny && contributedGems >= nodeCost && !tierBlocked
-                && canApplyPurchase && !megaOccupied && !megaUnarmed;
-            bool clickable = !megaOccupied && (canSwapHull || canPurchase);
+            bool canPurchase = isNextChoice && canBuyAny && SpendableBankGems >= nodeCost && !tierBlocked
+                && canApplyPurchase && !megaOccupied && !megaUnarmed && !ownedSlot;
+            // The one-ad plate covers gear and cards. Ship chips stay live on any
+            // moon this team owns — a locked store used to paint "Free" and then
+            // leave the price button with no click.
+            bool clickable = !megaOccupied && (freeSwap || canPurchase);
 
             string slotChassisId = CardShopSystem.Instance.GetChassisIdForUpgradeLadderSlot(
                 currentShip, storePlanet.PlanetId, currentLevel, currentBranch);
@@ -570,7 +609,7 @@ namespace TitanOrbit.UI
             // Fill + ink stay paired. Cyan available tiles need cream captions —
             // ice-blue type disappears into (0.28, 0.68, 0.82).
             ShipUpgradeTreeNodeUI.RegularCardInk ink;
-            if (canSwapHull)
+            if (freeSwap)
             {
                 view.SetButtonBackgroundColor(new Color(0.28f, 0.68f, 0.82f, 0.98f));
                 ink = ShipUpgradeTreeNodeUI.RegularCardInk.Available;
@@ -624,16 +663,22 @@ namespace TitanOrbit.UI
                 // The pill still shows what this Titan's parts cost.
                 view.SetPrice(FormatTitanCardGemCost(viewChassisId));
             }
-            else if (canSwapHull)
+            else if (IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex))
+            {
+                // The hull you are in. Not a price, and not "Free" — that word is a swap.
+                view.SetPrice("Current");
+            }
+            else if (freeSwap)
                 view.SetPrice("Free");
             else if (isCurrent && storePlanetLevelBlocksSwap)
                 view.SetPrice($"Planet Lv {currentLevel}+");
-            else if (isNextChoice && tierBlockedByStore && !tierBlockedByHome)
-                view.SetPrice($"Planet Lv {view.Level}+");
-            else if (view.Level == 1)
-                view.SetPrice("—");
             else
-                view.SetPrice($"{CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex)}g");
+            {
+                // Next buy, a later tier, and a moon that is still too low all
+                // show the same gem total. Only an empty slot keeps the dash.
+                view.SetPrice(FormatUpgradeSlotGemPrice(
+                    storePlanet, view.Level, view.BranchIndex, viewChassisId));
+            }
 
             // --- Power bar (regular vs MEGA pool) ---
             // [TITAN-ORBIT] Regular hulls fill against every family's L1–L6 chassis.
@@ -723,6 +768,8 @@ namespace TitanOrbit.UI
                 view.SetPrice(MoonOrbitStationUI.FormatMegaOwnerPriceLabel(megaOccupiedBy));
                 view.SetOwnedOccupantStyle();
             }
+            else if (IsAlreadyFlyingUpgradeSlot(nodeLevel, nodeBranch))
+                view.SetPrice("Current");
             else
                 view.SetPrice("Free");
             view.ApplyPowerBreakdown(
@@ -884,9 +931,13 @@ namespace TitanOrbit.UI
         internal void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
             Planet storePlanet = GetShipUpgradeStorePlanet();
-            if (currentShip == null || storePlanet == null || CardShopSystem.Instance == null) return;
-            if (IsPlanetStoreLocked())
+            if (currentShip == null || storePlanet == null || CardShopSystem.Instance == null)
+            {
+                MoonOrbitClientState.SetStoreMessage("Store is not ready.");
                 return;
+            }
+            // Hull buys are not behind the one-ad plate. PrepareStorePurchase
+            // would swallow this click on every moon except the spawn capital.
 
             var shipNo = currentShip.GetComponent<Unity.Netcode.NetworkObject>();
             var planetNo = storePlanet.GetComponent<Unity.Netcode.NetworkObject>();
@@ -920,34 +971,44 @@ namespace TitanOrbit.UI
                     return;
                 }
 
-                if (nodeLevel == currentShip.ShipLevel + 1)
+                if (IsAlreadyFlyingUpgradeSlot(nodeLevel, targetBranchIndex))
                 {
-                    int storePlanetId = OrbitStationEcsContext.StorePlanetId;
-                    if (storePlanetId <= 0)
-                        storePlanetId = _ecsStorePlanetId;
-
-                    MoonOrbitRpcClient.PurchaseShipUpgrade(storePlanetId, nodeLevel, targetBranchIndex);
-                    pendingGemsRequest = true;
-                    if (HomePlanetStoreSystem.Instance != null)
-                        HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
+                    MoonOrbitClientState.SetStoreMessage("Already flying that hull.");
+                    RefreshStoreAfterLocalPurchase();
                     return;
                 }
 
-                // Same ladder slot on this moon is another family's hull (or another Titan).
-                // The chip says "Free" — send this level, not level+1. The server skips the
-                // gem debit when the card value matches. A zero store id used to drop the
-                // click before that RPC (next-level buys already fell back to _ecsStorePlanetId).
-                if (nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex)
+                bool ownedCard = nodeLevel <= OwnedShipLadder.MaxRegularLevel
+                    && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, nodeLevel, targetBranchIndex);
+                bool nextLevelBuy = nodeLevel == currentShip.ShipLevel + 1;
+                bool sameSlot = nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex;
+                if (!ownedCard && !nextLevelBuy && !sameSlot)
                 {
-                    if (!CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(
-                            currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
-                        return;
+                    MoonOrbitClientState.SetStoreMessage("That hull is not for sale.");
+                    RefreshStoreAfterLocalPurchase();
+                    return;
+                }
+                if (sameSlot && !ownedCard
+                    && !CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(
+                        currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
+                {
+                    MoonOrbitClientState.SetStoreMessage("Cannot swap to that hull.");
+                    return;
+                }
 
-                    int swapPlanetId = OrbitStationEcsContext.StorePlanetId;
-                    if (swapPlanetId <= 0)
-                        swapPlanetId = _ecsStorePlanetId;
+                int buyPlanetId = OrbitStationEcsContext.StorePlanetId;
+                if (buyPlanetId <= 0)
+                    buyPlanetId = _ecsStorePlanetId;
 
-                    MoonOrbitRpcClient.PurchaseShipUpgrade(swapPlanetId, nodeLevel, targetBranchIndex);
+                // Owned cards are free on the server, including a lower hull on this moon.
+                // A never-owned next step still spends gems.
+                MoonOrbitRpcClient.PurchaseShipUpgrade(buyPlanetId, nodeLevel, targetBranchIndex);
+                RefreshStoreAfterLocalPurchase();
+                if (!ownedCard)
+                {
+                    pendingGemsRequest = true;
+                    if (HomePlanetStoreSystem.Instance != null)
+                        HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
                 }
 
                 return;
@@ -978,19 +1039,29 @@ namespace TitanOrbit.UI
                 return;
             }
 
-            if (nodeLevel == currentShip.ShipLevel + 1)
-            {
-                CardShopSystem.Instance.PurchaseShipLevelUpgradeServerRpc(planetNo.NetworkObjectId, currentShip.NetworkObjectId, targetBranchIndex);
-                pendingGemsRequest = true;
-                if (HomePlanetStoreSystem.Instance != null) HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
+            if (IsAlreadyFlyingUpgradeSlot(nodeLevel, targetBranchIndex))
                 return;
-            }
 
-            if (nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex)
+            bool legacyOwned = nodeLevel <= OwnedShipLadder.MaxRegularLevel
+                && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, nodeLevel, targetBranchIndex);
+            bool legacyNext = nodeLevel == currentShip.ShipLevel + 1;
+            bool legacySame = nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex;
+            if (!legacyOwned && !legacyNext && !legacySame)
+                return;
+            if (legacySame && !legacyOwned
+                && !CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(
+                    currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
+                return;
+
+            int legacyPlanetId = OrbitStationEcsContext.StorePlanetId;
+            if (legacyPlanetId <= 0)
+                legacyPlanetId = _ecsStorePlanetId;
+            MoonOrbitRpcClient.PurchaseShipUpgrade(legacyPlanetId, nodeLevel, targetBranchIndex);
+            if (!legacyOwned)
             {
-                if (!CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
-                    return;
-                CardShopSystem.Instance.SwapShipAtSameTreeSlotServerRpc(planetNo.NetworkObjectId, currentShip.NetworkObjectId, nodeLevel, targetBranchIndex);
+                pendingGemsRequest = true;
+                if (HomePlanetStoreSystem.Instance != null)
+                    HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
             }
         }
 

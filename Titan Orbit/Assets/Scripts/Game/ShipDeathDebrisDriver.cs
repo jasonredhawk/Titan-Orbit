@@ -171,8 +171,8 @@ namespace TitanOrbit.Game
             if (em.HasComponent<ShipDeathVfxState>(ship))
                 packed = em.GetComponentData<ShipDeathVfxState>(ship).Packed;
 
-            // Parked troop transports explode with the hull, even if the wreck snapshot
-            // fails. Same frame as this breakup. The presenter no-ops if it also sees IsDead.
+            // Parked troop meshes hand off to the server space-drop VFX. Same frame as
+            // this breakup. The presenter no-ops if it also sees IsDead.
             PeopleTransportEscortPresenter.ExplodeParkedEscorts(ship, em);
 
             return s_instance.Begin(ship, proxy, em, packed);
@@ -186,6 +186,7 @@ namespace TitanOrbit.Game
         /// Troop-transport launch, same formula as a hull chunk. <paramref name="packed"/> is
         /// <see cref="ShipDeathVfxState.Packed"/> (already on the ship ghost). Seat index
         /// picks this transport's draw. No new snapshot data.
+        /// Ship death does not call this — those troops are released as space drops.
         /// </summary>
         public static bool TryLaunchTroopTransport(
             uint packed,
@@ -723,9 +724,9 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Muted team Fire/V2 burst for one troop transport dying with the ship.
-        /// Spawned at the mesh's current world pose (already presentation space).
-        /// Audio stays off — <see cref="AudioManager.PlayShipDeathSound"/> covers the moment.
+        /// Muted team Fire/V2 burst at a troop-transport mesh.
+        /// Audio stays off — <see cref="AudioManager.PlayShipDeathSound"/> covers ship death.
+        /// Ship death no longer plays this: the troops stay in the match as space drops.
         /// </summary>
         public static void PlayTroopTransportBurst(Vector3 worldPosition, TeamId team, float scale)
         {
@@ -847,6 +848,14 @@ namespace TitanOrbit.Game
 
                 s_chunkComScratch[c] /= s_chunkSizeScratch[c];
             }
+        }
+
+        /// <summary>Destroys wrecks left in the scene after the match ends.</summary>
+        public static void ClearForSessionLeave()
+        {
+            if (s_instance == null)
+                return;
+            s_instance.EndAll();
         }
 
         void EndAll()

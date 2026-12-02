@@ -216,6 +216,27 @@ namespace TitanOrbit.UI
             return true;
         }
 
+        /// <summary>
+        /// Success lines from the store ("Ship upgraded.", "Purchased.") are not
+        /// errors. Anything else is the reason a green chip did not buy.
+        /// </summary>
+        static bool IsBenignStoreMessage(string message)
+        {
+            if (string.IsNullOrEmpty(message))
+                return true;
+            if (message.IndexOf("upgraded", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (message.IndexOf("purchased", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (message.IndexOf("swapped", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (message.IndexOf("unlocked", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            if (message.IndexOf("selected", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            return false;
+        }
+
         partial void OnOrbitStationEcsUpdate()
         {
             // --- Consume RPC scratch state and refresh ship view ---
@@ -230,17 +251,36 @@ namespace TitanOrbit.UI
                 // [TITAN-ORBIT] Sync ship view every frame for dock state, but only rebuild
                 // equipment/card lists when store RPCs fire (RefreshAll) or every ~0.35s —
                 // SyncLoadoutBuffers used to scan ServerWorld buffers every Update and felt laggy.
+                int prevLevel = _ecsShipView.ShipLevel;
+                int prevBranch = _ecsShipView.BranchIndex;
+                uint prevMask = _ecsShipView.OwnedLadderMask;
                 _ecsShipView.SyncFromEcs(_ecsStorePlanetId);
+                // A purchase writes the server hull before the client ghost moves.
+                // Repaint that frame so the green chip is not still the hull just bought.
+                bool hullChanged = prevLevel != _ecsShipView.ShipLevel
+                    || prevBranch != _ecsShipView.BranchIndex
+                    || prevMask != _ecsShipView.OwnedLadderMask;
+                if (hullChanged
+                    && _moonDockLayoutActive
+                    && _moonDockCenterView != MoonDockCenterView.None)
+                {
+                    SyncDockedPlanetLevelsFromEcs();
+                    if (_moonDockCenterView == MoonDockCenterView.Gear)
+                        RefreshMoonDockStore();
+                    else if (_moonDockCenterView == MoonDockCenterView.Ships)
+                        RefreshShipTreeVisualStateOnly();
+                }
             }
 
             if (MoonOrbitClientState.TryConsumeStoreMessage(out string message))
             {
                 Debug.LogWarning($"[OrbitStationStore] {message}");
+                if (orbitDockSidebar != null)
+                    orbitDockSidebar.ShowStoreNotice(IsBenignStoreMessage(message) ? null : message);
                 // [TITAN-ORBIT] Purchase / remove results — rebuild slots immediately (don't wait for poll).
                 _ecsShipView?.InvalidateLoadoutCache();
-                // Refresh Bank after spend (Local Host already updated ledger; dedicated needs a pull).
-                if (OrbitStationEcsContext.HomePlanetId > 0)
-                    MoonOrbitRpcClient.RequestContributedGems(OrbitStationEcsContext.HomePlanetId);
+                // Refresh Bank after spend. Home id may be 0; the total is still per player.
+                MoonOrbitRpcClient.RequestContributedGems(OrbitStationEcsContext.HomePlanetId);
                 SyncDockedPlanetLevelsFromEcs();
                 RefreshAll();
             }

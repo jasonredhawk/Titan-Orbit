@@ -5,8 +5,10 @@ using TitanOrbit.Data;
 using TitanOrbit.ECS;
 using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.NetCode;
 using Unity.Transforms;
 using UnityEngine;
 
@@ -23,6 +25,7 @@ namespace TitanOrbit.Game
     /// and <see cref="GemTractorBeamVisibilityTracker"/>. Cosmetic only — pull is
     /// <c>GemTractorBeamSystem</c> on the server. Drawn pairs come from ghosted
     /// <see cref="GemMotionState"/> locks, never a client-invented assignment.
+    /// Space-dropped troop pods draw the same cone while a wing is pulling them in.
     /// </summary>
     [ExecuteAlways]
     public class GemTractorBeamVisual : ImmediateModeShapeDrawer
@@ -113,6 +116,8 @@ namespace TitanOrbit.Game
         /// </summary>
         static readonly List<GemTractorBeamClientLogic.GemProxySnapshot> GemScratch =
             new List<GemTractorBeamClientLogic.GemProxySnapshot>(64);
+        readonly List<PeopleTransportVfxDriver.TroopTractorBeamSample> _troopBeams =
+            new List<PeopleTransportVfxDriver.TroopTractorBeamSample>(8);
 
         /// <summary>
         /// [HYBRID] Per-camera immediate-mode draw pass — ships via tiny query; gems via hybrid proxies.
@@ -148,8 +153,9 @@ namespace TitanOrbit.Game
             using var shipTransforms = shipQuery.ToComponentDataArray<LocalTransform>(Unity.Collections.Allocator.Temp);
 
             GemTractorBeamClientLogic.CollectGemProxies(em, GemScratch);
+            PeopleTransportVfxDriver.CopyTroopTractorBeams(_troopBeams);
 
-            if (ships.Length == 0 || GemScratch.Count == 0)
+            if (ships.Length == 0 || (GemScratch.Count == 0 && _troopBeams.Count == 0))
                 return;
 
             float pulseWave = Mathf.SmoothStep(0f, 1f, (Mathf.Sin(Time.time * pulseSpeed) + 1f) * 0.5f);
@@ -260,6 +266,80 @@ namespace TitanOrbit.Game
                         DrawConeBeamWithWraps(shipDisplay, gemDisplay, mapW, mapH, currentWidth, colorShip, colorGem);
                     }
                 }
+
+                DrawTroopTractorBeams(em, ships, shipTransforms, mapW, mapH);
+            }
+        }
+
+        /// <summary>
+        /// Cone from the pulling wing to a space-dropped troop pod. Same drawer as gems.
+        /// The pod is already inside that wing's search radius on the sim.
+        /// </summary>
+        void DrawTroopTractorBeams(
+            EntityManager em,
+            NativeArray<Entity> ships,
+            NativeArray<LocalTransform> shipTransforms,
+            float mapW,
+            float mapH)
+        {
+            if (_troopBeams.Count == 0)
+                return;
+
+            Vector3 reference = ToroidalDisplay.TryGetReferencePosition(out var shipRef)
+                ? shipRef
+                : Vector3.zero;
+
+            for (int i = 0; i < _troopBeams.Count; i++)
+            {
+                PeopleTransportVfxDriver.TroopTractorBeamSample pull = _troopBeams[i];
+                int shipIndex = -1;
+                for (int s = 0; s < ships.Length; s++)
+                {
+                    if (!em.HasComponent<GhostOwner>(ships[s]))
+                        continue;
+                    if (em.GetComponentData<GhostOwner>(ships[s]).NetworkId != pull.ShipNetworkId)
+                        continue;
+                    shipIndex = s;
+                    break;
+                }
+
+                if (shipIndex < 0)
+                    continue;
+
+                Entity ship = ships[shipIndex];
+                var wings = em.HasBuffer<ShipWingTractorBeamElement>(ship)
+                    ? em.GetBuffer<ShipWingTractorBeamElement>(ship)
+                    : default;
+                float3 beamOrigin = GemTractorBeamClientLogic.ResolveBeamOriginForWing(
+                    shipTransforms[shipIndex], wings, pull.WingIndex);
+                Vector3 wingDisplay = ResolveWingBeamOriginDisplay(
+                    em, ship, wings, pull.WingIndex, beamOrigin, reference);
+                float3 podOff = ToroidalMapEcs.ShortestOffsetXZ(beamOrigin, pull.LogicalPos, mapW, mapH);
+                Vector3 podDisplay = wingDisplay + new Vector3(podOff.x, 0f, podOff.z);
+
+                float searchRadius = ResolvePairSearchRadius(
+                    em, ship, em.GetComponentData<ShipState>(ship), wings, pull.WingIndex);
+                float drawnXz = math.length(new float2(
+                    podDisplay.x - wingDisplay.x, podDisplay.z - wingDisplay.z));
+                if (!GemTractorBeamMath.IsDrawnBeamWithinReach(drawnXz, searchRadius))
+                    continue;
+
+                float beamY = wingDisplay.y + heightAboveWing;
+                wingDisplay.y = beamY;
+                podDisplay.y = beamY;
+
+                Color teamBase = TeamId.None.ToColor();
+                if (em.HasComponent<ShipState>(ship))
+                {
+                    TeamId team = em.GetComponentData<ShipState>(ship).Team;
+                    if (team != TeamId.None)
+                        teamBase = team.ToColor();
+                }
+
+                float mouth = math.clamp(PeopleTransportMath.GetEscortHitRadius(pull.Amount) * 1.6f, 0.35f, 1.8f);
+                Color colorShip = new Color(teamBase.r, teamBase.g, teamBase.b, alphaAtShip);
+                Color colorPod = new Color(teamBase.r, teamBase.g, teamBase.b, alphaAtGem);
+                DrawConeBeamWithWraps(wingDisplay, podDisplay, mapW, mapH, mouth, colorShip, colorPod);
             }
         }
 

@@ -57,6 +57,10 @@ namespace TitanOrbit.Game
             s_PlanetPoseByIdCache.Clear();
             s_PlanetStateCacheFrame = -1;
             InvalidateLocalPlayerShipFrameCache();
+            s_NewestShipFrame = -1;
+            s_NewestShipWorld = null;
+            s_NewestShipById.Clear();
+            s_PeopleLoadSnapById.Clear();
             PlayerNameRosterCache.Clear();
             CommsMuteList.Clear();
             PlayerNameRpcClient.ResetSession();
@@ -287,7 +291,8 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// One ship lookup for troop-slot flight: sim pose, lagged formation heading, and
-        /// covering-hull extents. Cached by the VFX driver so a swarm does not re-query.
+        /// covering-hull extents. The newest-hull index is shared for the frame so each
+        /// in-flight sphere does not scan every ship again.
         /// </summary>
         public static bool TryGetShipEscortFrame(
             int networkId,
@@ -316,14 +321,10 @@ namespace TitanOrbit.Game
                 return false;
 
             var em = world.EntityManager;
-            using var query = em.CreateEntityQuery(typeof(ShipTag), typeof(GhostOwner), typeof(LocalTransform));
-            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            int newest = ShipGhostAge.IndexOfNewest(em, entities, owners, networkId);
-            if (newest < 0)
+            if (!TryGetNewestShipThisFrame(em, networkId, out Entity ship) ||
+                !em.HasComponent<LocalTransform>(ship))
                 return false;
 
-            Entity ship = entities[newest];
             transform = em.GetComponentData<LocalTransform>(ship);
             if (em.HasComponent<ShipKinematics>(ship))
             {
@@ -771,15 +772,31 @@ namespace TitanOrbit.Game
             return false;
         }
 
-        /// <summary>Planet orbit slot state for moon-orbit station UI and camera.</summary>
+        /// <summary>
+        /// Planet orbit slot on the local ship (ring id, thrust-orbit, troop-transfer lock).
+        /// Moon-orbit UI, the camera, and the orbit-ring troop prompt read this every frame.
+        /// Prefers the cached <see cref="LocalPlayerShipTag"/> entity so those readers do not
+        /// allocate an entity query, and so a gem-spawn backlog does not blank the prompt.
+        /// </summary>
         public static bool TryGetLocalShipOrbitState(out ShipOrbitState orbitState)
         {
             orbitState = default;
+
+            // --- Cached local hull (no CreateEntityQuery) ---
+            // [TITAN-ORBIT] Same first step as ship input and moon-dock reads. A fresh query
+            // here ran every LateUpdate from the orbit prompt and walked ship chunks.
+            if (TryGetCachedLocalPlayerShipEntity(out var em, out var shipEntity) &&
+                em.HasComponent<ShipOrbitState>(shipEntity))
+            {
+                orbitState = em.GetComponentData<ShipOrbitState>(shipEntity);
+                return true;
+            }
+
             var world = GetLocalPlayerShipWorld();
             if (world == null || !world.IsCreated)
                 return false;
 
-            var em = world.EntityManager;
+            em = world.EntityManager;
 
             // --- Instantiates / post–TeamChoice hold: no tagged CalculateEntityCount ---
             if (ClientJoinSettleCache.ShouldSkipShipEntityQueries)
@@ -1076,6 +1093,19 @@ namespace TitanOrbit.Game
             if (!TryGetLocalShipEntity(em, out var shipEntity))
                 return false;
 
+            // [NETCODE] After a death clear the predicted equipment buffer can still
+            // list the old gear. The server publishes the real filled-slot count on
+            // the loadout ghost; the death card and the store both need that number.
+            if (em.HasComponent<ShipLoadoutState>(shipEntity))
+            {
+                var loadoutState = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                if (loadoutState.OccupancyValid != 0)
+                {
+                    used = loadoutState.OccupiedSlotCount;
+                    return true;
+                }
+            }
+
             if (em.HasBuffer<EquippedCardElement>(shipEntity))
             {
                 var cards = em.GetBuffer<EquippedCardElement>(shipEntity);
@@ -1233,6 +1263,30 @@ namespace TitanOrbit.Game
             ResetRemoteMapLoadTracking();
             s_WasNetworkInGame = false;
             s_NotInGameFrames = 0;
+            // Proxies are gone. Delete the entities they were drawing, or the next
+            // map's visualizer rebuilds the previous asteroids, planets, gems, and pads.
+            if (!HasNetworkStreamInGame(ClientWorld) && ClientWorld != null && ClientWorld.IsCreated)
+            {
+                int removed = ClientMatchEntityReset.DestroyLeftoverMatchEntities(ClientWorld.EntityManager);
+                if (removed > 0)
+                    Debug.Log("[MapLoad] Session leave removed " + removed + " leftover match entit(y/ies).");
+            }
+
+            ClearMatchPresentationAfterLeave();
+        }
+
+        /// <summary>
+        /// DontDestroyOnLoad drivers keep meshes when map size is cleared, because their
+        /// LateUpdate returns before it can reap. Drop them with the match.
+        /// </summary>
+        static void ClearMatchPresentationAfterLeave()
+        {
+            BulletVfxDriver.ClearForSessionLeave();
+            PeopleTransportVfxDriver.ClearForSessionLeave();
+            MineVisualDriver.ClearForSessionLeave();
+            DroneSwarmVisualDriver.ClearForSessionLeave();
+            PlanetaryDefenseVisualDriver.ClearForSessionLeave();
+            ShipDeathDebrisDriver.ClearForSessionLeave();
         }
 
         /// <summary>NetCode <see cref="NetworkId"/> for this client's connection entity.</summary>
@@ -1955,8 +2009,78 @@ namespace TitanOrbit.Game
             return false;
         }
 
+        /// <summary>Components a load sphere needs to decide ship-vs-planet. Filled once per hull per frame.</summary>
+        struct PeopleLoadSnap
+        {
+            public ShipState State;
+            public ShipInput Input;
+            public ShipOrbitState Orbit;
+            public ShipMoonDockState Dock;
+            public LocalTransform Transform;
+        }
+
+        /// <summary>Frame the newest-hull index was built. -1 until the first troop flight asks.</summary>
+        static int s_NewestShipFrame = -1;
+
+        /// <summary>World the index belongs to. A host can read client and server worlds in one frame.</summary>
+        static World s_NewestShipWorld;
+
+        /// <summary>Newest ghost per <see cref="GhostOwner.NetworkId"/> for this frame.</summary>
+        static readonly Dictionary<int, Entity> s_NewestShipById = new Dictionary<int, Entity>(16);
+
+        /// <summary>Load-eligibility components already read this frame, keyed by network id.</summary>
+        static readonly Dictionary<int, PeopleLoadSnap> s_PeopleLoadSnapById = new Dictionary<int, PeopleLoadSnap>(16);
+
         /// <summary>
-        /// Bundles ship components needed for people-load eligibility in one ships-only scan.
+        /// One ships-only scan per frame. Each in-flight load sphere used to call
+        /// <c>CreateEntityQuery</c> and copy every hull (twice: steer, then return popup).
+        /// That hitch starts as soon as orbit-ring loads spawn spheres.
+        /// </summary>
+        static void EnsureNewestShipIndex(EntityManager em)
+        {
+            World world = em.World;
+            if (s_NewestShipFrame == Time.frameCount && s_NewestShipWorld == world)
+                return;
+
+            s_NewestShipFrame = Time.frameCount;
+            s_NewestShipWorld = world;
+            s_NewestShipById.Clear();
+            s_PeopleLoadSnapById.Clear();
+
+            if (ClientJoinSettleCache.ShouldSkipShipEntityQueries)
+                return;
+            if (world == null || !world.IsCreated)
+                return;
+
+            using var query = em.CreateEntityQuery(typeof(ShipTag), typeof(GhostOwner));
+            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < owners.Length; i++)
+            {
+                int id = owners[i].NetworkId;
+                if (id == 0)
+                    continue;
+                if (s_NewestShipById.TryGetValue(id, out Entity incumbent) &&
+                    !ShipGhostAge.IsNewerThan(em, entities[i], incumbent))
+                    continue;
+                s_NewestShipById[id] = entities[i];
+            }
+        }
+
+        /// <summary>Newest hull for <paramref name="networkId"/> from this frame's one ship scan.</summary>
+        static bool TryGetNewestShipThisFrame(EntityManager em, int networkId, out Entity ship)
+        {
+            ship = Entity.Null;
+            if (networkId <= 0 || ClientJoinSettleCache.ShouldSkipShipEntityQueries)
+                return false;
+
+            EnsureNewestShipIndex(em);
+            return s_NewestShipById.TryGetValue(networkId, out ship) && em.Exists(ship);
+        }
+
+        /// <summary>
+        /// Bundles ship components needed for people-load eligibility. The hull list is
+        /// scanned once per frame; each ship is read once and reused by every sphere.
         /// </summary>
         static bool TryGetShipPeopleLoadContext(
             EntityManager em,
@@ -1973,36 +2097,41 @@ namespace TitanOrbit.Game
             moonDock = default;
             shipTransform = default;
 
-            if (ClientJoinSettleCache.ShouldSkipShipEntityQueries)
+            if (!TryGetNewestShipThisFrame(em, networkId, out Entity ship))
                 return false;
 
-            using var query = em.CreateEntityQuery(
-                typeof(ShipTag),
-                typeof(GhostOwner),
-                typeof(ShipState),
-                typeof(ShipInput),
-                typeof(ShipOrbitState),
-                typeof(ShipMoonDockState),
-                typeof(LocalTransform));
-            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
-            using var states = query.ToComponentDataArray<ShipState>(Allocator.Temp);
-            using var inputs = query.ToComponentDataArray<ShipInput>(Allocator.Temp);
-            using var orbits = query.ToComponentDataArray<ShipOrbitState>(Allocator.Temp);
-            using var docks = query.ToComponentDataArray<ShipMoonDockState>(Allocator.Temp);
-            using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            int newest = ShipGhostAge.IndexOfNewest(em, entities, owners, networkId);
-            if (newest >= 0)
+            if (s_PeopleLoadSnapById.TryGetValue(networkId, out PeopleLoadSnap cached))
             {
-                shipState = states[newest];
-                shipInput = inputs[newest];
-                shipOrbit = orbits[newest];
-                moonDock = docks[newest];
-                shipTransform = transforms[newest];
+                shipState = cached.State;
+                shipInput = cached.Input;
+                shipOrbit = cached.Orbit;
+                moonDock = cached.Dock;
+                shipTransform = cached.Transform;
                 return true;
             }
 
-            return false;
+            if (!em.HasComponent<ShipState>(ship) ||
+                !em.HasComponent<ShipInput>(ship) ||
+                !em.HasComponent<ShipOrbitState>(ship) ||
+                !em.HasComponent<ShipMoonDockState>(ship) ||
+                !em.HasComponent<LocalTransform>(ship))
+                return false;
+
+            var snap = new PeopleLoadSnap
+            {
+                State = em.GetComponentData<ShipState>(ship),
+                Input = em.GetComponentData<ShipInput>(ship),
+                Orbit = em.GetComponentData<ShipOrbitState>(ship),
+                Dock = em.GetComponentData<ShipMoonDockState>(ship),
+                Transform = em.GetComponentData<LocalTransform>(ship),
+            };
+            s_PeopleLoadSnapById[networkId] = snap;
+            shipState = snap.State;
+            shipInput = snap.Input;
+            shipOrbit = snap.Orbit;
+            moonDock = snap.Dock;
+            shipTransform = snap.Transform;
+            return true;
         }
 
         static int s_LocalNetworkIdFrame = -1;
@@ -2727,7 +2856,7 @@ namespace TitanOrbit.Game
                 // --- This team's live slice of the map ---
                 into[index].PlanetCount++;
                 into[index].TeamGems += math.max(0f, planet.CurrentGems);
-                into[index].TeamMaxGems += PlanetEconomyMath.GetMaxGemsForLevel(planet.PlanetLevel);
+                into[index].TeamMaxGems += GetPlanetLevelGemCap(planet.PlanetId, planet.PlanetLevel);
                 int crew = planet.Population;
                 if (!IsLocalHost())
                 {
@@ -2743,7 +2872,7 @@ namespace TitanOrbit.Game
                 // [TITAN-ORBIT] Homes start at level ≥ 1; show 0 only when no home was found.
                 into[index].HomeLevel = math.max(1, planet.PlanetLevel);
                 into[index].HomeGems = math.max(0f, planet.CurrentGems);
-                into[index].HomeMaxGems = PlanetEconomyMath.GetMaxGemsForLevel(planet.PlanetLevel);
+                into[index].HomeMaxGems = GetPlanetLevelGemCap(planet.PlanetId, planet.PlanetLevel);
             }
 
             // Same denominator on every card: "4/18 WORLDS".
@@ -3181,51 +3310,78 @@ namespace TitanOrbit.Game
 
             if (useProxyWalk)
             {
+                // Same rule as the server bank: spawn capital, then any owned home.
+                // Returning the first proxy made a captured capital the Bank id.
+                bool found = false;
+                PlanetState foundState = default;
                 foreach (var entity in GetScratchProxyEntities())
                 {
                     if (!em.Exists(entity) || !em.HasComponent<PlanetState>(entity))
                         continue;
 
                     var state = em.GetComponentData<PlanetState>(entity);
-                    if (!state.IsHomePlanet || state.Ownership != team || state.PlanetId <= 0)
+                    if (!state.IsHomePlanet)
+                        continue;
+                    if (!PlanetStoreUnlock.PreferAsTeamBank(state, found, foundState, team))
                         continue;
 
+                    foundState = state;
                     planetId = state.PlanetId;
-                    return true;
+                    found = true;
+                    if (PlanetStoreUnlock.IsTeamSpawnHome(foundState, team))
+                        break;
                 }
 
-                return false;
+                return found;
             }
 
-            // Server / non-quarantined path: HomePlanetTag is a tiny set (one per team).
+            // Server / non-quarantined path: HomePlanetTag is a tiny set (one per team,
+            // plus a captured enemy capital that still carries the tag).
             if (preferHomePlanetTag)
             {
                 using var homeQuery = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
                 if (!homeQuery.IsEmptyIgnoreFilter)
                 {
                     using var homeStates = homeQuery.ToComponentDataArray<PlanetState>(Allocator.Temp);
+                    bool foundHome = false;
+                    PlanetState foundHomeState = default;
                     for (int i = 0; i < homeStates.Length; i++)
                     {
-                        if (homeStates[i].Ownership != team || homeStates[i].PlanetId <= 0)
+                        PlanetState candidate = homeStates[i];
+                        if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, foundHome, foundHomeState, team))
                             continue;
-                        planetId = homeStates[i].PlanetId;
-                        return true;
+                        foundHomeState = candidate;
+                        planetId = foundHomeState.PlanetId;
+                        foundHome = true;
+                        if (PlanetStoreUnlock.IsTeamSpawnHome(foundHomeState, team))
+                            break;
                     }
+
+                    if (foundHome)
+                        return true;
                 }
             }
 
             // Client ghosts: IsHomePlanet is the replicated flag (HomePlanetTag is server-only).
             using var query = em.CreateEntityQuery(typeof(PlanetTag), typeof(PlanetState));
             using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
+            bool foundGhost = false;
+            PlanetState foundGhostState = default;
             for (int i = 0; i < states.Length; i++)
             {
-                if (!states[i].IsHomePlanet || states[i].Ownership != team || states[i].PlanetId <= 0)
+                PlanetState candidate = states[i];
+                if (!candidate.IsHomePlanet)
                     continue;
-                planetId = states[i].PlanetId;
-                return true;
+                if (!PlanetStoreUnlock.PreferAsTeamBank(candidate, foundGhost, foundGhostState, team))
+                    continue;
+                foundGhostState = candidate;
+                planetId = foundGhostState.PlanetId;
+                foundGhost = true;
+                if (PlanetStoreUnlock.IsTeamSpawnHome(foundGhostState, team))
+                    break;
             }
 
-            return false;
+            return foundGhost;
         }
 
         /// <summary>
@@ -3280,6 +3436,57 @@ namespace TitanOrbit.Game
         {
             EnsurePlanetStateCacheForFrame();
             return s_PlanetStateByIdCache.Count;
+        }
+
+        /// <summary>
+        /// Closest world this team does not own (neutral or enemy). Capture coaching uses it
+        /// so a full troop ship can point at the next planet. Walks the frame planet cache —
+        /// no new entity query. Distance is toroidal.
+        /// </summary>
+        /// <param name="team">Ship team. <see cref="TeamId.None"/> never matches.</param>
+        /// <param name="from">Ship position in the same space as planet poses.</param>
+        /// <param name="planetId">Nearest capturable <see cref="PlanetState.PlanetId"/>.</param>
+        /// <param name="position">That planet's pose.</param>
+        /// <param name="radius">Planet scale, used as the body radius the path stops at.</param>
+        /// <returns>False when the team owns every cached world, or the cache is empty.</returns>
+        public static bool TryGetNearestCapturablePlanet(
+            TeamId team,
+            Vector3 from,
+            out int planetId,
+            out Vector3 position,
+            out float radius)
+        {
+            planetId = 0;
+            position = default;
+            radius = 0f;
+            if (team == TeamId.None)
+                return false;
+
+            EnsurePlanetStateCacheForFrame();
+            float best = float.MaxValue;
+            bool found = false;
+            foreach (var kv in s_PlanetStateByIdCache)
+            {
+                PlanetState planet = kv.Value;
+                if (planet.PlanetId == 0 || planet.Ownership == team)
+                    continue;
+                if (!s_PlanetPoseByIdCache.TryGetValue(planet.PlanetId, out PlanetPoseCacheEntry pose) ||
+                    !pose.HasPose)
+                    continue;
+
+                Vector3 pos = new Vector3(pose.Position.x, pose.Position.y, pose.Position.z);
+                float dist = ToroidalMap.ToroidalDistance(from, pos);
+                if (dist >= best)
+                    continue;
+
+                best = dist;
+                found = true;
+                planetId = planet.PlanetId;
+                position = pos;
+                radius = pose.Scale;
+            }
+
+            return found;
         }
 
         /// <summary><see cref="PlanetState"/> by stable <see cref="PlanetState.PlanetId"/> across host/client worlds.</summary>
@@ -3548,11 +3755,15 @@ namespace TitanOrbit.Game
             return false;
         }
 
-        /// <summary>Reads contributed gem bank balance from the server ledger (local host only).</summary>
+        /// <summary>
+        /// Reads this player's contributed gem total from the server ledger (local host only).
+        /// <paramref name="homePlanetId"/> is ignored — the total is not stored on a planet.
+        /// </summary>
         public static bool TryGetContributedGems(int homePlanetId, out float amount)
         {
             amount = 0f;
-            if (homePlanetId <= 0 || !IsLocalHost())
+            _ = homePlanetId;
+            if (!IsLocalHost())
                 return false;
 
             var server = ServerWorld;
@@ -3563,20 +3774,7 @@ namespace TitanOrbit.Game
             if (networkId <= 0)
                 return false;
 
-            var em = server.EntityManager;
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
-            using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < states.Length; i++)
-            {
-                if (states[i].PlanetId != homePlanetId)
-                    continue;
-
-                amount = ContributedGemsLogic.Get(em, entities[i], networkId);
-                return true;
-            }
-
-            return false;
+            return ContributedGemsLogic.TryReadForPlayer(server.EntityManager, networkId, out amount);
         }
 
         /// <summary>One PlanetState snapshot per planet id — rebuilt once per frame for labels/UI.</summary>
@@ -3603,6 +3801,12 @@ namespace TitanOrbit.Game
         /// <summary>Frame stamp for <see cref="s_PlanetStateByIdCache"/> (avoids N× CreateEntityQuery).</summary>
         static int s_PlanetStateCacheFrame = -1;
 
+        /// <summary>Home body scale captured while the planet cache was rebuilt this frame.</summary>
+        static float s_CachedHomePlanetScale;
+
+        /// <summary>True when <see cref="s_CachedHomePlanetScale"/> came from a live home world.</summary>
+        static bool s_HasCachedHomePlanetScale;
+
         /// <summary>Scratch for <see cref="TryFindPlanetStateFromClientRegistry"/> — no per-call List alloc.</summary>
         static readonly List<Entity> s_PlanetRegistryScratch = new List<Entity>(32);
 
@@ -3619,12 +3823,52 @@ namespace TitanOrbit.Game
             s_PlanetStateCacheFrame = Time.frameCount;
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();
+            s_HasCachedHomePlanetScale = false;
+            s_CachedHomePlanetScale = 0f;
 
             // Prefer authoritative server on Local Host; else client visualization world.
             if (IsLocalHost() && ServerWorld != null && ServerWorld.IsCreated)
                 FillPlanetStateCacheFromWorld(ServerWorld, allowFullQuery: true);
             else if (ClientWorld != null && ClientWorld.IsCreated)
                 FillPlanetStateCacheFromWorld(ClientWorld, allowFullQuery: false);
+
+            // One home body's scale is the 1× gem curve for every label this frame.
+            CacheHomePlanetScaleFromPlanetCache();
+        }
+
+        /// <summary>
+        /// Remembers one home world's body scale from the cache just filled.
+        /// Every home is spawned at the same size, so the first one is enough.
+        /// </summary>
+        static void CacheHomePlanetScaleFromPlanetCache()
+        {
+            foreach (var pair in s_PlanetStateByIdCache)
+            {
+                if (!pair.Value.IsHomePlanet)
+                    continue;
+                if (!s_PlanetPoseByIdCache.TryGetValue(pair.Key, out var pose) ||
+                    !pose.HasPose ||
+                    pose.Scale <= 0.01f)
+                    continue;
+
+                s_CachedHomePlanetScale = pose.Scale;
+                s_HasCachedHomePlanetScale = true;
+                return;
+            }
+        }
+
+        /// <summary>
+        /// Body scale that keeps the unscaled gem curve. Prefers a live home world
+        /// (the size that was actually spawned) and falls back to map-generation
+        /// settings before any home has replicated.
+        /// </summary>
+        public static float ResolveLiveHomePlanetScale()
+        {
+            EnsurePlanetStateCacheForFrame();
+            if (s_HasCachedHomePlanetScale)
+                return s_CachedHomePlanetScale;
+
+            return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
         }
 
         /// <summary>
@@ -3795,6 +4039,49 @@ namespace TitanOrbit.Game
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// Body scale for gem-cap math. Uses the replicated planet scale when the pose
+        /// cache has it. Until then, returns home-planet size so the bar shows the
+        /// full curve instead of a one-gem placeholder.
+        /// </summary>
+        public static float GetPlanetBodyScaleOrHome(int planetId)
+        {
+            if (planetId > 0 &&
+                TryGetPlanetPoseByPlanetId(planetId, out _, out float scale, out _) &&
+                scale > 0.01f)
+                return scale;
+
+            return ResolveLiveHomePlanetScale();
+        }
+
+        /// <summary>
+        /// Gems this world must store to leave <paramref name="planetLevel"/>.
+        /// Home size keeps 200 at level 1 (doubling each level). Smaller worlds
+        /// scale that cost by their body size divided by home size.
+        /// </summary>
+        public static float GetPlanetLevelGemCap(int planetId, int planetLevel)
+        {
+            // Live home scale, not the asset alone, so the label matches the server
+            // deposit check even if a baked config and the designer asset disagree.
+            return PlanetEconomyMath.GetMaxGemsForLevel(
+                planetLevel,
+                GetPlanetBodyScaleOrHome(planetId),
+                ResolveLiveHomePlanetScale());
+        }
+
+        /// <summary>
+        /// True when this world's level-6 gem bank is full enough to sell a Titan.
+        /// Uses the same size-scaled cap deposits use.
+        /// </summary>
+        public static bool IsPlanetMegaGemBankUnlocked(int planetId, int planetLevel, float currentGems)
+        {
+            return MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
+                planetLevel,
+                currentGems,
+                GetPlanetBodyScaleOrHome(planetId),
+                ResolveLiveHomePlanetScale());
         }
 
         /// <summary>Planet world position, scale, and state by <see cref="PlanetState.PlanetId"/>.</summary>

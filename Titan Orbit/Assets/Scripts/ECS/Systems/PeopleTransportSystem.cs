@@ -29,6 +29,54 @@ namespace TitanOrbit.ECS
         /// </summary>
         public const float UnloadDispatchIntervalSeconds = 1f;
 
+        /// <summary>
+        /// Seconds between hold-X space drops. One parked sphere per pulse, same cadence
+        /// as a gem dump, so a full hold does not spawn a dozen transports in one tick.
+        /// </summary>
+        public const float TroopDropIntervalSeconds = 0.5f;
+
+        /// <summary>
+        /// How far behind the hull a dropped sphere comes to rest, in world units.
+        /// Large hulls use <see cref="TroopDropAsternHullMul"/> × radius when that is farther,
+        /// so a ship that stays put is outside its own scoop range.
+        /// </summary>
+        public const float TroopDropAsternDistance = 14f;
+
+        /// <summary>Hull-radius multiplier used when it exceeds <see cref="TroopDropAsternDistance"/>.</summary>
+        public const float TroopDropAsternHullMul = 3.5f;
+
+        /// <summary>
+        /// Seconds before the ship that dropped a sphere may fly back and pick it up.
+        /// Teammates are not blocked. Other teams cannot scoop until
+        /// <see cref="TroopDropTeamBoundSeconds"/> have passed.
+        /// </summary>
+        public const float TroopDropSelfScoopBlockSeconds = 3.5f;
+
+        /// <summary>Extra reach past the hull and the pod radius for a scoop.</summary>
+        public const float TroopDropScoopPadding = 1.1f;
+
+        /// <summary>
+        /// Seconds a hold-X or death-released pod stays bound to the dropping team.
+        /// Allies may scoop it the whole time it exists. After this, an enemy hull
+        /// that overlaps the pod takes the people onto its own troop capacity.
+        /// The pod still self-destructs at <see cref="TroopDropLifetimeSeconds"/>.
+        /// </summary>
+        public const float TroopDropTeamBoundSeconds = 15f;
+
+        /// <summary>
+        /// Seconds a space-dropped pod stays in the world, measured on the hop clock
+        /// as <see cref="PeopleTransportState.SpawnTime"/>. After this it is destroyed.
+        /// People still aboard the pod are not refunded.
+        /// </summary>
+        public const float TroopDropLifetimeSeconds = 20f;
+
+        /// <summary>
+        /// <see cref="PeopleTransportState.TargetPlanetId"/> sentinel for a sphere dropped
+        /// in open space. Zero already means "no planet" on a recalled unload, so a space
+        /// drop uses a negative id and rests at <see cref="PeopleTransportState.AdriftAnchor"/>.
+        /// </summary>
+        public const int SpaceDropPlanetId = -1;
+
         /// <summary>Fallback hull radius when ship collider scale is unavailable.</summary>
         public const float DefaultShipHullRadius = 1f;
 
@@ -74,8 +122,12 @@ namespace TitanOrbit.ECS
     /// </para>
     /// <para>
     /// [TITAN-ORBIT] When surplus above the 50% reserve is smaller than the full load chunk,
-    /// the ship still gets a partial transport (often +1). That lets several orbiting ships each
+    /// a player ship still gets a partial transport (often +1). That lets several orbiting ships each
     /// receive a trickle +1 instead of one high-level ship waiting until surplus covers +2…+6.
+    /// A hull with <see cref="BotShipBrain"/> whose <c>PausePartialLoad</c> flag is set
+    /// does not take that partial. It waits for spheres already in flight, then leaves
+    /// for a friendly world that can still fill one pack. With nowhere better to load,
+    /// the bot keeps the trickle.
     /// </para>
     /// </summary>
     // [ECS/DOTS] Drive is in PredictedFixedStepSimulationSystemGroup — UpdateAfter that type from
@@ -142,7 +194,7 @@ namespace TitanOrbit.ECS
             foreach (var hopRef in SystemAPI.Query<RefRO<PeopleTransportState>>().WithAll<PeopleTransportTag>())
             {
                 PeopleTransportState hop = hopRef.ValueRO;
-                if (hop.IsLoad != 0 || hop.Returning != 0 || hop.TargetPlanetId == 0)
+                if (hop.IsLoad != 0 || hop.Returning != 0 || hop.TargetPlanetId <= 0)
                     continue;
                 if (!planetStateById.TryGetValue(hop.TargetPlanetId, out var dest))
                     continue;
@@ -163,7 +215,15 @@ namespace TitanOrbit.ECS
             {
                 if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
                 {
-                    // Seats are gone. Death presentation scatters the parked meshes on the client.
+                    // Death recording releases parked escorts first. If IsDead landed
+                    // after that system this tick, release here before the seats are wiped.
+                    if (shipState.ValueRO.IsDead && shipState.ValueRO.CurrentPeople > 0)
+                    {
+                        ReleaseParkedTroopsOnDeath(
+                            ref ecb, ref state, shipEntity, ref shipState.ValueRW,
+                            hopClock, mapW, mapH);
+                    }
+
                     orbit.ValueRW.IsTransferringPeople = false;
                     PeopleTransportEscortLogic.ClearAll(state.EntityManager, shipEntity);
                     continue;
@@ -290,15 +350,26 @@ namespace TitanOrbit.ECS
                 {
                     // --- Packed load, capped by cargo space and deployable surplus ---
                     // [TITAN-ORBIT] Ideal size is loadChunk, but surplus or space may be
-                    // smaller — then we still send a partial sphere (often +1). That keeps
-                    // multi-ship orbits sharing trickle people near the 50% reserve instead
-                    // of one high-level ship blocking until a full +2…+6 surplus exists.
+                    // smaller — then a player ship still gets a partial sphere (often +1).
+                    // That keeps multi-ship orbits sharing trickle people near the 50% reserve
+                    // instead of one high-level ship blocking until a full +2…+6 surplus exists.
+                    // A bot with PausePartialLoad set skips that partial and hops to another world.
+                    // A bot with nowhere better to load keeps the trickle.
                     // Direction stays unload when this dwell was already dropping troops,
                     // including a friendly planet that just crossed 49%.
                     int space = shipState.ValueRO.PeopleCapacity - shipState.ValueRO.CurrentPeople -
                                 (int)transfer.PeopleInTransit;
                     int surplus = planetState.Population - halfCap;
-                    if (space > 0 && surplus > 0)
+                    // Set by the AI brain when this world can no longer pack a full sphere
+                    // and another friendly world still can. Skip the next partial so the
+                    // spheres already in flight can seat, then the hull leaves. A full
+                    // sphere still launches. A player ship, and a bot with nowhere better
+                    // to load, still takes the partial.
+                    int fullChunk = PeopleTransportMath.GetTransferChunk(shipLevel, planetLevel);
+                    bool pausePartial = surplus < fullChunk &&
+                        state.EntityManager.HasComponent<BotShipBrain>(shipEntity) &&
+                        state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad != 0;
+                    if (space > 0 && surplus > 0 && !pausePartial)
                     {
                         transfer.TransferDirection = PeopleTransferDirection.Load;
                         transfer.LoadAccumulator += loadStep;
@@ -554,6 +625,135 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Peels one parked escort and leaves it in open space at <paramref name="holdPos"/>.
+        /// The ship pays immediately, the same way a planet unload does, so mass drops
+        /// before the sphere finishes drifting astern. <paramref name="holdPos"/> is the
+        /// rest point (already wrapped). The launch pose is the seat the sphere just left,
+        /// so the visual detaches from the swarm instead of popping at the hold.
+        /// </summary>
+        internal static bool TryDispatchSpaceDrop(
+            ref EntityCommandBuffer ecb,
+            ref SystemState state,
+            Entity shipEntity,
+            ref ShipState ship,
+            int shipNetworkId,
+            LocalTransform shipTransform,
+            float3 holdPos,
+            float mapW,
+            float mapH,
+            float hopClock)
+        {
+            if (ship.CurrentPeople <= 0 || shipNetworkId == 0)
+                return false;
+
+            if (!PeopleTransportEscortLogic.TryPeelParkedSeat(
+                    state.EntityManager, shipEntity, out byte seatId, out int peeled, out float peeledHealth))
+                return false;
+
+            if (peeled <= 0)
+                return false;
+
+            int amount = math.min(peeled, math.max(0, ship.CurrentPeople));
+            if (amount <= 0)
+                return false;
+
+            float3 shipPos = PeopleTransportEscortLogic.FormationCenter(
+                state.EntityManager, shipEntity, shipTransform.Position, mapW, mapH);
+            PeopleTransportEscortLogic.GetEscortHullExtents(
+                state.EntityManager, shipEntity, shipTransform.Scale, out float extX, out float extZ);
+            float3 heading = float3.zero;
+            if (state.EntityManager.HasComponent<ShipKinematics>(shipEntity))
+                heading = state.EntityManager.GetComponentData<ShipKinematics>(shipEntity).FormationHeading;
+            float3 spawnPos = PeopleTransportMath.EvaluateEscortSwarmPose(
+                shipPos, shipTransform.Rotation, extX, extZ, seatId, amount, shipNetworkId,
+                hopClock, mapW, mapH, heading);
+
+            // Seats dropped while the hull stays put would otherwise share one rest point.
+            // Slide each seat sideways along the astern line so the pods sit in a short row.
+            holdPos.y = 0f;
+            float3 astern = holdPos - shipPos;
+            astern.y = 0f;
+            float3 side = math.normalizesafe(new float3(-astern.z, 0f, astern.x), new float3(1f, 0f, 0f));
+            holdPos += side * (((seatId % 5) - 2) * 2.4f);
+            if (ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                holdPos = ToroidalMapEcs.Wrap(holdPos, mapW, mapH);
+
+            SpawnTransport(ref ecb, spawnPos, holdPos, amount, 0, 0,
+                PeopleTransportConstants.SpaceDropPlanetId,
+                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, seatId, false, 0, peeledHealth,
+                255);
+
+            ship.CurrentPeople = math.max(0, ship.CurrentPeople - amount);
+            return true;
+        }
+
+        /// <summary>
+        /// Death edge: every parked escort becomes a hold-X space drop behind the hull.
+        /// <paramref name="mapW"/> and <paramref name="mapH"/> come from
+        /// <see cref="MapStateSingleton"/> — a missing map skips the release.
+        /// The caller still zeros <see cref="ShipState.CurrentPeople"/>. In-flight hops
+        /// are left for that caller to clear. A seat byte cannot hold a huge pack, so
+        /// any people the peels did not carry leave on one last pod.
+        /// </summary>
+        internal static void ReleaseParkedTroopsOnDeath(
+            ref EntityCommandBuffer ecb,
+            ref SystemState state,
+            Entity shipEntity,
+            ref ShipState ship,
+            float hopClock,
+            float mapW,
+            float mapH)
+        {
+            if (ship.CurrentPeople <= 0)
+                return;
+            if (!ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                return;
+            if (!state.EntityManager.HasComponent<LocalTransform>(shipEntity) ||
+                !state.EntityManager.HasComponent<GhostOwner>(shipEntity))
+                return;
+
+            int shipNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
+            if (shipNetworkId == 0)
+                return;
+
+            LocalTransform xf = state.EntityManager.GetComponentData<LocalTransform>(shipEntity);
+            float3 forward = math.forward(xf.Rotation);
+            forward.y = 0f;
+            if (math.lengthsq(forward) < 0.01f)
+                forward = new float3(0f, 0f, 1f);
+            else
+                forward = math.normalize(forward);
+
+            float hull = PeopleTransportMath.GetShipHullRadius(xf.Scale);
+            float astern = math.max(
+                PeopleTransportConstants.TroopDropAsternDistance,
+                hull * PeopleTransportConstants.TroopDropAsternHullMul);
+            float3 hold = xf.Position - forward * astern;
+            hold.y = 0f;
+            hold = ToroidalMapEcs.Wrap(hold, mapW, mapH);
+
+            // One peel per parked seat. The cap is the escort ceiling plus a spare.
+            int guard = PeopleTransportMath.MaxEscortVisualSlots + 1;
+            while (guard-- > 0 && ship.CurrentPeople > 0)
+            {
+                if (!TryDispatchSpaceDrop(
+                        ref ecb, ref state, shipEntity, ref ship, shipNetworkId,
+                        xf, hold, mapW, mapH, hopClock))
+                    break;
+            }
+
+            if (ship.CurrentPeople <= 0)
+                return;
+
+            // Parked seat bytes could not carry the full hold. One pod keeps the rest.
+            int leftover = ship.CurrentPeople;
+            SpawnTransport(ref ecb, hold, hold, leftover, 0, 0,
+                PeopleTransportConstants.SpaceDropPlanetId,
+                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, 0, false, 0, -1f, 255);
+            ship.CurrentPeople = 0;
+        }
+
+        /// <summary>
         /// Spawns a server-only transport entity (delivery + combat) and notifies clients for VFX.
         /// [TITAN-ORBIT] Not a ghost — Instantiating PeopleTransportGhost on orbit flooded Windows
         /// GhostSpawn (Instantiates=1/frame) and kicked clients back to the main menu.
@@ -591,6 +791,18 @@ namespace TitanOrbit.ECS
                 ? healthOverride
                 : PeopleTransportMath.ComputeMaxHealth(amount);
 
+            // Space drops rest at targetPos. Planet hops leave these at default.
+            float3 adriftAnchor = float3.zero;
+            float adriftScoopReady = 0f;
+            if (targetPlanetId < 0)
+            {
+                adriftAnchor = targetPos;
+                adriftAnchor.y = 0f;
+                if (ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                    adriftAnchor = ToroidalMapEcs.Wrap(adriftAnchor, mapW, mapH);
+                adriftScoopReady = hopClock + PeopleTransportConstants.TroopDropSelfScoopBlockSeconds;
+            }
+
             // Sequence ties server sim entity ↔ client VFX ↔ pose RPCs (not a ghost).
             uint sequence = PeopleTransportVfxBridge.NextSequence();
 
@@ -619,6 +831,8 @@ namespace TitanOrbit.ECS
                 SeatClaimPeople = math.max(0, seatClaimPeople),
                 TargetOwnerAtSpawn = targetOwnerAtSpawn,
                 Returning = 0,
+                AdriftAnchor = adriftAnchor,
+                AdriftScoopReadyTime = adriftScoopReady,
             });
 
             // --- Client VFX spawn (PeopleTransportVfxDriver) ---
@@ -746,7 +960,7 @@ namespace TitanOrbit.ECS
             foreach (var transport in SystemAPI.Query<RefRO<PeopleTransportState>>().WithAll<PeopleTransportTag>())
             {
                 PeopleTransportState hop = transport.ValueRO;
-                if (hop.IsLoad != 0 || hop.Returning != 0 || hop.TargetPlanetId == 0 || hop.TargetOwnerAtSpawn == 255)
+                if (hop.IsLoad != 0 || hop.Returning != 0 || hop.TargetPlanetId <= 0 || hop.TargetOwnerAtSpawn == 255)
                     continue;
                 if (!planetStateById.TryGetValue(hop.TargetPlanetId, out var livePlanet))
                     continue;
@@ -767,6 +981,17 @@ namespace TitanOrbit.ECS
                 myPos.y = 0f;
                 bool isLoad = t.IsLoad != 0;
                 var team = (TeamId)t.Team;
+
+                // Hold-X and death drops are not planet hops. A missing planet would refund
+                // them onto the hull, which puts the mass straight back. Drift to the
+                // astern anchor, then wait for a scoop.
+                if (t.TargetPlanetId < 0)
+                {
+                    StepSpaceDrop(
+                        ref state, ref ecb, ref t, ref transform.ValueRW, entity, myPos, dt, hopClock,
+                        mapW, mapH, shipByNetworkId, shipStateByNetworkId, shipTransformByNetworkId);
+                    continue;
+                }
 
                 if (isLoad &&
                     t.TargetShipNetworkId != 0 &&
@@ -942,8 +1167,8 @@ namespace TitanOrbit.ECS
                 }
                 else
                 {
-                    // Unload hops are independent of the source hull: ship death zeros cargo
-                    // still aboard, but these spheres already left and keep flying to the planet.
+                    // Unload hops are independent of the source hull: death releases parked
+                    // cargo as space drops, but these spheres already left and keep flying.
                     if (!planetStateById.TryGetValue(t.TargetPlanetId, out var planetState) ||
                         !planetTransformById.TryGetValue(t.TargetPlanetId, out var planetTransform))
                     {
@@ -1053,6 +1278,12 @@ namespace TitanOrbit.ECS
                                     planetEntity,
                                     team,
                                     t.SourceShipNetworkId);
+                            if (planetState.TopContributorNetworkId > 0)
+                            {
+                                ShipHonorStatsLogic.AddPlanetCaptured(
+                                    state.EntityManager, planetState.TopContributorNetworkId);
+                                ShipHonorStatsLogic.SetMatchPoint(planetState.TopContributorNetworkId);
+                            }
                         }
 
                         planetStateById[t.TargetPlanetId] = planetState;
@@ -1082,6 +1313,11 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: 0,
                                 peopleDelivered: peopleScore);
+                            if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
+                            {
+                                ShipHonorStatsLogic.AddTroopsStolen(
+                                    state.EntityManager, sourceShipEntity, peopleScore);
+                            }
                         }
 
                         if (unloadOutcome == PeopleUnloadOutcome.Captured)
@@ -1136,6 +1372,241 @@ namespace TitanOrbit.ECS
             shipMoonDockByNetworkId.Dispose();
             shipInputByNetworkId.Dispose();
             shipOrbitByNetworkId.Dispose();
+        }
+
+        /// <summary>
+        /// Moves a space-dropped sphere toward <see cref="PeopleTransportState.AdriftAnchor"/>
+        /// until a wing tractor beam reaches it. The beam then pulls the pod to that hull
+        /// at the same speed gems use, and the pod boards on hull contact.
+        /// </summary>
+        /// <remarks>
+        /// The dropping ship is locked out until <see cref="PeopleTransportState.AdriftScoopReadyTime"/>
+        /// so flying forward does not vacuum the pod back on and undo the mass loss.
+        /// Allies may tractor and scoop for the whole lifetime. After
+        /// <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/> an enemy wing
+        /// in range pulls the pod in and the people become that ship's troops.
+        /// An ally in tractor range wins over an enemy. A sphere only boards when the
+        /// whole pod fits.
+        /// Unscooped pods are destroyed after <see cref="PeopleTransportConstants.TroopDropLifetimeSeconds"/>.
+        /// </remarks>
+        static void StepSpaceDrop(
+            ref SystemState state,
+            ref EntityCommandBuffer ecb,
+            ref PeopleTransportState transport,
+            ref LocalTransform transform,
+            Entity transportEntity,
+            float3 myPos,
+            float dt,
+            float hopClock,
+            float mapW,
+            float mapH,
+            NativeHashMap<int, Entity> shipByNetworkId,
+            NativeHashMap<int, ShipState> shipStateByNetworkId,
+            NativeHashMap<int, LocalTransform> shipTransformByNetworkId)
+        {
+            // Age uses the hop clock stored at spawn, not frame time, so a hitch
+            // cannot stretch the lifetime. Checked before pull and scoop: the deadline wins.
+            float age = hopClock - transport.SpawnTime;
+            if (age >= PeopleTransportConstants.TroopDropLifetimeSeconds)
+            {
+                PeopleTransportNetNotify.EndAndDestroy(
+                    ref ecb, transportEntity, in transport, myPos, PeopleTransportPoseStatus.Destroyed);
+                return;
+            }
+
+            int people = (int)math.round(math.max(0f, transport.Amount));
+            if (people <= 0)
+            {
+                PeopleTransportNetNotify.EndAndDestroy(
+                    ref ecb, transportEntity, in transport, myPos, PeopleTransportPoseStatus.Destroyed);
+                return;
+            }
+
+            var team = (TeamId)transport.Team;
+            float podRadius = PeopleTransportMath.GetEscortHitRadius(transport.Amount);
+            bool captureOpen = age >= PeopleTransportConstants.TroopDropTeamBoundSeconds;
+            int captureShipId = 0;
+            float captureDist = float.MaxValue;
+            Entity captureEntity = Entity.Null;
+            ShipState captureState = default;
+            bool havePull = false;
+            bool pullAlly = false;
+            float pullWingDist = float.MaxValue;
+            float pullSpeed = 0f;
+            float3 pullHull = float3.zero;
+            var shipIds = shipByNetworkId.GetKeyArray(Allocator.Temp);
+            for (int s = 0; s < shipIds.Length; s++)
+            {
+                int shipId = shipIds[s];
+                if (!shipByNetworkId.TryGetValue(shipId, out Entity shipEntity) ||
+                    !shipStateByNetworkId.TryGetValue(shipId, out var shipState) ||
+                    !shipTransformByNetworkId.TryGetValue(shipId, out var shipXf))
+                    continue;
+
+                if (shipState.IsDead || shipState.AwaitingTeamSelection || shipState.Team == TeamId.None)
+                    continue;
+
+                bool ally = shipState.Team == team;
+                // Enemies only board during the capture window. Allies may rescue until then.
+                if (!ally && !captureOpen)
+                    continue;
+
+                // The dropper flies away lighter. Teammates can catch the pod immediately.
+                if (ally &&
+                    shipId == transport.SourceShipNetworkId &&
+                    hopClock < transport.AdriftScoopReadyTime)
+                    continue;
+
+                int inbound = 0;
+                if (state.EntityManager.HasComponent<ShipPeopleTransferState>(shipEntity))
+                {
+                    inbound = (int)state.EntityManager
+                        .GetComponentData<ShipPeopleTransferState>(shipEntity).PeopleInTransit;
+                }
+
+                int space = shipState.PeopleCapacity - shipState.CurrentPeople - math.max(0, inbound);
+                if (space < people)
+                    continue;
+
+                if (state.EntityManager.HasBuffer<ShipWingTractorBeamElement>(shipEntity))
+                {
+                    var wings = state.EntityManager.GetBuffer<ShipWingTractorBeamElement>(shipEntity);
+                    bool inOrbit = state.EntityManager.HasComponent<ShipOrbitState>(shipEntity) &&
+                                   state.EntityManager.GetComponentData<ShipOrbitState>(shipEntity).InOrbitRing;
+                    int shipLevel = math.max(1, shipState.ShipLevel);
+                    for (int w = 0; w < wings.Length; w++)
+                    {
+                        if (!PeopleTransportEscortLogic.TryTroopTractorWing(
+                                myPos, shipXf, wings[w], shipLevel, inOrbit, mapW, mapH,
+                                out float wingDist, out float wingSpeed))
+                            continue;
+
+                        bool better = !havePull ||
+                                      (ally && !pullAlly) ||
+                                      (ally == pullAlly && wingDist < pullWingDist);
+                        if (!better)
+                            continue;
+
+                        havePull = true;
+                        pullAlly = ally;
+                        pullWingDist = wingDist;
+                        pullSpeed = wingSpeed;
+                        pullHull = shipXf.Position;
+                    }
+                }
+
+                float reach = PeopleTransportMath.GetShipHullRadius(shipXf.Scale) +
+                              podRadius +
+                              PeopleTransportConstants.TroopDropScoopPadding;
+                float dist = ToroidalMapEcs.ToroidalDistance(myPos, shipXf.Position, mapW, mapH);
+                if (dist > reach)
+                    continue;
+
+                if (ally)
+                {
+                    BoardSpaceDrop(
+                        ref state, ref ecb, ref transport, transportEntity, myPos, people,
+                        shipId, shipEntity, shipState, shipStateByNetworkId);
+                    shipIds.Dispose();
+                    return;
+                }
+
+                if (dist < captureDist)
+                {
+                    captureDist = dist;
+                    captureShipId = shipId;
+                    captureEntity = shipEntity;
+                    captureState = shipState;
+                }
+            }
+
+            shipIds.Dispose();
+
+            // No ally was in hull range. The nearest enemy hull converts the pod.
+            if (captureShipId != 0)
+            {
+                BoardSpaceDrop(
+                    ref state, ref ecb, ref transport, transportEntity, myPos, people,
+                    captureShipId, captureEntity, captureState, shipStateByNetworkId);
+                return;
+            }
+
+            if (havePull)
+            {
+                float3 pulled = PeopleTransportEscortLogic.StepTractorPull(
+                    myPos, pullHull, pullSpeed, dt, mapW, mapH);
+                float3 delta = ToroidalMapEcs.ShortestOffsetXZ(myPos, pulled, mapW, mapH);
+                transport.Velocity = dt > 0.0001f ? delta / dt : float3.zero;
+                transport.Velocity.y = 0f;
+                // Rest where the beam lets go, not back at the original drop point.
+                transport.AdriftAnchor = pulled;
+                transport.FormationReady = 0;
+                PeopleTransportConstants.WriteTransform(ref transform, pulled, mapW, mapH);
+                return;
+            }
+
+            // Origin is a real rest point on this map. Do not treat a zero anchor as "unset"
+            // or a drop behind a ship sitting on +Z never leaves the hull.
+            float3 anchor = transport.AdriftAnchor;
+            anchor.y = 0f;
+            var intent = new PeopleTransportEscortLogic.TroopMoveIntent
+            {
+                Home = anchor,
+                DesiredOffset = float3.zero,
+                Anchor = PeopleTransportEscortLogic.TroopAnchorPlanet,
+                HoldWorld = true,
+                HasHome = true,
+            };
+            float3 offset = transport.FormationOffset;
+            float3 offsetVel = transport.FormationVelocity;
+            float3 prevIdle = transport.FormationPrevIdle;
+            byte ready = transport.FormationReady;
+            byte formationAnchor = transport.FormationAnchor;
+            PeopleTransportEscortLogic.StepTroopDrone(
+                ref offset, ref offsetVel, ref prevIdle, ref ready, ref formationAnchor,
+                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel);
+            transport.FormationOffset = offset;
+            transport.FormationVelocity = offsetVel;
+            transport.FormationPrevIdle = prevIdle;
+            transport.FormationReady = ready;
+            transport.FormationAnchor = formationAnchor;
+            transport.Velocity = worldVel;
+            PeopleTransportConstants.WriteTransform(ref transform, pos, mapW, mapH);
+        }
+
+        /// <summary>
+        /// Moves one space-dropped pod onto <paramref name="shipEntity"/> and parks it
+        /// as that hull's escorts. The people become <see cref="ShipState.CurrentPeople"/>
+        /// on the boarding ship, so a capturing enemy uses them as its own troops.
+        /// </summary>
+        static void BoardSpaceDrop(
+            ref SystemState state,
+            ref EntityCommandBuffer ecb,
+            ref PeopleTransportState transport,
+            Entity transportEntity,
+            float3 myPos,
+            int people,
+            int shipId,
+            Entity shipEntity,
+            ShipState shipState,
+            NativeHashMap<int, ShipState> shipStateByNetworkId)
+        {
+            shipState.CurrentPeople += people;
+            shipStateByNetworkId[shipId] = shipState;
+            ecb.SetComponent(shipEntity, shipState);
+
+            int combine = 0;
+            if (state.EntityManager.HasComponent<ShipPeopleTransferState>(shipEntity))
+                combine = state.EntityManager.GetComponentData<ShipPeopleTransferState>(shipEntity).LastLoadCombineMax;
+            PeopleTransportEscortLogic.SyncParkedEscorts(
+                state.EntityManager,
+                shipEntity,
+                shipState.CurrentPeople,
+                PeopleTransportEscortLogic.ResolveChunk(math.max(1, shipState.ShipLevel), combine),
+                shipId);
+
+            PeopleTransportNetNotify.EndAndDestroy(
+                ref ecb, transportEntity, in transport, myPos, PeopleTransportPoseStatus.Consumed);
         }
 
         internal static void StepTransportMotion(

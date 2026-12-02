@@ -31,14 +31,14 @@ namespace TitanOrbit.ECS
         /// Regular ships: OVERDRIVE intent only. The hull still yaws toward the
         /// cursor. Burst speed/drain still require Thrust and energy. Weapon
         /// aim is Game Manager Forward (nose) or Point (this mouse point while
-        /// <see cref="Thrust"/> is released and the point is in front of the hull,
-        /// including a glide). This bit does not change that.
+        /// it is in front of the hull, including while thrusting and while
+        /// gliding). This bit does not change that.
         /// MEGA hulls: no overdrive. This bit locks heading and aims every gun,
         /// including lasers, at the mouse world point (<see cref="AimPlanarDir"/> ×
         /// <see cref="AimDistance"/>), including behind the nose. With this bit
-        /// up, releasing the move button uses the regular-ship rule for projectile
-        /// guns only. Lasers keep auto-aim until this bit is held. Fire is still
-        /// required to shoot.
+        /// up, projectile guns use the regular-ship rule: the mouse point while
+        /// it is in front of the hull, thrusting or gliding. Lasers keep auto-aim
+        /// until this bit is held. Fire is still required to shoot.
         /// </summary>
         [GhostField]
         public bool Overdrive;
@@ -171,7 +171,29 @@ namespace TitanOrbit.ECS
         [GhostField]
         public byte WeaponArmEnabled;
 
+        /// <summary>
+        /// Idle theatrical orbit, living hull, thrust up. The owner is not flying.
+        /// Server <c>TheatricalAutopilotServerSystem</c> attaches the bot brain until
+        /// this bit clears. Appended after <see cref="WeaponArmEnabled"/> so older
+        /// command layouts still line up. The thrust-down frame sends this false so
+        /// the motor sees the player's stick on that same tick. Death theatrical
+        /// leaves it clear — a wreck is not flown.
+        /// </summary>
+        [GhostField]
+        public bool TheatricalAutopilot;
+
+        /// <summary>
+        /// True while X is held to drop troop spheres astern. Server
+        /// <c>ShipVoluntaryTroopDropSystem</c> pulses while this is set.
+        /// The people leave the hold immediately (the hull gets lighter) and sit in
+        /// space until a friendly ship scoops them or someone shoots the pod.
+        /// Appended after <see cref="TheatricalAutopilot"/> so older command layouts
+        /// still line up on the fields above.
+        /// </summary>
+        [GhostField]
+        public bool WantDropTroops;
+
         public FixedString512Bytes ToFixedString() =>
-            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled}]";
+            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot},td={WantDropTroops}]";
     }
 }

@@ -182,6 +182,11 @@ namespace TitanOrbit.ECS
                     ecb.AddComponent(entity, new ShipGemExpelTimer());
 
                 foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                             .WithNone<ShipTroopDropTimer>()
+                             .WithEntityAccess())
+                    ecb.AddComponent(entity, new ShipTroopDropTimer());
+
+                foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
                              .WithNone<MegaShipAutoAimSlotElement>()
                              .WithEntityAccess())
                     ecb.AddBuffer<MegaShipAutoAimSlotElement>(entity);
@@ -258,6 +263,13 @@ namespace TitanOrbit.ECS
                              .WithNone<ShipCombatAttribution>()
                              .WithEntityAccess())
                     ecb.AddComponent(entity, new ShipCombatAttribution());
+
+                // Server-only. Not baked onto the ghost — a ghost field would replicate
+                // every damage tick. The win RPC is the only time clients see it.
+                foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                             .WithNone<ShipHonorStats>()
+                             .WithEntityAccess())
+                    ecb.AddComponent(entity, new ShipHonorStats());
             }
 
             foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()

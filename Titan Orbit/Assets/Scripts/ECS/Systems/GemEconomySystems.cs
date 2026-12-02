@@ -105,9 +105,22 @@ namespace TitanOrbit.ECS
         public const float VoluntaryGemExpelIntervalSeconds = 0.5f;
 
         /// <summary>
-        /// Extra launch speed on V-key dumps (relative spit only — ship velocity is not doubled).
+        /// How many center-to-nose lengths the crystal coasts ahead of the bow.
+        /// The gem spawns on the front face; this distance is travel, not a spawn teleport.
         /// </summary>
-        public const float VoluntaryGemExpelLaunchSpeedMul = 2f;
+        public const float VoluntaryGemExpelCoastBowLengths = 4f;
+
+        /// <summary>Floor on that coast so a short hull still throws the crystal well clear.</summary>
+        public const float VoluntaryGemExpelMinCoastDistance = 18f;
+
+        /// <summary>Gap past the crystal radius so the mesh starts just outside the bow face.</summary>
+        public const float VoluntaryGemExpelNoseGap = 0.6f;
+
+        /// <summary>
+        /// Kills the random asteroid-burst shove on a V dump. The throw itself is
+        /// <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/> added as world velocity.
+        /// </summary>
+        public const float VoluntaryGemExpelBurstSuppress = 0.01f;
 
         /// <summary>
         /// Cargo dumped on one V-key pulse: the square of the ship's level,
@@ -463,6 +476,10 @@ namespace TitanOrbit.ECS
                     spawnServerTime,
                     tint: GemVisualTint.MinerCommander);
             }
+
+            float minedValue = mined * yieldMul;
+            if (minedValue > 0.0001f)
+                ShipHonorStatsLogic.AddGemsMined(state.EntityManager, ship.Entity, minedValue);
         }
 
         static void MineCell(
@@ -900,6 +917,14 @@ namespace TitanOrbit.ECS
                     shipState.ValueRW = ship;
                     capacityLeft = ship.GemCapacity - ship.CurrentGems;
 
+                    if (gemState.GiftSourceNetworkId > 0
+                        && gemState.GiftSourceNetworkId != shipNetworkId
+                        && gemState.GiftSourceTeam == shipState.ValueRO.Team)
+                    {
+                        ShipHonorStatsLogic.AddGemsGifted(
+                            state.EntityManager, gemState.GiftSourceNetworkId, take);
+                    }
+
                     gemConsumed[gi] = true;
                     gemState.IsConsumed = true;
                     gemStates[gi] = gemState;
@@ -1046,8 +1071,8 @@ namespace TitanOrbit.ECS
     /// Transfers happen on a <b>discrete metronome</b> (one <c>ShipLevel × PlanetLevel</c>
     /// chunk every <see cref="GemEconomyConstants.GemDepositBeatIntervalSeconds"/>), matching client deposit SFX.
     /// Planet treasury levels up via <see cref="PlanetEconomyMath"/>; the player's spendable
-    /// Bank (contributed gems) is always credited on the team's <b>home</b> planet ledger so
-    /// orbit-store purchases work after depositing at any friendly moon.
+    /// Bank is one match total on <see cref="PlayerContributedGemsLedger"/>, so a deposit
+    /// at any friendly moon — including a captured home — adds to the same number.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -1056,7 +1081,7 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// Fixed-step deposit pass: for each docked ship with deposit intent and cargo gems,
-        /// transfer one metronome chunk into the docked planet and credit the home Bank.
+        /// transfer one metronome chunk into the docked planet and credit the player's gem total.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -1064,6 +1089,21 @@ namespace TitanOrbit.ECS
             // [UNITY] Same dt as other sim systems — we accumulate it into ShipDepositBeatTimer.
             float dt = SystemAPI.Time.DeltaTime;
             float baseBeatInterval = GemEconomyConstants.GemDepositBeatIntervalSeconds;
+            // The gem curve is 1× at whatever size homes actually spawned. Config is only
+            // a fallback before the first home exists.
+            float referenceHomeScale = 0f;
+            foreach (var homeTransform in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<HomePlanetTag>())
+            {
+                referenceHomeScale = homeTransform.ValueRO.Scale;
+                break;
+            }
+
+            if (referenceHomeScale <= 0.01f)
+                referenceHomeScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
+
+            // One ledger for every player. Resolved before the ship loop so the
+            // first deposit of the match does not CreateEntity while that query runs.
+            Entity gemLedger = ContributedGemsLogic.GetOrCreateLedger(state.EntityManager);
 
             foreach (var (shipState, shipInput, moonDock, shipEntity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRO<ShipInput>, RefRO<ShipMoonDockState>>()
@@ -1092,10 +1132,9 @@ namespace TitanOrbit.ECS
                 if (state.EntityManager.HasComponent<GhostOwner>(shipEntity))
                     ownerNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
 
-                foreach (var (planetState, _, planetEntity) in SystemAPI
+                foreach (var (planetState, planetTransform) in SystemAPI
                              .Query<RefRW<PlanetState>, RefRO<LocalTransform>>()
-                             .WithAll<PlanetTag>()
-                             .WithEntityAccess())
+                             .WithAll<PlanetTag>())
                 {
                     if (planetState.ValueRO.Ownership != shipState.ValueRO.Team)
                         continue;
@@ -1148,26 +1187,24 @@ namespace TitanOrbit.ECS
                         shipState.ValueRW = ship;
 
                         // --- Planet treasury ↑ (level-up math) ---
+                        // Cap scales with this body's size. Home scale keeps 200 / 400 / 800…
                         var planet = planetState.ValueRO;
                         int level = planet.PlanetLevel;
                         float gems = planet.CurrentGems;
-                        PlanetEconomyMath.DepositGems(ref level, ref gems, amount);
+                        float planetScale = math.max(0.25f, planetTransform.ValueRO.Scale);
+                        PlanetEconomyMath.DepositGems(
+                            ref level, ref gems, amount, planetScale, referenceHomeScale);
                         planet.PlanetLevel = level;
                         planet.CurrentGems = gems;
                         planetState.ValueRW = planet;
 
-                        // --- Personal Bank ↑ on the team's HOME ledger (store spend currency) ---
-                        // [TITAN-ORBIT] Do not gate on planet.IsHomePlanet alone — captured moons must
-                        // still credit Bank. MoonOrbitStoreSystem always spends from the home buffer.
-                        if (ownerNetworkId > 0 &&
-                            TryFindHomePlanetEntity(
-                                state.EntityManager,
-                                shipState.ValueRO.Team,
-                                planet.IsHomePlanet ? planetEntity : Entity.Null,
-                                out Entity homeEntity))
-                        {
-                            ContributedGemsLogic.Add(state.EntityManager, homeEntity, ownerNetworkId, amount);
-                        }
+                        // --- Personal Bank ↑ (one total per player, not per planet) ---
+                        // [TITAN-ORBIT] Crediting the docked world when it was a home (including a
+                        // captured capital) wrote an empty ledger. The menu then read the old home
+                        // and the total snapped to 0. The planet treasury above still levels the
+                        // moon they are standing on; the spendable total does not follow it.
+                        if (ownerNetworkId > 0)
+                            ContributedGemsLogic.Add(state.EntityManager, gemLedger, ownerNetworkId, amount);
 
                         // --- Match-long miner score (minimap top miner badge) ---
                         // [TITAN-ORBIT] Cumulative gems deposited this match — not live cargo hold.
@@ -1181,6 +1218,8 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: gemsScore,
                                 peopleDelivered: 0);
+                            ShipHonorStatsLogic.RecordLargestDeposit(
+                                state.EntityManager, shipEntity, gemsScore);
                         }
 
                         // --- Ghosted presentation beat (clients SFX / Ship↓ / Bank↑ from this) ---
@@ -1219,43 +1258,6 @@ namespace TitanOrbit.ECS
                 return false;
 
             return moonDock.LandingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold;
-        }
-
-        /// <summary>
-        /// Resolves the team's home planet entity for contributed-gems credit.
-        /// When <paramref name="dockedIfHome"/> is already the home entity, uses it; otherwise
-        /// searches <see cref="HomePlanetTag"/> on the server world.
-        /// </summary>
-        static bool TryFindHomePlanetEntity(
-            EntityManager em,
-            TeamId team,
-            Entity dockedIfHome,
-            out Entity homeEntity)
-        {
-            homeEntity = Entity.Null;
-            if (team == TeamId.None)
-                return false;
-
-            // Fast path: deposit moon is already the home capital.
-            if (dockedIfHome != Entity.Null)
-            {
-                homeEntity = dockedIfHome;
-                return true;
-            }
-
-            // Server-only tag — safe here (this system is ServerSimulation).
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(PlanetState));
-            using var states = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < states.Length; i++)
-            {
-                if (states[i].Ownership != team)
-                    continue;
-                homeEntity = entities[i];
-                return true;
-            }
-
-            return false;
         }
     }
 
@@ -1435,10 +1437,15 @@ namespace TitanOrbit.ECS
                 // 0 when the rock was only mined (no credited shots / rams / burns).
                 // Ledger, not the asteroid component — combat writes were keeping only
                 // the first ship's opening hit. Always drop the row, even with no burst.
-                int exclusiveClaimNetworkId = AsteroidDamageCredit.ResolveTop(em, entity);
+                int topDamager = AsteroidDamageCredit.ResolveTop(em, entity);
                 AsteroidDamageCredit.Forget(em, entity);
+                int exclusiveClaimNetworkId = topDamager;
                 if (settings.DestroyClaimExclusiveSeconds <= 0f)
                     exclusiveClaimNetworkId = 0;
+
+                int rockbreakerId = topDamager > 0 ? topDamager : dead.LastInteractNetworkId;
+                if (rockbreakerId > 0)
+                    ShipHonorStatsLogic.AddAsteroidDestroyed(em, rockbreakerId);
 
                 if (canSpawnGems && remaining >= GemEconomyConstants.MinGemSpawnValue)
                 {
@@ -1574,12 +1581,13 @@ namespace TitanOrbit.ECS
         /// Default 0 keeps the random burst used by mining / damage spills.
         /// </param>
         /// <param name="addVelocity">
-        /// Extra world velocity added after launch (ship velocity so a forward dump
-        /// stays ahead of a moving hull).
+        /// Extra world velocity added after launch. V-key dumps pass ship velocity
+        /// plus the forward throw from <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/>.
         /// </param>
         /// <param name="launchSpeedMul">
         /// Multiplies burst / nudge speed only (not <paramref name="addVelocity"/>).
-        /// V-key dumps pass 2 so gems travel farther from the hull.
+        /// V-key dumps pass <see cref="GemEconomyConstants.VoluntaryGemExpelBurstSuppress"/>
+        /// so the random asteroid roll does not fight that throw.
         /// </param>
         public static void Spawn(
             EntityCommandBuffer ecb,
@@ -1598,7 +1606,9 @@ namespace TitanOrbit.ECS
             float3 launchDir = default,
             float3 addVelocity = default,
             float launchSpeedMul = 1f,
-            bool emitNetwork = true)
+            bool emitNetwork = true,
+            int giftSourceNetworkId = 0,
+            TeamId giftSourceTeam = TeamId.None)
         {
             if (value <= 0f)
                 return;
@@ -1617,7 +1627,14 @@ namespace TitanOrbit.ECS
                 launchDir,
                 addVelocity,
                 launchSpeedMul);
-            SpawnFromRecipe(ecb, gemPrefab, recipe, settings, emitNetwork);
+            SpawnFromRecipe(
+                ecb,
+                gemPrefab,
+                recipe,
+                settings,
+                emitNetwork,
+                giftSourceNetworkId,
+                giftSourceTeam);
         }
 
         /// <summary>
@@ -1629,7 +1646,9 @@ namespace TitanOrbit.ECS
             Entity gemPrefab,
             in GemSpawnRecipe recipe,
             GemExplosionSettings settings = null,
-            bool emitNetwork = true)
+            bool emitNetwork = true,
+            int giftSourceNetworkId = 0,
+            TeamId giftSourceTeam = TeamId.None)
         {
             settings ??= GemExplosionSettingsCache.ResolveOrDefault();
             if (!GemSpawnMath.TryResolve(recipe, settings, out var resolved))
@@ -1649,6 +1668,8 @@ namespace TitanOrbit.ECS
                 ExcludePickupNetworkId = resolved.ExcludePickupNetworkId,
                 ExcludePickupUntilServerTime = resolved.ExcludePickupUntilServerTime,
                 ExclusiveClaimNetworkId = resolved.ExclusiveClaimNetworkId,
+                GiftSourceNetworkId = giftSourceNetworkId,
+                GiftSourceTeam = giftSourceNetworkId > 0 ? giftSourceTeam : TeamId.None,
             });
             ecb.SetComponent(gem, new GemMotionState
             {
@@ -1765,22 +1786,26 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Hold-V cargo dump: one gem at the hull nose, launched along planar forward.
-        /// Cargo must already be deducted by the caller.
+        /// Hold-V cargo dump: one gem on the hull nose, thrown forward hard enough to
+        /// coast several bow-lengths ahead of the ship. Cargo must already be deducted.
         /// </summary>
         /// <param name="noseWorld">Live hull-collider front face from <see cref="ResolveNoseTipWorld"/>.</param>
+        /// <param name="shipCenter">Ship sim position, used to measure center-to-nose reach.</param>
         /// <param name="shipForward">Ship facing on XZ (will be normalized).</param>
-        /// <param name="shipVelocity">Current hull velocity so the dump stays ahead of a moving ship.</param>
+        /// <param name="shipVelocity">Current hull velocity. Drag decays this too, so the throw is solved on top of it.</param>
+        /// <param name="giftTeam">Team that may receive quartermaster credit when a teammate scoops the dump.</param>
         public static void SpawnVoluntaryForward(
             EntityCommandBuffer ecb,
             Entity gemPrefab,
             float3 noseWorld,
+            float3 shipCenter,
             float3 shipForward,
             float3 shipVelocity,
             float gemValue,
             uint salt,
             float spawnServerTime,
-            int sourceShipNetworkId)
+            int sourceShipNetworkId,
+            TeamId giftTeam)
         {
             if (gemPrefab == Entity.Null || gemValue < GemEconomyConstants.MinGemSpawnValue)
                 return;
@@ -1801,12 +1826,29 @@ namespace TitanOrbit.ECS
             else
                 forward = math.normalize(forward);
 
-            float3 spawnPos = noseWorld;
+            // --- Leave the bow, then fly ---
+            // [TITAN-ORBIT] Spawn on the front face (crystal radius plus a small gap).
+            // The rest of the throw is velocity. A position offset made the gem pop
+            // into existence already ahead of the ship.
+            float3 fromCenter = noseWorld - shipCenter;
+            fromCenter.y = 0f;
+            float noseReach = math.length(fromCenter);
+            float coast = math.max(
+                GemEconomyConstants.VoluntaryGemExpelMinCoastDistance,
+                noseReach * GemEconomyConstants.VoluntaryGemExpelCoastBowLengths);
+            float clearance = GemPresentationScale.ComputeVisualRadius(gemValue)
+                + GemEconomyConstants.VoluntaryGemExpelNoseGap;
+            float3 spawnPos = noseWorld + forward * clearance;
             spawnPos.y = 0f;
 
-            float3 addVel = new float3(shipVelocity.x, 0f, shipVelocity.z);
+            // Drag decays world speed toward zero, including the copied ship velocity.
+            // Matching cruise speed alone lets the hull catch the gem in under a second.
+            float3 shipPlanar = new float3(shipVelocity.x, 0f, shipVelocity.z);
+            float shipForwardSpeed = math.max(0f, math.dot(shipPlanar, forward));
+            float launchSpeed = SolveForwardLaunchSpeed(
+                shipForwardSpeed, coast, settings.LinearDamping);
+            float3 addVel = shipPlanar + forward * launchSpeed;
 
-            // Soft spit off the nose, 2× relative speed so dumps travel farther.
             GemSpawning.Spawn(
                 ecb,
                 gemPrefab,
@@ -1823,7 +1865,45 @@ namespace TitanOrbit.ECS
                 excludePickupUntilServerTime: blockUntil,
                 launchDir: forward,
                 addVelocity: addVel,
-                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelLaunchSpeedMul);
+                launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelBurstSuppress,
+                giftSourceNetworkId: sourceShipNetworkId,
+                giftSourceTeam: giftTeam);
+        }
+
+        /// <summary>
+        /// Forward speed, on top of the ship's own forward speed, that still gains
+        /// <paramref name="coastDistance"/> before drag drops the gem slower than the hull.
+        /// </summary>
+        /// <param name="shipForwardSpeed">Planar speed along the nose. Negative drift counts as parked.</param>
+        /// <param name="coastDistance">World units the gem should lead the bow.</param>
+        /// <param name="linearDamping">Gem linear damping (world units of speed lost per second of speed).</param>
+        public static float SolveForwardLaunchSpeed(
+            float shipForwardSpeed,
+            float coastDistance,
+            float linearDamping)
+        {
+            // Continuous drag v = v0 * e^(-d t) travels about v0 / d from a standstill.
+            // Against a hull at speed S, lead is (R - S * ln(1 + R/S)) / d.
+            float damp = math.max(0.05f, linearDamping);
+            float target = math.max(0.5f, coastDistance) * damp;
+            float s = math.max(0f, shipForwardSpeed);
+            if (s < 0.5f)
+                return target;
+
+            float r = math.max(target, s);
+            for (int i = 0; i < 6; i++)
+            {
+                float ratio = r / s;
+                float mismatch = r - s * math.log(1f + ratio) - target;
+                float slope = ratio / (1f + ratio);
+                if (slope < 1e-4f)
+                    break;
+                r -= mismatch / slope;
+                if (r < target)
+                    r = target;
+            }
+
+            return r;
         }
     }
 
