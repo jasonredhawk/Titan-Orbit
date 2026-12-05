@@ -249,7 +249,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Fills every defense pad with an active turret at the planet's max turret level
         /// (1..6 from <see cref="PlanetaryDefenseMath.GetMaxTurretLevelForPlanet"/>).
-        /// Used for home worlds at match start — crown Lv7 is not seeded (moon gem gate).
+        /// Used for home worlds at match start — crown Lv7 is not seeded (planet gem-bank gate).
         /// </summary>
         /// <param name="buffer">Owned planet slot buffer (already sized / wiped empty).</param>
         /// <param name="planetLevel">Home planet starting level (drives turret level).</param>

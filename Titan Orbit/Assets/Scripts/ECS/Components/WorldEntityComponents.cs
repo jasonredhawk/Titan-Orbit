@@ -330,7 +330,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// [TITAN-ORBIT] Moon gem reservoir damaged when shield is down.
-        /// Ghosted so clients can gate crown (Lv7) defense UI when the pool is full.
+        /// Ghosted for the moon gem label. Crown turret level 7 reads PlanetState.CurrentGems.
         /// </summary>
         [GhostField(Quantization = 100)] public float CurrentMoonGems;
 

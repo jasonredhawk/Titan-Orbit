@@ -27,7 +27,10 @@ namespace TitanOrbit.Game
     /// forward of the hull. T-key (when GameManager Cycle All Thruster VFX is on) walks
     /// <see cref="ThrusterVfxBank"/> on live ship proxies only — no ghost / RPC.
     /// During idle theatrical orbit the server bot brain flies the hull
-    /// (<see cref="ShipInput.TheatricalAutopilot"/>). Aim, thrust, fire, rockets,
+    /// (<see cref="ShipInput.TheatricalAutopilot"/>). That same tick copies
+    /// <see cref="TheatricalAiFocusState.Current"/> onto
+    /// <see cref="ShipInput.TheatricalFocus"/> so the panel's pin reaches the server.
+    /// Aim, thrust, fire, rockets,
     /// mines, and gem-expel stay clear so the owner does not fight that brain.
     /// The thrust button clears the flag on that same frame. Death theatrical
     /// does not set it. Gameplay follow always unprojects the cursor.
@@ -198,6 +201,9 @@ namespace TitanOrbit.Game
                 {
                     TheatricalAutopilot = true,
                     DisableSpaceBrakes = !_input.SpaceBrakesEnabled,
+                    // The panel's pin. The server brain reads this before it
+                    // replaces the command with its own stick. Auto is 0.
+                    TheatricalFocus = (byte)TheatricalAiFocusState.Current,
                 };
             }
 

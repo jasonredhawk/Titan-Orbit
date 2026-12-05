@@ -75,6 +75,16 @@ namespace TitanOrbit.ECS
             float dt = SystemAPI.Time.DeltaTime;
             var em = EntityManager;
             var defaultConfig = PlanetaryDefenseConfig.LoadDefault();
+            // Same home size gem deposits use to fill the bank, so the crown gate matches that bar.
+            float referenceHomeScale = 0f;
+            foreach (var homeTransform in SystemAPI.Query<RefRO<LocalTransform>>().WithAll<HomePlanetTag>())
+            {
+                referenceHomeScale = homeTransform.ValueRO.Scale;
+                break;
+            }
+
+            if (referenceHomeScale <= 0.01f)
+                referenceHomeScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
 
             foreach (var (shipState, shipTransform, shipEntity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRO<LocalTransform>>()
@@ -111,6 +121,7 @@ namespace TitanOrbit.ECS
                 // --- Find closest friendly slot zone this ship is inside ---
                 if (!TryFindClosestSlotInZone(
                         em, ship.Team, shipPos, mapW, mapH, _familyConfig, defaultConfig,
+                        referenceHomeScale,
                         out Entity planetEntity, out int slotIndex, out PlanetaryDefenseConfig config))
                 {
                     _beatTimers[shipEntity.Index] = 0f;
@@ -164,41 +175,31 @@ namespace TitanOrbit.ECS
                     continue;
 
                 var planet = em.GetComponentData<PlanetState>(planetEntity);
-                // Crown Lv7 needs planet L6 + full moon gem pool — re-read moon each beat below.
-                float moonCurrent = 0f;
-                float moonMax = 0f;
-                if (em.HasComponent<PlanetGemMoonState>(planetEntity))
-                {
-                    var moon = em.GetComponentData<PlanetGemMoonState>(planetEntity);
-                    moonCurrent = moon.CurrentMoonGems;
-                    moonMax = moon.MaxMoonGems;
-                }
+                // Crown Lv7 needs a full planet gem bank (same gate as Titans).
+                // Re-read the bank each beat — moon hits can drop it under the cap mid-deposit.
+                float planetScale = referenceHomeScale;
+                if (em.HasComponent<LocalTransform>(planetEntity))
+                    planetScale = math.max(0.25f, em.GetComponentData<LocalTransform>(planetEntity).Scale);
 
                 int maxTurretLevel = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                    planet.PlanetLevel, moonCurrent, moonMax);
+                    planet.PlanetLevel, planet.CurrentGems, planetScale, referenceHomeScale);
 
                 for (int b = 0; b < beats; b++)
                 {
-                    // Re-read — prior beat may have activated/upgraded; moon fill can change mid-fight.
+                    // Re-read — prior beat may have upgraded; planet bank can drop under full mid-fight.
                     ship = shipState.ValueRO;
                     if (ship.CurrentGems <= 0.001f)
                         break;
 
-                    if (em.HasComponent<PlanetGemMoonState>(planetEntity))
-                    {
-                        var moon = em.GetComponentData<PlanetGemMoonState>(planetEntity);
-                        moonCurrent = moon.CurrentMoonGems;
-                        moonMax = moon.MaxMoonGems;
-                    }
-
+                    planet = em.GetComponentData<PlanetState>(planetEntity);
                     maxTurretLevel = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                        planet.PlanetLevel, moonCurrent, moonMax);
+                        planet.PlanetLevel, planet.CurrentGems, planetScale, referenceHomeScale);
 
                     var slot = buffer[slotIndex];
                     if (slot.TurretLevel >= maxTurretLevel)
                     {
                         // Cap: refuse gems and keep progress clear so the UI does not "loop".
-                        // Also clears partial crown progress if the moon gate closed mid-deposit.
+                        // Also clears partial crown progress if the planet bank drops under full.
                         if (slot.BuildProgress > 0f)
                         {
                             slot.BuildProgress = 0f;
@@ -243,7 +244,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// While <see cref="PlanetaryDefenseSlotElement.BuildProgress"/> covers the next rung cost,
         /// activate/upgrade and subtract that cost. Stops at the planet's max turret level
-        /// (including crown Lv7 when unlocked).
+        /// (including crown Lv7 when the planet gem bank is full).
         /// Prevents the progress UI from wrapping back to 0 without a real level change.
         /// </summary>
         static void ApplyLevelUpsWhileFull(
@@ -304,6 +305,7 @@ namespace TitanOrbit.ECS
             float mapH,
             PlanetShipFamilyConfig familyConfig,
             PlanetaryDefenseConfig defaultConfig,
+            float referenceHomeScale,
             out Entity bestPlanet,
             out int bestSlot,
             out PlanetaryDefenseConfig bestConfig)
@@ -343,17 +345,8 @@ namespace TitanOrbit.ECS
                 float planetSize = math.max(0.25f, planetXf.Scale);
                 int slotCount = buffer.Length;
 
-                float moonCurrent = 0f;
-                float moonMax = 0f;
-                if (em.HasComponent<PlanetGemMoonState>(planetEntity))
-                {
-                    var moon = em.GetComponentData<PlanetGemMoonState>(planetEntity);
-                    moonCurrent = moon.CurrentMoonGems;
-                    moonMax = moon.MaxMoonGems;
-                }
-
                 int maxLvl = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                    planet.PlanetLevel, moonCurrent, moonMax);
+                    planet.PlanetLevel, planet.CurrentGems, planetSize, referenceHomeScale);
 
                 for (int i = 0; i < slotCount; i++)
                 {

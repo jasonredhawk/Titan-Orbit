@@ -11,8 +11,9 @@ namespace TitanOrbit.Simulation
     /// [TITAN-ORBIT] Slot radius is halfway between the planet surface and the ship/moon
     /// orbit-ring centerline. Combat engage range is an absolute world distance from the
     /// turret pad (authored on <c>PlanetaryDefenseConfig</c> — default 20 at Lv1, +4 per level above 1),
-    /// independent of planet size. Level 7 (crown) is gated: planet at
-    /// <see cref="PlanetEconomyMath.MaxPlanetLevel"/> and the gem-moon reservoir full.
+    /// independent of planet size. Level 7 (crown) is gated the same way Titans are:
+    /// planet at <see cref="PlanetEconomyMath.MaxPlanetLevel"/> and that world's
+    /// surface gem bank (<c>PlanetState.CurrentGems</c>) sitting on the size-scaled cap.
     /// </para>
     /// </summary>
     public static class PlanetaryDefenseMath
@@ -25,12 +26,12 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Crown turret level (Solfeggio 963). Not tied to planet level — requires
-        /// <see cref="IsCrownTurretUnlocked"/>.
+        /// the same full planet-gem bank as a Titan purchase (<see cref="IsCrownTurretUnlocked"/>).
         /// </summary>
         public const int CrownTurretLevel = 7;
 
         /// <summary>
-        /// Epsilon when comparing moon gem fill to capacity (float safety).
+        /// Epsilon when comparing a gem fill to its capacity (planet bank or moon pool).
         /// </summary>
         public const float MoonGemFullEpsilon = 0.001f;
 
@@ -125,7 +126,7 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Max turret level from planet level alone (1..6). Does <b>not</b> include crown Lv7 —
-        /// use the overload with moon gem fill for that.
+        /// use the overload with the planet gem bank for that.
         /// </summary>
         public static int GetMaxTurretLevelForPlanet(int planetLevel)
         {
@@ -133,37 +134,56 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// True when crown Lv7 may be built: planet at max level and moon gem pool is full.
+        /// True when crown Lv7 may be built. Same rule as a Titan purchase: the world
+        /// is already level 6, and <paramref name="currentPlanetGems"/> sits on that
+        /// level's size-scaled cap. Reaching level 6 empties the bank, so a fresh
+        /// level-6 world cannot build crown turrets until players fill the bar again.
+        /// Moon-body hits expel stored gems. Any drop under the cap locks the rung
+        /// until deposits put the bank back to max.
         /// </summary>
         /// <param name="planetLevel">Owned planet level.</param>
-        /// <param name="currentMoonGems">Moon reservoir current (server or ghosted).</param>
-        /// <param name="maxMoonGems">Moon reservoir capacity.</param>
+        /// <param name="currentPlanetGems">
+        /// Gems stored on the planet (<c>PlanetState.CurrentGems</c>), not the moon reservoir.
+        /// </param>
+        /// <param name="planetScale">This world's body scale.</param>
+        /// <param name="referenceHomeScale">
+        /// Home-planet body scale for this match. The level-6 bank is the same
+        /// size-scaled cap deposits use, so a small moon fills sooner.
+        /// </param>
         public static bool IsCrownTurretUnlocked(
             int planetLevel,
-            float currentMoonGems,
-            float maxMoonGems)
+            float currentPlanetGems,
+            float planetScale,
+            float referenceHomeScale)
         {
-            // --- Planet must be fully leveled ---
+            // --- Level 6 only ---
+            // A full bar below 6 levels the planet up and zeroes the bank in the same
+            // deposit, so crown turrets cannot open on a world that is still climbing.
             if (planetLevel < PlanetEconomyMath.MaxPlanetLevel)
                 return false;
 
-            // --- Moon gem pool must be at capacity (healed / undrained) ---
-            if (maxMoonGems <= MoonGemFullEpsilon)
+            // --- Bank must sit on this world's level-6 cap ---
+            // Home size is 6400 at level 6. A smaller world uses planetScale / home size.
+            float maxGems = PlanetEconomyMath.GetMaxGemsForLevel(
+                planetLevel, planetScale, referenceHomeScale);
+            if (maxGems <= MoonGemFullEpsilon)
                 return false;
 
-            return currentMoonGems >= maxMoonGems - MoonGemFullEpsilon;
+            return currentPlanetGems >= maxGems - MoonGemFullEpsilon;
         }
 
         /// <summary>
-        /// Max turret level including crown Lv7 when the moon gate passes.
+        /// Max turret level including crown Lv7 when the planet gem bank is full.
         /// </summary>
         public static int GetMaxTurretLevelForPlanet(
             int planetLevel,
-            float currentMoonGems,
-            float maxMoonGems)
+            float currentPlanetGems,
+            float planetScale,
+            float referenceHomeScale)
         {
             int baseMax = GetMaxTurretLevelForPlanet(planetLevel);
-            if (IsCrownTurretUnlocked(planetLevel, currentMoonGems, maxMoonGems))
+            if (IsCrownTurretUnlocked(
+                    planetLevel, currentPlanetGems, planetScale, referenceHomeScale))
                 return CrownTurretLevel;
             return baseMax;
         }

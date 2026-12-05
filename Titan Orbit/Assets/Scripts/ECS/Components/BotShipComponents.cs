@@ -95,11 +95,11 @@ namespace TitanOrbit.ECS
         None = 0,
         /// <summary>No live target yet. The next scan names one and starts an approach.</summary>
         Acquire = 1,
-        /// <summary>Thrust along a side offset until the range closes or the window expires.</summary>
+        /// <summary>Outside gun range. Close while the nose stays on the lead.</summary>
         Approach = 2,
-        /// <summary>In range. Leave any orbit ring, then move, stop, and dodge while shooting.</summary>
+        /// <summary>In range. Face the lead, hold distance, and keep firing.</summary>
         Commit = 3,
-        /// <summary>Missed the window. Thrust off the ring, then a new side or a new target.</summary>
+        /// <summary>Left the gun band or sat in a ring. Break the ring, then resume the same target.</summary>
         Reevaluate = 4,
     }
 
@@ -165,7 +165,10 @@ namespace TitanOrbit.ECS
         public BotEngagePhase EngagePhase;
         /// <summary>World time when <see cref="EngagePhase"/> must advance. 0 when unused.</summary>
         public float EngageDeadline;
-        /// <summary>+1 or -1 lateral side of the approach aim. 0 until the first approach.</summary>
+        /// <summary>
+        /// +1 or -1 orbit side for the whole engagement. 0 until the first approach.
+        /// Stays put while that hull is alive, so the nose does not swap sides.
+        /// </summary>
         public sbyte ApproachSide;
         /// <summary>
         /// +1 or -1 while this hull is skirting an asteroid. Holds the side when both
@@ -173,7 +176,20 @@ namespace TitanOrbit.ECS
         /// 0 when the path to the goal is clear.
         /// </summary>
         public sbyte AvoidSide;
-        /// <summary>Failed approaches on the current target. Two drops that hull.</summary>
+        /// <summary>
+        /// World time until <see cref="EvadeSide"/> stays put. 0 when this hull is
+        /// only on the orbit bias. A new bullet does not flip the side before this.
+        /// </summary>
+        public float EvadeUntil;
+        /// <summary>
+        /// +1 or -1 drift side while a bullet is dodged. 0 when the nose is only
+        /// on the orbit bias. The drift stays a few degrees off the lead.
+        /// </summary>
+        public sbyte EvadeSide;
+        /// <summary>
+        /// Missed approach windows on the current target. A living hull is not
+        /// dropped because of this.
+        /// </summary>
         public byte EngageTries;
         /// <summary>Ship the next acquire skips. 0 when unused.</summary>
         public int AvoidNetworkId;
@@ -181,7 +197,7 @@ namespace TitanOrbit.ECS
         public float AvoidUntil;
         /// <summary>
         /// World time until a living attack or secondary target may be replaced by a closer hull.
-        /// A dead, landed, or out-of-range ship does not wait this out. 0 when unused.
+        /// A dead, landed, or out-of-leash ship does not wait this out. 0 when unused.
         /// </summary>
         public float CombatStickUntil;
         /// <summary>
@@ -215,9 +231,35 @@ namespace TitanOrbit.ECS
         /// 0 when this hull is at cruise.
         /// </summary>
         public byte OverdriveHeld;
+        /// <summary>
+        /// World time when this hull started sitting still with no open asteroid heading.
+        /// 0 when it is moving, a heading is clear, or it is already pushing through.
+        /// </summary>
+        public float AsteroidIdleSince;
+        /// <summary>
+        /// 1 after <see cref="AsteroidIdleSince"/> has lasted three seconds with every
+        /// heading blocked. Stays 1 until a heading clears, so the hull keeps firing
+        /// and thrusting through the rock on the goal line.
+        /// </summary>
+        public byte AsteroidPushThrough;
+        /// <summary>
+        /// Last <see cref="TheatricalAiFocus"/> mask applied to this hull.
+        /// The theatrical panel writes the live value on <see cref="ShipInput.TheatricalFocus"/>
+        /// every tick. A difference retasks immediately instead of waiting out the
+        /// half-second scan. Not ghosted.
+        /// </summary>
+        public byte AppliedTheatricalFocus;
+        /// <summary>
+        /// 1 while this theatrical hull is hunting a ship past gun range because
+        /// Attack is on and the other toggled jobs had nothing to do. Cleared when
+        /// the task leaves Attack, or when the fight is already inside gun range.
+        /// Not ghosted.
+        /// </summary>
+        public byte TheatricalHunt;
 
         /// <summary>
-        /// Fresh task memory that still remembers the level-6 hull this ship is unlocking.
+        /// Fresh task memory that still remembers the level-6 hull this ship is unlocking
+        /// and the theatrical priority already applied, so a clear does not look like a new pin.
         /// </summary>
         public BotShipBrain ClearedKeepingGoal()
         {
@@ -225,6 +267,7 @@ namespace TitanOrbit.ECS
             {
                 GoalLevel6Chosen = GoalLevel6Chosen,
                 GoalLevel6Branch = GoalLevel6Branch,
+                AppliedTheatricalFocus = AppliedTheatricalFocus,
             };
         }
     }

@@ -139,8 +139,17 @@ namespace TitanOrbit.Simulation
         /// The ship↔planet gap is only a few world units, so the ramp off the hull
         /// sets the speed; acceleration scales with the square of this factor
         /// inside the formation step so that ramp slows by the same 30%.
+        /// An inbound load whose ship sits in its own team triangle multiplies this
+        /// by <see cref="TeamTriangleLoadSpeedMultiplier"/> (50% faster).
         /// </summary>
         public const float LoadUnloadSpeedMultiplier = 0.7f;
+
+        /// <summary>
+        /// Extra cruise for a load hop flying onto a ship inside that ship's own
+        /// team triangle. 1.5 is 50% faster than <see cref="LoadUnloadSpeedMultiplier"/>.
+        /// Unload, recall-to-planet, and space drops do not use it.
+        /// </summary>
+        public const float TeamTriangleLoadSpeedMultiplier = 1.5f;
 
         /// <summary>
         /// Magnet lerp rate toward cruise. Lower than the generic transport <c>4</c>

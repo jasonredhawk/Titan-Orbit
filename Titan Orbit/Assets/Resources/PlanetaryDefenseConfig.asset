@@ -34,14 +34,14 @@ MonoBehaviour:
   bulletSpeedAtLevel1: 9
   bulletSpeedAtLevel6: 12
   useSolfeggioGemCosts: 0
-  gemsAtLevel1: 50
-  gemsAtLevel6: 300
-  gemsAtLevel7: 400
+  gemsAtLevel1: 20
+  gemsAtLevel6: 100
+  gemsAtLevel7: 200
   bulletBankIndex: -1
   bulletBankCategoryName: Ion Bolts
   bulletVisualScale: 1
   levels:
-  - gemsToReachLevel: 50
+  - gemsToReachLevel: 20
     maxHealth: 200
     damage: 3
     fireRate: 3
@@ -50,7 +50,7 @@ MonoBehaviour:
     cameraViewRadius: 15
     visualScale: 0.37333333
     hitRadius: 0.5
-  - gemsToReachLevel: 100
+  - gemsToReachLevel: 36
     maxHealth: 400
     damage: 4.8
     fireRate: 3.6
@@ -59,7 +59,7 @@ MonoBehaviour:
     cameraViewRadius: 18
     visualScale: 0.42666668
     hitRadius: 0.55
-  - gemsToReachLevel: 150
+  - gemsToReachLevel: 52
     maxHealth: 600
     damage: 6.6
     fireRate: 4.2
@@ -68,7 +68,7 @@ MonoBehaviour:
     cameraViewRadius: 21
     visualScale: 0.48
     hitRadius: 0.6
-  - gemsToReachLevel: 200
+  - gemsToReachLevel: 68
     maxHealth: 800
     damage: 8.400001
     fireRate: 4.8
@@ -77,7 +77,7 @@ MonoBehaviour:
     cameraViewRadius: 24
     visualScale: 0.53333336
     hitRadius: 0.65
-  - gemsToReachLevel: 250
+  - gemsToReachLevel: 84
     maxHealth: 1000
     damage: 10.2
     fireRate: 5.4
@@ -86,7 +86,7 @@ MonoBehaviour:
     cameraViewRadius: 27
     visualScale: 0.58666664
     hitRadius: 0.7
-  - gemsToReachLevel: 300
+  - gemsToReachLevel: 100
     maxHealth: 1200
     damage: 12
     fireRate: 6
@@ -95,7 +95,7 @@ MonoBehaviour:
     cameraViewRadius: 30
     visualScale: 0.6666667
     hitRadius: 0.8
-  - gemsToReachLevel: 400
+  - gemsToReachLevel: 200
     maxHealth: 1400
     damage: 13.8
     fireRate: 6.6000004

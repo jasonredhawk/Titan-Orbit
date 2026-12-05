@@ -14,7 +14,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: TitanOrbit.Data::TitanOrbit.Data.MapGenerationSettings
   seed: 0
   minMapSize: 444
-  maxMapSize: 666
+  maxMapSize: 555
   minTeamsPerMatch: 5
   maxTeamsPerMatch: 5
   maxPlayersPerTeam: 12
@@ -35,8 +35,8 @@ MonoBehaviour:
   planetRingPlacementMargin: 3
   asteroidsAtMinMapSize: 666
   asteroidsAtMaxMapSize: 999
-  minAsteroidClusters: 18
-  maxAsteroidClusters: 36
+  minAsteroidClusters: 6
+  maxAsteroidClusters: 24
   minAsteroidGemValue: 1
   maxAsteroidGemValue: 111
-  minAsteroidSpacing: 2
+  minAsteroidSpacing: 3

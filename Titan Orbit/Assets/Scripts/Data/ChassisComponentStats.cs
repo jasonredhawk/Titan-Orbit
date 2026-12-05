@@ -840,7 +840,12 @@ namespace TitanOrbit.Data
             if (name == ThrusterVfxBank.JetInstanceName || IsDamageSmokeInstanceName(name))
                 return false;
 
-            string token = ParseComponentType(name, familyPrefix);
+            // [UNITY] A duplicated prefab instance is "AstroEagle_Thruster (1)". Leaving the
+            // suffix on made the token "Thruster (1)", so FilterLegacy dropped that mount.
+            // OVERDRIVE / attribute bloom then grew only the unsuffixed sibling.
+            string cleaned = MegaShipPartClassifier.StripUnityDuplicateSuffix(name);
+
+            string token = ParseComponentType(cleaned, familyPrefix);
             if (!string.IsNullOrEmpty(token))
             {
                 // Exact USC type token (AstroEagle_Wing_4 → Wing). Unknown tokens (EngineComp1) = no.
@@ -848,7 +853,7 @@ namespace TitanOrbit.Data
             }
 
             // No family prefix — substring fallback (same as old Collect when Parse returned null).
-            string bySub = ParseComponentTypeBySubstring(name);
+            string bySub = ParseComponentTypeBySubstring(cleaned);
             return string.Equals(bySub, legacyType, System.StringComparison.OrdinalIgnoreCase);
         }
     }

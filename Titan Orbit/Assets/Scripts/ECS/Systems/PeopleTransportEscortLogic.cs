@@ -771,9 +771,37 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Formation speed for one hop. An inbound load onto a hull inside its own
+        /// team triangle cruises 50% faster. Unload, recall, and drops stay at
+        /// <see cref="PeopleTransportMath.LoadUnloadSpeedMultiplier"/>.
+        /// <paramref name="graphSide"/> is the published triangle cache for this world
+        /// (server authority vs client presentation). A missing cache leaves the hop
+        /// at the normal load speed.
+        /// </summary>
+        public static float ResolveHopSpeedScale(
+            bool loadingOntoShip,
+            float3 shipPos,
+            TeamId shipTeam,
+            PlanetConnectionGraphSide graphSide,
+            float mapW,
+            float mapH)
+        {
+            float scale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
+            if (!loadingOntoShip || shipTeam == TeamId.None)
+                return scale;
+            if (!PlanetConnectionGraphCache.TryGetPublishedRuntimeNative(graphSide, out var triangles))
+                return scale;
+            if (!PlanetConnectionGraphLogic.IsTeamAtPosition(shipTeam, shipPos, triangles, mapW, mapH))
+                return scale;
+            return scale * PeopleTransportMath.TeamTriangleLoadSpeedMultiplier;
+        }
+
+        /// <summary>
         /// One drone formation step. A new home rebases the offset so the sphere
         /// stays where it is and curves onto that home. Speed is kept — clearing
         /// it on a seat change braked every inbound load to a stop.
+        /// <paramref name="speedScale"/> is the formation cap (0.7, or 0.7×1.5 inside
+        /// a team triangle). Acceleration still scales with its square.
         /// </summary>
         public static void StepTroopDrone(
             ref float3 offset,
@@ -787,7 +815,8 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH,
             out float3 newWorld,
-            out float3 worldVelocity)
+            out float3 worldVelocity,
+            float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier)
         {
             world.y = 0f;
             newWorld = world;
@@ -822,7 +851,7 @@ namespace TitanOrbit.ECS
                 mapW,
                 mapH,
                 intent.HoldWorld,
-                PeopleTransportMath.LoadUnloadSpeedMultiplier);
+                speedScale);
             offset = new float3(state.Offset.x, 0f, state.Offset.z);
             offsetVelocity = new float3(state.Velocity.x, 0f, state.Velocity.z);
             previousIdle = new float3(state.PreviousIdle.x, 0f, state.PreviousIdle.z);

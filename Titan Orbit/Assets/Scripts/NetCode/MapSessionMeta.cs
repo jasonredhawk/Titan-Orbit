@@ -401,6 +401,30 @@ namespace TitanOrbit.NetCode
             return true;
         }
 
+        /// <summary>How many planets currently have no owner. False when the server world is not up.</summary>
+        public static bool TryCountUnownedPlanets(World serverWorld, out int unowned)
+        {
+            unowned = 0;
+            if (serverWorld == null || !serverWorld.IsCreated)
+                return false;
+
+            var em = serverWorld.EntityManager;
+            using var query = em.CreateEntityQuery(ComponentType.ReadOnly<PlanetState>(), ComponentType.ReadOnly<PlanetTag>());
+            if (query.IsEmptyIgnoreFilter)
+                return true;
+
+            using var planets = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
+            int free = 0;
+            for (int i = 0; i < planets.Length; i++)
+            {
+                if (planets[i].Ownership == TeamId.None)
+                    free++;
+            }
+
+            unowned = free;
+            return true;
+        }
+
         /// <summary>
         /// Builds a CSV of current roster sizes per active team from <see cref="TeamStateSingleton"/>.
         /// </summary>

@@ -327,11 +327,21 @@ namespace TitanOrbit.Game
             }
         }
 
+        /// <summary>
+        /// Space drop is past the team-bound window and enemies may scoop it.
+        /// GenericSpaceships1-8 has no white atlas; the catalog grey
+        /// (<see cref="TeamId.None"/>) is the neutral skin. Root sphere stays as authored.
+        /// </summary>
+        public static void ApplyNeutralCaptureSkin(GameObject instance)
+        {
+            ApplyTeamMaterialToShipChild(instance, TeamId.None);
+        }
+
         /// <summary>Team material on child renderers only; root yellow sphere stays yellow.</summary>
         static void ApplyTeamMaterialToShipChild(GameObject root, TeamId team)
         {
             Material material = GetTeamShipMaterial(team);
-            if (material == null)
+            if (material == null || root == null)
                 return;
 
             var rootRenderer = root.GetComponent<Renderer>();
@@ -342,6 +352,9 @@ namespace TitanOrbit.Game
                 if (renderer == null || renderer == rootRenderer)
                     continue;
                 if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+                    continue;
+                // Jet is parented after the first team pass. A later neutral swap must not paint it.
+                if (renderer.GetComponentInParent<PeopleTransportThruster>() != null)
                     continue;
 
                 renderer.sharedMaterial = material;

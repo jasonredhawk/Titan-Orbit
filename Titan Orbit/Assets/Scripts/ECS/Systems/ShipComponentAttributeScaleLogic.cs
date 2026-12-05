@@ -22,17 +22,17 @@ namespace TitanOrbit.ECS
     /// </list>
     /// </para>
     /// <para>
-    /// Example: Wing has N=4 drivers, <c>healthCap=10</c>, <c>healthCapPerExtraLevel=1</c> → one
-    /// MaxHealth purchase grows the wing by +(10%/4)=+2.5%. Full single-driver feel returns when
-    /// all N drivers are maxed at the same fraction (sum of shares ≈ one full percent curve).
+    /// Example: Wing has N=4 drivers and a 25% health step → one MaxHealth purchase grows the
+    /// wing by +(25%/4)×0.25 global = +1.6%. Full single-driver feel returns when all N drivers
+    /// are maxed at the same fraction (sum of shares ≈ one full percent curve).
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Gem Cap and Troop Cap are authored as a smaller percent of base than Health
-    /// (cockpit troops are 4/20, gems 10/20, health 6.3/6.3). Left alone, one Troop Cap purchase
-    /// was about +1% on the cockpit after 1/N sharing and the global dampener — easy to miss
-    /// next to Health. When the part actually authors that capacity stat, its mesh step is raised
-    /// to this part's Health step so the contributing cockpit and wings move the same amount.
-    /// Parts that do not author gems or troops (engines, hull fillers) stay at 0 for those drivers.
+    /// [TITAN-ORBIT] Health Cap and Health Regen profiles store the combat step equal to the
+    /// full base (6.3/6.3). Other abilities grow the mesh by about 25% of base (fire power is
+    /// 0.75/3). Mesh and collider size use that same 25% band for health
+    /// (<see cref="HealthMeshFraction"/>). Gem Cap and Troop Cap keep their own
+    /// <c>perLevel / base</c>. Combat HP is unchanged — family component stats still add the
+    /// authored per-rank health.
     /// </para>
     /// <para>
     /// [TITAN-ORBIT] Scale factors grow visuals <b>and</b> the ECS <c>PhysicsCollider</c> compound
@@ -152,31 +152,16 @@ namespace TitanOrbit.ECS
 
             // Cockpit Offense uses rammingPower (FirePower is the bottom-bar stand-in).
             rates.CockpitOffense = PerLevelFraction(cockpit.rammingPower, cockpit.rammingPowerPerExtraLevel);
-            rates.CockpitHealth = PerLevelFraction(cockpit.healthCap, cockpit.healthCapPerExtraLevel);
-            rates.CockpitHealthRegen = PerLevelFraction(cockpit.healthRegen, cockpit.healthRegenPerExtraLevel);
-            // Capacity mesh step matches Health on this part. Cargo numbers stay as authored;
-            // only the visual (and matching collider) grow uses the larger step.
-            float cockpitHealthStep = Mathf.Max(rates.CockpitHealth, rates.CockpitHealthRegen);
-            rates.CockpitGems = MatchHealthMeshStep(
-                cockpit.maxGems,
-                PerLevelFraction(cockpit.maxGems, cockpit.maxGemsPerExtraLevel),
-                cockpitHealthStep);
-            rates.CockpitPeople = MatchHealthMeshStep(
-                cockpit.maxPeople,
-                PerLevelFraction(cockpit.maxPeople, cockpit.maxPeoplePerExtraLevel),
-                cockpitHealthStep);
+            // Health mesh uses the same 25% band as fire power. Cargo keeps its own percent.
+            rates.CockpitHealth = HealthMeshFraction(cockpit.healthCap, cockpit.healthCapPerExtraLevel);
+            rates.CockpitHealthRegen = HealthMeshFraction(cockpit.healthRegen, cockpit.healthRegenPerExtraLevel);
+            rates.CockpitGems = PerLevelFraction(cockpit.maxGems, cockpit.maxGemsPerExtraLevel);
+            rates.CockpitPeople = PerLevelFraction(cockpit.maxPeople, cockpit.maxPeoplePerExtraLevel);
 
-            rates.WingHealth = PerLevelFraction(wing.healthCap, wing.healthCapPerExtraLevel);
-            rates.WingHealthRegen = PerLevelFraction(wing.healthRegen, wing.healthRegenPerExtraLevel);
-            float wingHealthStep = Mathf.Max(rates.WingHealth, rates.WingHealthRegen);
-            rates.WingGems = MatchHealthMeshStep(
-                wing.maxGems,
-                PerLevelFraction(wing.maxGems, wing.maxGemsPerExtraLevel),
-                wingHealthStep);
-            rates.WingPeople = MatchHealthMeshStep(
-                wing.maxPeople,
-                PerLevelFraction(wing.maxPeople, wing.maxPeoplePerExtraLevel),
-                wingHealthStep);
+            rates.WingHealth = HealthMeshFraction(wing.healthCap, wing.healthCapPerExtraLevel);
+            rates.WingHealthRegen = HealthMeshFraction(wing.healthRegen, wing.healthRegenPerExtraLevel);
+            rates.WingGems = PerLevelFraction(wing.maxGems, wing.maxGemsPerExtraLevel);
+            rates.WingPeople = PerLevelFraction(wing.maxPeople, wing.maxPeoplePerExtraLevel);
 
             // Engine: MovementSpeed + Energy Cap/Regen (power plant).
             rates.EngineMove = AverageFraction(
@@ -208,8 +193,8 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] Weapons add Cap storage; EnergyCapacity upgrades grow gun meshes slightly.
             rates.WeaponEnergyCap = PerLevelFraction(weaponBullet.energyCap, weaponBullet.energyCapPerExtraLevel);
 
-            rates.HullHealth = PerLevelFraction(hull.healthCap, hull.healthCapPerExtraLevel);
-            rates.HullHealthRegen = PerLevelFraction(hull.healthRegen, hull.healthRegenPerExtraLevel);
+            rates.HullHealth = HealthMeshFraction(hull.healthCap, hull.healthCapPerExtraLevel);
+            rates.HullHealthRegen = HealthMeshFraction(hull.healthRegen, hull.healthRegenPerExtraLevel);
 
             return rates;
         }
@@ -739,28 +724,27 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Mesh-grow fraction for Gem Cap or Troop Cap on a part that also has Health.
+        /// Mesh step for Health Cap or Health Regen, in the same 25% band as other abilities.
         /// </summary>
         /// <remarks>
-        /// Returns 0 when <paramref name="statBase"/> is ~0 — that part does not contribute
-        /// the stat, so buying Gem Cap must not swell an engine. When the part does contribute,
-        /// the step is at least <paramref name="healthStep"/> (this part's Health Cap / Health
-        /// Regen fraction). Authored cargo percents stay smaller than Health (troops ~20% of
-        /// base, gems ~50%, health 100%), which made one Troop Cap purchase about +1% after
-        /// 1/N sharing. Matching the Health step keeps cargo numbers unchanged and makes the
-        /// contributing cockpit and wings move as clearly as they do for Health.
-        /// A cargo percent that is already larger than Health is kept.
+        /// Fire power is authored at 0.75/3. Health suggestions are
+        /// <c>base × <see cref="ShipPropulsionAggregation.PerLevelFractionOfBase"/></c>.
+        /// The live health profiles store the combat step equal to the full base (6.3/6.3),
+        /// so <see cref="PerLevelFraction"/> alone made one health rank about four times a
+        /// fire-power rank on the mesh. A step already at or under 25% is kept. A zero base
+        /// or a zero per-level still grows nothing, so engines do not swell from health.
+        /// Hull HP numbers are not changed here.
         /// </remarks>
-        /// <param name="statBase">Catalog base for gems or troops. Zero means this part does not author it.</param>
-        /// <param name="authoredFraction"><c>perLevel / base</c> for that field.</param>
-        /// <param name="healthStep">Larger of this part's Health Cap and Health Regen fractions.</param>
-        static float MatchHealthMeshStep(float statBase, float authoredFraction, float healthStep)
+        static float HealthMeshFraction(float baseValue, float perLevel)
         {
-            if (statBase <= BaseEpsilon || authoredFraction <= BaseEpsilon)
+            float authored = PerLevelFraction(baseValue, perLevel);
+            if (authored <= BaseEpsilon)
                 return 0f;
-            if (healthStep <= BaseEpsilon)
-                return authoredFraction;
-            return Mathf.Max(authoredFraction, healthStep);
+
+            float standard = ShipPropulsionAggregation.PerLevelFractionOfBase;
+            if (authored > standard)
+                return standard;
+            return authored;
         }
 
         /// <summary>

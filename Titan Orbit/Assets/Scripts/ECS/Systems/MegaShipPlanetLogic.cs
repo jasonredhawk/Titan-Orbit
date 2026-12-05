@@ -4,6 +4,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
+using Unity.Transforms;
 
 namespace TitanOrbit.ECS
 {
@@ -42,8 +43,8 @@ namespace TitanOrbit.ECS
         /// does not sell Titans until players fill the bar again.
         /// Moon-body hits expel those stored gems as pickups. Any drop under the cap
         /// locks the column until deposits put the bank back to max.
-        /// Crown turret level 7 is a different gate: it still uses the moon combat
-        /// reservoir via <see cref="PlanetaryDefenseMath.IsCrownTurretUnlocked"/>.
+        /// Crown turret level 7 uses this same bank
+        /// (<see cref="PlanetaryDefenseMath.IsCrownTurretUnlocked"/>).
         /// </summary>
         /// <param name="planetLevel">
         /// Store planet level from <see cref="PlanetState.PlanetLevel"/>.
@@ -63,22 +64,27 @@ namespace TitanOrbit.ECS
             float planetScale,
             float referenceHomeScale)
         {
-            // --- Level 6 only ---
-            // A full bar below 6 levels the planet up and zeroes the bank in the same
-            // deposit, so Titans cannot open on a world that is still climbing.
-            if (planetLevel < PlanetEconomyMath.MaxPlanetLevel)
-                return false;
+            // Same bank as crown turret level 7 — one check so the two gates cannot drift.
+            return PlanetaryDefenseMath.IsCrownTurretUnlocked(
+                planetLevel, currentPlanetGems, planetScale, referenceHomeScale);
+        }
 
-            // --- Bank must sit on this world's level-6 cap ---
-            // Same epsilon the deposit math uses when it decides the bar is full.
-            // Home size is 6400 at level 6. A smaller world uses planetScale / home size.
-            // Damage that expels even a few gems fails this.
-            float maxGems = PlanetEconomyMath.GetMaxGemsForLevel(
-                planetLevel, planetScale, referenceHomeScale);
-            if (maxGems <= PlanetaryDefenseMath.MoonGemFullEpsilon)
-                return false;
+        /// <summary>
+        /// Body scale homes were spawned at. Titan unlock divides by this so a home
+        /// world stays on the 200 / 400 / 800 curve. Falls back to the designer home
+        /// size when no home has spawned yet.
+        /// </summary>
+        public static float ResolveMatchHomeBodyScale(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(LocalTransform));
+            if (query.IsEmptyIgnoreFilter)
+                return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
 
-            return currentPlanetGems >= maxGems - PlanetaryDefenseMath.MoonGemFullEpsilon;
+            using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            if (transforms.Length > 0 && transforms[0].Scale > 0.01f)
+                return transforms[0].Scale;
+
+            return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
         }
 
         /// <summary>

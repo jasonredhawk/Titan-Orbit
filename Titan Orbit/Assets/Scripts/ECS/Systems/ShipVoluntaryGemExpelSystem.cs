@@ -12,7 +12,7 @@ namespace TitanOrbit.ECS
     /// Server-authoritative hold-V cargo dump. While <see cref="ShipInput.WantExpelGems"/>
     /// is set, deducts the square of the ship's level (or leftover cargo) every
     /// <see cref="GemEconomyConstants.VoluntaryGemExpelIntervalSeconds"/> and spawns one
-    /// world gem along the ship's planar forward — not a random burst.
+    /// world gem from the ship center, drifting a short way forward — not a random burst.
     /// <para>
     /// First eligible tick fires immediately (same Accum prime as moon deposit).
     /// Self-pickup is blocked so the tractor cannot vacuum the dump back.

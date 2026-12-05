@@ -194,7 +194,7 @@ namespace TitanOrbit.Game
             /// <summary>Ghosted match score. An enemy kill moves half of this onto the killer.</summary>
             public int Score;
 
-            /// <summary>True for this machine's ship, so the row can say YOU.</summary>
+            /// <summary>True for this machine's ship, so the row can be highlighted.</summary>
             public bool IsLocal;
 
             /// <summary>True when the hull was dead at the snapshot.</summary>
@@ -711,8 +711,6 @@ namespace TitanOrbit.Game
                 name = TruncateName(EcsGameBridge.GetCachedPlayerDisplayName(networkId));
             if (!isLocal)
                 isLocal = networkId > 0 && networkId == EcsGameBridge.GetLocalNetworkId();
-            if (isLocal && name.IndexOf("YOU", System.StringComparison.Ordinal) < 0)
-                name += "  YOU";
 
             _honorLines.Add(new HonorLine
             {
@@ -782,6 +780,10 @@ namespace TitanOrbit.Game
                 if (cell.Value != null)
                     cell.Value.text = line.Value;
             }
+
+            // Names were just written. Rebuild once so ellipsis uses the locked columns
+            // instead of each name's preferred width.
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_honorsRoot);
         }
 
         /// <summary>Higher value wins. Equal value → lower NetworkId.</summary>
@@ -927,7 +929,7 @@ namespace TitanOrbit.Game
             le.minHeight = 28f;
 
             Color text = row.IsDead ? DeadText : BodyText;
-            string name = row.IsLocal ? row.Name + "  YOU" : row.Name;
+            string name = row.Name;
 
             AddCell(go.transform, "#" + row.GlobalRank, 52f, text, TextAlignmentOptions.MidlineLeft, FontStyles.Bold);
             AddCell(go.transform, name, 0f, row.IsLocal ? Color.white : text, TextAlignmentOptions.MidlineLeft, FontStyles.Normal);
@@ -1312,28 +1314,36 @@ namespace TitanOrbit.Game
 
             for (int row = 0; row < _honorRows.Length; row++)
             {
-                var rowGo = new GameObject("HonorRow", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
+                // No horizontal group here. A long name used to raise that cell's
+                // preferred width and shove the other column. Each cell is pinned
+                // to half the row, including a row with only one award.
+                var rowGo = new GameObject("HonorRow", typeof(RectTransform), typeof(LayoutElement));
                 rowGo.transform.SetParent(root.transform, false);
-                var rowLayout = rowGo.GetComponent<HorizontalLayoutGroup>();
-                rowLayout.spacing = 8f;
-                rowLayout.childAlignment = TextAnchor.MiddleCenter;
-                rowLayout.childControlWidth = true;
-                rowLayout.childControlHeight = true;
-                rowLayout.childForceExpandWidth = true;
-                rowLayout.childForceExpandHeight = true;
                 SetPreferredHeight(rowGo, 22f);
                 _honorRows[row] = rowGo;
-                _honorCells[row * 2] = BuildHonorCell(rowGo.transform);
-                _honorCells[row * 2 + 1] = BuildHonorCell(rowGo.transform);
+                _honorCells[row * 2] = BuildHonorCell(rowGo.transform, leftColumn: true);
+                _honorCells[row * 2 + 1] = BuildHonorCell(rowGo.transform, leftColumn: false);
             }
 
             HideHonors();
         }
 
-        /// <summary>One honor cell: title, pilot, value.</summary>
-        static HonorCell BuildHonorCell(Transform parent)
+        /// <summary>
+        /// One honor cell: title, pilot, value. Title and value are fixed columns.
+        /// The pilot name is the only flexible slot, so a longer name ellipsizes
+        /// instead of pushing the total.
+        /// </summary>
+        /// <param name="leftColumn">True pins the cell to the left half of the row.</param>
+        static HonorCell BuildHonorCell(Transform parent, bool leftColumn)
         {
             var bg = CreateImage(parent, "Honor", new Color(0.03f, 0.04f, 0.07f, 0.9f));
+            var rt = bg.rectTransform;
+            rt.anchorMin = new Vector2(leftColumn ? 0f : 0.5f, 0f);
+            rt.anchorMax = new Vector2(leftColumn ? 0.5f : 1f, 1f);
+            rt.offsetMin = new Vector2(leftColumn ? 0f : 4f, 0f);
+            rt.offsetMax = new Vector2(leftColumn ? -4f : 0f, 0f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+
             var layout = bg.gameObject.AddComponent<HorizontalLayoutGroup>();
             layout.padding = new RectOffset(8, 8, 0, 0);
             layout.spacing = 6f;
@@ -1346,22 +1356,29 @@ namespace TitanOrbit.Game
             var title = CreateText(bg.transform, "Title", 12f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             title.color = IceCaption;
             title.text = "HONOR";
+            // Priority above TMP so the glyph width cannot resize the column.
             var titleLe = title.gameObject.AddComponent<LayoutElement>();
+            titleLe.layoutPriority = 1;
             titleLe.preferredWidth = 196f;
             titleLe.minWidth = 196f;
+            titleLe.flexibleWidth = 0f;
 
             var name = CreateText(bg.transform, "Name", 14f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
             name.text = "—";
             var nameLe = name.gameObject.AddComponent<LayoutElement>();
+            nameLe.layoutPriority = 1;
+            nameLe.minWidth = 48f;
+            nameLe.preferredWidth = 48f;
             nameLe.flexibleWidth = 1f;
-            nameLe.minWidth = 40f;
 
             var value = CreateText(bg.transform, "Value", 13f, FontStyles.Normal, TextAlignmentOptions.MidlineRight);
             value.color = BodyText;
             value.text = "—";
             var valueLe = value.gameObject.AddComponent<LayoutElement>();
-            valueLe.preferredWidth = 72f;
-            valueLe.minWidth = 72f;
+            valueLe.layoutPriority = 1;
+            valueLe.preferredWidth = 108f;
+            valueLe.minWidth = 108f;
+            valueLe.flexibleWidth = 0f;
 
             return new HonorCell
             {

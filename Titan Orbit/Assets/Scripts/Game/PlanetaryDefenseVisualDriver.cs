@@ -533,6 +533,8 @@ namespace TitanOrbit.Game
 
             _alivePlanetIds.Clear();
             bool canAimShips = !ClientJoinSettleCache.ShouldSkipShipEntityQueries;
+            // Same published home size the Titan store label uses. No planet gather.
+            float referenceHomeScale = EcsGameBridge.ResolveLiveHomePlanetScale();
 
             // --- Deposit pad tint: which slots have a friendly parked ship feeding them ---
             // [HYBRID] Presentation only. Same zone / still / cargo gates as
@@ -685,18 +687,9 @@ namespace TitanOrbit.Game
                 float3 planetDisplay = (float3)planetProxy.transform.position;
                 int slotCount = buffer.Length;
 
-                // Crown Lv7 when planet is maxed and the gem-moon reservoir is full (ghosted).
-                float moonCurrent = 0f;
-                float moonMax = 0f;
-                if (em.HasComponent<PlanetGemMoonState>(planetEntity))
-                {
-                    var moon = em.GetComponentData<PlanetGemMoonState>(planetEntity);
-                    moonCurrent = moon.CurrentMoonGems;
-                    moonMax = moon.MaxMoonGems;
-                }
-
+                // Crown Lv7 when the planet gem bank is full (same gate as Titans). Ghosted CurrentGems.
                 int maxTurretLevel = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                    planet.PlanetLevel, moonCurrent, moonMax);
+                    planet.PlanetLevel, planet.CurrentGems, planetSize, referenceHomeScale);
 
                 // Soft disc ≈ deposit zone. Root is unit-scale — slot-local == world.
                 float padWorldRadius = math.clamp(config.depositZoneRadius, 0.8f, 2.5f);
@@ -909,7 +902,7 @@ namespace TitanOrbit.Game
             string costText;
             if (atCap)
             {
-                // At Lv6 with crown locked → MAX until the moon is full again.
+                // At Lv6 with crown locked → MAX until the planet gem bank is full again.
                 costText = "MAX";
             }
             else
@@ -2266,6 +2259,7 @@ namespace TitanOrbit.Game
             bestPlanetId = 0;
             bestSlot = -1;
             float bestDistSq = float.MaxValue;
+            float referenceHomeScale = EcsGameBridge.ResolveLiveHomePlanetScale();
 
             for (int p = 0; p < _planetEntitiesScratch.Count; p++)
             {
@@ -2298,17 +2292,8 @@ namespace TitanOrbit.Game
                 float planetSize = math.max(0.25f, planetXf.Scale);
                 int slotCount = buffer.Length;
 
-                float moonCurrent = 0f;
-                float moonMax = 0f;
-                if (em.HasComponent<PlanetGemMoonState>(planetEntity))
-                {
-                    var moon = em.GetComponentData<PlanetGemMoonState>(planetEntity);
-                    moonCurrent = moon.CurrentMoonGems;
-                    moonMax = moon.MaxMoonGems;
-                }
-
                 int maxLvl = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                    planet.PlanetLevel, moonCurrent, moonMax);
+                    planet.PlanetLevel, planet.CurrentGems, planetSize, referenceHomeScale);
 
                 for (int i = 0; i < slotCount; i++)
                 {

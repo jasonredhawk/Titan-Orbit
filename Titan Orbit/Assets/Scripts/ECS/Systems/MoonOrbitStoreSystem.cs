@@ -283,20 +283,11 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Body scale homes were spawned at. Titan unlock and gem deposits both divide
-        /// by this so a home world stays on the 200 / 400 / 800 curve. Falls back to
-        /// the designer home size when no home has spawned yet.
+        /// by this so a home world stays on the 200 / 400 / 800 curve.
         /// </summary>
         static float ResolveHomePlanetBodyScale(EntityManager em)
         {
-            using var query = em.CreateEntityQuery(typeof(HomePlanetTag), typeof(LocalTransform));
-            if (query.IsEmptyIgnoreFilter)
-                return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
-
-            using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
-            if (transforms.Length > 0 && transforms[0].Scale > 0.01f)
-                return transforms[0].Scale;
-
-            return MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
+            return MegaShipPlanetLogic.ResolveMatchHomeBodyScale(em);
         }
 
         /// <summary>Locates the home planet entity for a team (store purchases debit its contributed gems).</summary>

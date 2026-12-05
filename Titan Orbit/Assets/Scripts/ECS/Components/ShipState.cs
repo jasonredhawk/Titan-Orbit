@@ -437,7 +437,9 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// [UNITY] Server <c>World.ElapsedTime</c> of the last hull loss.
-        /// Health regen stays off until this plus the delay (1 second) is in the past.
+        /// Health regen and gem tractor beams stay off until this plus the delay
+        /// (1 second) is in the past. Hull-collider gem scoop ignores it.
+        /// Not ghosted — the client stamps its own copy from replicated Health.
         /// </summary>
         public double LastHullDamageTime;
 

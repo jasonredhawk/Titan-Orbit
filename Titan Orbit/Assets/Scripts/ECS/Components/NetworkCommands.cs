@@ -1163,6 +1163,13 @@ namespace TitanOrbit.ECS
 
         /// <summary>Burst / nudge speed multiplier. V-dump suppresses this; throw speed is in AddVelocity.</summary>
         public float LaunchSpeedMul;
+
+        /// <summary>
+        /// 1 when this crystal is cargo spilled by damage. Clients then use
+        /// Damage Expulsion Power Min and Max on Gem Explosion Settings.
+        /// Appended so older fields keep their layout.
+        /// </summary>
+        public byte UseDamageExpelPower;
     }
 
     /// <summary>

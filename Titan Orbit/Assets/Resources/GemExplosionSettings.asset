@@ -17,16 +17,19 @@ MonoBehaviour:
   MaxGemUnitValue: 88
   AsteroidExplosionSpeed: 2
   AsteroidExplosionRadius: 3
-  SpeedRandomMin: 0.45
-  SpeedRandomMax: 0.55
+  SpeedRandomMin: 0.396
+  SpeedRandomMax: 0.666
   LinearDamping: 0.5
   StopSpeedThreshold: 0.05
-  AngularSpeedMax: 1.5
+  AngularSpeedMax: 3
   AngularDamping: 0.05
-  MiningNudgeSpeedMin: 0.4
-  MiningNudgeSpeedMax: 0.9
+  MiningNudgeSpeedMin: 3
+  MiningNudgeSpeedMax: 6
   AsteroidRespawnGrowInSeconds: 0.7
   GemLifetimeSeconds: 20
   GemShrinkDurationSeconds: 3
-  SelfPickupBlockSeconds: 1
-  DestroyClaimExclusiveSeconds: 2
+  DamageExpelPowerMin: 1
+  DamageExpelPowerMax: 3
+  VoluntaryExpelPower: 6
+  SelfPickupBlockSeconds: 2
+  DestroyClaimExclusiveSeconds: 3

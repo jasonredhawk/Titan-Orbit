@@ -324,6 +324,9 @@ namespace TitanOrbit.ECS
             teamState.ValueRW.TeamDCount = 0;
             teamState.ValueRW.TeamECount = 0;
             teamState.ValueRW.EliminatedTeamsMask = 0;
+            // A new roll is a new match. The previous map's first elimination must not
+            // open another game for this one.
+            FirstTeamEliminatedServerSignal.Clear();
 
             _nextNeutralPlanetId = 100;
             int estimatedEntries = _rolled.TeamCount + _rolled.NeutralPlanetCount + _rolled.AsteroidCount;

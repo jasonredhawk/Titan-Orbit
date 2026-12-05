@@ -193,7 +193,19 @@ namespace TitanOrbit.ECS
         [GhostField]
         public bool WantDropTroops;
 
+        /// <summary>
+        /// Idle theatrical jobs for this hull only. Bits of
+        /// <see cref="TheatricalAiFocus"/>. The brain picks among the bits that are
+        /// on. 0 means every job. The server reads it while
+        /// <see cref="TheatricalAutopilot"/> is set, before the brain replaces this
+        /// command with its own stick. Spawned bots ignore it.
+        /// Appended after <see cref="WantDropTroops"/> so older command layouts
+        /// still line up on the fields above.
+        /// </summary>
+        [GhostField]
+        public byte TheatricalFocus;
+
         public FixedString512Bytes ToFixedString() =>
-            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot},td={WantDropTroops}]";
+            $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot},td={WantDropTroops},tf={TheatricalFocus}]";
     }
 }

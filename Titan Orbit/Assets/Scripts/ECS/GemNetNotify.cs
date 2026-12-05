@@ -138,6 +138,7 @@ namespace TitanOrbit.ECS
                 LaunchDir = recipe.LaunchDir,
                 AddVelocity = recipe.AddVelocity,
                 LaunchSpeedMul = recipe.LaunchSpeedMul <= 0f ? 1f : recipe.LaunchSpeedMul,
+                UseDamageExpelPower = recipe.UseDamageExpelPower,
             };
         }
 
@@ -159,6 +160,7 @@ namespace TitanOrbit.ECS
                 LaunchDir = rpc.LaunchDir,
                 AddVelocity = rpc.AddVelocity,
                 LaunchSpeedMul = rpc.LaunchSpeedMul <= 0f ? 1f : rpc.LaunchSpeedMul,
+                UseDamageExpelPower = rpc.UseDamageExpelPower,
             };
         }
     }

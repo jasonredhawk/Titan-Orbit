@@ -26,17 +26,22 @@ namespace TitanOrbit.NetCode
     /// - Idle teardown starts only when player count hits zero; the empty countdown starts at that
     ///   moment (last player left). After one hour empty, roll a new map on this process.
     ///   A stale listing refresh does not reset that clock or the map age. Until players leave, keep the sim alive.
-    /// - A real game end (one team left) closes this lobby for new joiners immediately, spawns
-    ///   a fresh IsLatest process, and exits this process once the end-screen players leave.
-    ///   The next Join Game is that new match — never the finished map.
+    /// - A real game end (one team left) closes this lobby for new joiners immediately. If this
+    ///   process is still the latest game, it spawns a fresh IsLatest process. If first-team
+    ///   elimination already published that successor, it does not spawn another. This process
+    ///   exits once the end-screen players leave. The next Join Game is that new match — never
+    ///   the finished map.
     /// - When the last player leaves, orphan ship ghosts are wiped immediately so a new joiner
     ///   cannot be offered a previous player's ship via NetworkId reuse.
     /// - After N successful 1-hour idle recreates only (default 6 ≈ 6h empty), exit so
     ///   systemd/Edgegap starts a fresh binary. Stale/self-heal/heartbeat/match-request must
     ///   NOT exit — that made Join Game empty more often (2026-07-25 regression).
-    /// - Do not open a second game while this one still has room. A successor process starts
-    ///   only when every team slot is taken. Never exit just because another lobby is listed —
-    ///   systemd will not restart an exit 0, and Join Game goes empty.
+    /// - Do not open a second game while this one still has room and every team still owns a
+    ///   world. A successor starts when every team slot is taken, or when the latest match
+    ///   loses its first team (that team owns zero planets while two or more teams still hold
+    ///   worlds). The current match stays up; only IsLatest moves to the new process.
+    ///   Never exit just because another lobby is listed — systemd will not restart an exit 0,
+    ///   and Join Game goes empty.
     /// - Empty process recycle: spawn a new IsLatest sibling FIRST, wait until its lobby is
     ///   browseable, then close this lobby and exit 0 (no Join Game gap; no duplicate Unity
     ///   under systemd Restart=on-failure). Hang / crash still exit 1 for restart.
@@ -85,6 +90,8 @@ namespace TitanOrbit.NetCode
         bool _matchIsLatest;
         bool _spawnedFromAge;
         bool _spawnedFromFull;
+        /// <summary>1 after a first-team-elimination handoff confirmed its IsLatest successor.</summary>
+        bool _spawnedFromFirstElimination;
         bool _handoffInProgress;
         DateTime? _rotationHandoffRetryAfterUtc;
         DateTime? _emptySinceUtc;
@@ -295,6 +302,7 @@ namespace TitanOrbit.NetCode
         {
             StampMainThreadHeartbeat();
             TryBeginMatchEndClose();
+            TryBeginFirstTeamEliminationHandoff();
         }
 
         public void NotifyLobbyReplaced(string newLobbyId, long createdAtEpochSeconds, bool isLatest, bool freshMap)
@@ -304,6 +312,7 @@ namespace TitanOrbit.NetCode
             _matchIsLatest = isLatest;
             _spawnedFromAge = false;
             _spawnedFromFull = false;
+            _spawnedFromFirstElimination = false;
             _localLobbyUnjoinableSinceUtc = null;
             if (createdAtEpochSeconds > 0)
             {
@@ -351,7 +360,7 @@ namespace TitanOrbit.NetCode
                 return;
             if (!MatchEndServerSignal.IsMatchWon)
                 return;
-            // Age/full handoff in flight — retry next tick rather than spawning twice at once.
+            // Age, full, or first-team handoff in flight — retry next tick rather than spawning twice.
             if (_handoffInProgress)
                 return;
 
@@ -363,17 +372,48 @@ namespace TitanOrbit.NetCode
         }
 
         /// <summary>
+        /// Opens the next IsLatest game the first time this latest match loses a team while
+        /// the conquest is still going. <see cref="FirstTeamEliminatedServerSignal"/> is set
+        /// on the capture tick, so this does not wait for the 3-second rotation poll.
+        /// </summary>
+        void TryBeginFirstTeamEliminationHandoff()
+        {
+            if (_spawnedFromFirstElimination || _matchEndCloseStarted || _processExitRequested)
+                return;
+            if (!_matchIsLatest || _handoffInProgress || _config == null)
+                return;
+            if (!FirstTeamEliminatedServerSignal.IsSignaled)
+                return;
+
+            string lobbyId = _activeLobbyId;
+            if (string.IsNullOrWhiteSpace(lobbyId))
+                return;
+
+            Debug.Log("[TitanOrbitDedicatedServerHost] First team eliminated: starting handoff for " + lobbyId);
+            BeginRotationHandoff(lobbyId, "first_team_eliminated", nextIsLatest: true);
+        }
+
+        /// <summary>
         /// Closes this lobby so Join Game cannot re-enter the finished map, then spawns a
-        /// new IsLatest process. Exits immediately if nobody is left on the end screen.
+        /// new IsLatest process. Skips the spawn when first-team elimination already published
+        /// that successor. Exits immediately if nobody is left on the end screen.
         /// </summary>
         IEnumerator RunMatchEndClose()
         {
             string lobbyId = _activeLobbyId;
+            // First-team elimination already opened the next IsLatest game. Closing again
+            // must not publish a second one.
+            bool successorAlreadyLive = _spawnedFromFirstElimination;
             DedicatedServerFileLog.Append(
                 "match",
-                "Match won — closing this game and spawning a fresh one lobby=" + lobbyId);
-            Debug.Log("[TitanOrbitDedicatedServerHost] Match won — closing lobby " + lobbyId +
-                      " and starting a new game.");
+                successorAlreadyLive
+                    ? "Match won — closing this game; successor already live from first team elimination lobby=" + lobbyId
+                    : "Match won — closing this game and spawning a fresh one lobby=" + lobbyId);
+            Debug.Log(successorAlreadyLive
+                ? "[TitanOrbitDedicatedServerHost] Match won — closing lobby " + lobbyId +
+                  ". Next game was already opened when the first team was eliminated."
+                : "[TitanOrbitDedicatedServerHost] Match won — closing lobby " + lobbyId +
+                  " and starting a new game.");
 
             if (TitanOrbitSessionManager.Instance != null && !string.IsNullOrWhiteSpace(lobbyId))
             {
@@ -390,7 +430,7 @@ namespace TitanOrbit.NetCode
             for (int flush = 0; flush < 8; flush++)
                 yield return null;
 
-            bool successorReady = false;
+            bool successorReady = successorAlreadyLive;
             for (int attempt = 1; attempt <= MaxSpawnAttemptsPerHandoff && !successorReady; attempt++)
             {
                 if (!TrySpawnNextMatch(nextIsLatest: true))
@@ -540,7 +580,8 @@ namespace TitanOrbit.NetCode
 
                         // [TITAN-ORBIT] Age rotation is off in production (AgeThresholdSeconds == 0).
                         // Opening a second lobby at 30 minutes left two games in Join Game while
-                        // the first still had seats. A successor starts only when the roster is full.
+                        // the first still had seats. A full roster still opens a successor here.
+                        // First team elimination is handled from the capture signal in Update.
                         if (_config.AgeThresholdSeconds > 0 &&
                             _matchIsLatest && !_spawnedFromAge && playerCount > 0 &&
                             ageSeconds >= _config.AgeThresholdSeconds && !isFull)
@@ -692,9 +733,9 @@ namespace TitanOrbit.NetCode
 
         /// <summary>
         /// Spawn successor with retries, wait for its UGS lobby, then hand off listing state.
-        /// Occupied non-full matches are demoted from IsLatest but stay IsOpen so conquest maps
-        /// remain joinable. Full matches (and empty edge cases) close for new joiners.
-        /// On failure the old lobby stays open and heartbeating so browse never goes empty.
+        /// The previous match is demoted from IsLatest but stays IsOpen, so Join Game lists
+        /// it next to the new server. A match that has already been won is closed. On failure
+        /// the old lobby stays open and heartbeating so browse never goes empty.
         /// </summary>
         IEnumerator RunRotationHandoff(string closingLobbyId, string reason, bool nextIsLatest)
         {
@@ -733,15 +774,13 @@ namespace TitanOrbit.NetCode
                 }
 
                 // --- Listing handoff (after successor is live) ---
-                // [TITAN-ORBIT] Age rotation used to CloseLobby (IsOpen=0) while players were still
-                // in the match — the map vanished from Join Game mid-conquest. Occupied maps must
-                // stay open; only full lobbies need a hard close (no free slots).
+                // A new server does not unlist this match. Full, in-progress, and just-opened
+                // games stay IsOpen so Join Game shows all of them. Only a match that has
+                // already been won leaves the list.
                 int playersStillConnected = TitanOrbitSessionManager.Instance != null
                     ? TitanOrbitSessionManager.Instance.GetServerConnectedPlayerCount()
                     : 0;
-                bool hardCloseListing =
-                    string.Equals(reason, "full_rotation", StringComparison.Ordinal) ||
-                    playersStillConnected <= 0;
+                bool hardCloseListing = MatchEndServerSignal.IsMatchWon;
 
                 Task listingTask = hardCloseListing
                     ? TitanOrbitSessionManager.Instance.CloseLobbyForNewJoinersAsync(closingLobbyId, reason)
@@ -753,6 +792,8 @@ namespace TitanOrbit.NetCode
                     _spawnedFromAge = true;
                 else if (string.Equals(reason, "full_rotation", StringComparison.Ordinal))
                     _spawnedFromFull = true;
+                else if (string.Equals(reason, "first_team_eliminated", StringComparison.Ordinal))
+                    _spawnedFromFirstElimination = true;
 
                 _matchIsLatest = false;
                 _rotationHandoffRetryAfterUtc = null;

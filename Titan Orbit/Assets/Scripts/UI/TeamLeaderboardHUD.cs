@@ -37,8 +37,9 @@ namespace TitanOrbit.UI
     /// pinned to the right — the sum of every member's match score. Under that line, a gem
     /// bar names one world owned by the team tab that is open, plus that world's level and
     /// gem fill. It starts on that team's home world. Clicking the bar opens that team's
-    /// worlds, each with its own gem bar; picking one is remembered per team, so TAB back
-    /// restores it. A new moon landing retargets the team that owns that moon. A player earns 2 per
+    /// worlds, each with its own gem bar; picking one is remembered per team and closes the
+    /// list, so TAB back restores the same world. A new moon landing retargets the team that
+    /// owns that moon. A player earns 2 per
     /// deposited gem and 5 per delivered troop.
     /// An enemy kill pays half the victim's current score and leaves the victim with the other half.
     /// Layout uses the minimap's own rect size (not renderer bounds) so moving blips cannot drift
@@ -886,8 +887,9 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Remembers <paramref name="planetId"/> for the team tab that is open and repaints
-        /// the main bar. Held until another row is clicked or a new landing on that team.
+        /// Remembers <paramref name="planetId"/> for the team tab that is open, repaints
+        /// the main bar, and folds the world list so the roster shows again. Held until
+        /// another row is clicked or a new landing on that team.
         /// </summary>
         /// <param name="planetId">World the player chose in the picker.</param>
         void SelectGemPlanetForViewedTeam(int planetId)
@@ -904,8 +906,8 @@ namespace TitanOrbit.UI
             _gemShownPlanetId = int.MinValue;
             _gemShownKnown = false;
             RefreshPlanetGemBar(IndexToTeam(index));
-            if (_gemPickerOpen)
-                RefreshGemPlanetPicker();
+            // The pick is done. Close the list on this click so the roster is visible again.
+            SetGemPickerOpen(false);
         }
 
         /// <summary>
@@ -1008,7 +1010,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// One pooled world row: dark plate, owner rail, name and level, gem bar with numbers.
-        /// The whole row is the button that selects this planet for the open team.
+        /// The whole row is the button that selects this planet for the open team and closes the list.
         /// </summary>
         GemPlanetPickRow CreateGemPickRow(Transform parent, int index)
         {

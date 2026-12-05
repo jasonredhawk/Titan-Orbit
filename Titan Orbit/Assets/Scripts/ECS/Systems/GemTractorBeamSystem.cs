@@ -22,10 +22,14 @@ namespace TitanOrbit.ECS
     /// Each wing holds one gem until that beam's extend, cone, and suck-in finish, then
     /// may lock the next crystal. Clients must not invent a second wing assignment.
     /// Flying over a gem that never locked still uses <see cref="GemPickupSystem"/>.
+    /// After a hull hit, beams stay off until <see cref="ShipDamageQuietPeriod"/> —
+    /// the same wait as health regen. The hull covering collider still scoops during that wait.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(MiningSystem))]
+    [UpdateAfter(typeof(ShipHullRegenSystem))]
+    [UpdateAfter(typeof(ShipRammingCollisionDamageSystem))]
     [UpdateBefore(typeof(GemMotionSystem))]
     [UpdateBefore(typeof(GemPickupSystem))]
     public partial class GemTractorBeamSystem : SystemBase
@@ -175,6 +179,17 @@ namespace TitanOrbit.ECS
                         _stickyLocksByShip.Remove(shipEntity.Index);
                         _wingBusyUntilByShip.Remove(shipEntity.Index);
                         continue;
+                    }
+
+                    // Same quiet window as hull regen. This system runs after
+                    // ShipHullRegenSystem and ramming, so this tick's hit is already stamped.
+                    // Sticky locks stay; we just do not acquire or commit until the wait ends.
+                    // GemPickupSystem still absorbs gems that overlap the hull collider.
+                    if (EntityManager.HasComponent<ShipVitalsState>(shipEntity))
+                    {
+                        double lastHit = EntityManager.GetComponentData<ShipVitalsState>(shipEntity).LastHullDamageTime;
+                        if (!ShipDamageQuietPeriod.AllowsTractorBeams(now, lastHit))
+                            continue;
                     }
 
                     // [TITAN-ORBIT] Orbit ring widens tractor search radius via GemTractorBeamMath.

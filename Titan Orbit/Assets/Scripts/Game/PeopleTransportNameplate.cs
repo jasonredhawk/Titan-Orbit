@@ -8,8 +8,9 @@ namespace TitanOrbit.Game
 {
     /// <summary>
     /// World-upright plate under a troop transport: health bar twice the capsule
-    /// width, owner badge centered on the bar. Unparented so hull yaw does not
-    /// spin the chrome. Screen-below like regular ship plates — not on top.
+    /// width, owner badge centered on the bar, and a thinner capture timer on
+    /// space drops. Unparented so hull yaw does not spin the chrome.
+    /// Screen-below like regular ship plates — not on top.
     /// After escort presenter (67020) and its onBeforeRender pin — posing earlier
     /// left the bar on last-frame capsule position while the orb snapped to the hull.
     /// </summary>
@@ -21,6 +22,10 @@ namespace TitanOrbit.Game
         /// <summary>Local bar width; LateUpdate scales the root so this equals the capsule diameter.</summary>
         const float BarWidth = 10f;
         const float BarHeight = 1.7f;
+        /// <summary>Thinner than health. Drains until a space drop is enemy-capturable.</summary>
+        const float CaptureBarHeight = 0.62f;
+        const float CaptureBarGap = 0.4f;
+        const int CaptureQuantizeSteps = 100;
         /// <summary>Medallion over the health bar (local units, ~40% of bar width).</summary>
         const float BadgeSize = 4f;
         const float PadPastHull = 0.08f;
@@ -38,6 +43,8 @@ namespace TitanOrbit.Game
         static readonly Color HealthFillFull = new Color(0.15f, 1f, 0.25f, 0.98f);
         static readonly Color HealthFillMid = new Color(1f, 0.55f, 0.05f, 0.98f);
         static readonly Color HealthFillEmpty = new Color(1f, 0.15f, 0.12f, 0.98f);
+        /// <summary>Neutral fill so the timer does not read as a second health bar.</summary>
+        static readonly Color CaptureFillColor = new Color(0.93f, 0.95f, 0.98f, 0.98f);
 
         static Sprite s_BarSprite;
         static Material s_PlayerBadgeMaterial;
@@ -53,6 +60,12 @@ namespace TitanOrbit.Game
         Transform _barRoot;
         Transform _barFill;
         SpriteRenderer _barFillRenderer;
+        Transform _captureRoot;
+        Transform _captureFill;
+        SpriteRenderer _captureBgRenderer;
+        SpriteRenderer _captureFillRenderer;
+        float _cachedCaptureRatio = -1f;
+        bool _captureShown;
         bool _ready;
 
         /// <summary>Adds the plate if missing (one-shot at visual spawn).</summary>
@@ -84,6 +97,20 @@ namespace TitanOrbit.Game
             float max = PeopleTransportMath.ComputeMaxHealth(Mathf.Max(0.001f, peopleAmount));
             float hp = health < 0f ? max : Mathf.Clamp(health, 0f, max);
             plate.Bind(networkId, hp, max);
+        }
+
+        /// <summary>
+        /// Space-drop rescue timer. <paramref name="remaining01"/> is 1 at the drop
+        /// and 0 when enemies may scoop. Hidden for planet hops and after the window.
+        /// </summary>
+        public static void SyncCaptureCountdown(GameObject host, float remaining01, bool show)
+        {
+            if (host == null)
+                return;
+            var plate = host.GetComponent<PeopleTransportNameplate>();
+            if (plate == null)
+                plate = Ensure(host);
+            plate?.SetCaptureCountdown(remaining01, show);
         }
 
         public void Bind(int networkId, float health, float maxHealth)
@@ -161,7 +188,15 @@ namespace TitanOrbit.Game
         void EnsureHierarchy()
         {
             if (_ready && _labelRoot != null)
+            {
+                if (_captureRoot == null)
+                {
+                    CreateCaptureBar(_labelRoot);
+                    Layout();
+                }
+
                 return;
+            }
 
             var rootGo = new GameObject("PeopleTransportNameplate");
             _labelRoot = rootGo.transform;
@@ -169,6 +204,7 @@ namespace TitanOrbit.Game
 
             _playerBadge = CreateBadge(_labelRoot);
             CreateHealthBar(_labelRoot);
+            CreateCaptureBar(_labelRoot);
             Layout();
             _ready = true;
         }
@@ -179,6 +215,13 @@ namespace TitanOrbit.Game
                 _barRoot.localPosition = Vector3.zero;
             if (_playerBadge != null)
                 _playerBadge.transform.localPosition = new Vector3(0f, 0f, -0.04f);
+            if (_captureRoot != null)
+            {
+                // Negative local Y sits past the health bar, away from the capsule.
+                // The plate's Y scale is flipped, so +Y would slide back toward the hull.
+                float y = -((BarHeight + CaptureBarHeight) * 0.5f + CaptureBarGap);
+                _captureRoot.localPosition = new Vector3(0f, y, -0.02f);
+            }
         }
 
         void ApplyBadge()
@@ -237,6 +280,50 @@ namespace TitanOrbit.Game
             _barFillRenderer.color = fillColor;
         }
 
+        void SetCaptureCountdown(float remaining01, bool show)
+        {
+            EnsureHierarchy();
+            if (_captureRoot == null || _captureFill == null || _captureFillRenderer == null)
+                return;
+
+            if (!show)
+            {
+                if (!_captureShown && _cachedCaptureRatio < 0f)
+                    return;
+                _captureShown = false;
+                _cachedCaptureRatio = -1f;
+                if (_captureBgRenderer != null)
+                    _captureBgRenderer.enabled = false;
+                _captureFillRenderer.enabled = false;
+                return;
+            }
+
+            float ratio = Mathf.Clamp01(remaining01);
+            float qRatio = Mathf.Round(ratio * CaptureQuantizeSteps) / CaptureQuantizeSteps;
+            if (_captureShown && Mathf.Abs(qRatio - _cachedCaptureRatio) < 0.0001f)
+                return;
+
+            _captureShown = true;
+            _cachedCaptureRatio = qRatio;
+            if (_captureBgRenderer != null)
+                _captureBgRenderer.enabled = true;
+
+            float fillW = BarWidth * qRatio;
+            bool showFill = fillW >= BarSliceMinWidth;
+            if (!showFill)
+            {
+                _captureFillRenderer.enabled = false;
+                _captureFill.localPosition = new Vector3(-BarWidth * 0.5f, 0f, 0f);
+                _captureFillRenderer.size = new Vector2(BarSliceMinWidth, CaptureBarHeight);
+                return;
+            }
+
+            _captureFillRenderer.enabled = true;
+            _captureFill.localPosition = new Vector3((-BarWidth + fillW) * 0.5f, 0f, 0f);
+            _captureFillRenderer.size = new Vector2(fillW, CaptureBarHeight);
+            _captureFillRenderer.color = CaptureFillColor;
+        }
+
         static Color HealthFillColor(float ratio)
         {
             if (ratio >= HealthHighRatio)
@@ -285,6 +372,31 @@ namespace TitanOrbit.Game
             ApplyBarRendererStyle(_barFillRenderer, BarSortingOrder + 1);
             _barFillRenderer.size = new Vector2(BarSliceMinWidth, BarHeight);
             _barFillRenderer.enabled = false;
+        }
+
+        void CreateCaptureBar(Transform parent)
+        {
+            var rootGo = new GameObject("CaptureCountdown");
+            rootGo.transform.SetParent(parent, false);
+            _captureRoot = rootGo.transform;
+
+            var bgGo = new GameObject("Bg");
+            bgGo.transform.SetParent(_captureRoot, false);
+            _captureBgRenderer = bgGo.AddComponent<SpriteRenderer>();
+            _captureBgRenderer.color = BarBgColor;
+            ApplyBarRendererStyle(_captureBgRenderer, BarSortingOrder + 2);
+            _captureBgRenderer.size = new Vector2(BarWidth, CaptureBarHeight);
+            _captureBgRenderer.enabled = false;
+
+            var fillGo = new GameObject("Fill");
+            fillGo.transform.SetParent(_captureRoot, false);
+            fillGo.transform.localPosition = new Vector3(-BarWidth * 0.5f, 0f, 0f);
+            _captureFill = fillGo.transform;
+            _captureFillRenderer = fillGo.AddComponent<SpriteRenderer>();
+            _captureFillRenderer.color = CaptureFillColor;
+            ApplyBarRendererStyle(_captureFillRenderer, BarSortingOrder + 3);
+            _captureFillRenderer.size = new Vector2(BarSliceMinWidth, CaptureBarHeight);
+            _captureFillRenderer.enabled = false;
         }
 
         static void ApplyBarRendererStyle(SpriteRenderer renderer, int sortingOrder)

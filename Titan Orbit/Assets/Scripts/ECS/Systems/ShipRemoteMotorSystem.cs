@@ -150,9 +150,12 @@ namespace TitanOrbit.ECS
     /// motor does not adopt an extrapolated post-hit pose.
     /// <see cref="ShipDeterministicTickSystem"/> is the only collision write. A contact
     /// keeps the pending server offset, so the next step still flies toward that point.
-    /// A miss past <see cref="SnapDistance"/> still sits on the sample (a respawn, not a bounce).
-    /// A smaller miss uses <see cref="MaxPositionCorrectSpeed"/>. A large miss raises that
-    /// cap toward <see cref="MaxFastPositionCorrectSpeed"/> and still moves along the offset.
+    /// A miss past <see cref="SnapDistance"/> sits on the sample. That is a respawn, and
+    /// also a live hull far enough that a shot at the motor pose would miss the server
+    /// pose (in front of the shooter here, behind them on the server). A smaller miss
+    /// uses <see cref="MaxPositionCorrectSpeed"/>. A miss approaching the snap raises
+    /// that cap toward <see cref="MaxFastPositionCorrectSpeed"/> and still moves along
+    /// the offset.
     /// Does not enable <see cref="Simulate"/> or <see cref="PredictedGhost"/>. Runs once
     /// on the newest predicting tick, before the local drive. Map size comes from
     /// <see cref="MapStateSingleton"/> / <see cref="ToroidalMapEcs"/>.
@@ -190,8 +193,12 @@ namespace TitanOrbit.ECS
         /// </summary>
         public const float MaxFastPositionCorrectSpeed = 22f;
 
-        /// <summary>Position error that reaches <see cref="MaxFastPositionCorrectSpeed"/>. Larger live misses stay at that cap.</summary>
-        public const float FastCorrectDistance = 24f;
+        /// <summary>
+        /// Position error that reaches <see cref="MaxFastPositionCorrectSpeed"/>.
+        /// Stays under <see cref="SnapDistance"/> so the fast fly-out is only the band
+        /// still close enough to aim through.
+        /// </summary>
+        public const float FastCorrectDistance = 12f;
 
         /// <summary>
         /// How fast a small velocity error blends into the motor (1/seconds). Slow so the
@@ -214,8 +221,13 @@ namespace TitanOrbit.ECS
         /// <summary>Facing error that reaches <see cref="MaxFastYawCorrectRate"/>.</summary>
         public const float FastYawError = 1.2f;
 
-        /// <summary>Gaps larger than this sit on the sample. A respawn or abandon, not a ram.</summary>
-        public const float SnapDistance = 80f;
+        /// <summary>
+        /// Gaps larger than this sit on the sample. About one second of stock cruise
+        /// (~13 world units/s), so the motor cannot stay in front of a shot while the
+        /// server hull is behind the shooter. A ram or one late snapshot stays under this
+        /// and flies out.
+        /// </summary>
+        public const float SnapDistance = 16f;
 
         /// <summary>Require a flight sample before scheduling.</summary>
         public void OnCreate(ref SystemState state)
@@ -371,9 +383,9 @@ namespace TitanOrbit.ECS
                             float3 histVel = new float3(hist.VX, 0f, hist.VZ);
                             float3 velErr = flight.Velocity - histVel;
                             velErr.y = 0f;
-                            // A map-sized miss is a respawn. Sit on the sample, brought forward
-                            // by the snapshot gap, and do not take extra motor steps.
-                            // Anything smaller, including a bounce, is the same cruise
+                            // A miss past the snap is the wrong place to shoot. Sit on the sample,
+                            // brought forward by the snapshot gap, and do not take extra motor
+                            // steps. Anything smaller, including a bounce, is the same cruise
                             // residual. The deterministic tick writes the overlap.
                             if (math.length(err) > SnapDistance)
                             {
@@ -396,7 +408,7 @@ namespace TitanOrbit.ECS
                         else
                         {
                             // No ring entry (sample older than 16 ticks). Keep flying unless
-                            // the constant-velocity guess is a respawn-sized miss.
+                            // the constant-velocity guess is past the snap.
                             float3 expected = flight.Position;
                             if (gap > 0)
                                 expected = ToroidalMapEcs.Wrap(flight.Position + flight.Velocity * (gap * dt), mapW, mapH);

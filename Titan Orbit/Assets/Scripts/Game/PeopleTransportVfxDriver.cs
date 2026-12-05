@@ -115,6 +115,8 @@ namespace TitanOrbit.Game
             public bool HasFormationClock;
             /// <summary>Space drop was tractor-pulled last step. Letting go holds position.</summary>
             public bool WasTractorPulled;
+            /// <summary>Hull already swapped to the grey skin after the capture window opened.</summary>
+            public bool CaptureNeutral;
         }
 
         struct ShipFrameCache
@@ -404,6 +406,7 @@ namespace TitanOrbit.Game
 
                 int ownerId = f.TargetShipNetworkId;
                 PeopleTransportNameplate.Sync(f.Go, ownerId, f.Amount, f.Health);
+                SyncSpaceDropCapture(ref f, clock);
 
                 TryShowReturnToPlanetPopup(ref f);
                 _flights[i] = f;
@@ -638,6 +641,19 @@ namespace TitanOrbit.Game
                 intent.HasHome = true;
             }
 
+            float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
+            if (isLoad && loadEligible &&
+                TryCachedShipFrame(f.TargetShipNetworkId, out var boostFrame))
+            {
+                speedScale = PeopleTransportEscortLogic.ResolveHopSpeedScale(
+                    true,
+                    boostFrame.Transform.Position,
+                    (TeamId)f.Team,
+                    PlanetConnectionGraphSide.Client,
+                    mapW,
+                    mapH);
+            }
+
             float3 offset = f.FormationOffset;
             float3 offsetVel = f.FormationVelocity;
             float3 prevIdle = f.FormationPrevIdle;
@@ -655,7 +671,8 @@ namespace TitanOrbit.Game
                 mapW,
                 mapH,
                 out float3 pos,
-                out float3 worldVel);
+                out float3 worldVel,
+                speedScale);
             f.FormationOffset = offset;
             f.FormationVelocity = offsetVel;
             f.FormationPrevIdle = prevIdle;
@@ -663,6 +680,30 @@ namespace TitanOrbit.Game
             f.FormationAnchor = anchor;
             f.LogicalPos = pos;
             f.Velocity = worldVel;
+        }
+
+        /// <summary>
+        /// Hold-X and death drops stay on the dropping team's skin while allies can
+        /// still rescue them. A thin bar drains across
+        /// <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/> (same hop
+        /// clock the tractor uses). When it empties, the hull switches to grey so
+        /// the pod reads as free for an enemy scoop. Planet hops are unchanged.
+        /// </summary>
+        void SyncSpaceDropCapture(ref Flight f, float clock)
+        {
+            if (f.Go == null || f.TargetPlanetId >= 0)
+                return;
+
+            float age = math.max(0f, clock - f.HopSpawnTime);
+            float bound = PeopleTransportConstants.TroopDropTeamBoundSeconds;
+            bool open = bound <= 0.01f || age >= bound;
+            float remaining = open ? 0f : 1f - (age / bound);
+            PeopleTransportNameplate.SyncCaptureCountdown(f.Go, remaining, show: !open);
+            if (!open || f.CaptureNeutral)
+                return;
+
+            PeopleTransportVisualApplier.ApplyNeutralCaptureSkin(f.Go);
+            f.CaptureNeutral = true;
         }
 
         /// <summary>

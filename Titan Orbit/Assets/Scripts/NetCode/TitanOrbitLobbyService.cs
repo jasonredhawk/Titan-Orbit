@@ -34,8 +34,13 @@ namespace TitanOrbit.NetCode
         public const string LobbyMapLoadingStepsKey = "MapSteps";
         /// <summary>[TITAN-ORBIT] Team / home planet count for this match.</summary>
         public const string LobbyMapTeamCountKey = "MapTeams";
-        /// <summary>[TITAN-ORBIT] Neutral planet count.</summary>
+        /// <summary>[TITAN-ORBIT] Neutral planet count rolled at map start.</summary>
         public const string LobbyMapNeutralCountKey = "MapNeutrals";
+        /// <summary>
+        /// [TITAN-ORBIT] Planets nobody owns right now. Join Game does not show this as the
+        /// map total — the footer uses team homes plus <see cref="LobbyMapNeutralCountKey"/>.
+        /// </summary>
+        public const string LobbyMapFreeWorldsKey = "MapFreeWorlds";
         /// <summary>[TITAN-ORBIT] Asteroid count.</summary>
         public const string LobbyMapAsteroidCountKey = "MapAsteroids";
         /// <summary>[TITAN-ORBIT] Per-team owned planet counts as CSV (TeamA,TeamB,…), e.g. "1,2,1".</summary>
@@ -103,8 +108,10 @@ namespace TitanOrbit.NetCode
             public int MapLoadingSteps = -1;
             /// <summary>[TITAN-ORBIT] Teams / homes; -1 if unknown.</summary>
             public int MapTeamCount = -1;
-            /// <summary>[TITAN-ORBIT] Neutral planets; -1 if unknown.</summary>
+            /// <summary>[TITAN-ORBIT] Neutral planets rolled at map start; -1 if unknown.</summary>
             public int MapNeutralPlanetCount = -1;
+            /// <summary>[TITAN-ORBIT] Planets with no owner right now; -1 until heartbeat publishes it.</summary>
+            public int MapFreeWorldCount = -1;
             /// <summary>[TITAN-ORBIT] Asteroids; -1 if unknown.</summary>
             public int MapAsteroidCount = -1;
             /// <summary>
@@ -163,9 +170,55 @@ namespace TitanOrbit.NetCode
                 count: count,
                 emptyStabilizationAttempt: 0,
                 maxEmptyStabilizationAttemptsOverride: stabilizationCap);
+            // QueryLobbies often omits or freezes non-indexed data (team worlds, free worlds).
+            // GetLobby returns the heartbeat's current public data.
+            await HydrateDedicatedLobbySnapshotsAsync(raw);
             var browsable = FilterBrowsableDedicatedLobbies(raw);
             LogQueryDiagnostics("browsable", raw.Count, browsable.Count);
             return browsable;
+        }
+
+        /// <summary>
+        /// Replaces each query row with <see cref="LobbyService.Instance.GetLobbyAsync"/> so
+        /// Join Game sees the latest team-world and free-world counts. Query results can keep
+        /// the values from the first time those keys were written.
+        /// </summary>
+        static async Task HydrateDedicatedLobbySnapshotsAsync(List<LobbySummary> lobbies)
+        {
+            if (lobbies == null || lobbies.Count == 0 || LobbyService.Instance == null)
+                return;
+
+            const int maxHydrate = 6;
+            int hydrated = 0;
+            for (int i = 0; i < lobbies.Count && hydrated < maxHydrate; i++)
+            {
+                LobbySummary row = lobbies[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.LobbyId))
+                    continue;
+
+                hydrated++;
+                try
+                {
+                    await AcquireLobbyApiGateAsync();
+                    Lobby full;
+                    try
+                    {
+                        full = await LobbyService.Instance.GetLobbyAsync(row.LobbyId);
+                    }
+                    finally
+                    {
+                        ReleaseLobbyApiGate();
+                    }
+
+                    if (full != null)
+                        lobbies[i] = ToLobbySummary(full);
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning("[TitanOrbitLobbyService] GetLobby hydrate failed for " +
+                                     row.LobbyId + ": " + e.Message);
+                }
+            }
         }
 
         public static List<LobbySummary> FilterBrowsableDedicatedLobbies(List<LobbySummary> lobbies)
@@ -192,84 +245,9 @@ namespace TitanOrbit.NetCode
                 return b.CreatedAtEpochSeconds.CompareTo(a.CreatedAtEpochSeconds);
             });
 
-            // [TITAN-ORBIT] When any "Latest" dedicated lobby exists, hide older listings — they often
-            // share a stale Relay allocation and cause connections=1 withNetworkId=0 on the client.
-            var latestOnly = list.FindAll(l => l.IsLatest);
-            if (latestOnly.Count > 0)
-                list = latestOnly;
-
-            return CollapseExtraEmptyGames(list);
-        }
-
-        /// <summary>
-        /// Join Game lists one open match. Extra empty lobbies are dropped. An empty lobby is
-        /// kept only when every other listing is full (that is the successor for a packed game).
-        /// </summary>
-        static List<LobbySummary> CollapseExtraEmptyGames(List<LobbySummary> list)
-        {
-            // --- CollapseExtraEmptyGames ---
-            if (list == null || list.Count <= 1)
-                return list;
-
-            var withPlayers = new List<LobbySummary>();
-            var empties = new List<LobbySummary>();
-            for (int i = 0; i < list.Count; i++)
-            {
-                LobbySummary lobby = list[i];
-                if (lobby == null)
-                    continue;
-                if (BrowsablePlayerCount(lobby) > 0)
-                    withPlayers.Add(lobby);
-                else
-                    empties.Add(lobby);
-            }
-
-            bool gameWithOpenSeats = false;
-            for (int i = 0; i < withPlayers.Count; i++)
-            {
-                if (BrowsablePlayerCount(withPlayers[i]) < BrowsableRosterCap(withPlayers[i]))
-                {
-                    gameWithOpenSeats = true;
-                    break;
-                }
-            }
-
-            if (gameWithOpenSeats)
-                empties.Clear();
-            else if (empties.Count > 1)
-            {
-                empties.Sort((a, b) =>
-                {
-                    int byAge = b.CreatedAtEpochSeconds.CompareTo(a.CreatedAtEpochSeconds);
-                    if (byAge != 0)
-                        return byAge;
-                    return string.CompareOrdinal(b.LobbyId, a.LobbyId);
-                });
-                var newestEmpty = empties[0];
-                empties.Clear();
-                empties.Add(newestEmpty);
-            }
-
-            if (empties.Count == 0)
-                return withPlayers;
-
-            withPlayers.AddRange(empties);
-            return withPlayers;
-        }
-
-        static int BrowsablePlayerCount(LobbySummary summary)
-        {
-            if (summary.ActivePlayers >= 0)
-                return summary.ActivePlayers;
-            return Mathf.Max(0, summary.CurrentPlayers);
-        }
-
-        static int BrowsableRosterCap(LobbySummary summary)
-        {
-            int cap = Mathf.Max(1, summary.MaxPlayers);
-            if (summary.MapTeamCount > 0 && summary.MapMaxPlayersPerTeam > 0)
-                cap = Mathf.Min(cap, summary.MapTeamCount * summary.MapMaxPlayersPerTeam);
-            return Mathf.Max(1, cap);
+            // Every open, heartbeating match stays on Join Game. A new IsLatest server
+            // does not hide the conquest that is still running.
+            return list;
         }
 
         static bool TryAcceptBrowsableDedicatedLobby(LobbySummary l, out string rejectReason)
@@ -950,6 +928,7 @@ namespace TitanOrbit.NetCode
                 MapLoadingSteps = -1,
                 MapTeamCount = -1,
                 MapNeutralPlanetCount = -1,
+                MapFreeWorldCount = -1,
                 MapAsteroidCount = -1,
                 MapTeamPlanetCounts = null,
                 MapTeamPlayerCounts = null,
@@ -965,6 +944,7 @@ namespace TitanOrbit.NetCode
             summary.MapLoadingSteps = TryParseLobbyInt(lobby.Data, LobbyMapLoadingStepsKey, -1);
             summary.MapTeamCount = TryParseLobbyInt(lobby.Data, LobbyMapTeamCountKey, -1);
             summary.MapNeutralPlanetCount = TryParseLobbyInt(lobby.Data, LobbyMapNeutralCountKey, -1);
+            summary.MapFreeWorldCount = TryParseLobbyInt(lobby.Data, LobbyMapFreeWorldsKey, -1);
             summary.MapAsteroidCount = TryParseLobbyInt(lobby.Data, LobbyMapAsteroidCountKey, -1);
             summary.MapTeamPlanetCounts = TryParseLobbyIntCsv(lobby.Data, LobbyMapTeamPlanetsKey);
             summary.MapTeamPlayerCounts = TryParseLobbyIntCsv(lobby.Data, LobbyMapTeamPlayersKey);

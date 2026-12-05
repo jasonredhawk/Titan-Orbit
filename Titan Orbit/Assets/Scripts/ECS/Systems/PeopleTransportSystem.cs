@@ -1697,6 +1697,22 @@ namespace TitanOrbit.ECS
             else if (isLoad)
                 transport.Returning = 0;
 
+            // Inbound loads onto a hull inside its own team triangle cruise 50% faster.
+            // Recall and unload keep the normal 0.7 formation scale.
+            float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
+            if (isLoad && loadEligible &&
+                shipTransformByNetworkId.TryGetValue(transport.TargetShipNetworkId, out var boostXf) &&
+                shipStateByNetworkId.TryGetValue(transport.TargetShipNetworkId, out var boostState))
+            {
+                speedScale = PeopleTransportEscortLogic.ResolveHopSpeedScale(
+                    true,
+                    boostXf.Position,
+                    boostState.Team,
+                    PlanetConnectionGraphSide.Server,
+                    mapW,
+                    mapH);
+            }
+
             if (!PeopleTransportEscortLogic.TryBuildTroopMoveIntent(
                     isLoad,
                     loadEligible,
@@ -1719,7 +1735,8 @@ namespace TitanOrbit.ECS
             byte anchor = transport.FormationAnchor;
             PeopleTransportEscortLogic.StepTroopDrone(
                 ref offset, ref offsetVel, ref prevIdle, ref ready, ref anchor,
-                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel);
+                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel,
+                speedScale);
             transport.FormationOffset = offset;
             transport.FormationVelocity = offsetVel;
             transport.FormationPrevIdle = prevIdle;

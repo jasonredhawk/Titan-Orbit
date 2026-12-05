@@ -40,6 +40,14 @@ namespace TitanOrbit.Simulation
         public float LaunchSpeedMul;
 
         /// <summary>
+        /// 1 when this crystal is cargo spilled by damage. Launch speed then lerps
+        /// <see cref="GemExplosionSettings.DamageExpelPowerMin"/> to
+        /// <see cref="GemExplosionSettings.DamageExpelPowerMax"/> by
+        /// <see cref="BurstIntensity"/>. 0 keeps the asteroid / V-key formula.
+        /// </summary>
+        public byte UseDamageExpelPower;
+
+        /// <summary>
         /// Server spawn id copied from the spawn RPC. Non-zero on client hydrate so
         /// tractor and consume events find this crystal even if a local rehash would differ.
         /// Server recipes leave this 0 and use <see cref="GemSpawnMath.ComputeSpawnId"/>.
@@ -157,7 +165,8 @@ namespace TitanOrbit.Simulation
             float excludePickupUntilServerTime = 0f,
             float3 launchDir = default,
             float3 addVelocity = default,
-            float launchSpeedMul = 1f)
+            float launchSpeedMul = 1f,
+            bool damageExpelPower = false)
         {
             return new GemSpawnRecipe
             {
@@ -173,6 +182,7 @@ namespace TitanOrbit.Simulation
                 LaunchDir = launchDir,
                 AddVelocity = addVelocity,
                 LaunchSpeedMul = launchSpeedMul,
+                UseDamageExpelPower = (byte)(damageExpelPower ? 1 : 0),
             };
         }
 
@@ -201,8 +211,12 @@ namespace TitanOrbit.Simulation
             if (math.lengthsq(spawnDir) < 0.01f)
                 spawnDir = new float3(0f, 0f, 1f);
 
-            float radius = recipe.Burst ? settings.AsteroidExplosionRadius : 0.8f;
-            float along = useForward ? 0f : radius * rng.NextFloat(0.3f, 1f);
+            // Burst gems (asteroid destroy, cargo spill) start on the recipe origin.
+            // Outward speed is the explosion. A radius offset made them appear
+            // already clear of the rock or hull.
+            float along = 0f;
+            if (!recipe.Burst && !useForward)
+                along = 0.8f * rng.NextFloat(0.3f, 1f);
             float3 offset = spawnDir * along;
             float scale = math.clamp(math.sqrt(recipe.Value) * 0.2f, 0.2f, 0.5f);
             float speedMul = math.max(0.01f, recipe.LaunchSpeedMul <= 0f ? 1f : recipe.LaunchSpeedMul);
@@ -211,13 +225,19 @@ namespace TitanOrbit.Simulation
             float3 ang;
             if (recipe.Burst)
             {
-                vel = GemExplosionMath.BurstVelocity(
-                    spawnDir,
-                    settings.AsteroidExplosionSpeed,
-                    settings.SpeedRandomMin,
-                    settings.SpeedRandomMax,
-                    recipe.BurstIntensity,
-                    ref rng);
+                vel = recipe.UseDamageExpelPower != 0
+                    ? GemExplosionMath.DamageExpelVelocity(
+                        spawnDir,
+                        settings.DamageExpelPowerMin,
+                        settings.DamageExpelPowerMax,
+                        recipe.BurstIntensity)
+                    : GemExplosionMath.BurstVelocity(
+                        spawnDir,
+                        settings.AsteroidExplosionSpeed,
+                        settings.SpeedRandomMin,
+                        settings.SpeedRandomMax,
+                        recipe.BurstIntensity,
+                        ref rng);
                 vel *= speedMul;
                 vel += recipe.AddVelocity;
                 vel.y = 0f;

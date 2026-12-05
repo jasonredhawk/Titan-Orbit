@@ -105,20 +105,8 @@ namespace TitanOrbit.ECS
         public const float VoluntaryGemExpelIntervalSeconds = 0.5f;
 
         /// <summary>
-        /// How many center-to-nose lengths the crystal coasts ahead of the bow.
-        /// The gem spawns on the front face; this distance is travel, not a spawn teleport.
-        /// </summary>
-        public const float VoluntaryGemExpelCoastBowLengths = 4f;
-
-        /// <summary>Floor on that coast so a short hull still throws the crystal well clear.</summary>
-        public const float VoluntaryGemExpelMinCoastDistance = 18f;
-
-        /// <summary>Gap past the crystal radius so the mesh starts just outside the bow face.</summary>
-        public const float VoluntaryGemExpelNoseGap = 0.6f;
-
-        /// <summary>
-        /// Kills the random asteroid-burst shove on a V dump. The throw itself is
-        /// <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/> added as world velocity.
+        /// Kills the random asteroid-burst shove on a cargo dump. The throw is the ship's
+        /// velocity plus <see cref="GemExplosionSettings.VoluntaryExpelPower"/> along the nose.
         /// </summary>
         public const float VoluntaryGemExpelBurstSuppress = 0.01f;
 
@@ -145,7 +133,7 @@ namespace TitanOrbit.ECS
         /// </summary>
         public const float AsteroidExplosionSpeed = GemExplosionMath.DefaultExplosionSpeed;
 
-        /// <summary>Fallback spawn offset radius — prefer GemExplosionSettings.</summary>
+        /// <summary>Legacy fallback radius. Burst gems spawn at the origin; this is not a placement offset.</summary>
         public const float AsteroidExplosionRadius = GemExplosionMath.DefaultExplosionRadius;
 
         /// <summary>
@@ -689,6 +677,8 @@ namespace TitanOrbit.ECS
     /// No tractor lock is required — flying a wing tip or the hull over a gem is enough.
     /// Wing radius comes from <see cref="TractorBeamSettings"/>. Hull scoop is the covering
     /// collider (long / oval), not a fixed radius from the ship center.
+    /// While <see cref="ShipDamageQuietPeriod"/> is closed (same wait as hull regen), wing-tip
+    /// zones are skipped and only the covering collider collects.
     /// Candidates come from <see cref="GemSpatialHash"/> around the hull, each wing, and gems
     /// already pinned to this ship's tractor (a lock on an outer wing sits outside a hull-only
     /// gather). Colour / <c>IsBonusGem</c> is ignored — yellow extra-yield gems scoop like red.
@@ -779,6 +769,8 @@ namespace TitanOrbit.ECS
                 return;
 
             float dt = SystemAPI.Time.DeltaTime;
+            // Same clock ShipHullRegenSystem stamps onto ShipVitalsState.LastHullDamageTime.
+            double quietNow = SystemAPI.Time.ElapsedTime;
             var pickupSettings = TractorBeamSettingsCache.ResolveOrDefault();
             var gemEntities = _gemQuery.ToEntityArray(Allocator.Temp);
             var gemStates = _gemQuery.ToComponentDataArray<GemState>(Allocator.Temp);
@@ -828,6 +820,14 @@ namespace TitanOrbit.ECS
                     hasWings = wings.Length > 0;
                 }
 
+                // Combat wait: tractor and wing-tip spheres are off. The hull collider still scoops.
+                bool wingPickup = hasWings;
+                if (wingPickup && state.EntityManager.HasComponent<ShipVitalsState>(shipEntity))
+                {
+                    double lastHit = state.EntityManager.GetComponentData<ShipVitalsState>(shipEntity).LastHullDamageTime;
+                    wingPickup = ShipDamageQuietPeriod.AllowsTractorBeams(quietNow, lastHit);
+                }
+
                 var hullFootprint = ShipHullColliderLogic.ResolveCollectFootprint(
                     state.EntityManager, shipEntity, shipTransform.ValueRO.Scale);
                 float hullGather = math.max(
@@ -835,7 +835,7 @@ namespace TitanOrbit.ECS
                     hullFootprint.BroadphaseRadius() + HullGatherGemPad);
                 hash.GatherNearby(
                     shipTransform.ValueRO.Position, hullGather, nearby, seenScratch);
-                if (hasWings)
+                if (wingPickup)
                 {
                     for (int wi = 0; wi < wings.Length; wi++)
                     {
@@ -890,7 +890,7 @@ namespace TitanOrbit.ECS
                             shipTransform.ValueRO,
                             gemTransform,
                             gemState,
-                            hasWings,
+                            wingPickup,
                             pickupSettings,
                             hullFootprint,
                             mapW,
@@ -958,9 +958,11 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when the gem is inside a cargo absorb zone for this ship.
-        /// Wing tips use <see cref="TractorBeamSettings"/>. The hull uses the covering collider
-        /// footprint (oval / long hulls), not a fixed radius from the center.
-        /// No tractor lock is required — overlap alone consumes.
+        /// Wing tips use <see cref="TractorBeamSettings"/> when <paramref name="hasWings"/> is true.
+        /// Callers pass false during the post-damage quiet period so only the covering collider
+        /// collects — including when <see cref="TractorBeamSettings.AlsoUseHullPickupWithWings"/> is off.
+        /// The hull uses the covering collider footprint (oval / long hulls), not a fixed radius
+        /// from the center. No tractor lock is required — overlap alone consumes.
         /// </summary>
         static bool IsWithinPickupRange(
             EntityManager em,
@@ -1581,8 +1583,8 @@ namespace TitanOrbit.ECS
         /// Default 0 keeps the random burst used by mining / damage spills.
         /// </param>
         /// <param name="addVelocity">
-        /// Extra world velocity added after launch. V-key dumps pass ship velocity
-        /// plus the forward throw from <see cref="ShipGemExpulsion.SolveForwardLaunchSpeed"/>.
+        /// Extra world velocity added after launch. Cargo dumps pass the ship's velocity
+        /// plus <see cref="GemExplosionSettings.VoluntaryExpelPower"/> along the nose.
         /// </param>
         /// <param name="launchSpeedMul">
         /// Multiplies burst / nudge speed only (not <paramref name="addVelocity"/>).
@@ -1608,7 +1610,8 @@ namespace TitanOrbit.ECS
             float launchSpeedMul = 1f,
             bool emitNetwork = true,
             int giftSourceNetworkId = 0,
-            TeamId giftSourceTeam = TeamId.None)
+            TeamId giftSourceTeam = TeamId.None,
+            bool damageExpelPower = false)
         {
             if (value <= 0f)
                 return;
@@ -1626,7 +1629,8 @@ namespace TitanOrbit.ECS
                 excludePickupUntilServerTime,
                 launchDir,
                 addVelocity,
-                launchSpeedMul);
+                launchSpeedMul,
+                damageExpelPower);
             SpawnFromRecipe(
                 ecb,
                 gemPrefab,
@@ -1752,7 +1756,8 @@ namespace TitanOrbit.ECS
                 tint: GemVisualTint.Standard,
                 burstIntensity: math.saturate(intensity),
                 excludePickupNetworkId: excludeId,
-                excludePickupUntilServerTime: blockUntil);
+                excludePickupUntilServerTime: blockUntil,
+                damageExpelPower: true);
         }
 
         /// <summary>
@@ -1786,13 +1791,14 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Hold-V cargo dump: one gem on the hull nose, thrown forward hard enough to
-        /// coast several bow-lengths ahead of the ship. Cargo must already be deducted.
+        /// Cargo dump: one gem at the ship center. It keeps the hull's velocity and
+        /// gains <see cref="GemExplosionSettings.VoluntaryExpelPower"/> along the nose,
+        /// stopped or moving. Cargo must already be deducted.
         /// </summary>
-        /// <param name="noseWorld">Live hull-collider front face from <see cref="ResolveNoseTipWorld"/>.</param>
-        /// <param name="shipCenter">Ship sim position, used to measure center-to-nose reach.</param>
+        /// <param name="noseWorld">Live hull front face. The gem spawns at the ship center; this is the facing reference passed by the caller.</param>
+        /// <param name="shipCenter">Ship sim position. Spawn origin.</param>
         /// <param name="shipForward">Ship facing on XZ (will be normalized).</param>
-        /// <param name="shipVelocity">Current hull velocity. Drag decays this too, so the throw is solved on top of it.</param>
+        /// <param name="shipVelocity">Hull velocity copied onto the gem, then the nose kick is added.</param>
         /// <param name="giftTeam">Team that may receive quartermaster credit when a teammate scoops the dump.</param>
         public static void SpawnVoluntaryForward(
             EntityCommandBuffer ecb,
@@ -1826,28 +1832,12 @@ namespace TitanOrbit.ECS
             else
                 forward = math.normalize(forward);
 
-            // --- Leave the bow, then fly ---
-            // [TITAN-ORBIT] Spawn on the front face (crystal radius plus a small gap).
-            // The rest of the throw is velocity. A position offset made the gem pop
-            // into existence already ahead of the ship.
-            float3 fromCenter = noseWorld - shipCenter;
-            fromCenter.y = 0f;
-            float noseReach = math.length(fromCenter);
-            float coast = math.max(
-                GemEconomyConstants.VoluntaryGemExpelMinCoastDistance,
-                noseReach * GemEconomyConstants.VoluntaryGemExpelCoastBowLengths);
-            float clearance = GemPresentationScale.ComputeVisualRadius(gemValue)
-                + GemEconomyConstants.VoluntaryGemExpelNoseGap;
-            float3 spawnPos = noseWorld + forward * clearance;
-            spawnPos.y = 0f;
-
-            // Drag decays world speed toward zero, including the copied ship velocity.
-            // Matching cruise speed alone lets the hull catch the gem in under a second.
+            // Same kick along the nose whether the hull is stopped or flying.
+            // The gem keeps the ship's velocity, then VoluntaryExpelPower is added forward.
+            float power = math.max(0f, settings.VoluntaryExpelPower);
             float3 shipPlanar = new float3(shipVelocity.x, 0f, shipVelocity.z);
-            float shipForwardSpeed = math.max(0f, math.dot(shipPlanar, forward));
-            float launchSpeed = SolveForwardLaunchSpeed(
-                shipForwardSpeed, coast, settings.LinearDamping);
-            float3 addVel = shipPlanar + forward * launchSpeed;
+            float3 addVel = shipPlanar + forward * power;
+            float3 spawnPos = new float3(shipCenter.x, 0f, shipCenter.z);
 
             GemSpawning.Spawn(
                 ecb,
@@ -1868,42 +1858,6 @@ namespace TitanOrbit.ECS
                 launchSpeedMul: GemEconomyConstants.VoluntaryGemExpelBurstSuppress,
                 giftSourceNetworkId: sourceShipNetworkId,
                 giftSourceTeam: giftTeam);
-        }
-
-        /// <summary>
-        /// Forward speed, on top of the ship's own forward speed, that still gains
-        /// <paramref name="coastDistance"/> before drag drops the gem slower than the hull.
-        /// </summary>
-        /// <param name="shipForwardSpeed">Planar speed along the nose. Negative drift counts as parked.</param>
-        /// <param name="coastDistance">World units the gem should lead the bow.</param>
-        /// <param name="linearDamping">Gem linear damping (world units of speed lost per second of speed).</param>
-        public static float SolveForwardLaunchSpeed(
-            float shipForwardSpeed,
-            float coastDistance,
-            float linearDamping)
-        {
-            // Continuous drag v = v0 * e^(-d t) travels about v0 / d from a standstill.
-            // Against a hull at speed S, lead is (R - S * ln(1 + R/S)) / d.
-            float damp = math.max(0.05f, linearDamping);
-            float target = math.max(0.5f, coastDistance) * damp;
-            float s = math.max(0f, shipForwardSpeed);
-            if (s < 0.5f)
-                return target;
-
-            float r = math.max(target, s);
-            for (int i = 0; i < 6; i++)
-            {
-                float ratio = r / s;
-                float mismatch = r - s * math.log(1f + ratio) - target;
-                float slope = ratio / (1f + ratio);
-                if (slope < 1e-4f)
-                    break;
-                r -= mismatch / slope;
-                if (r < target)
-                    r = target;
-            }
-
-            return r;
         }
     }
 

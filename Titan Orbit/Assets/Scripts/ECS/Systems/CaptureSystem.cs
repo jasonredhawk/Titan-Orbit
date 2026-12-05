@@ -21,9 +21,10 @@ namespace TitanOrbit.ECS
     public partial struct CaptureSystem : ISystem
     {
         /// <summary>
-        /// [ECS/DOTS] Each server tick: if every owned planet belongs to the same team, set
-        /// WinningTeam and GameState = 2 (won). Neutral worlds are skipped. A second team color
-        /// aborts the check. No owned planets at all is not a win.
+        /// [ECS/DOTS] Each server tick: count which teams still own a planet. One owner sets
+        /// WinningTeam and GameState = 2. Two or more owners, with a rolled team at zero
+        /// worlds, latches <see cref="FirstTeamEliminatedServerSignal"/> once the map has
+        /// finished generating. Neutral worlds are skipped. No owned planets is not a win.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -39,32 +40,43 @@ namespace TitanOrbit.ECS
             if (activeTeams <= 0)
                 return;
 
-            // --- One color left on the map ---
+            // Homes spawn across the first generation ticks. LoadingComplete means every
+            // team already owns its home, so a missing owner is a real elimination.
+            bool mapReady = SystemAPI.TryGetSingleton<MapStateSingleton>(out var map) && map.LoadingComplete;
+
+            // --- Which rolled teams still own a world ---
             // Neutral (TeamId.None) is uncaptured, not an opposing faction. Those worlds
-            // stay in play and do not stop the win. Any second team color does.
-            TeamId owner = TeamId.None;
+            // stay in play and do not stop the win. A second owning color does.
+            int ownedMask = 0;
             foreach (var planet in SystemAPI.Query<RefRO<PlanetState>>().WithAll<PlanetTag>())
             {
-                TeamId team = planet.ValueRO.Ownership;
-                if (team == TeamId.None)
+                int bit = (int)planet.ValueRO.Ownership;
+                if (bit < 1 || bit > activeTeams)
                     continue;
-
-                if (owner == TeamId.None)
-                {
-                    owner = team;
-                    continue;
-                }
-
-                if (team != owner)
-                    return;
+                ownedMask |= 1 << bit;
             }
 
-            if (owner == TeamId.None)
+            int teamsOwning = 0;
+            TeamId soleOwner = TeamId.None;
+            for (int bit = 1; bit <= activeTeams; bit++)
+            {
+                if ((ownedMask & (1 << bit)) == 0)
+                    continue;
+                teamsOwning++;
+                soleOwner = (TeamId)bit;
+            }
+
+            // First team out, match still going: the dedicated host opens the next IsLatest game.
+            // A 2-team map skips this — losing that team is the win below.
+            if (mapReady && teamsOwning >= 2 && teamsOwning < activeTeams)
+                FirstTeamEliminatedServerSignal.Mark();
+
+            if (teamsOwning != 1)
                 return;
 
-            match.ValueRW.WinningTeam = owner;
+            match.ValueRW.WinningTeam = soleOwner;
             match.ValueRW.GameState = 2;
-            LogMatchWon(owner);
+            LogMatchWon(soleOwner);
         }
 
         [Unity.Burst.BurstDiscard]
@@ -105,6 +117,34 @@ namespace TitanOrbit.ECS
             // ServerWorld when the player returns to the menu. A new play is a new map.
             MatchEndServerSignal.MarkWon();
             _announced = 1;
+        }
+    }
+
+    /// <summary>
+    /// Set once when a team owns zero planets and at least two teams still hold worlds.
+    /// The dedicated host reads this and spawns the next IsLatest game. Cleared when a new
+    /// map starts rolling on this process. A match win does not set this — that path already
+    /// opens the next game.
+    /// </summary>
+    public static class FirstTeamEliminatedServerSignal
+    {
+        /// <summary>True after the first team on this map has lost every planet.</summary>
+        public static bool IsSignaled { get; private set; }
+
+        /// <summary>Latches the first elimination. Later ticks with the same map are no-ops.</summary>
+        public static void Mark()
+        {
+            if (IsSignaled)
+                return;
+            IsSignaled = true;
+            UnityEngine.Debug.Log(
+                "[CaptureSystem] First team eliminated — opening the next dedicated game.");
+        }
+
+        /// <summary>New map roll. The previous match's elimination must not spawn a game for the next one.</summary>
+        public static void Clear()
+        {
+            IsSignaled = false;
         }
     }
 

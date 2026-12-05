@@ -37,6 +37,9 @@ namespace TitanOrbit.NetCode
         /// <summary>[STANDARD] Global singleton for UI and bootstrap to reach session APIs.</summary>
         public static TitanOrbitSessionManager Instance { get; private set; }
 
+        /// <summary>Last MapTeamPlanets CSV written to UGS. Logged only when captures change it.</summary>
+        static string s_LastPublishedTeamPlanets;
+
         /// <summary>[NETCODE] Set by external boot when a non-editor build should auto-start LAN host.</summary>
         public static bool PendingLanHost { get; set; }
 
@@ -1725,6 +1728,19 @@ namespace TitanOrbit.NetCode
                 data[TitanOrbitLobbyService.LobbyMapTeamPlanetsKey] = new DataObject(
                     DataObject.VisibilityOptions.Public,
                     teamPlanetsCsv);
+                if (!string.Equals(teamPlanetsCsv, s_LastPublishedTeamPlanets, StringComparison.Ordinal))
+                {
+                    s_LastPublishedTeamPlanets = teamPlanetsCsv;
+                    DedicatedServerFileLog.Append("lobby", "MapTeamPlanets=" + teamPlanetsCsv);
+                }
+            }
+
+            // Live unowned planets. MapNeutrals stays the rolled neutral count.
+            if (MapSessionMetaCache.TryCountUnownedPlanets(server, out int freeWorlds))
+            {
+                data[TitanOrbitLobbyService.LobbyMapFreeWorldsKey] = new DataObject(
+                    DataObject.VisibilityOptions.Public,
+                    freeWorlds.ToString(CultureInfo.InvariantCulture));
             }
 
             // --- Per-team roster sizes + per-team cap (Join Game player lines) ---
@@ -2691,10 +2707,11 @@ namespace TitanOrbit.NetCode
 
         /// <summary>
         /// After this process publishes a new IsLatest lobby, clear IsLatest on older "latest"
-        /// lobbies. Occupied matches are demoted but kept open; only empty ones are hard-closed
-        /// so a mid-conquest map is never removed from Join Game by a sibling boot.
+        /// lobbies. Those matches stay IsOpen so Join Game still lists them. A new server must
+        /// not unlist the game that was already running. Dead processes fall off when their
+        /// heartbeat goes stale.
         /// </summary>
-        /// <param name="keepLobbyId">This process's new lobby id — never closed/demoted here.</param>
+        /// <param name="keepLobbyId">This process's new lobby id — never demoted here.</param>
         IEnumerator CloseSupersededDedicatedLobbies(string keepLobbyId)
         {
             // --- CloseSupersededDedicatedLobbies ---
@@ -2713,12 +2730,8 @@ namespace TitanOrbit.NetCode
                 if (string.Equals(summary.LobbyId, keepLobbyId, StringComparison.Ordinal))
                     continue;
 
-                // [TITAN-ORBIT] Heartbeat publishes ActivePlayers; CurrentPlayers prefers that for dedicated.
-                // If either says occupied, demote only — never IsOpen=0 on a live conquest map.
-                bool occupied = summary.CurrentPlayers > 0 || summary.ActivePlayers > 0;
-                Task listingTask = occupied
-                    ? DemoteFromLatestKeepOpenAsync(summary.LobbyId, "superseded_occupied")
-                    : CloseLobbyForNewJoinersAsync(summary.LobbyId, "superseded_by_new_boot");
+                // Keep the previous game on the list. Only the Latest flag moves.
+                Task listingTask = DemoteFromLatestKeepOpenAsync(summary.LobbyId, "superseded_keep_open");
                 while (!listingTask.IsCompleted)
                     yield return null;
             }

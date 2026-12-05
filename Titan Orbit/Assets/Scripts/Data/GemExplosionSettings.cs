@@ -36,8 +36,8 @@ namespace TitanOrbit.Data
         [Min(0.1f)]
         public float AsteroidExplosionSpeed = 2.2f;
 
-        [Tooltip("Spawn offset radius from asteroid center.")]
-        [Min(0.1f)]
+        [Tooltip("Legacy. Burst gems spawn at the asteroid or ship center and fly out on AsteroidExplosionSpeed. This radius is no longer a spawn offset.")]
+        [Min(0f)]
         public float AsteroidExplosionRadius = 1.4f;
 
         [Tooltip("Random multiplier min on explosion speed (original Random.Range 0.45–1).")]
@@ -92,6 +92,29 @@ namespace TitanOrbit.Data
         [Min(0f)]
         public float GemShrinkDurationSeconds = 3f;
 
+        [Header("Damage expulsion power")]
+        [Tooltip(
+            "Launch speed in world units per second when cargo spills from the lightest hit " +
+            "(intensity 0: a grind chip). Heavier hits blend toward Damage Expulsion Power Max. " +
+            "Asteroid bursts and the V key do not use this.")]
+        [Min(0f)]
+        public float DamageExpelPowerMin = 0.4f;
+
+        [Tooltip(
+            "Launch speed in world units per second when cargo spills from the heaviest hit " +
+            "(intensity 1: a heavy ram). A bullet in the middle of the range lands halfway " +
+            "between Min and Max.")]
+        [Min(0f)]
+        public float DamageExpelPowerMax = 1.9f;
+
+        [Header("Cargo dump power (V)")]
+        [Tooltip(
+            "Speed added along the nose, in world units per second, when the player dumps cargo. " +
+            "This kick is the same while the ship is stopped and while it is moving. " +
+            "The gem also keeps the ship's velocity at the moment of release. 0 falls back to 8.")]
+        [Min(0f)]
+        public float VoluntaryExpelPower = 8f;
+
         [Header("Damage expulsion (ship cargo spill)")]
         [Tooltip(
             "Seconds after a ship spills gems before THAT ship may tractor or absorb them. " +
@@ -131,6 +154,17 @@ namespace TitanOrbit.Data
             if (GemShrinkDurationSeconds > GemLifetimeSeconds)
                 GemShrinkDurationSeconds = GemLifetimeSeconds;
             SelfPickupBlockSeconds = Mathf.Max(0f, SelfPickupBlockSeconds);
+            // Old assets omit these and deserialize 0. 0 max means the current spill feel.
+            if (DamageExpelPowerMax <= 0f)
+            {
+                DamageExpelPowerMin = 0.4f;
+                DamageExpelPowerMax = 1.9f;
+            }
+
+            DamageExpelPowerMin = Mathf.Max(0f, DamageExpelPowerMin);
+            DamageExpelPowerMax = Mathf.Max(DamageExpelPowerMin, DamageExpelPowerMax);
+            if (VoluntaryExpelPower <= 0f)
+                VoluntaryExpelPower = 8f;
             // Old assets omit this field and deserialize 0. 0 means the four-second window.
             if (DestroyClaimExclusiveSeconds <= 0f)
                 DestroyClaimExclusiveSeconds = 4f;

@@ -11,8 +11,8 @@ namespace TitanOrbit.Data
     /// default to Solfeggio / cymatic frequencies. Live fire uses
     /// <see cref="GetCombatLevelStats"/> so the chosen bank's multipliers (Lightning
     /// fire-rate / fire-power, Fireballs range, …) scale these authored defaults.
-    /// Level 7 is the crown rung (963) — only unlockable when the planet is max level and the
-    /// gem-moon reservoir is full. Runtime resolve: <see cref="ResolveForFamily"/>.
+    /// Level 7 is the crown rung (963) — only unlockable when the planet is max level and its
+    /// surface gem bank is full (same gate as Titans). Runtime resolve: <see cref="ResolveForFamily"/>.
     /// <para>
     /// [TITAN-ORBIT] Turrets are not NetCode ghosts — this asset only tunes build costs,
     /// combat stats, client Instantiates prefabs, and possession camera framing.
@@ -33,7 +33,7 @@ namespace TitanOrbit.Data
         public const string DefaultResourcesPath = "PlanetaryDefenseConfig";
 
         /// <summary>
-        /// Highest turret level (crown). Levels 1–6 follow the planet; 7 needs the moon gate.
+        /// Highest turret level (crown). Levels 1–6 follow the planet; 7 needs a full planet gem bank.
         /// Matches <c>PlanetaryDefenseMath.CrownTurretLevel</c>.
         /// </summary>
         public const int MaxTurretLevel = 7;
@@ -165,7 +165,7 @@ namespace TitanOrbit.Data
         [Tooltip(
             "When true, gem costs use Solfeggio frequencies " +
             "(174, 285, 396, 528, 639, 852, 963) — grounding through crown. " +
-            "Level 7 (963) is only buildable when planet is max level and the moon gem pool is full. " +
+            "Level 7 (963) is only buildable when planet is max level and its gem bank is full. " +
             "When false, costs linear-lerp gemsAtLevel1 → gemsAtLevel6 for Lv1–6, and use gemsAtLevel7 for crown.")]
         public bool useSolfeggioGemCosts = true;
 
@@ -187,7 +187,7 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Solfeggio tones (Hz) used as gem costs for turret levels 1–7 when
         /// <see cref="useSolfeggioGemCosts"/> is true. Spans foundation → crown:
-        /// 174, 285, 396, 528, 639, 852, 963. Level 7 is gameplay-gated by the full moon.
+        /// 174, 285, 396, 528, 639, 852, 963. Level 7 is gameplay-gated by a full planet gem bank.
         /// </summary>
         public static readonly float[] SolfeggioGemCostsByLevel =
         {
@@ -197,7 +197,7 @@ namespace TitanOrbit.Data
             528f, // Lv4 — MI (often called the “miracle” / transformation tone)
             639f, // Lv5 — FA
             852f, // Lv6 — LA
-            963f, // Lv7 — crown (only when planet L6 + moon gems full)
+            963f, // Lv7 — crown (only when planet L6 and the planet gem bank is full)
         };
 
         /// <summary>

@@ -690,6 +690,15 @@ namespace TitanOrbit.ECS
             var hullFootprint = ShipHullColliderLogic.ResolveCollectFootprint(
                 em, shipEntity, shipTransform.Scale);
 
+            // Match the server: during the regen delay, only the hull collider counts.
+            // The stamp is this world's clock (ShipClientHullDamageClockSystem), not the server's.
+            bool wingZones = hasWings;
+            if (wingZones && em.HasComponent<ShipVitalsState>(shipEntity))
+            {
+                double lastHit = em.GetComponentData<ShipVitalsState>(shipEntity).LastHullDamageTime;
+                wingZones = ShipDamageQuietPeriod.AllowsTractorBeams(SystemAPI.Time.ElapsedTime, lastHit);
+            }
+
             var hide = new NativeList<int>(4, Allocator.Temp);
             var seen = new NativeHashSet<int>(16, Allocator.Temp);
 
@@ -717,7 +726,7 @@ namespace TitanOrbit.ECS
                         shipTransform,
                         gemTransform.ValueRO.Position,
                         gemState.ValueRO,
-                        hasWings,
+                        wingZones,
                         wings,
                         pickupSettings,
                         hullFootprint,

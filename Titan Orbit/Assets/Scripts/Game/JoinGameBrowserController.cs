@@ -23,8 +23,8 @@ namespace TitanOrbit.Game
     public class JoinGameBrowserController : MonoBehaviour
     {
         const float ContentWidth = 720f;
-        /// <summary>Default row height for title + team cards + footer with per-row Join (2–3 teams).</summary>
-        const float RowHeight = 188f;
+        /// <summary>Default row height for title + team squares + footer with per-row Join.</summary>
+        const float RowHeight = 228f;
         const float AutoRefreshIntervalSeconds = 45f;
         const float CacheGraceSeconds = 180f;
         /// <summary>How often age + empty-idle countdown labels tick without re-querying UGS.</summary>
@@ -39,6 +39,11 @@ namespace TitanOrbit.Game
         static readonly Color MutedLabelColor = new Color(0.68f, 0.78f, 0.9f, 0.92f);
         static readonly Color DurationLabelColor = new Color(0.62f, 0.74f, 0.86f, 0.88f);
         static readonly Color TeamCardBgColor = new Color(0.07f, 0.11f, 0.18f, 0.96f);
+        /// <summary>Card fill when the team owns no planets — still listed, but reads as unavailable.</summary>
+        static readonly Color TeamCardDisabledBgColor = new Color(0.05f, 0.06f, 0.08f, 0.72f);
+        static readonly Color TeamCardDisabledTextColor = new Color(0.48f, 0.52f, 0.56f, 0.8f);
+        static readonly Color TeamCardOutlineColor = new Color(0.35f, 0.48f, 0.65f, 0.45f);
+        static readonly Color TeamCardDisabledOutlineColor = new Color(0.22f, 0.24f, 0.28f, 0.35f);
 
         [SerializeField] GameObject mainMenuPanel;
 
@@ -106,6 +111,7 @@ namespace TitanOrbit.Game
                                  _lobbyBrowserRoot == null ||
                                  _lobbyRowPrefab == null ||
                                  _lobbyRowPrefab.transform.Find("LobbyRowMain/LobbyRowTeams") == null ||
+                                 _lobbyRowPrefab.transform.Find("LobbyRowMain/LobbyRowTeams/TeamCard0/TeamCardBody/TeamWorldBlock/TeamWorldsCaption") == null ||
                                  _lobbyRowPrefab.transform.Find("LobbyRowMain/LobbyRowFooter/LobbyRowJoin") == null ||
                                  existingLogo == null ||
                                  statusInsideList ||
@@ -681,16 +687,14 @@ namespace TitanOrbit.Game
             {
                 // Footer total uses map-driven capacity (teams × max-per-team) when meta is published.
                 int capacity = ResolveMatchPlayerCapacity(summary);
-                playersLabel.text = $"{summary.CurrentPlayers}/{capacity}";
+                playersLabel.text = summary.CurrentPlayers + "/" + capacity + " players";
             }
 
-            // --- Row height grows with team count so 4–5 cards stay readable ---
             var rowLe = row.GetComponent<LayoutElement>();
             if (rowLe != null)
             {
-                float height = teamSlots >= 4 ? RowHeight + 28f : RowHeight;
-                rowLe.minHeight = height - 16f;
-                rowLe.preferredHeight = height;
+                rowLe.minHeight = RowHeight - 16f;
+                rowLe.preferredHeight = RowHeight;
             }
 
             return row;
@@ -698,7 +702,8 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Fills the pre-built TeamCard0…TeamCard4 slots for this lobby.
-        /// Shows only active teams; each card lists display name, owned worlds, and players/cap.
+        /// Each square shows the team name on top, owned worlds as a large center number with a
+        /// "worlds" caption, and the player count labeled along the bottom. A team with zero planets is grayed out.
         /// </summary>
         /// <returns>True when at least one team card was shown.</returns>
         static bool ApplyTeamCards(
@@ -727,35 +732,60 @@ namespace TitanOrbit.Game
                 showedAny = true;
                 TeamId team = (TeamId)(i + 1);
                 Color teamColor = team.ToColor();
-                string hex = ColorUtility.ToHtmlStringRGB(teamColor);
 
-                // --- Accent bar matches in-game team color (minimap / ships) ---
-                var accent = card.Find("TeamAccent")?.GetComponent<Image>();
-                if (accent != null)
-                    accent.color = teamColor;
-
-                // --- Title: colored bullet + "Team A" ---
-                var title = card.Find("TeamCardBody/TeamTitle")?.GetComponent<TextMeshProUGUI>();
-                if (title != null)
-                {
-                    title.text = "<color=#" + hex + ">●</color> <b>" + team.ToDisplayName() + "</b>";
-                }
-
-                // --- Worlds occupied by this team ---
+                // --- Worlds occupied by this team (0 planets = disabled card) ---
                 int worlds = 0;
                 bool hasWorlds = summary.MapTeamPlanetCounts != null && i < summary.MapTeamPlanetCounts.Length;
                 if (hasWorlds)
                     worlds = summary.MapTeamPlanetCounts[i];
 
-                var worldsLabel = card.Find("TeamCardBody/TeamWorlds")?.GetComponent<TextMeshProUGUI>();
-                if (worldsLabel != null)
+                bool eliminated = hasWorlds && worlds <= 0;
+
+                var cardImage = card.GetComponent<Image>();
+                if (cardImage != null)
+                    cardImage.color = eliminated ? TeamCardDisabledBgColor : TeamCardBgColor;
+
+                var outline = card.GetComponent<Outline>();
+                if (outline != null)
+                    outline.effectColor = eliminated ? TeamCardDisabledOutlineColor : TeamCardOutlineColor;
+
+                var canvasGroup = card.GetComponent<CanvasGroup>();
+                if (canvasGroup != null)
+                    canvasGroup.alpha = eliminated ? 0.72f : 1f;
+
+                // --- Accent bar matches in-game team color (minimap / ships) ---
+                var accent = card.Find("TeamAccent")?.GetComponent<Image>();
+                if (accent != null)
+                    accent.color = eliminated ? DesaturateTeamColor(teamColor) : teamColor;
+
+                // --- Title along the top of the square ---
+                var title = card.Find("TeamCardBody/TeamTitle")?.GetComponent<TextMeshProUGUI>();
+                if (title != null)
                 {
-                    worldsLabel.text = hasWorlds
-                        ? (worlds == 1 ? "1 world" : worlds + " worlds")
-                        : "— worlds";
+                    title.text = team.ToDisplayName();
+                    title.color = eliminated ? TeamCardDisabledTextColor : teamColor;
                 }
 
-                // --- Players on this team vs per-team cap ---
+                // --- Large world count in the center, with a caption so the number is not bare ---
+                var worldsLabel = card.Find("TeamCardBody/TeamWorldBlock/TeamWorldCount")?.GetComponent<TextMeshProUGUI>();
+                if (worldsLabel != null)
+                {
+                    worldsLabel.text = hasWorlds ? worlds.ToString() : "—";
+                    worldsLabel.color = eliminated
+                        ? TeamCardDisabledTextColor
+                        : Color.white;
+                }
+
+                var worldsCaption = card.Find("TeamCardBody/TeamWorldBlock/TeamWorldsCaption")?.GetComponent<TextMeshProUGUI>();
+                if (worldsCaption != null)
+                {
+                    worldsCaption.text = hasWorlds && worlds == 1 ? "world" : "worlds";
+                    worldsCaption.color = eliminated
+                        ? TeamCardDisabledTextColor
+                        : new Color(0.72f, 0.82f, 0.92f, 0.95f);
+                }
+
+                // --- Player count along the bottom ---
                 int players = 0;
                 bool hasPlayers = summary.MapTeamPlayerCounts != null && i < summary.MapTeamPlayerCounts.Length;
                 if (hasPlayers)
@@ -764,18 +794,28 @@ namespace TitanOrbit.Game
                 var playersOnTeam = card.Find("TeamCardBody/TeamPlayers")?.GetComponent<TextMeshProUGUI>();
                 if (playersOnTeam != null)
                 {
-                    if (hasPlayers && maxPerTeam > 0)
-                        playersOnTeam.text = players + " / " + maxPerTeam + " players";
+                    if (maxPerTeam > 0)
+                        playersOnTeam.text = (hasPlayers ? players : 0) + "/" + maxPerTeam + " players";
                     else if (hasPlayers)
-                        playersOnTeam.text = players + " players";
-                    else if (maxPerTeam > 0)
-                        playersOnTeam.text = "0 / " + maxPerTeam + " players";
+                        playersOnTeam.text = players == 1 ? "1 player" : players + " players";
                     else
                         playersOnTeam.text = "— players";
+                    playersOnTeam.color = eliminated
+                        ? TeamCardDisabledTextColor
+                        : new Color(0.78f, 0.86f, 0.94f, 0.95f);
                 }
             }
 
             return showedAny;
+        }
+
+        /// <summary>Keeps a hint of team hue on a zero-planet card without reading as an active team.</summary>
+        static Color DesaturateTeamColor(Color teamColor)
+        {
+            Color.RGBToHSV(teamColor, out float h, out float s, out float v);
+            Color dim = Color.HSVToRGB(h, s * 0.2f, v * 0.4f);
+            dim.a = 0.85f;
+            return dim;
         }
 
         /// <summary>
@@ -816,7 +856,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Footer line for map size, neutrals, asteroids, and (only when empty) idle-kill countdown.
+        /// Footer line for map size, total planets, asteroids, and (only when empty) idle-kill countdown.
         /// </summary>
         /// <param name="summary">Lobby browse row data from UGS public Data.</param>
         /// <returns>Rich-text TMP string for the lobby footer extras label.</returns>
@@ -846,13 +886,16 @@ namespace TitanOrbit.Game
                 wrote = true;
             }
 
-            if (summary.MapNeutralPlanetCount >= 0)
+            // Homes plus starting neutrals. Unowned "free worlds" changes as teams capture,
+            // so it reads as a total even though it is not every planet on the map.
+            int totalPlanets = ResolveTotalPlanetCount(summary);
+            if (totalPlanets >= 0)
             {
                 if (wrote)
                     sb.Append("   <color=#5f738a>|</color>   ");
                 sb.Append("<color=#9eb6cc><b>")
-                    .Append(summary.MapNeutralPlanetCount)
-                    .Append("</b> free worlds</color>");
+                    .Append(totalPlanets)
+                    .Append(totalPlanets == 1 ? "</b> planet</color>" : "</b> planets</color>");
                 wrote = true;
             }
 
@@ -882,6 +925,34 @@ namespace TitanOrbit.Game
 
             sb.Append("</size>");
             return sb.ToString();
+        }
+
+        /// <summary>
+        /// Every planet rolled for this match: one home world per team plus starting neutrals.
+        /// Falls back to owned worlds plus currently unowned planets when the rolled counts are missing.
+        /// </summary>
+        /// <returns>-1 when the lobby has not published enough map stats yet.</returns>
+        static int ResolveTotalPlanetCount(TitanOrbitLobbyService.LobbySummary summary)
+        {
+            if (summary == null)
+                return -1;
+
+            int teams = summary.MapTeamCount;
+            if (teams <= 0 && summary.MapTeamPlanetCounts != null)
+                teams = summary.MapTeamPlanetCounts.Length;
+
+            if (teams > 0 && summary.MapNeutralPlanetCount >= 0)
+                return teams + summary.MapNeutralPlanetCount;
+
+            if (summary.MapTeamPlanetCounts != null && summary.MapFreeWorldCount >= 0)
+            {
+                int owned = 0;
+                for (int i = 0; i < summary.MapTeamPlanetCounts.Length; i++)
+                    owned += Mathf.Max(0, summary.MapTeamPlanetCounts[i]);
+                return owned + summary.MapFreeWorldCount;
+            }
+
+            return -1;
         }
 
         /// <summary>
@@ -1234,8 +1305,8 @@ namespace TitanOrbit.Game
             teamsH.childForceExpandWidth = true;
             teamsH.childForceExpandHeight = false;
             var teamsLe = teamsRow.GetComponent<LayoutElement>();
-            teamsLe.minHeight = 78f;
-            teamsLe.preferredHeight = 86f;
+            teamsLe.minHeight = 108f;
+            teamsLe.preferredHeight = 116f;
             teamsLe.flexibleWidth = 1f;
 
             for (int i = 0; i < MaxTeamSlots; i++)
@@ -1252,7 +1323,7 @@ namespace TitanOrbit.Game
             pendingLe.flexibleWidth = 1f;
 
             // --- Footer: map extras + player total + Join for this match ---
-            // [TITAN-ORBIT] Extras text can grow to "333 x 444 map | N free worlds | M asteroids".
+            // [TITAN-ORBIT] Extras text can grow to "333 x 444 map | N planets | M asteroids".
             var footer = CreateChild("LobbyRowFooter", mainCol.transform,
                 typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
             var footerH = footer.GetComponent<HorizontalLayoutGroup>();
@@ -1277,12 +1348,14 @@ namespace TitanOrbit.Game
             extrasLe.flexibleWidth = 1f;
             extrasLe.minWidth = 180f;
 
-            var playersLabel = CreateStyledLabel("LobbyRowPlayers", "0/0", footer.transform, 16f,
+            var playersLabel = CreateStyledLabel("LobbyRowPlayers", "0/0 players", footer.transform, 14f,
                 FontStyles.Bold, TextAlignmentOptions.MidlineRight);
             playersLabel.color = new Color(0.82f, 0.9f, 0.98f, 1f);
+            playersLabel.enableWordWrapping = false;
+            playersLabel.overflowMode = TextOverflowModes.Ellipsis;
             var playersLe = playersLabel.gameObject.AddComponent<LayoutElement>();
-            playersLe.preferredWidth = 64f;
-            playersLe.minWidth = 48f;
+            playersLe.preferredWidth = 118f;
+            playersLe.minWidth = 96f;
             playersLe.flexibleWidth = 0f;
 
             // [TITAN-ORBIT] Join lives on the row so players do not select-then-join from a footer.
@@ -1292,26 +1365,27 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Creates one inactive team info card (accent bar + title + worlds + players).
+        /// Creates one inactive team square: name along the top, world count with a caption in the center, players along the bottom.
         /// Filled later by <see cref="ApplyTeamCards"/>.
         /// </summary>
         static void CreateTeamCardPrefab(string name, Transform parent)
         {
             // --- Card shell ---
             var card = CreateChild(name, parent,
-                typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement), typeof(Outline));
+                typeof(RectTransform), typeof(Image), typeof(HorizontalLayoutGroup), typeof(LayoutElement),
+                typeof(Outline), typeof(CanvasGroup));
             var cardImage = card.GetComponent<Image>();
             cardImage.color = TeamCardBgColor;
             cardImage.raycastTarget = false;
 
             var outline = card.GetComponent<Outline>();
-            outline.effectColor = new Color(0.35f, 0.48f, 0.65f, 0.35f);
+            outline.effectColor = TeamCardOutlineColor;
             outline.effectDistance = new Vector2(1f, -1f);
 
             var cardH = card.GetComponent<HorizontalLayoutGroup>();
-            cardH.padding = new RectOffset(0, 8, 6, 6);
-            cardH.spacing = 8f;
-            cardH.childAlignment = TextAnchor.MiddleLeft;
+            cardH.padding = new RectOffset(0, 6, 6, 6);
+            cardH.spacing = 6f;
+            cardH.childAlignment = TextAnchor.MiddleCenter;
             cardH.childControlWidth = true;
             cardH.childControlHeight = true;
             cardH.childForceExpandWidth = false;
@@ -1319,10 +1393,10 @@ namespace TitanOrbit.Game
 
             var cardLe = card.GetComponent<LayoutElement>();
             cardLe.flexibleWidth = 1f;
-            cardLe.minWidth = 96f;
-            cardLe.preferredWidth = 118f;
-            cardLe.minHeight = 72f;
-            cardLe.preferredHeight = 82f;
+            cardLe.minWidth = 88f;
+            cardLe.preferredWidth = 112f;
+            cardLe.minHeight = 104f;
+            cardLe.preferredHeight = 112f;
 
             // --- Colored accent strip (team identity at a glance) ---
             var accent = CreateChild("TeamAccent", card.transform,
@@ -1335,42 +1409,73 @@ namespace TitanOrbit.Game
             accentLe.flexibleWidth = 0f;
             accentLe.flexibleHeight = 1f;
 
-            // --- Text column ---
+            // --- Title (top), world count + caption (center), players (bottom) ---
             var body = CreateChild("TeamCardBody", card.transform,
                 typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             var bodyV = body.GetComponent<VerticalLayoutGroup>();
-            bodyV.spacing = 2f;
-            bodyV.childAlignment = TextAnchor.MiddleLeft;
+            bodyV.padding = new RectOffset(2, 2, 0, 0);
+            bodyV.spacing = 0f;
+            bodyV.childAlignment = TextAnchor.UpperCenter;
             bodyV.childControlWidth = true;
             bodyV.childControlHeight = true;
             bodyV.childForceExpandWidth = true;
             bodyV.childForceExpandHeight = false;
             var bodyLe = body.GetComponent<LayoutElement>();
             bodyLe.flexibleWidth = 1f;
-            bodyLe.minWidth = 72f;
+            bodyLe.minWidth = 64f;
+            bodyLe.flexibleHeight = 1f;
 
-            var title = CreateStyledLabel("TeamTitle", "Team A", body.transform, 14f,
-                FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-            title.richText = true;
+            var title = CreateStyledLabel("TeamTitle", "Team A", body.transform, 13f,
+                FontStyles.Bold, TextAlignmentOptions.Center);
             title.enableWordWrapping = false;
             title.overflowMode = TextOverflowModes.Ellipsis;
             var titleLe = title.gameObject.AddComponent<LayoutElement>();
             titleLe.minHeight = 18f;
-            titleLe.preferredHeight = 20f;
+            titleLe.preferredHeight = 18f;
+            titleLe.flexibleHeight = 0f;
 
-            var worlds = CreateStyledLabel("TeamWorlds", "— worlds", body.transform, 13f,
-                FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-            worlds.color = new Color(0.78f, 0.86f, 0.94f, 0.95f);
+            // Middle block grows so the number and its caption stay stacked in the center.
+            var worldBlock = CreateChild("TeamWorldBlock", body.transform,
+                typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+            var worldV = worldBlock.GetComponent<VerticalLayoutGroup>();
+            worldV.spacing = -2f;
+            worldV.childAlignment = TextAnchor.MiddleCenter;
+            worldV.childControlWidth = true;
+            worldV.childControlHeight = true;
+            worldV.childForceExpandWidth = true;
+            worldV.childForceExpandHeight = false;
+            var worldBlockLe = worldBlock.GetComponent<LayoutElement>();
+            worldBlockLe.flexibleWidth = 1f;
+            worldBlockLe.flexibleHeight = 1f;
+            worldBlockLe.minHeight = 46f;
+
+            var worlds = CreateStyledLabel("TeamWorldCount", "—", worldBlock.transform, 30f,
+                FontStyles.Bold, TextAlignmentOptions.Center);
+            worlds.color = Color.white;
             var worldsLe = worlds.gameObject.AddComponent<LayoutElement>();
-            worldsLe.minHeight = 16f;
-            worldsLe.preferredHeight = 18f;
+            worldsLe.minHeight = 30f;
+            worldsLe.preferredHeight = 32f;
+            worldsLe.flexibleHeight = 0f;
+            worldsLe.flexibleWidth = 1f;
 
-            var players = CreateStyledLabel("TeamPlayers", "— players", body.transform, 13f,
-                FontStyles.Normal, TextAlignmentOptions.MidlineLeft);
-            players.color = new Color(0.72f, 0.82f, 0.92f, 0.95f);
+            var worldsCaption = CreateStyledLabel("TeamWorldsCaption", "worlds", worldBlock.transform, 12f,
+                FontStyles.Normal, TextAlignmentOptions.Center);
+            worldsCaption.color = new Color(0.72f, 0.82f, 0.92f, 0.95f);
+            worldsCaption.enableWordWrapping = false;
+            var worldsCaptionLe = worldsCaption.gameObject.AddComponent<LayoutElement>();
+            worldsCaptionLe.minHeight = 14f;
+            worldsCaptionLe.preferredHeight = 14f;
+            worldsCaptionLe.flexibleHeight = 0f;
+
+            var players = CreateStyledLabel("TeamPlayers", "— players", body.transform, 11f,
+                FontStyles.Normal, TextAlignmentOptions.Center);
+            players.color = new Color(0.78f, 0.86f, 0.94f, 0.95f);
+            players.enableWordWrapping = false;
+            players.overflowMode = TextOverflowModes.Ellipsis;
             var playersLe = players.gameObject.AddComponent<LayoutElement>();
             playersLe.minHeight = 16f;
             playersLe.preferredHeight = 18f;
+            playersLe.flexibleHeight = 0f;
 
             card.SetActive(false);
         }

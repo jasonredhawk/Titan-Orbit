@@ -80,6 +80,8 @@ namespace TitanOrbit.ECS
     /// pass with no further loss. The pause is taken from the health drop itself,
     /// on this system's clock — a hit still counts when a damage system stamped a
     /// different timer or none at all. Docked-hull card regen still heals immediately.
+    /// Gem tractor beams read <see cref="ShipVitalsState.LastHullDamageTime"/> after this
+    /// system and wait out the same quiet period. Hull-collider scoop does not.
     /// </para>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -166,6 +168,45 @@ namespace TitanOrbit.ECS
                 // Store post-regen hull so the next tick's drop is a real hit,
                 // not the healing we just applied.
                 tracked.HealthAtLastRegenPass = s.Health;
+                tracked.HasHealthSample = 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Client copy of the hull-hit clock. <see cref="ShipVitalsState"/> is not ghosted, so
+    /// each client stamps <see cref="ShipVitalsState.LastHullDamageTime"/> from the replicated
+    /// Health drop, on this world's <c>ElapsedTime</c>. Local gem hide uses that stamp with
+    /// <see cref="ShipDamageQuietPeriod"/> so wing-tip orphans are not eaten while the server
+    /// is only scooping with the hull collider. Does not heal.
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
+    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    [UpdateBefore(typeof(GemClientOrphanHideSystem))]
+    public partial struct ShipClientHullDamageClockSystem : ISystem
+    {
+        /// <summary>One ship loop. Stores the sample after the drop test, same as server regen.</summary>
+        public void OnUpdate(ref SystemState state)
+        {
+            double now = SystemAPI.Time.ElapsedTime;
+
+            foreach (var (ship, vitals) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRW<ShipVitalsState>>()
+                         .WithAll<ShipTag>())
+            {
+                if (ship.ValueRO.IsDead || ship.ValueRO.AwaitingTeamSelection)
+                    continue;
+
+                ref var tracked = ref vitals.ValueRW;
+                float healthNow = ship.ValueRO.Health;
+                bool hullFell = tracked.HasHealthSample != 0 &&
+                    healthNow < tracked.HealthAtLastRegenPass - ShipDamageLogic.DeathThreshold;
+                bool firstLookAlreadyHurt = tracked.HasHealthSample == 0 &&
+                    healthNow < ship.ValueRO.MaxHealth - ShipDamageLogic.DeathThreshold;
+                if (hullFell || firstLookAlreadyHurt)
+                    tracked.LastHullDamageTime = now;
+
+                tracked.HealthAtLastRegenPass = healthNow;
                 tracked.HasHealthSample = 1;
             }
         }

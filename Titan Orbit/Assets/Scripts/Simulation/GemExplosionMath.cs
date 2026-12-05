@@ -156,9 +156,23 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
+        /// Cargo spilled by damage. Speed is <paramref name="powerMin"/> at intensity 0
+        /// and <paramref name="powerMax"/> at intensity 1. Those come from
+        /// <see cref="Data.GemExplosionSettings"/>.
+        /// </summary>
+        public static float3 DamageExpelVelocity(float3 dir, float powerMin, float powerMax, float intensity)
+        {
+            float lo = math.min(powerMin, powerMax);
+            float hi = math.max(powerMin, powerMax);
+            float speed = math.lerp(lo, hi, math.saturate(intensity));
+            return dir * speed;
+        }
+
+        /// <summary>
         /// Keeps burst motion radially outward from the asteroid center on XZ.
         /// <para>
-        /// [TITAN-ORBIT] Spawn offset and launch velocity already share one unit dir on the server.
+        /// [TITAN-ORBIT] Burst gems spawn on the center. Launch velocity is the outward
+        /// direction. This helper re-aims a gem that has already left that center.
         /// Client presentation integrates ghosted Velocity between LT samples (same damping);
         /// this helper is for spawn validation / debug radial clamps, not inventing a local burst.
         /// Uses <see cref="ToroidalMapEcs.ShortestOffsetXZ"/> so a gem that sits on the
