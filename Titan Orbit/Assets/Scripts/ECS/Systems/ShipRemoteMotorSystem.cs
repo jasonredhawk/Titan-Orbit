@@ -229,10 +229,21 @@ namespace TitanOrbit.ECS
         /// </summary>
         public const float SnapDistance = 16f;
 
-        /// <summary>Require a flight sample before scheduling.</summary>
+        /// <summary>
+        /// Read-only view of <see cref="ShipInput"/>. Created once so this system
+        /// is registered as a reader of that component. NetCode writes it from a
+        /// job that is still scheduled when <see cref="OnUpdate"/> starts.
+        /// </summary>
+        ComponentLookup<ShipInput> _inputs;
+
+        /// <summary>Require a flight sample, and register the ShipInput read, before scheduling.</summary>
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<ShipRemoteFlightSample>();
+            // [ECS/DOTS] OnCreate is what puts ShipInput on this system's read list.
+            // OnUpdate then completes that list. A lookup created only inside OnUpdate
+            // and refreshed with Update() does not wait for the writer.
+            _inputs = state.GetComponentLookup<ShipInput>(true);
         }
 
         /// <summary>
@@ -302,9 +313,20 @@ namespace TitanOrbit.ECS
             var megas = SystemAPI.GetComponentLookup<MegaShipState>(true);
             var localPlayers = SystemAPI.GetComponentLookup<LocalPlayerShipTag>(true);
             var localOwners = SystemAPI.GetComponentLookup<GhostOwnerIsLocal>(true);
-            var inputs = SystemAPI.GetComponentLookup<ShipInput>(true);
             var kinematics = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var asteroidContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(true);
+
+            // --- Finish NetCode's ShipInput write before this main-thread read ---
+            // [NETCODE] ApplyCurrentInputBufferElementToInputDataSystem schedules
+            // ApplyInputDataFromBufferJob (it writes ShipInput) immediately before
+            // this prediction group, and it does not wait. This system is OrderFirst,
+            // so it is the first reader. A lookup touch while that job is open throws
+            // every frame. The entities runner then syncs every job in the world and
+            // logs the full stack — that was the half-megabyte GC and a large part of
+            // the 40 ms frame. Complete the readers registered in OnCreate, then
+            // refresh the handle so the safety check sees the finished job.
+            state.CompleteDependency();
+            _inputs.Update(ref state);
 
             try
             {
@@ -316,7 +338,7 @@ namespace TitanOrbit.ECS
             {
                 // Predicted owner, unless idle theatrical is letting the server fly.
                 // That tick follows the flight sample the same way a bot does.
-                bool theatricalAutopilot = inputs.HasComponent(entity) && inputs[entity].TheatricalAutopilot;
+                bool theatricalAutopilot = _inputs.HasComponent(entity) && _inputs[entity].TheatricalAutopilot;
                 if (IsLocalOwner(localPlayers, localOwners, entity) && !theatricalAutopilot)
                     continue;
                 if (!sample.ValueRO.HasSample)
