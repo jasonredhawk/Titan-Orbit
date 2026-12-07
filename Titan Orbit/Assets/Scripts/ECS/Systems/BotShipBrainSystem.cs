@@ -520,6 +520,8 @@ namespace TitanOrbit.ECS
                 {
                     em.SetComponentData(shipEntity, new ShipInput());
                     ClearDeposit(em, shipEntity);
+                    // A fleet order dies with the hull. Respawn starts on the normal program.
+                    BotStandingOrders.Clear(em, shipEntity);
                     int idleId = em.GetComponentData<GhostOwner>(shipEntity).NetworkId;
                     BotTeamOrder idleOrder = haveOrders ? orders.Get(ship.Team) : default;
                     // A player's paint stays theirs. Commander skin is a bot-only copy.
@@ -575,11 +577,22 @@ namespace TitanOrbit.ECS
 
                 // Read the toggles before this tick's brain write replaces ShipInput.
                 // TheatricalAutopilotServerSystem already ran, so the tag matches
-                // the command NetCode just copied. Spawned bots have no tag and stay
-                // on the original program.
+                // the command NetCode just copied. A commander pin on BotShipAim wins.
+                // Spawned bots with no pin stay on the original program.
+                // Server-only. Missing means this hull has never been given a fleet task.
+                BotStandingOrder standing = em.HasComponent<BotStandingOrder>(shipEntity)
+                    ? em.GetComponentData<BotStandingOrder>(shipEntity)
+                    : default;
                 TheatricalAiFocus focus = ReadTheatricalFocus(em, shipEntity);
                 bool focusChanged = (byte)focus != brain.AppliedTheatricalFocus;
                 bool taskBlocked = !TheatricalAiFocusRules.AllowsTask(focus, brain.Task);
+                // A standing fleet order already chose the job. Toggle flips and a
+                // team sentence must not force a scan every tick on top of it.
+                if (standing.Task != BotTaskKind.None)
+                {
+                    focusChanged = false;
+                    taskBlocked = false;
+                }
                 bool quarryGone = false;
                 if ((brain.Task == BotTaskKind.Follow || brain.Task == BotTaskKind.Attack) &&
                     brain.GoalNetworkId != 0)
@@ -610,8 +623,11 @@ namespace TitanOrbit.ECS
                 bool originGrind = HullBelowOriginCap(ship, planets.AsArray(), out _);
                 bool captureTask = brain.Task == BotTaskKind.LoadTroops ||
                                    brain.Task == BotTaskKind.UnloadTroops;
-                bool transportOrder = liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
-                                      liveOrder.Task == BotTaskKind.Transport;
+                // A fleet Capture is a standing transport. The home-moon grind must not
+                // retask that haul every tick the way it cancels an unsolicited capture.
+                bool standingTransport = standing.Task == BotTaskKind.Transport;
+                bool transportOrder = (liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
+                                      liveOrder.Task == BotTaskKind.Transport) || standingTransport;
                 // A moon that is already taking gems must finish. Thrust here undocks and
                 // resets the deposit metronome. Every other job yields to a ship in gun range.
                 bool finishingDeposit = landed && ship.CurrentGems > 0.05f && dockedPlanetId != 0 &&
@@ -684,7 +700,7 @@ namespace TitanOrbit.ECS
                     int taskBefore = (int)brain.Task;
                     float3 goalBefore = brain.Goal;
                     Choose(
-                        ref brain, ship, networkId, pos, inbound, landed, dockedPlanetId, order,
+                        ref brain, ship, networkId, pos, inbound, landed, dockedPlanetId, order, standing,
                         planets.AsArray(), ships.AsArray(),
                         rocks,
                         in lootGems, _nearbyRocks, _nearbySeen,
@@ -805,6 +821,13 @@ namespace TitanOrbit.ECS
                 // job this tick drops it, so the next scan is not stuck chasing.
                 if (brain.Task != BotTaskKind.Attack)
                     brain.TheatricalHunt = 0;
+                // Defend-this-ship follows the live hull. GoalNetworkId stays free for
+                // the enemy Defend is shooting, so this refresh is the guarded pose.
+                if (standing.Task == BotTaskKind.Defend &&
+                    standing.SubjectNetworkId > 0 &&
+                    brain.Task == BotTaskKind.Defend &&
+                    TryShipPosition(ships.AsArray(), standing.SubjectNetworkId, out float3 guarded))
+                    brain.Goal = guarded;
                 bool chaseAcrossMap = brain.TheatricalHunt != 0;
                 var input = BuildInput(
                     ref brain, ship, networkId, pos, rotation, velocity, landed, docking, inOrbit,
@@ -910,10 +933,12 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Picks the next job for one AI ship. A deposit already in progress wins.
         /// An enemy already in gun range wins when Attack is toggled on.
+        /// A <paramref name="standing"/> fleet order then beats the theatrical mask
+        /// and the shared team order, and it is applied again every decision.
         /// <paramref name="focus"/> is the theatrical mask. The original four jobs
         /// (defend off) leave the team order and the home-moon grind in charge.
         /// Any other mix picks among the jobs that are on, and that mix beats a
-        /// team order on this hull.
+        /// team order on this hull when no standing order is set.
         /// </summary>
         static void Choose(
             ref BotShipBrain brain,
@@ -924,6 +949,7 @@ namespace TitanOrbit.ECS
             bool landed,
             int dockedPlanetId,
             in BotTeamOrder order,
+            in BotStandingOrder standing,
             NativeArray<PlanetSnap> planets,
             NativeArray<ShipSnap> ships,
             NativeArray<RockSnap> rocks,
@@ -980,6 +1006,21 @@ namespace TitanOrbit.ECS
             {
                 brain.TheatricalHunt = 0;
                 SetAttack(ref brain, combat, now);
+                NoteTask(ref brain, ship.CurrentPeople, now);
+                return;
+            }
+
+            // A fleet order sticks. It is re-applied every decision, so a full hold
+            // or a captured planet does not retire it the way a Comms sentence does.
+            // Deposit-in-progress and gun-range self-defense above still interrupt.
+            if (standing.Task != BotTaskKind.None)
+            {
+                int previousGoalId = brain.GoalNetworkId;
+                brain.TheatricalHunt = 0;
+                ApplyOrder(
+                    ref brain, ship, networkId, pos, inbound, standing.AsOrder(), planets, ships, rocks,
+                    gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now);
+                PinStandingSubject(ref brain, standing, ships, ship.Team, previousGoalId);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
             }
@@ -1065,18 +1106,29 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Theatrical toggles for a player hull, or the original four jobs for a spawned bot.
-        /// Called before this tick's brain overwrites <see cref="ShipInput"/>, so the
-        /// byte is still the one NetCode copied from the owner. A zero byte is every job.
+        /// Program for this hull. An explicit <see cref="BotShipAim.Focus"/> pin wins,
+        /// including an empty one (the ship waits at home). Otherwise a theatrical
+        /// player hull uses <see cref="ShipInput.TheatricalFocus"/>, and a spawned bot
+        /// stays on the classic four jobs. A zero byte that was never pinned is every
+        /// job, not "all off".
+        /// Called before this tick's brain overwrites <see cref="ShipInput"/>.
         /// </summary>
         static TheatricalAiFocus ReadTheatricalFocus(EntityManager em, Entity ship)
         {
+            if (em.HasComponent<BotShipAim>(ship) &&
+                TheatricalAiFocusRules.TryReadExplicit(
+                    em.GetComponentData<BotShipAim>(ship).Focus, out TheatricalAiFocus pinned))
+                return pinned;
+
             if (!em.HasComponent<TheatricalAutopilotTag>(ship) ||
                 !em.HasComponent<ShipInput>(ship))
                 return TheatricalAiFocusRules.Classic;
 
-            byte raw = (byte)(em.GetComponentData<ShipInput>(ship).TheatricalFocus &
-                              (byte)TheatricalAiFocus.All);
+            byte raw = em.GetComponentData<ShipInput>(ship).TheatricalFocus;
+            if (TheatricalAiFocusRules.TryReadExplicit(raw, out TheatricalAiFocus fromInput))
+                return fromInput;
+
+            raw = (byte)(raw & (byte)TheatricalAiFocus.All);
             if (raw == 0)
                 return TheatricalAiFocus.All;
             return (TheatricalAiFocus)raw;
@@ -1541,6 +1593,55 @@ namespace TitanOrbit.ECS
             // under this ship can be bought without wandering into a capture.
             SetPlanet(ref brain, BotTaskKind.Hold, origin);
             return true;
+        }
+
+        /// <summary>
+        /// Names the ship a fleet click stored. <see cref="ApplyOrder"/> only locks an
+        /// Attack subject that is already inside gun range, and Defend ignores the subject.
+        /// A clicked enemy is chased past gun range. A clicked defend target is a moving
+        /// post — <see cref="BotShipBrain.GoalNetworkId"/> stays available for the enemy
+        /// that Defend shoots, so the guarded hull is not stored there.
+        /// </summary>
+        static void PinStandingSubject(
+            ref BotShipBrain brain,
+            in BotStandingOrder standing,
+            NativeArray<ShipSnap> ships,
+            TeamId team,
+            int previousGoalId)
+        {
+            if (standing.SubjectNetworkId <= 0)
+                return;
+            if (!TryShip(ships, standing.SubjectNetworkId, out ShipSnap marked) || marked.Dead != 0)
+                return;
+
+            if (standing.Task == BotTaskKind.Attack)
+            {
+                if (marked.Team == TeamId.None || marked.Team == team)
+                    return;
+
+                bool same = brain.Task == BotTaskKind.Attack && brain.GoalNetworkId == marked.NetworkId;
+                brain.Task = BotTaskKind.Attack;
+                brain.Goal = marked.Position;
+                brain.GoalNetworkId = marked.NetworkId;
+                brain.GoalPlanetId = 0;
+                brain.TheatricalHunt = 1;
+                if (!same && previousGoalId != marked.NetworkId)
+                {
+                    brain.EngagePhase = BotEngagePhase.Acquire;
+                    brain.EngageTries = 0;
+                    brain.ApproachSide = 0;
+                    brain.EngageDeadline = 0f;
+                }
+
+                return;
+            }
+
+            if (standing.Task != BotTaskKind.Defend)
+                return;
+
+            brain.Task = BotTaskKind.Defend;
+            brain.Goal = marked.Position;
+            brain.GoalPlanetId = 0;
         }
 
         static void ApplyOrder(

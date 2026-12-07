@@ -9,6 +9,7 @@ using TitanOrbit.Simulation;
 using TMPro;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TitanOrbit.UI
@@ -19,8 +20,11 @@ namespace TitanOrbit.UI
     /// Press TAB, or click the TAB keycap, to cycle Team A…E panels. Click a colored
     /// planet-share tab to open that team directly. Cycling does not snap back until the next join.
     /// <para>
-    /// Shows a player list only: a gold Command Deck for earned commanders (living
-    /// top killer / miner / troop mover), then the crew. Role icons, rank, profile
+    /// Shows a player list: a gold Command Deck for earned commanders (living
+    /// top killer / miner / troop mover), then the crew. On your own team tab, a
+    /// fleet grid sits under the crew — one row per AI hull, five job icons. Those
+    /// toggles accept clicks only from a seated commander; everyone else sees them
+    /// dimmed. Role icons, rank, profile
     /// badge, name, the hull they are flying (ship name and level), combined score,
     /// and a speaker mute toggle (waves while you hear them, a slash when muted). No per-stat K/G/P
     /// columns. Client presentation only — reads <see cref="MinimapBlipAnchor"/> caches from
@@ -175,6 +179,9 @@ namespace TitanOrbit.UI
         readonly List<RowData> _sorted = new List<RowData>(16);
         SectionBanner _commandDeckBanner;
         SectionBanner _crewBanner;
+
+        /// <summary>AI program grid under the crew. Null until the panel is built.</summary>
+        FleetFocusBoard _fleetBoard;
         /// <summary>Pooled team + unowned slices for the planet-control bar.</summary>
         readonly List<PlanetBarSegment> _planetBarSegments = new List<PlanetBarSegment>(6);
 
@@ -1456,6 +1463,7 @@ namespace TitanOrbit.UI
                     _emptyText.gameObject.SetActive(true);
                     _emptyText.text = "No players on this team.";
                 }
+                BindFleetBoard(viewedTeam);
                 LayoutScoreboard(0, 0);
                 return;
             }
@@ -1469,6 +1477,10 @@ namespace TitanOrbit.UI
             for (int i = 0; i < _teamShips.Count; i++)
             {
                 MinimapBlipAnchor a = _teamShips[i];
+                // AI hulls are the fleet grid under the crew, not a second score row.
+                if (BotShipIds.IsBot(a.OwnerNetworkId))
+                    continue;
+
                 int kills = Mathf.Max(0, a.Kills);
                 int gems = Mathf.Max(0, a.GemsDeposited);
                 int people = Mathf.Max(0, a.PeopleDelivered);
@@ -1587,7 +1599,23 @@ namespace TitanOrbit.UI
             for (int i = _sorted.Count; i < _rows.Count; i++)
                 _rows[i].Root.SetActive(false);
 
+            BindFleetBoard(viewedTeam);
             LayoutScoreboard(_sorted.Count, commanderCount);
+        }
+
+        /// <summary>
+        /// The program grid follows the team tab. Another team's page does not list
+        /// our hulls. The board itself decides whether the icons accept clicks.
+        /// </summary>
+        void BindFleetBoard(TeamId viewedTeam)
+        {
+            if (_fleetBoard == null)
+                return;
+
+            bool ownTeam = false;
+            if (EcsGameBridge.TryGetLocalShipState(out ShipState local))
+                ownTeam = viewedTeam != TeamId.None && local.Team == viewedTeam;
+            _fleetBoard.Bind(ownTeam);
         }
 
         /// <summary>
@@ -1903,6 +1931,9 @@ namespace TitanOrbit.UI
             {
                 y = PlaceScoreRow(_rows[i], y, rowWidth, RowHeight);
             }
+
+            if (_fleetBoard != null)
+                y = _fleetBoard.Place(y, ContentPadding, rowWidth);
 
             float needed = ContentPadding - y + ContentPadding;
             float viewportH = Mathf.Max(1f, _viewportRect.rect.height);
@@ -2297,7 +2328,8 @@ namespace TitanOrbit.UI
                 && _contentRect != null
                 && _planetBarRoot != null
                 && _commandDeckBanner != null
-                && _crewBanner != null)
+                && _crewBanner != null
+                && _fleetBoard != null)
                 return;
 
             // Clean up a half-built tree after domain reload / script recompile.
@@ -2310,6 +2342,7 @@ namespace TitanOrbit.UI
             _gemPickerOpen = false;
             _commandDeckBanner = null;
             _crewBanner = null;
+            _fleetBoard = null;
 
             _panelRoot = new GameObject("TeamLeaderboardPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CanvasGroup));
             _panelRoot.transform.SetParent(transform, false);
@@ -2578,6 +2611,7 @@ namespace TitanOrbit.UI
 
             _commandDeckBanner = CreateSectionBanner(_contentRect, "CommandDeckBanner");
             _crewBanner = CreateSectionBanner(_contentRect, "CrewBanner");
+            _fleetBoard = new FleetFocusBoard(_contentRect);
 
             BuildGemPlanetPicker(scrollTop);
             UpdatePanelLayoutIfNeeded();
@@ -3052,6 +3086,399 @@ namespace TitanOrbit.UI
             s_WhiteSprite = Sprite.Create(texture, new Rect(0, 0, texture.width, texture.height), new Vector2(0.5f, 0.5f), 100f);
             s_WhiteSprite.name = "TeamLeaderboardWhite";
             return s_WhiteSprite;
+        }
+    }
+
+
+/// <summary>
+    /// AI program grid pinned under the leaderboard roster. One row per hull the
+    /// local team is flying with a brain (you, then each AI ship). Five columns are
+    /// the jobs. A cell flips that one job. The row name flips every job on that
+    /// hull: mixed or all-off becomes all on, all-on becomes all off. A column title
+    /// does the same job for every hull, and a mixed column turns off first.
+    /// <para>
+    /// Clicks land only for an earned commander (living top killer, miner, or troop
+    /// mover). Everyone else still sees the on and off marks, dimmed, and the buttons
+    /// do not fire. The server checks the seat again.
+    /// </para>
+    /// </summary>
+    public sealed class FleetFocusBoard
+    {
+        const float HeaderHeight = 18f;
+        const float RowHeight = 20f;
+        const float RowGap = 2f;
+        const float Icon = 16f;
+        const float IconGap = 3f;
+        const int Columns = 5;
+
+        static readonly string[] Glyphs = { "A", "M", "C", "D", "U" };
+
+        static readonly TheatricalAiFocus[] Bits =
+        {
+            TheatricalAiFocus.Attack,
+            TheatricalAiFocus.Mine,
+            TheatricalAiFocus.Capture,
+            TheatricalAiFocus.Defend,
+            TheatricalAiFocus.Upgrade,
+        };
+
+        static readonly Color OnColor = new Color(0.45f, 0.95f, 1f, 1f);
+        static readonly Color OffColor = new Color(0.62f, 0.78f, 0.95f, 0.22f);
+        static readonly Color MixedColor = new Color(0.45f, 0.78f, 0.9f, 0.55f);
+        static readonly Color Ice = new Color(0.62f, 0.78f, 0.95f, 0.92f);
+        static readonly Color IceDim = new Color(0.45f, 0.52f, 0.60f, 0.4f);
+        static readonly Color NamePlate = new Color(1f, 1f, 1f, 0.04f);
+
+        readonly GameObject _root;
+        readonly TextMeshProUGUI _title;
+        readonly Image[] _headerImages = new Image[Columns];
+        readonly Button[] _headerButtons = new Button[Columns];
+        readonly TextMeshProUGUI[] _headerGlyphs = new TextMeshProUGUI[Columns];
+        readonly FocusRow[] _rows = new FocusRow[FleetCommandState.MaxShips];
+        int _rowCount;
+        bool _visible;
+        static Sprite _white;
+
+        /// <summary>Builds the grid once under the leaderboard scroll content.</summary>
+        public FleetFocusBoard(RectTransform parent)
+        {
+            _root = new GameObject("FleetFocusBoard", typeof(RectTransform));
+            _root.transform.SetParent(parent, false);
+
+            var titleGo = new GameObject("Title", typeof(RectTransform));
+            titleGo.transform.SetParent(_root.transform, false);
+            _title = titleGo.AddComponent<TextMeshProUGUI>();
+            _title.fontSize = 11f;
+            _title.fontStyle = FontStyles.Bold;
+            _title.alignment = TextAlignmentOptions.MidlineLeft;
+            _title.raycastTarget = false;
+            _title.text = "FLEET";
+            var titleRt = _title.rectTransform;
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(0f, 1f);
+            titleRt.pivot = new Vector2(0f, 1f);
+            titleRt.sizeDelta = new Vector2(80f, HeaderHeight);
+
+            for (int c = 0; c < Columns; c++)
+            {
+                int column = c;
+                var made = CreateIconButton(_root.transform, Glyphs[c], () =>
+                {
+                    FleetCommandState.ToggleColumn(Bits[column]);
+                    ClearUiSelection();
+                    Paint();
+                });
+                _headerButtons[c] = made.Button;
+                _headerImages[c] = made.Plate;
+                _headerGlyphs[c] = made.Glyph;
+            }
+
+            for (int i = 0; i < _rows.Length; i++)
+                _rows[i] = CreateRow();
+
+            _root.SetActive(false);
+            _visible = false;
+        }
+
+        /// <summary>
+        /// Shows the grid only on the local team, and only when that team has hulls
+        /// in the roster. Other team tabs keep the scoreboard alone.
+        /// </summary>
+        public void Bind(bool ownTeam)
+        {
+            if (_root == null)
+                return;
+
+            if (!ownTeam)
+            {
+                _root.SetActive(false);
+                _visible = false;
+                return;
+            }
+
+            FleetCommandState.RefreshRoster(force: false);
+            if (FleetCommandState.RosterCount <= 0)
+            {
+                _root.SetActive(false);
+                _visible = false;
+                return;
+            }
+
+            _root.SetActive(true);
+            _visible = true;
+            Paint();
+        }
+
+        /// <summary>
+        /// Pins the grid under the roster and returns the next layout cursor.
+        /// Hidden boards take no height.
+        /// </summary>
+        public float Place(float y, float x, float width)
+        {
+            if (!_visible || _root == null)
+                return y;
+
+            y -= 6f;
+            var rt = _root.GetComponent<RectTransform>();
+            float height = HeaderHeight + _rowCount * (RowHeight + RowGap);
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, y);
+            rt.sizeDelta = new Vector2(width, height);
+            Layout(width);
+            return y - height;
+        }
+
+        void Paint()
+        {
+            int count = FleetCommandState.RosterCount;
+            if (count > _rows.Length)
+                count = _rows.Length;
+            _rowCount = count;
+
+            bool armed = FleetCommandState.LocalHoldsCommandSeat();
+            _title.color = armed ? Ice : IceDim;
+
+            for (int c = 0; c < Columns; c++)
+            {
+                int on = 0;
+                byte bit = (byte)Bits[c];
+                for (int i = 0; i < count; i++)
+                {
+                    if (((byte)FleetCommandState.DisplayMask(FleetCommandState.Roster[i]) & bit) != 0)
+                        on++;
+                }
+
+                Color mark = on <= 0 ? OffColor : (on >= count ? OnColor : MixedColor);
+                _headerImages[c].color = Dim(mark, armed);
+                _headerGlyphs[c].color = GlyphColor(armed);
+                _headerButtons[c].interactable = armed;
+            }
+
+            for (int i = 0; i < _rows.Length; i++)
+            {
+                FocusRow row = _rows[i];
+                bool live = i < count;
+                row.Root.SetActive(live);
+                if (!live)
+                    continue;
+
+                FleetCommandState.ShipSlot slot = FleetCommandState.Roster[i];
+                row.NetworkId = slot.NetworkId;
+                string label = slot.IsLocal != 0 ? "YOU" : BotLabel(slot.NetworkId);
+                if (row.Name.text != label)
+                    row.Name.text = label;
+                row.Name.color = armed ? Ice : IceDim;
+                row.NameButton.interactable = armed;
+
+                TheatricalAiFocus mask = FleetCommandState.DisplayMask(slot);
+                for (int c = 0; c < Columns; c++)
+                {
+                    bool on = ((byte)mask & (byte)Bits[c]) != 0;
+                    row.Plates[c].color = Dim(on ? OnColor : OffColor, armed);
+                    row.Glyphs[c].color = GlyphColor(armed);
+                    row.Cells[c].interactable = armed;
+                }
+            }
+        }
+
+        void Layout(float width)
+        {
+            float iconsWidth = Columns * Icon + (Columns - 1) * IconGap;
+            float nameWidth = Mathf.Max(36f, width - iconsWidth - 4f);
+            float iconX = nameWidth + 4f;
+
+            var titleRt = _title.rectTransform;
+            titleRt.anchoredPosition = Vector2.zero;
+            titleRt.sizeDelta = new Vector2(nameWidth, HeaderHeight);
+
+            for (int c = 0; c < Columns; c++)
+            {
+                var rt = _headerButtons[c].transform as RectTransform;
+                if (rt == null)
+                    continue;
+                rt.anchoredPosition = new Vector2(iconX + c * (Icon + IconGap), -1f);
+                rt.sizeDelta = new Vector2(Icon, Icon);
+            }
+
+            for (int i = 0; i < _rowCount; i++)
+            {
+                FocusRow row = _rows[i];
+                var rowRt = row.Root.transform as RectTransform;
+                if (rowRt == null)
+                    continue;
+                float rowY = -(HeaderHeight + i * (RowHeight + RowGap));
+                rowRt.anchoredPosition = new Vector2(0f, rowY);
+                rowRt.sizeDelta = new Vector2(width, RowHeight);
+
+                var nameRt = row.NameButton.transform as RectTransform;
+                if (nameRt != null)
+                {
+                    nameRt.anchoredPosition = Vector2.zero;
+                    nameRt.sizeDelta = new Vector2(nameWidth, RowHeight);
+                }
+
+                for (int c = 0; c < Columns; c++)
+                {
+                    var cell = row.Cells[c].transform as RectTransform;
+                    if (cell == null)
+                        continue;
+                    cell.anchoredPosition = new Vector2(iconX + c * (Icon + IconGap), -2f);
+                    cell.sizeDelta = new Vector2(Icon, Icon);
+                }
+            }
+        }
+
+        FocusRow CreateRow()
+        {
+            var row = new FocusRow();
+            row.Root = new GameObject("Ship", typeof(RectTransform));
+            row.Root.transform.SetParent(_root.transform, false);
+            var rowRt = row.Root.GetComponent<RectTransform>();
+            rowRt.anchorMin = new Vector2(0f, 1f);
+            rowRt.anchorMax = new Vector2(0f, 1f);
+            rowRt.pivot = new Vector2(0f, 1f);
+
+            var nameMade = CreateIconButton(row.Root.transform, "", () =>
+            {
+                FleetCommandState.ToggleRow(row.NetworkId);
+                ClearUiSelection();
+                Paint();
+            });
+            row.NameButton = nameMade.Button;
+            row.Name = nameMade.Glyph;
+            row.Name.alignment = TextAlignmentOptions.MidlineLeft;
+            row.Name.fontSize = 11f;
+            nameMade.Plate.color = NamePlate;
+
+            for (int c = 0; c < Columns; c++)
+            {
+                int column = c;
+                var made = CreateIconButton(row.Root.transform, Glyphs[c], () =>
+                {
+                    FleetCommandState.ToggleCell(row.NetworkId, Bits[column]);
+                    ClearUiSelection();
+                    Paint();
+                });
+                row.Cells[c] = made.Button;
+                row.Plates[c] = made.Plate;
+                row.Glyphs[c] = made.Glyph;
+            }
+
+            row.Root.SetActive(false);
+            return row;
+        }
+
+        static IconButton CreateIconButton(Transform parent, string glyph, UnityEngine.Events.UnityAction click)
+        {
+            var go = new GameObject(glyph.Length == 0 ? "Name" : glyph, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+            go.transform.SetParent(parent, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+
+            var image = go.GetComponent<Image>();
+            image.sprite = White();
+            image.color = OffColor;
+            image.raycastTarget = true;
+
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = image;
+            button.transition = Selectable.Transition.None;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+            button.onClick.AddListener(click);
+
+            var textGo = new GameObject("Glyph", typeof(RectTransform));
+            textGo.transform.SetParent(go.transform, false);
+            var tmp = textGo.AddComponent<TextMeshProUGUI>();
+            tmp.fontSize = 10f;
+            tmp.fontStyle = FontStyles.Bold;
+            tmp.alignment = TextAlignmentOptions.Center;
+            tmp.color = new Color(0.94f, 0.97f, 1f, 0.95f);
+            tmp.raycastTarget = false;
+            tmp.text = glyph;
+            Stretch(tmp.rectTransform);
+
+            return new IconButton { Button = button, Plate = image, Glyph = tmp };
+        }
+
+        static void ClearUiSelection()
+        {
+            // A selected button eats the arrow keys. Free look needs those to fly.
+            if (EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(null);
+        }
+
+        static Color GlyphColor(bool armed) =>
+            armed
+                ? new Color(0.94f, 0.97f, 1f, 0.95f)
+                : new Color(0.7f, 0.75f, 0.8f, 0.35f);
+
+        static Color Dim(Color color, bool armed)
+        {
+            if (armed)
+                return color;
+            color.r *= 0.4f;
+            color.g *= 0.4f;
+            color.b *= 0.4f;
+            color.a *= 0.55f;
+            return color;
+        }
+
+        static readonly string[] BotNames =
+        {
+            "AI 1", "AI 2", "AI 3", "AI 4", "AI 5", "AI 6",
+            "AI 7", "AI 8", "AI 9", "AI 10", "AI 11", "AI 12",
+        };
+
+        static string BotLabel(int networkId)
+        {
+            int slot = networkId - BotShipIds.First;
+            if (slot < 0)
+                slot = 0;
+            slot %= BotShipIds.MaxPerTeam;
+            if (slot >= 0 && slot < BotNames.Length)
+                return BotNames[slot];
+            return BotNames[0];
+        }
+
+        static void Stretch(RectTransform rt)
+        {
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+        }
+
+        static Sprite White()
+        {
+            if (_white != null)
+                return _white;
+            var tex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
+            tex.SetPixel(0, 0, Color.white);
+            tex.Apply();
+            _white = Sprite.Create(tex, new Rect(0f, 0f, 1f, 1f), new Vector2(0.5f, 0.5f), 1f);
+            return _white;
+        }
+
+        sealed class FocusRow
+        {
+            public GameObject Root;
+            public int NetworkId;
+            public Button NameButton;
+            public TextMeshProUGUI Name;
+            public readonly Button[] Cells = new Button[Columns];
+            public readonly Image[] Plates = new Image[Columns];
+            public readonly TextMeshProUGUI[] Glyphs = new TextMeshProUGUI[Columns];
+        }
+
+        struct IconButton
+        {
+            public Button Button;
+            public Image Plate;
+            public TextMeshProUGUI Glyph;
         }
     }
 }

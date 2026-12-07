@@ -331,6 +331,11 @@ namespace TitanOrbit.UI
             if (PlanetaryDefenseTurretClientState.IsControlling)
                 return;
 
+            // Fleet Command owns the arrows while the hull is in AI mode.
+            if (CameraFollowEcs.Instance != null &&
+                CameraFollowEcs.Instance.IsIdleTheatricalAutopilot)
+                return;
+
             var k = Keyboard.current;
             if (k == null)
                 return;

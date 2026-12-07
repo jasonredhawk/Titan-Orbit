@@ -3,16 +3,23 @@ using UnityEngine;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Jobs a player hull may do while idle theatrical autopilot is flying it.
-    /// Each value is one bit. The cinematic panel toggles bits on and off, and the
+    /// Jobs a hull may do while a brain is flying it.
+    /// Each value is one bit. The leaderboard grid toggles bits on and off, and the
     /// brain picks among the ones that are on. <see cref="All"/> is every job.
-    /// <see cref="ShipInput.TheatricalFocus"/> carries the same byte to the server.
-    /// Spawned bots ignore it and keep the original program.
+    /// <see cref="ShipInput.TheatricalFocus"/> still carries a byte for the local hull.
+    /// A commander can also pin a mask on <see cref="BotShipAim.Focus"/>. Bit 7 of that
+    /// byte means the mask was set on purpose, so an empty mask stays empty instead of
+    /// turning back into every job. Spawned bots stay on <see cref="TheatricalAiFocusRules.Classic"/>
+    /// until a commander writes that pin.
     /// </summary>
     [System.Flags]
     public enum TheatricalAiFocus : byte
     {
-        /// <summary>No bits. The wire and a fresh brain treat this as <see cref="All"/>.</summary>
+        /// <summary>
+        /// No job bits. A missing byte is still treated as every job. An explicit pin
+        /// (bit 7 on <see cref="BotShipAim.Focus"/>) can store this for real, and the
+        /// brain then waits at home.
+        /// </summary>
         None = 0,
         /// <summary>Fight a ship in gun range. Alone, also hunt across the torus.</summary>
         Attack = 1 << 0,
@@ -43,26 +50,56 @@ namespace TitanOrbit.ECS
             TheatricalAiFocus.Attack | TheatricalAiFocus.Mine |
             TheatricalAiFocus.Capture | TheatricalAiFocus.Upgrade;
 
+        /// <summary>
+        /// Bit 7 on a focus byte. The low five bits are the jobs. This flag is how an
+        /// empty mask stays empty — without it, a zero byte still means "not set".
+        /// It is not one of the job bits in <see cref="TheatricalAiFocus.All"/>.
+        /// </summary>
+        public const byte ExplicitFlag = 128;
+
         /// <summary>True when <paramref name="bit"/> is set on <paramref name="mask"/>.</summary>
         public static bool Has(TheatricalAiFocus mask, TheatricalAiFocus bit) =>
             bit != 0 && (mask & bit) == bit;
 
         /// <summary>
+        /// Packs a program the brain will obey, including every job off.
+        /// The high bit marks it as a real choice rather than an unset byte.
+        /// </summary>
+        public static byte ToWire(TheatricalAiFocus mask) =>
+            (byte)(ExplicitFlag | ((byte)mask & (byte)TheatricalAiFocus.All));
+
+        /// <summary>
+        /// True when <paramref name="raw"/> was written by the grid. <paramref name="mask"/>
+        /// may be <see cref="TheatricalAiFocus.None"/>. A byte without the flag is unset.
+        /// </summary>
+        public static bool TryReadExplicit(byte raw, out TheatricalAiFocus mask)
+        {
+            if ((raw & ExplicitFlag) == 0)
+            {
+                mask = TheatricalAiFocus.None;
+                return false;
+            }
+
+            mask = (TheatricalAiFocus)(raw & (byte)TheatricalAiFocus.All);
+            return true;
+        }
+
+        /// <summary>
         /// True when this hull may break off to shoot someone already in gun range.
-        /// A zero mask is the full set, which includes attack.
+        /// An explicit empty program does not. Callers substitute Classic or All
+        /// before this test when the byte was never set, so a fresh bot still fights.
         /// </summary>
         public static bool AllowsAttack(TheatricalAiFocus mask) =>
-            mask == 0 || Has(mask, TheatricalAiFocus.Attack);
+            Has(mask, TheatricalAiFocus.Attack);
 
         /// <summary>
         /// True when the toggles match <see cref="Classic"/>. The brain then keeps
         /// its original program, including commander orders. Defend on, or any of
-        /// the four classic jobs off, means the panel is narrowing the choice.
+        /// the four classic jobs off, means the grid is narrowing the choice.
+        /// An explicit empty mask is not classic — the hull waits at home.
         /// </summary>
         public static bool IsClassicProgram(TheatricalAiFocus mask)
         {
-            if (mask == 0)
-                return true;
             return (mask & TheatricalAiFocus.All) == Classic;
         }
 

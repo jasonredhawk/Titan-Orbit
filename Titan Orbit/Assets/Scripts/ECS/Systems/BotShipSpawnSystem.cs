@@ -313,6 +313,10 @@ namespace TitanOrbit.ECS
                 em.SetComponentData(ship, brain.ClearedKeepingGoal());
             }
 
+            // Death already clears this. Respawn clears again so a hull that skipped
+            // the brain tick cannot keep the order it died under.
+            BotStandingOrders.Clear(em, ship);
+
             PeopleTransportEscortLogic.ClearAll(em, ship);
 
             if (em.HasComponent<ShipDeathVfxState>(ship))

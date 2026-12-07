@@ -356,6 +356,82 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// One hull's fleet-command task. Server-only. <see cref="Task"/> <see cref="BotTaskKind.None"/>
+    /// means this hull still uses the theatrical toggles and the shared Comms team order.
+    /// A new fleet order replaces it. Clear and death put <see cref="Task"/> back to None.
+    /// It does not expire, and it does not mark itself finished when a hold fills or a planet flips.
+    /// The brain re-applies it on each decision. Not ghosted — clients read the live job from
+    /// <see cref="BotShipAim"/>.
+    /// </summary>
+    public struct BotStandingOrder : IComponentData
+    {
+        public BotTaskKind Task;
+        public int PlanetId;
+        public float WaypointX;
+        public float WaypointZ;
+        public byte HasWaypoint;
+        /// <summary>Ship to attack or defend. 0 when the order is a place.</summary>
+        public int SubjectNetworkId;
+
+        public float3 Waypoint => new float3(WaypointX, 0f, WaypointZ);
+
+        /// <summary>
+        /// Shape <c>ApplyOrder</c> already understands. Audience and expiry are unused there.
+        /// </summary>
+        public BotTeamOrder AsOrder()
+        {
+            return new BotTeamOrder
+            {
+                Task = Task,
+                PlanetId = PlanetId,
+                WaypointX = WaypointX,
+                WaypointZ = WaypointZ,
+                HasWaypoint = HasWaypoint,
+                SubjectNetworkId = SubjectNetworkId,
+            };
+        }
+    }
+
+    /// <summary>Writes and clears <see cref="BotStandingOrder"/> without adding a second brain path.</summary>
+    public static class BotStandingOrders
+    {
+        /// <summary>
+        /// Drops a lasting task. The component stays so the next order is not a structural add
+        /// on a hull that already carried one. No-op when the hull has no order.
+        /// </summary>
+        public static void Clear(EntityManager em, Entity ship)
+        {
+            if (!em.Exists(ship) || !em.HasComponent<BotStandingOrder>(ship))
+                return;
+            if (em.GetComponentData<BotStandingOrder>(ship).Task == BotTaskKind.None)
+                return;
+            em.SetComponentData(ship, default(BotStandingOrder));
+        }
+
+        /// <summary>
+        /// Stores <paramref name="order"/> and wakes the brain this tick.
+        /// <see cref="BotShipBrain.NextDecisionTime"/> is zeroed so the new task does not
+        /// wait out the half-second scan. The component is added the first time only.
+        /// </summary>
+        public static void Write(EntityManager em, Entity ship, in BotStandingOrder order)
+        {
+            if (!em.Exists(ship))
+                return;
+
+            if (em.HasComponent<BotStandingOrder>(ship))
+                em.SetComponentData(ship, order);
+            else
+                em.AddComponentData(ship, order);
+
+            if (!em.HasComponent<BotShipBrain>(ship))
+                return;
+            BotShipBrain brain = em.GetComponentData<BotShipBrain>(ship);
+            brain.NextDecisionTime = 0f;
+            em.SetComponentData(ship, brain);
+        }
+    }
+
+    /// <summary>
     /// Synthetic <see cref="GhostOwner.NetworkId"/> band for AI ships.
     /// Real NetCode connection ids stay far below <see cref="First"/>.
     /// Troop transfer and the gem bank require a non-zero id, and this band
@@ -410,6 +486,15 @@ namespace TitanOrbit.ECS
 
         /// <summary>Body radius at a point end, so the stroke stops on the rock. 0 when unused.</summary>
         [GhostField(Quantization = 10, Smoothing = SmoothingAction.Clamp)] public float PointRadius;
+
+        /// <summary>
+        /// Program pin from the leaderboard grid. Bit 7
+        /// (<see cref="TheatricalAiFocusRules.ExplicitFlag"/>) means a commander set it.
+        /// The low five bits are <see cref="TheatricalAiFocus"/>. Zero with the flag off
+        /// means "not set": bots keep the classic program. Cleared aim lines keep this
+        /// byte so a finished job does not forget the toggles.
+        /// </summary>
+        [GhostField] public byte Focus;
     }
 
     /// <summary>
@@ -431,9 +516,31 @@ namespace TitanOrbit.ECS
         {
             if (!em.Exists(ship) || !em.HasComponent<BotShipAim>(ship))
                 return;
-            if (em.GetComponentData<BotShipAim>(ship).Task == 0)
+            BotShipAim current = em.GetComponentData<BotShipAim>(ship);
+            if (current.Task == 0)
                 return;
-            em.SetComponentData(ship, default(BotShipAim));
+            // The aim line goes away. The program pin stays — a finished haul is not
+            // a request to turn every toggle back to the default.
+            byte focus = current.Focus;
+            var cleared = default(BotShipAim);
+            cleared.Focus = focus;
+            em.SetComponentData(ship, cleared);
+        }
+
+        /// <summary>
+        /// Stores a commander program without touching the aim line. No-op when the
+        /// ghost already has this byte, so a repeat click does not dirty the snapshot.
+        /// </summary>
+        public static void WriteFocus(EntityManager em, Entity ship, byte focus)
+        {
+            if (!em.Exists(ship) || !em.HasComponent<BotShipAim>(ship))
+                return;
+
+            BotShipAim aim = em.GetComponentData<BotShipAim>(ship);
+            if (aim.Focus == focus)
+                return;
+            aim.Focus = focus;
+            em.SetComponentData(ship, aim);
         }
 
         public static void Write(EntityManager em, Entity ship, in BotShipBrain brain)
@@ -443,6 +550,9 @@ namespace TitanOrbit.ECS
 
             BotShipAim next = FromBrain(brain);
             BotShipAim current = em.GetComponentData<BotShipAim>(ship);
+            // FromBrain builds a fresh aim. Keep the pin or the next task change
+            // would broadcast Focus = 0 and the grid would snap back to classic.
+            next.Focus = current.Focus;
             if (Matches(current, next))
                 return;
             em.SetComponentData(ship, next);

@@ -112,6 +112,12 @@ namespace TitanOrbit.ECS
                 em.SetComponentData(ship, new ShipDepositIntent { WantDepositGems = wantDeposit });
             }
 
+            // Pilot keeps a fleet order so the next AI stretch resumes it.
+            // Death drops it. This runs before the brain query, which no longer
+            // sees the hull once the brain component is gone.
+            if (em.HasComponent<ShipState>(ship) && em.GetComponentData<ShipState>(ship).IsDead)
+                BotStandingOrders.Clear(em, ship);
+
             if (em.HasComponent<BotShipBrain>(ship))
                 em.RemoveComponent<BotShipBrain>(ship);
             if (em.HasComponent<TheatricalAutopilotTag>(ship))

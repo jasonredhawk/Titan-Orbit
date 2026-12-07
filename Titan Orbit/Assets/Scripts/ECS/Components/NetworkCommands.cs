@@ -12,8 +12,10 @@ namespace TitanOrbit.ECS
     /// validate and reply. Handlers: <see cref="TeamManagementSystem"/>,
     /// <see cref="RejoinShipManagementSystem"/>, <see cref="ShipRespawnSystem"/>,
     /// <see cref="PlayerNameServerSystem"/>, <see cref="ShipAccentColorsServerSystem"/>,
-    /// moon orbit store systems, attribute upgrade systems, and
-    /// <see cref="BetaFeedbackServerSystem"/> (beta field notes).
+    /// moon orbit store systems, attribute upgrade systems,
+    /// <see cref="BetaFeedbackServerSystem"/> (beta field notes), and
+    /// <see cref="FleetOrderServerSystem"/> (per-ship fleet tasks), and
+    /// <see cref="FleetFocusServerSystem"/> (commander AI program grid).
     /// Ghost replication handles continuous state; RPCs handle discrete player actions.
     /// Adding a command changes the NetCode protocol: client and Linux headless must rebuild together.
     /// </summary>
@@ -1916,5 +1918,213 @@ namespace TitanOrbit.ECS
 
         /// <summary>Ramming mass used for the other hull's half of the bounce impulse.</summary>
         public float OtherRammingMass;
+    }
+
+    /// <summary>
+    /// [NETCODE] Client → server: one lasting task for selected teammate AI ships and
+    /// the sender's own hull. The server reads the owner from
+    /// <see cref="ReceiveRpcCommandRequest.SourceConnection"/> — this struct has no
+    /// sender id, so a client cannot order another team's fleet. <see cref="Task"/> is
+    /// <see cref="BotTaskKind"/>. None clears. Adding fields changes RPC layout:
+    /// client and Linux headless must rebuild together.
+    /// </summary>
+    public struct FleetOrderRpc : IRpcCommand
+    {
+        /// <summary>
+        /// You plus one AI ship per roster slot. Matches
+        /// <see cref="TitanOrbitDebugFlags.AiShipsPerTeamCap"/> + 1.
+        /// </summary>
+        public const int MaxIds = 13;
+
+        /// <summary><see cref="BotTaskKind"/>. None clears the standing order.</summary>
+        public byte Task;
+
+        /// <summary>1 = every AI ship on the sender's team, plus the sender.</summary>
+        public byte All;
+
+        /// <summary>1 when <see cref="WaypointX"/> / <see cref="WaypointZ"/> is a map point.</summary>
+        public byte HasWaypoint;
+
+        /// <summary>How many <see cref="IdAt"/> slots are live when <see cref="All"/> is 0.</summary>
+        public byte Count;
+
+        /// <summary>Planet to capture or defend. 0 when unused.</summary>
+        public int PlanetId;
+
+        /// <summary>Ship to attack or defend. 0 when the order is a place.</summary>
+        public int SubjectNetworkId;
+
+        /// <summary>World X of the ping, canonical torus rectangle.</summary>
+        public float WaypointX;
+
+        /// <summary>World Z of the ping, canonical torus rectangle.</summary>
+        public float WaypointZ;
+
+        public int Id0;
+        public int Id1;
+        public int Id2;
+        public int Id3;
+        public int Id4;
+        public int Id5;
+        public int Id6;
+        public int Id7;
+        public int Id8;
+        public int Id9;
+        public int Id10;
+        public int Id11;
+        public int Id12;
+
+        /// <summary>Selected network id at <paramref name="index"/>. 0 when the slot is unused.</summary>
+        public int IdAt(int index)
+        {
+            switch (index)
+            {
+                case 0: return Id0;
+                case 1: return Id1;
+                case 2: return Id2;
+                case 3: return Id3;
+                case 4: return Id4;
+                case 5: return Id5;
+                case 6: return Id6;
+                case 7: return Id7;
+                case 8: return Id8;
+                case 9: return Id9;
+                case 10: return Id10;
+                case 11: return Id11;
+                case 12: return Id12;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Writes one selected network id. Slots past <see cref="MaxIds"/> are ignored.</summary>
+        public void SetId(int index, int id)
+        {
+            switch (index)
+            {
+                case 0: Id0 = id; break;
+                case 1: Id1 = id; break;
+                case 2: Id2 = id; break;
+                case 3: Id3 = id; break;
+                case 4: Id4 = id; break;
+                case 5: Id5 = id; break;
+                case 6: Id6 = id; break;
+                case 7: Id7 = id; break;
+                case 8: Id8 = id; break;
+                case 9: Id9 = id; break;
+                case 10: Id10 = id; break;
+                case 11: Id11 = id; break;
+                case 12: Id12 = id; break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// [NETCODE] One commander click on the leaderboard AI grid. Each slot is a hull
+    /// and the program it should run, including every job off
+    /// (<see cref="TheatricalAiFocusRules.ExplicitFlag"/>). Handled by
+    /// <see cref="FleetFocusServerSystem"/>. The server re-checks the earned command
+    /// seat — a client cannot pin another team's ships or spoof a seat.
+    /// Adding fields changes the RPC layout; client and Linux headless rebuild together.
+    /// </summary>
+    public struct FleetFocusRpc : IRpcCommand
+    {
+        /// <summary>You plus one AI ship per roster slot.</summary>
+        public const int MaxIds = 13;
+
+        /// <summary>How many <see cref="IdAt"/> / <see cref="MaskAt"/> slots are live.</summary>
+        public byte Count;
+
+        public byte Mask0;
+        public byte Mask1;
+        public byte Mask2;
+        public byte Mask3;
+        public byte Mask4;
+        public byte Mask5;
+        public byte Mask6;
+        public byte Mask7;
+        public byte Mask8;
+        public byte Mask9;
+        public byte Mask10;
+        public byte Mask11;
+        public byte Mask12;
+
+        public int Id0;
+        public int Id1;
+        public int Id2;
+        public int Id3;
+        public int Id4;
+        public int Id5;
+        public int Id6;
+        public int Id7;
+        public int Id8;
+        public int Id9;
+        public int Id10;
+        public int Id11;
+        public int Id12;
+
+        /// <summary>Network id at <paramref name="index"/>, or 0 when the slot is unused.</summary>
+        public int IdAt(int index)
+        {
+            switch (index)
+            {
+                case 0: return Id0;
+                case 1: return Id1;
+                case 2: return Id2;
+                case 3: return Id3;
+                case 4: return Id4;
+                case 5: return Id5;
+                case 6: return Id6;
+                case 7: return Id7;
+                case 8: return Id8;
+                case 9: return Id9;
+                case 10: return Id10;
+                case 11: return Id11;
+                case 12: return Id12;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Focus byte at <paramref name="index"/>.</summary>
+        public byte MaskAt(int index)
+        {
+            switch (index)
+            {
+                case 0: return Mask0;
+                case 1: return Mask1;
+                case 2: return Mask2;
+                case 3: return Mask3;
+                case 4: return Mask4;
+                case 5: return Mask5;
+                case 6: return Mask6;
+                case 7: return Mask7;
+                case 8: return Mask8;
+                case 9: return Mask9;
+                case 10: return Mask10;
+                case 11: return Mask11;
+                case 12: return Mask12;
+                default: return 0;
+            }
+        }
+
+        /// <summary>Writes one hull and its program. Slots past <see cref="MaxIds"/> are ignored.</summary>
+        public void Set(int index, int id, byte mask)
+        {
+            switch (index)
+            {
+                case 0: Id0 = id; Mask0 = mask; break;
+                case 1: Id1 = id; Mask1 = mask; break;
+                case 2: Id2 = id; Mask2 = mask; break;
+                case 3: Id3 = id; Mask3 = mask; break;
+                case 4: Id4 = id; Mask4 = mask; break;
+                case 5: Id5 = id; Mask5 = mask; break;
+                case 6: Id6 = id; Mask6 = mask; break;
+                case 7: Id7 = id; Mask7 = mask; break;
+                case 8: Id8 = id; Mask8 = mask; break;
+                case 9: Id9 = id; Mask9 = mask; break;
+                case 10: Id10 = id; Mask10 = mask; break;
+                case 11: Id11 = id; Mask11 = mask; break;
+                case 12: Id12 = id; Mask12 = mask; break;
+            }
+        }
     }
 }

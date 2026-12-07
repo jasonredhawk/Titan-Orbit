@@ -152,6 +152,10 @@ namespace TitanOrbit.Game
         /// </summary>
         bool WantsIdleTheatricalAutopilot()
         {
+            // Pilot is the panel's exit. Thrust is the stick's exit. Either one
+            // stops the autopilot flag the same frame the camera starts back.
+            if (FleetCommandState.PilotExitThisFrame)
+                return false;
             if (_input != null && _input.MoveForwardPressed)
                 return false;
             // Taking the gun stays on the player's stick. A pad or a ring does not

@@ -11,6 +11,8 @@ using Unity.Mathematics;
 using Unity.NetCode;
 using Unity.Transforms;
 using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.Serialization;
 
 namespace TitanOrbit.Game
@@ -155,7 +157,12 @@ namespace TitanOrbit.Game
         /// True while idle theatrical orbit is running or blending in.
         /// Planet / moon world labels read this so they can face the tilted camera.
         /// </summary>
-        public bool IsTheatricalEngaged => _theatricalModeActive && !_theatricalReturning;
+        /// <summary>
+        /// True while the tilted cinematic or the free-look float owns the lens.
+        /// Planet labels read this so they face the camera instead of the top-down shot.
+        /// </summary>
+        public bool IsTheatricalEngaged =>
+            _theatricalModeActive && !_theatricalReturning;
 
         /// <summary>
         /// True while the living idle cinematic is up, not the death orbit and not the
@@ -221,6 +228,12 @@ namespace TitanOrbit.Game
         /// (<c>CurrentHeight / heightAtLevel1</c>). Level 1 → 1; higher levels → larger.
         /// Used by the minimap so collapsed world radius scales with the gameplay camera.
         /// </summary>
+        /// <summary>
+        /// Height click-picking used while the old top-down fleet view was up.
+        /// Free look flies in 3D, so picks fall back to the gameplay follow height.
+        /// </summary>
+        public float CommandViewHeight => CurrentHeight;
+
         public float CurrentHeightZoomFactor
         {
             get
@@ -321,6 +334,22 @@ namespace TitanOrbit.Game
 
         /// <summary>True while blending from orbit back to top-down gameplay follow.</summary>
         bool _theatricalReturning;
+
+        /// <summary>
+        /// True after the mouse or the arrow keys have taken the lens off the cinematic
+        /// orbit for this AI stretch. Cleared when idle autopilot ends, so the next
+        /// entry starts on the flowing shot again.
+        /// </summary>
+        bool _freeLookActive;
+
+        /// <summary>Yaw in degrees. Free look never rolls, so this is the only heading.</summary>
+        float _freeYaw;
+
+        /// <summary>Pitch in degrees, clamped so the lens cannot flip upside down.</summary>
+        float _freePitch;
+
+        /// <summary>Free-look world position. XZ wraps with <see cref="ToroidalMap"/>.</summary>
+        Vector3 _freePos;
 
         /// <summary>Seconds the local ship has been idle (reset on thrust / fire / turn).</summary>
         float _theatricalIdleTimer;
@@ -659,7 +688,8 @@ namespace TitanOrbit.Game
             Quaternion gameplayRotation = Quaternion.Euler(90f, 0f, 0f);
             float gameplayFov = profile.gameplayFieldOfView;
 
-            bool thrustHeld = IsThrustButtonHeld();
+            // Pilot is the same exit as thrust: the hull comes back, the cinematic ends.
+            bool thrustHeld = IsThrustButtonHeld() || FleetCommandState.PilotExitThisFrame;
             bool coastingFast = IsCoastingAboveIdleSpeed(shipPos, dt);
             bool playerFiring = IsPlayerFiringWeapons();
             bool playerTurning = IsShipStillTurning(dt);
@@ -671,8 +701,37 @@ namespace TitanOrbit.Game
                 isMoonDockOverride,
                 shipPos);
 
-            if (_theatricalModeActive || _theatricalReturning)
+            // Idle AI starts on the cinematic orbit around the hull. A real mouse move
+            // or an arrow key leaves that shot and floats the lens like a first-person
+            // camera. Death and the exit blend still use the theatrical path. Gameplay
+            // height above keeps ticking so the return blend has a live top-down target.
+            if (IsIdleTheatricalAutopilot)
             {
+                if (!_freeLookActive && FreeLookBreakRequested())
+                    BeginFreeLookFromCurrent();
+
+                if (_freeLookActive)
+                    ApplyFreeLookCamera(dt, targetHeight, profile.gameplayFieldOfView);
+                else
+                {
+                    ApplyTheatricalOrReturnCamera(
+                        gameplayPosition,
+                        gameplayRotation,
+                        gameplayFov,
+                        shipPos,
+                        dt,
+                        out Vector3 orbitPosition,
+                        out Quaternion orbitRotation,
+                        out float orbitFov);
+                    transform.position = orbitPosition;
+                    transform.rotation = orbitRotation;
+                    if (cam != null && !cam.orthographic)
+                        cam.fieldOfView = orbitFov;
+                }
+            }
+            else if (_theatricalModeActive || _theatricalReturning)
+            {
+                _freeLookActive = false;
                 ApplyTheatricalOrReturnCamera(
                     gameplayPosition,
                     gameplayRotation,
@@ -689,6 +748,7 @@ namespace TitanOrbit.Game
             }
             else
             {
+                _freeLookActive = false;
                 transform.position = gameplayPosition;
                 transform.rotation = gameplayRotation;
                 if (cam != null && !cam.orthographic)
@@ -700,8 +760,9 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True while the thrust button is held. This is the only exit from an
-        /// idle cinematic — the AI's own thrust must not end the shot.
+        /// True while the thrust button is held. Thrust, and the fleet panel's Pilot
+        /// button (OR'd in by the caller), are the exits from idle AI. The AI's own
+        /// thrust must not end the shot.
         /// </summary>
         bool IsThrustButtonHeld()
         {
@@ -1952,6 +2013,169 @@ namespace TitanOrbit.Game
 
             return ShipDisplayPose.LocalRotation * _megaFollowLocalOffset;
         }
+
+        /// <summary>
+        /// True when the player has asked to leave the cinematic. Arrow keys count
+        /// immediately. The mouse must move a few pixels so a tiny jitter does not
+        /// cancel the opening shot. Typing, the comms matrix, and the pointer sitting
+        /// on a HUD button do not count — those moves are for the UI.
+        /// </summary>
+        bool FreeLookBreakRequested()
+        {
+            if (ShipCommsClientState.IsOpen || PlayerInputHandler.IsTextEntryFocused())
+                return false;
+
+            if (ArrowAxes(out _, out _))
+                return true;
+
+            if (PointerOverHud())
+                return false;
+
+            if (Mouse.current == null)
+                return false;
+
+            Vector2 delta = Mouse.current.delta.ReadValue();
+            return delta.sqrMagnitude > 100f;
+        }
+
+        /// <summary>
+        /// Copies the cinematic pose into yaw and pitch with roll forced to zero,
+        /// so the first free-look frame does not pop to the ship or flip over.
+        /// </summary>
+        void BeginFreeLookFromCurrent()
+        {
+            Vector3 euler = transform.eulerAngles;
+            _freeYaw = euler.y;
+            _freePitch = euler.x;
+            if (_freePitch > 180f)
+                _freePitch -= 360f;
+            _freePitch = Mathf.Clamp(_freePitch, -FreeLookPitchLimit, FreeLookPitchLimit);
+            _freePos = transform.position;
+            _freeLookActive = true;
+            FleetCommandState.FocusNetworkId = 0;
+        }
+
+        /// <summary>
+        /// First-person float. Mouse yaw is free. Pitch stops short of straight up and
+        /// straight down so the head cannot tumble upside down, and roll stays zero.
+        /// Arrow keys fly along the look direction (up / down) and strafe (left / right).
+        /// The wheel dollies along that same look. XZ wraps with <see cref="ToroidalMap"/>;
+        /// an unset map size skips the wrap. Y stays between a small floor and about
+        /// one map-width of height so the lens cannot leave the match.
+        /// </summary>
+        /// <param name="dt">Frame delta in seconds.</param>
+        /// <param name="nearHeight">Normal gameplay follow height. The low Y clamp.</param>
+        /// <param name="fieldOfView">Gameplay vertical FOV, shared with the height ceiling.</param>
+        void ApplyFreeLookCamera(float dt, float nearHeight, float fieldOfView)
+        {
+            bool uiBlocked = ShipCommsClientState.IsOpen || PlayerInputHandler.IsTextEntryFocused();
+            bool overHud = PointerOverHud();
+
+            if (!uiBlocked && !overHud && Mouse.current != null)
+            {
+                Vector2 delta = Mouse.current.delta.ReadValue();
+                _freeYaw += delta.x * FreeLookDegreesPerPixel;
+                _freePitch -= delta.y * FreeLookDegreesPerPixel;
+                _freePitch = Mathf.Clamp(_freePitch, -FreeLookPitchLimit, FreeLookPitchLimit);
+            }
+
+            transform.rotation = Quaternion.Euler(_freePitch, _freeYaw, 0f);
+
+            if (!uiBlocked && ArrowAxes(out float strafe, out float ahead))
+            {
+                Vector3 move = transform.right * strafe + transform.forward * ahead;
+                float len = move.magnitude;
+                if (len > 0.001f)
+                    move /= len;
+
+                float speed = 56f;
+                if (ToroidalMap.TryGetMapSize(out float mapW, out float mapH))
+                    speed = Mathf.Clamp(Mathf.Min(mapW, mapH) * 0.1f, 40f, 140f);
+                _freePos += move * (speed * dt);
+            }
+
+            // Scrolling the leaderboard must not also fly the lens.
+            if (!uiBlocked && !overHud && Mouse.current != null)
+            {
+                float scroll = Mouse.current.scroll.ReadValue().y;
+                if (Mathf.Abs(scroll) > 0.01f)
+                {
+                    float steps = Mathf.Abs(scroll) > 20f ? scroll / 120f : scroll;
+                    _freePos += transform.forward * (steps * 18f);
+                }
+            }
+
+            float minY = Mathf.Max(4f, nearHeight * 0.15f);
+            float maxY = Mathf.Max(minY + 8f, nearHeight * 8f);
+            if (ToroidalMap.TryGetMapSize(out float sizeW, out float sizeH))
+            {
+                float viewRadius = Mathf.Min(sizeW, sizeH) * 0.5f;
+                maxY = Mathf.Max(minY + 8f, ComputeHeightForViewRadius(viewRadius, fieldOfView));
+            }
+
+            _freePos.y = Mathf.Clamp(_freePos.y, minY, maxY);
+
+            Vector3 wrapped = _freePos;
+            if (ToroidalMap.HasValidMapSize)
+                wrapped = ToroidalMap.WrapPosition(_freePos);
+            if (ToroidalMap.IsWrapJump(_freePos, wrapped))
+                MapWrapTransition.NotifyWrap();
+            _freePos = wrapped;
+
+            transform.position = _freePos;
+        }
+
+        /// <summary>Arrow keys as strafe (x) and fly-along-look (y). False when none are held.</summary>
+        static bool ArrowAxes(out float x, out float y)
+        {
+            x = 0f;
+            y = 0f;
+            var keyboard = Keyboard.current;
+            if (keyboard == null || PlayerInputHandler.IsTextEntryFocused())
+                return false;
+
+            if (keyboard.leftArrowKey.isPressed) x -= 1f;
+            if (keyboard.rightArrowKey.isPressed) x += 1f;
+            if (keyboard.downArrowKey.isPressed) y -= 1f;
+            if (keyboard.upArrowKey.isPressed) y += 1f;
+            return x != 0f || y != 0f;
+        }
+
+        /// <summary>
+        /// True when the pointer is over a screen-space HUD control. World-space
+        /// nameplates do not count — looking across a ship label should still turn
+        /// the head. The event data is reused so this check does not allocate.
+        /// </summary>
+        static bool PointerOverHud()
+        {
+            if (EventSystem.current == null || Mouse.current == null)
+                return false;
+            if (!EventSystem.current.IsPointerOverGameObject())
+                return false;
+
+            if (s_HudPointer == null)
+                s_HudPointer = new PointerEventData(EventSystem.current);
+            s_HudPointer.position = Mouse.current.position.ReadValue();
+            s_HudHits.Clear();
+            EventSystem.current.RaycastAll(s_HudPointer, s_HudHits);
+            for (int i = 0; i < s_HudHits.Count; i++)
+            {
+                var canvas = s_HudHits[i].gameObject.GetComponentInParent<Canvas>();
+                if (canvas != null && canvas.renderMode != RenderMode.WorldSpace)
+                    return true;
+            }
+
+            return false;
+        }
+
+        static PointerEventData s_HudPointer;
+        static readonly List<RaycastResult> s_HudHits = new List<RaycastResult>(8);
+
+        /// <summary>Pitch stops here so looking up or down never rolls the head over.</summary>
+        const float FreeLookPitchLimit = 85f;
+
+        /// <summary>Degrees of yaw or pitch per mouse pixel.</summary>
+        const float FreeLookDegreesPerPixel = 0.12f;
 
         /// <summary>
         /// Converts a desired on-screen world radius into camera height for a top-down

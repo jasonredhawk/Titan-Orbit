@@ -1052,6 +1052,55 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Fleet Command target pick. True when <paramref name="screen"/> is inside the
+        /// radar circle and not on the expand button. A planet blip wins over empty space.
+        /// </summary>
+        bool TryScreenToFleetWorld(Vector2 screen, out Vector3 world, out int planetId)
+        {
+            world = default;
+            planetId = 0;
+            if (minimapRect == null)
+                return false;
+
+            Canvas canvas = GetComponentInParent<Canvas>();
+            UnityEngine.Camera uiCamera = null;
+            if (canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay)
+                uiCamera = canvas.worldCamera != null ? canvas.worldCamera : UnityEngine.Camera.main;
+
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                    minimapRect, screen, uiCamera, out Vector2 localPoint))
+                return false;
+
+            Vector2 centerOffset = Vector2.zero;
+            if (!IsFullMapView)
+                centerOffset = new Vector2(-minimapRect.sizeDelta.x * 0.5f, minimapRect.sizeDelta.y * 0.5f);
+            Vector2 centerRelative = localPoint - centerOffset;
+            float radius = minimapRect.sizeDelta.x * 0.5f;
+            if (centerRelative.sqrMagnitude > radius * radius)
+                return false;
+
+            if (expandButton != null)
+            {
+                var buttonRect = expandButton.GetComponent<RectTransform>();
+                if (buttonRect != null &&
+                    RectTransformUtility.RectangleContainsScreenPoint(buttonRect, screen, uiCamera))
+                    return false;
+            }
+
+            if (TryFindPlanetBlipAtScreen(screen, out MinimapBlipAnchor planet) &&
+                planet != null &&
+                planet.PlanetId > 0)
+            {
+                planetId = planet.PlanetId;
+                world = planet.transform.position;
+                world.y = 0f;
+                return true;
+            }
+
+            return TryMinimapLocalToWorld(centerRelative, out world);
+        }
+
+        /// <summary>
         /// Converts a center-relative minimap local point to a wrapped world XZ ping.
         /// </summary>
         public bool TryMinimapLocalToWorld(Vector2 centerRelativeLocal, out Vector3 world)
@@ -2676,6 +2725,17 @@ namespace TitanOrbit.UI
         /// </summary>
         private void HandleMinimapClicks()
         {
+            // An armed fleet task takes the click before comms or the death picker.
+            // A miss (outside the circle) falls through so those paths still run.
+            if (FleetCommandState.Armed != FleetCommandState.TaskArm.None &&
+                Mouse.current != null &&
+                Mouse.current.leftButton.wasPressedThisFrame &&
+                TryScreenToFleetWorld(Mouse.current.position.ReadValue(), out Vector3 fleetWorld, out int fleetPlanet))
+            {
+                FleetCommandState.SubmitTarget(fleetWorld, fleetPlanet, 0);
+                return;
+            }
+
             // --- Click routing ---
             // [TITAN-ORBIT] Normal radar clicks do nothing. Comms Matrix replaced Attack/Defend.
             if (!_respawnSelectLocked && !_commsDocked)
