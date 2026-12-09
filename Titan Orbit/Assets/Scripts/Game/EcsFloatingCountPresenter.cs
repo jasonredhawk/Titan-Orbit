@@ -370,6 +370,7 @@ namespace TitanOrbit.Game
                         Health = state.Health,
                         IsDead = state.IsDead,
                         ShipLevel = state.ShipLevel,
+                        LastDepositBeatSequence = ReadDepositBeatSequence(em, shipEntities[i]),
                         LastBurnTickSequence = ReadBurnTickSequence(em, shipEntities[i]),
                     };
                 }
@@ -412,6 +413,7 @@ namespace TitanOrbit.Game
                     Health = state.Health,
                     IsDead = state.IsDead,
                     ShipLevel = state.ShipLevel,
+                    LastDepositBeatSequence = ReadDepositBeatSequence(em, shipEntities[i]),
                     LastBurnTickSequence = ReadBurnTickSequence(em, shipEntities[i]),
                 };
             }
@@ -518,6 +520,7 @@ namespace TitanOrbit.Game
                         Health = PeekTrackedShipHealth(networkId, state.Health),
                         IsDead = state.IsDead,
                         ShipLevel = state.ShipLevel,
+                        LastDepositBeatSequence = ReadDepositBeatSequence(em, shipEntity),
                         LastBurnTickSequence = burnSeq,
                     };
                     continue;
@@ -1290,6 +1293,8 @@ namespace TitanOrbit.Game
             using var feedbacks = shipQuery.ToComponentDataArray<ShipDepositFeedback>(Allocator.Temp);
             using var docks = shipQuery.ToComponentDataArray<ShipMoonDockState>(Allocator.Temp);
 
+            int localNetworkId = EcsGameBridge.GetLocalNetworkId();
+
             for (int i = 0; i < shipStates.Length; i++)
             {
                 int networkId = owners[i].NetworkId;
@@ -1299,7 +1304,13 @@ namespace TitanOrbit.Game
                 Entity shipEntity = entities[i];
 
                 // Local owner is handled by TickLocalDepositMetronome — avoid double beats.
-                if (em.HasComponent<GhostOwnerIsLocal>(shipEntity))
+                // [NETCODE] GhostOwnerIsLocal exists on every OwnerPredicted hull and is only
+                // enabled for this machine. HasComponent is true for remotes too, which used to
+                // skip their deposit beats entirely.
+                if (localNetworkId > 0 && networkId == localNetworkId)
+                    continue;
+                if (em.HasComponent<GhostOwnerIsLocal>(shipEntity) &&
+                    em.IsComponentEnabled<GhostOwnerIsLocal>(shipEntity))
                     continue;
 
                 var state = shipStates[i];
@@ -1379,6 +1390,14 @@ namespace TitanOrbit.Game
                 FloatingCountChannel.GemDeposit,
                 gemValue,
                 team);
+        }
+
+        /// <summary>Ghosted deposit beat counter, or 0 when the ship has no feedback component.</summary>
+        static uint ReadDepositBeatSequence(EntityManager em, Entity shipEntity)
+        {
+            if (shipEntity == Entity.Null || !em.HasComponent<ShipDepositFeedback>(shipEntity))
+                return 0;
+            return em.GetComponentData<ShipDepositFeedback>(shipEntity).BeatSequence;
         }
 
         /// <summary>Ghosted burn tick counter, or 0 when the ship has no burn component.</summary>

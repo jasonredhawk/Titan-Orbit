@@ -150,10 +150,12 @@ namespace TitanOrbit.ECS
     /// motor does not adopt an extrapolated post-hit pose.
     /// <see cref="ShipDeterministicTickSystem"/> is the only collision write. A contact
     /// keeps the pending server offset, so the next step still flies toward that point.
-    /// A miss past <see cref="SnapDistance"/> sits on the sample. That is a respawn, and
-    /// also a live hull far enough that a shot at the motor pose would miss the server
-    /// pose (in front of the shooter here, behind them on the server). A smaller miss
-    /// uses <see cref="MaxPositionCorrectSpeed"/>. A miss approaching the snap raises
+    /// A miss past <see cref="SnapDistance"/> sits on the sample. That is a live hull
+    /// far enough that a shot at the motor pose would miss the server pose (in front of
+    /// the shooter here, behind them on the server). Leaving a dead hold sits on the
+    /// sample at any distance: a respawn on the same orbit ring is closer than the snap
+    /// and must not fly out from the wreck. A smaller live miss uses
+    /// <see cref="MaxPositionCorrectSpeed"/>. A miss approaching the snap raises
     /// that cap toward <see cref="MaxFastPositionCorrectSpeed"/> and still moves along
     /// the offset.
     /// Does not enable <see cref="Simulate"/> or <see cref="PredictedGhost"/>. Runs once
@@ -369,6 +371,11 @@ namespace TitanOrbit.ECS
                 if (asteroid.PunchThrough != 0)
                     asteroid.InContact = 0;
 
+                // Last tick was the death hold. Cruise correction would walk the hull
+                // from the wreck to the spawn. Sit on the sample instead.
+                bool wokeFromDeath = !dead
+                    && motor.Valid != 0
+                    && (motor.Holding != 0 || motor.Ship.IsDead);
                 if (acquire || dead)
                 {
                     // First sample, or a wreck: sit on the snapshot. A live hull must
@@ -377,6 +384,19 @@ namespace TitanOrbit.ECS
                     ClearHistory(history);
                     if (acquire && !dead && gap > 0)
                         steps = math.min(gap, MaxReplayTicks);
+                }
+                else if (wokeFromDeath)
+                {
+                    AssignSamplePose(ref motor, in flight, shipState.ValueRO, in moon, in orbit);
+                    if (gap > 0)
+                    {
+                        motor.Position = ToroidalMapEcs.Wrap(
+                            flight.Position + flight.Velocity * (gap * dt), mapW, mapH);
+                        motor.IntegratedTick = networkTime.ServerTick.TickIndexForValidTick;
+                    }
+
+                    ClearHistory(history);
+                    steps = 0;
                 }
                 else
                 {
@@ -397,7 +417,7 @@ namespace TitanOrbit.ECS
                         if (TryHistory(history, flight.Tick, out var hist))
                         {
                             // Error at the sample tick against the pose the motor actually had.
-                            // A respawn is a large error and still lands on the spawn, not on the wreck.
+                            // Respawn never reaches here — it sits on the sample in the death-hold wake.
                             float3 histPos = new float3(hist.X, 0f, hist.Z);
                             float3 err = ToroidalMapEcs.ShortestOffsetXZ(histPos, flight.Position, mapW, mapH);
                             err.y = 0f;

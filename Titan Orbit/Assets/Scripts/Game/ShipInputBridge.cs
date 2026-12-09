@@ -197,12 +197,14 @@ namespace TitanOrbit.Game
             // with the stick. Death theatrical is not this path.
             if (WantsIdleTheatricalAutopilot())
             {
+                // The purchase marks ride with the hull that is flying itself.
+                AiUpgradeRouteRpcClient.EnsureSent();
                 return new ShipInput
                 {
                     TheatricalAutopilot = true,
                     DisableSpaceBrakes = !_input.SpaceBrakesEnabled,
-                    // The panel's pin. The server brain reads this before it
-                    // replaces the command with its own stick. Auto is 0.
+                    // Job bits. Zero is idle. The brain copies this back onto the
+                    // command it writes, so the next tick does not read a cleared byte.
                     TheatricalFocus = (byte)TheatricalAiFocusState.Current,
                 };
             }

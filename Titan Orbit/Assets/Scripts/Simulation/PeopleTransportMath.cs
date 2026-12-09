@@ -43,6 +43,19 @@ namespace TitanOrbit.Simulation
         public const float TransportRadius = 0.25f;
         /// <summary>HP per person in sphere (legacy PeopleTransportProjectile.HealthPerShipLevel).</summary>
         public const float HealthPerPeopleAmount = 4f;
+
+        /// <summary>
+        /// Fraction of <see cref="ComputeMaxHealth"/> restored each second while the
+        /// sphere is in an orbit ring owned by its team. From empty, that is about
+        /// four seconds, after <see cref="FriendlyOrbitHealthRegenDelaySeconds"/>.
+        /// </summary>
+        public const float FriendlyOrbitHealthRegenFractionPerSecond = 0.25f;
+
+        /// <summary>
+        /// Seconds after the last hull-point drop before friendly-orbit regen runs.
+        /// A hit inside the ring does not heal on the same tick.
+        /// </summary>
+        public const float FriendlyOrbitHealthRegenDelaySeconds = 1f;
         /// <summary>Legacy PeopleTransportProjectile amount → scale curve range.</summary>
         public const float PeopleAmountScaleMin = 1f;
         public const float PeopleAmountScaleMax = 36f;
@@ -1024,6 +1037,98 @@ namespace TitanOrbit.Simulation
         {
             float amount = math.max(0.001f, peopleAmount);
             return math.max(HealthPerPeopleAmount, amount * HealthPerPeopleAmount);
+        }
+
+        /// <summary>
+        /// Quiet-period clock for one sphere. Server-only — not a ghost field.
+        /// </summary>
+        public struct TroopHealthRegenClock
+        {
+            public double LastDamageTime;
+            public float HealthAtLastPass;
+            public byte HasSample;
+        }
+
+        /// <summary>
+        /// Integer HP gained this tick at <see cref="FriendlyOrbitHealthRegenFractionPerSecond"/>
+        /// of <paramref name="maxHp"/>, and at least 1 HP/s so a one-person sphere still moves.
+        /// Clock edges (not a stored fraction) so a quiet period does not dump a catch-up burst.
+        /// </summary>
+        public static int FriendlyOrbitRegenHpThisTick(double now, float dt, float maxHp)
+        {
+            if (dt <= 0f || maxHp <= 1f)
+                return 0;
+
+            double perSecond = math.max(1d, (double)maxHp * FriendlyOrbitHealthRegenFractionPerSecond);
+            double prev = math.max(0d, now - dt);
+            long stepsNow = (long)math.floor(now * perSecond);
+            long stepsPrev = (long)math.floor(prev * perSecond);
+            long gained = stepsNow - stepsPrev;
+            if (gained <= 0)
+                return 0;
+
+            int cap = (int)math.ceil(maxHp);
+            return gained > cap ? cap : (int)gained;
+        }
+
+        /// <summary>
+        /// One regen step. A drop versus the previous sample restarts the quiet period.
+        /// The first sample of an already-hurt sphere does too, so a hit we have not
+        /// seen yet cannot heal on the tick we notice it. <paramref name="inFriendlyOrbit"/>
+        /// false still updates the clock — damage outside the ring counts.
+        /// </summary>
+        public static float StepFriendlyOrbitRegen(
+            float health,
+            float maxHealth,
+            bool inFriendlyOrbit,
+            double now,
+            float dt,
+            ref TroopHealthRegenClock clock)
+        {
+            float maxHp = math.max(1f, maxHealth);
+            bool fell = clock.HasSample != 0 && health < clock.HealthAtLastPass - 0.01f;
+            bool firstHurt = clock.HasSample == 0 && health < maxHp - 0.01f;
+            if (fell || firstHurt)
+                clock.LastDamageTime = now;
+
+            bool quietOver = now >= clock.LastDamageTime + FriendlyOrbitHealthRegenDelaySeconds;
+            if (inFriendlyOrbit && quietOver && health < maxHp - 0.01f && health > 0.01f)
+            {
+                int steps = FriendlyOrbitRegenHpThisTick(now, dt, maxHp);
+                if (steps > 0)
+                    health = math.min(maxHp, health + steps);
+            }
+
+            clock.HealthAtLastPass = health;
+            clock.HasSample = 1;
+            return health;
+        }
+
+        /// <summary>
+        /// True when <paramref name="position"/> is inside the orbit annulus of a planet
+        /// owned by <paramref name="team"/>. Neutral and enemy rings are not friendly.
+        /// Distance is toroidal. <paramref name="mapW"/> and <paramref name="mapH"/> come
+        /// from <c>MapStateSingleton</c> — an unset size is never a hit.
+        /// </summary>
+        public static bool IsInFriendlyOrbitRing(
+            float3 position,
+            TeamId team,
+            float3 planetPosition,
+            float planetScale,
+            int planetLevel,
+            TeamId planetOwnership,
+            float mapW,
+            float mapH)
+        {
+            if (team == TeamId.None || planetOwnership != team)
+                return false;
+            if (!ToroidalMapEcs.IsValidMapSize(mapW, mapH))
+                return false;
+
+            float planetSize = math.max(0.5f, planetScale);
+            PlanetOrbitMath.GetRingRadiiWorld(planetSize, planetLevel, out float inner, out float outer, out _);
+            float dist = ToroidalMapEcs.ToroidalDistance(position, planetPosition, mapW, mapH);
+            return PlanetOrbitMath.IsInOrbitRing(dist, inner, outer);
         }
 
         public static float GetBulletHitRadius(float transformScale)

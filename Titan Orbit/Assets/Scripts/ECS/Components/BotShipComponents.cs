@@ -64,6 +64,28 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// Which jobs a spawned AI hull is allowed to pick. One byte, five bits, the
+    /// same flags as <see cref="TheatricalAiFocus"/>. The leaderboard paints this
+    /// ghost, and <see cref="BotShipBrainSystem"/> reads it on the server.
+    /// <para>
+    /// [NETCODE] Baked on the ship ghost next to <see cref="BotShipLook"/>. A
+    /// component added only at runtime does not replicate, so every client would
+    /// keep showing the default mask. Player hulls carry the byte too and leave
+    /// it at <see cref="TheatricalAiFocusRules.Classic"/>; only a <see cref="BotShipTag"/>
+    /// hull is flown from it. A zero byte means every job is off and the hull idles.
+    /// Spawn writes Classic, which is non-zero, so a new bot does not start idle.
+    /// </para>
+    /// </summary>
+    public struct BotAiFocus : IComponentData
+    {
+        /// <summary>
+        /// Bit mask of <see cref="TheatricalAiFocus"/>. 0 is idle. Spawn writes Classic.
+        /// Later writes come from <c>SetBotAiFocusCommand</c>.
+        /// </summary>
+        [GhostField] public byte Mask;
+    }
+
+    /// <summary>
     /// What the brain is doing this decision. Server-only — not a ghost field.
     /// </summary>
     public enum BotTaskKind : byte
@@ -250,9 +272,10 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte AppliedTheatricalFocus;
         /// <summary>
-        /// 1 while this theatrical hull is hunting a ship past gun range because
-        /// Attack is on and the other toggled jobs had nothing to do. Cleared when
-        /// the task leaves Attack, or when the fight is already inside gun range.
+        /// How far an Attack task may chase past gun range. 0 is a normal intercept.
+        /// 1 is the theatrical pin: keep the quarry anywhere on the torus. 2 is a
+        /// spawned bot seeking nearby: drop the quarry past AttackNearbyRange.
+        /// Cleared when the task leaves Attack, or when the fight is already in gun range.
         /// Not ghosted.
         /// </summary>
         public byte TheatricalHunt;

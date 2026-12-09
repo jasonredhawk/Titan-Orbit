@@ -699,6 +699,9 @@ namespace TitanOrbit.UI
             view.SetPriceClickHandler(clickable
                 ? () => OnUpgradeTreeNodeClicked(clickLevel, clickBranch)
                 : null);
+            int routeShipLevel = currentShip != null ? currentShip.ShipLevel : 1;
+            int routeShipBranch = currentShip != null ? currentShip.BranchIndex : 0;
+            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }
@@ -777,6 +780,9 @@ namespace TitanOrbit.UI
                 ShipFamilyPowerBarNorm.ResolveForTreeLevel(view.Level, maxes, debugChassisId),
                 debugChassisId);
             view.SetPriceClickHandler(clickable ? () => OnUpgradeTreeNodeClicked(nodeLevel, nodeBranch) : null);
+            int routeShipLevel = currentShip != null ? currentShip.ShipLevel : 1;
+            int routeShipBranch = currentShip != null ? currentShip.BranchIndex : 0;
+            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }
@@ -793,6 +799,7 @@ namespace TitanOrbit.UI
             // Picture of the hull you are flying. Same-slot swaps (another family's
             // matching card) stay on that card's price chip — this view does not buy.
             view.SetInteractable(false);
+            view.SetAutoPurchasePin(false, false, null);
             view.EnsureStableButtonRendering();
             view.SetButtonBackgroundColor(new Color(0.26f, 0.62f, 0.36f, 0.98f));
 

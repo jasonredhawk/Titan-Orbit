@@ -138,6 +138,19 @@ namespace TitanOrbit.ECS
         /// scoop only after <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/>.
         /// </summary>
         public float AdriftScoopReadyTime;
+
+        /// <summary>
+        /// Server-only elapsed time of the last HP drop. Friendly-orbit regen waits
+        /// this out. Not replicated — parked seats publish HP on
+        /// <see cref="PeopleEscortVitalElement.Health"/>.
+        /// </summary>
+        public double LastHealthDropTime;
+
+        /// <summary>Server-only HP at the end of the previous regen pass.</summary>
+        public float HealthAtLastRegenPass;
+
+        /// <summary>1 after <see cref="HealthAtLastRegenPass"/> has been written once.</summary>
+        public byte HasHealthRegenSample;
     }
 
     /// <summary>
@@ -225,5 +238,19 @@ namespace TitanOrbit.ECS
         [GhostField] public byte Health;
         [GhostField] public byte Amount;
         [GhostField] public byte InFlight;
+    }
+
+    /// <summary>
+    /// Server-only quiet-period sample for one escort seat. Not ghosted — a damage
+    /// timestamp on the wire would dirty the ship ghost every hit. Regen itself
+    /// publishes through <see cref="PeopleEscortVitalElement.Health"/>.
+    /// </summary>
+    [InternalBufferCapacity(16)]
+    public struct PeopleEscortRegenSample : IBufferElementData
+    {
+        public byte SeatId;
+        public byte HasSample;
+        public float HealthAtLastPass;
+        public double LastDamageTime;
     }
 }

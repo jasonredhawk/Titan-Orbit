@@ -157,6 +157,12 @@ namespace TitanOrbit.ECS.Authoring
                 // [NETCODE] AI hull skin copy. Inactive on player ships. Must bake so WebGL
                 // clients rebuild the mesh when a commander retasks a bot.
                 AddComponent(entity, new BotShipLook());
+                // [NETCODE] Commander AI focus mask. Must bake so the leaderboard
+                // sees the same bits the server brain is flying. Zero reads as classic.
+                AddComponent(entity, new BotAiFocus
+                {
+                    Mask = (byte)TheatricalAiFocusRules.Classic,
+                });
                 // [NETCODE] AI aim-line target. Must bake so GhostFields replicate.
                 // Player hulls stay empty. The server writes only when the target changes.
                 AddComponent(entity, new BotShipAim());
@@ -176,6 +182,9 @@ namespace TitanOrbit.ECS.Authoring
                 // [NETCODE] ShipInput is IInputComponentData — replicated from owner client each tick.
                 AddComponent(entity, new ShipInput { DisableSpaceBrakes = false });
                 AddComponent(entity, new ShipKinematics());
+                // Client respawn latch. Not a GhostField — rollback must not restore it.
+                // Older subscenes get the same component from ShipEnsureComponentsSystem.
+                AddComponent(entity, new ShipPredictionSmoothGate());
                 // [NETCODE] Clamped flight anchor for remote motor prediction. Runtime
                 // AddComponent does not register GhostFields, so remotes would never see it.
                 AddComponent(entity, new ShipRemoteFlightSample());

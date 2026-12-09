@@ -79,7 +79,7 @@ namespace TitanOrbit.UI
 
         [Header("Layout")]
         [SerializeField] private float barHeight = 68f;
-        [SerializeField] private float buttonWidth = 136f;
+        [SerializeField] private float buttonWidth = 112f;
         [SerializeField] private float buttonSpacing = 10f;
         [Tooltip("Height of the quick-stat chip band (value + +per-buy only — no title line).")]
         [SerializeField] private float chipBandHeight = 34f;

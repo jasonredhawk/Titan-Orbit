@@ -9,6 +9,8 @@ namespace TitanOrbit.UI
     /// <summary>
     /// One loadout snapshot for the gear grid. Prepared when the store builds or
     /// refreshes, then each card asks whether it is the best of its type.
+    /// On a Titan every non-weapon card is Extra: the hull already owns Base, and
+    /// a purchase adds PerExtra × ship level only.
     /// Menu only — not a per-frame path.
     /// </summary>
     static class GearStorePrimaryContext
@@ -19,6 +21,11 @@ namespace TitanOrbit.UI
         static ShipSpeedometerStatTooltips.PartCache Cache;
         static ShipFamilySpecialBonuses PurchaseFleet;
         static bool Ready;
+        /// <summary>
+        /// True while the local hull is a Titan. Store gear on that hull never
+        /// owns a Base — the catalog parts already do — so every card is Extra.
+        /// </summary>
+        static bool TitanHull;
 
         /// <summary>
         /// Reads the local ship and the open moon. Cards stay unclassified when
@@ -27,6 +34,7 @@ namespace TitanOrbit.UI
         public static void Prepare()
         {
             Ready = false;
+            TitanHull = false;
             Ids.Clear();
             Stats.Clear();
             Fleets.Clear();
@@ -44,6 +52,10 @@ namespace TitanOrbit.UI
                 return;
 
             ShipState shipState = em.GetComponentData<ShipState>(ship);
+            // Set before the part-cache check. A Titan with a cold cache still
+            // shows Extra, not a full Base, on every non-weapon gear card.
+            TitanHull = EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega)
+                && mega.IsMega;
             if (!TryResolveChassisId(shipState, out string chassisId))
                 return;
             if (!ShipSpeedometerStatTooltips.TryRefreshPartCache(
@@ -68,7 +80,21 @@ namespace TitanOrbit.UI
 
         public static ShipComponentStackAggregation.GearCardRole Classify(ShipFamilyComponentEntry entry)
         {
-            if (!Ready || entry == null)
+            if (entry == null)
+                return ShipComponentStackAggregation.GearCardRole.Unclassified;
+
+            // Titan catalog parts already own Base. A purchase only adds that
+            // part's PerExtra × ship level, so the card reads Extra — never Primary.
+            // Weapons stay unlabeled: they unlock a bullet type and do not add damage.
+            if (TitanHull)
+            {
+                if (ShipComponentAbilityStats.IsWeaponComponent(entry.componentId)
+                    || ShipFamilyPartCalcProfileSet.IsCosmeticPartName(entry.componentId))
+                    return ShipComponentStackAggregation.GearCardRole.Unclassified;
+                return ShipComponentStackAggregation.GearCardRole.Each;
+            }
+
+            if (!Ready)
                 return ShipComponentStackAggregation.GearCardRole.Unclassified;
 
             return ShipComponentStackAggregation.ClassifyStoreCard(
@@ -93,7 +119,8 @@ namespace TitanOrbit.UI
             componentId = null;
             raw = default;
             fleet = ShipFamilySpecialBonuses.Identity;
-            if (!Ready || entry == null)
+            // Nothing on a Titan is displaced by a purchase. The hull Base stays.
+            if (TitanHull || !Ready || entry == null)
                 return false;
             if (!ShipComponentStackAggregation.TryFindOwnedPrimary(
                     entry.componentId, Ids, Stats, Fleets, out int index))
@@ -118,7 +145,7 @@ namespace TitanOrbit.UI
             componentId = null;
             raw = default;
             fleet = ShipFamilySpecialBonuses.Identity;
-            if (!Ready || entry == null)
+            if (TitanHull || !Ready || entry == null)
                 return false;
             if (!ShipComponentStackAggregation.TryFindDisplacedPrimary(
                     entry.componentId,

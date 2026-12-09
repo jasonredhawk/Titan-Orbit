@@ -21,9 +21,10 @@ namespace TitanOrbit.UI
     /// (<see cref="ShipBlipSizePx"/>). A purchased MEGA swaps that mark for a solid
     /// team-colored triangle of the same size
     /// (<see cref="MinimapBlipAnchor.IsMega"/>).
-    /// Troops do not paint the icon. A hairline under the X or triangle fills left to
+    /// Troops aboard do not paint the ship icon. A hairline under the X or triangle fills left to
     /// right in Troop Cap purple (<c>CurrentPeople / PeopleCapacity</c>), the same idea
-    /// as a nameplate bar. Small colored
+    /// as a nameplate bar. Spheres in the air between a ship and a planet get their own
+    /// small team-colored dot, read from <see cref="PeopleTransportVfxDriver"/> (no extra ghosts). Small colored
     /// circles mark a team's top killer (blue) / gem miner (red) / transporter (yellow).
     /// Also planets, home planets, gem moons, and asteroids. Each team has its own color.
     /// Planet blips also draw a thin orbit ring at the gem-moon / ship orbit radius
@@ -272,6 +273,20 @@ namespace TitanOrbit.UI
         const float ShipTroopBarSideInsetPx = 1f;
         /// <summary>Child Image on each ship icon; <c>fillAmount</c> tracks people aboard.</summary>
         readonly Dictionary<Transform, Image> _shipTroopFillImages = new Dictionary<Transform, Image>();
+        /// <summary>
+        /// Pixel size of a troop sphere that is loading or unloading. Smaller than the
+        /// ship X (<see cref="ShipBlipSizePx"/>) so a hop reads as cargo, not a hull.
+        /// </summary>
+        const float TroopHopDotSizePx = 4f;
+        /// <summary>Reused sample buffer. Filled each blip pass; never allocated per sphere.</summary>
+        readonly List<PeopleTransportVfxDriver.MinimapTroopSample> _troopHopSamples =
+            new List<PeopleTransportVfxDriver.MinimapTroopSample>(32);
+        /// <summary>Pooled dot rects. Index matches <see cref="_troopHopDotImages"/>.</summary>
+        readonly List<RectTransform> _troopHopDots = new List<RectTransform>(32);
+        /// <summary>Pooled dot images. Color is written only when the team byte changes.</summary>
+        readonly List<Image> _troopHopDotImages = new List<Image>(32);
+        /// <summary>Last team painted on each pooled dot. 255 means "never tinted".</summary>
+        readonly List<byte> _troopHopDotTeams = new List<byte>(32);
         /// <summary>X on the regular-ship blip. Team tint; troops live on the hairline under it.</summary>
         readonly Dictionary<Transform, Image> _shipCrossImages = new Dictionary<Transform, Image>();
         /// <summary>
@@ -3273,7 +3288,10 @@ namespace TitanOrbit.UI
         private void UpdateBlips()
         {
             if (playerTransform == null || playerAnchor == null)
+            {
+                HideTroopHopDotsFrom(0);
                 return;
+            }
             // Normal 6s full refresh. Do NOT force full FindObjects every tick while ghosts exist — that was a major hitch.
             RefreshEntityCache(false);
             // Player + entity proxies share logical/display space; toroidal delta handles the seam.
@@ -3478,6 +3496,7 @@ namespace TitanOrbit.UI
 
             // Position after all EnsureBlip calls so new blips never flash at center (0,0) for a frame.
             UpdateBlipPositions(playerPos, worldToMinimapScale);
+            UpdateTroopHopDots(playerPos);
             UpdateCommsPingMarker(playerPos);
             UpdateCommsPathLines(playerPos);
 
@@ -3497,6 +3516,120 @@ namespace TitanOrbit.UI
             }
 
             UpdateDeadAsteroidGhosts(playerPos);
+        }
+
+        /// <summary>
+        /// Places one small team dot for each troop sphere that is loading or unloading
+        /// at a planet. Positions come from <see cref="PeopleTransportVfxDriver.CopyMinimapTroops"/>,
+        /// which already tracks those flights for the world meshes. Parked escorts stay off
+        /// this pass — the ship hairline covers people aboard.
+        /// Runs at the end of <see cref="UpdateBlips"/>, after the radar radius is known.
+        /// Dots outside the circle are hidden. Color is written only when the team changes
+        /// so a moving dot does not dirty the HUD canvas twice.
+        /// </summary>
+        void UpdateTroopHopDots(Vector3 playerPos)
+        {
+            if (minimapContent == null || minimapRadius < 0.01f)
+            {
+                HideTroopHopDotsFrom(0);
+                return;
+            }
+
+            // --- Read the in-air list (no ECS query) ---
+            // [HYBRID] One frame behind the world mesh: the driver steps positions in
+            // LateUpdate, and this map runs in Update. A minimap dot does not need
+            // the same frame as the sphere.
+            PeopleTransportVfxDriver.CopyMinimapTroops(_troopHopSamples);
+
+            float half = displaySize * 0.5f;
+            float radiusSq = minimapRadius * minimapRadius;
+            TeamId localTeam = playerAnchor != null ? playerAnchor.Team : TeamId.None;
+            int shown = 0;
+
+            for (int i = 0; i < _troopHopSamples.Count; i++)
+            {
+                PeopleTransportVfxDriver.MinimapTroopSample sample = _troopHopSamples[i];
+                var world = new Vector3(sample.LogicalPos.x, 0f, sample.LogicalPos.z);
+                GetToroidalDelta(playerPos, world, out float dx, out float dz);
+                float distSq = dx * dx + dz * dz;
+                if (distSq > radiusSq)
+                    continue;
+
+                RectTransform rt = EnsureTroopHopDot(shown);
+                Image img = _troopHopDotImages[shown];
+                // Friendly hops match the ship X. Enemy hops use the same dimmer tint.
+                byte teamByte = sample.Team;
+                if (_troopHopDotTeams[shown] != teamByte)
+                {
+                    _troopHopDotTeams[shown] = teamByte;
+                    var team = (TeamId)teamByte;
+                    bool friendly = team != TeamId.None && team == localTeam;
+                    img.color = team == TeamId.None
+                        ? Color.white
+                        : (friendly ? GetTeamColor(team) : GetEnemyColor(team));
+                }
+
+                float invRadius = 1f / minimapRadius;
+                rt.anchoredPosition = new Vector2(dx * invRadius * half, dz * invRadius * half);
+                if (!rt.gameObject.activeSelf)
+                {
+                    rt.gameObject.SetActive(true);
+                    // Newly visible hops should sit above a planet disc they are leaving.
+                    rt.SetAsLastSibling();
+                }
+
+                shown++;
+            }
+
+            HideTroopHopDotsFrom(shown);
+        }
+
+        /// <summary>
+        /// Returns the pooled dot at <paramref name="index"/>, creating one the first
+        /// time that many hops are visible at once. Size and sprite are set once.
+        /// </summary>
+        RectTransform EnsureTroopHopDot(int index)
+        {
+            while (_troopHopDots.Count <= index)
+            {
+                var go = new GameObject("TroopHopDot");
+                go.transform.SetParent(minimapContent, false);
+                go.SetActive(false);
+
+                var img = go.AddComponent<Image>();
+                img.raycastTarget = false;
+                img.sprite = GetMinimapLevelDotFilledSprite();
+                img.color = Color.white;
+
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(TroopHopDotSizePx, TroopHopDotSizePx);
+
+                _troopHopDots.Add(rt);
+                _troopHopDotImages.Add(img);
+                _troopHopDotTeams.Add(255);
+            }
+
+            return _troopHopDots[index];
+        }
+
+        /// <summary>
+        /// Hides pooled dots from <paramref name="start"/> onward. The objects stay
+        /// so the next hop does not allocate a new Image.
+        /// </summary>
+        void HideTroopHopDotsFrom(int start)
+        {
+            for (int i = start; i < _troopHopDots.Count; i++)
+            {
+                RectTransform rt = _troopHopDots[i];
+                if (rt != null && rt.gameObject.activeSelf)
+                    rt.gameObject.SetActive(false);
+                // Next occupant may be another team. Force one color write then.
+                if (i < _troopHopDotTeams.Count)
+                    _troopHopDotTeams[i] = 255;
+            }
         }
 
         /// <summary>
@@ -3676,6 +3809,7 @@ namespace TitanOrbit.UI
             cachedHomePlanets = System.Array.Empty<MinimapBlipAnchor>();
             cachedAsteroids = System.Array.Empty<MinimapBlipAnchor>();
             cachedGemMoons = System.Array.Empty<MinimapBlipAnchor>();
+            HideTroopHopDotsFrom(0);
         }
 
         /// <summary>Destroys faded mined-asteroid diamonds and forgets their world positions.</summary>

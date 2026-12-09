@@ -8,14 +8,17 @@ using TitanOrbit.NetCode;
 using TitanOrbit.Simulation;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace TitanOrbit.UI
 {
     /// <summary>
-    /// In-game team leaderboard in the top-right corner — same width as the minimap, height
-    /// stretched down until it meets the minimap below. Opens on the team this player joined.
+    /// In-game team leaderboard in the top-right corner, the same width as the minimap.
+    /// Each row titles the pilot on the first line and the fleet, level, and hull on
+    /// the second, full width. Square job icons sit under that, for spawned AI and the local ship.
+    /// Height stretches down until it meets the minimap. Opens on the team this player joined.
     /// Press TAB, or click the TAB keycap, to cycle Team A…E panels. Click a colored
     /// planet-share tab to open that team directly. Cycling does not snap back until the next join.
     /// <para>
@@ -147,6 +150,18 @@ namespace TitanOrbit.UI
         RectTransform _contentRect;
         TextMeshProUGUI _emptyText;
         CanvasGroup _canvasGroup;
+        /// <summary>Sticky job icons above the roster. Not inside the scroll.</summary>
+        GameObject _focusHeaderRoot;
+        Button[] _focusHeaderButtons;
+        Image[] _focusHeaderPlates;
+        Image[] _focusHeaderIcons;
+        TextMeshProUGUI _focusHeaderTitle;
+        /// <summary>Y under the gem track where the all-ships squares start.</summary>
+        float _focusChromeTop;
+        GameObject _focusTipRoot;
+        RectTransform _focusTipRect;
+        TextMeshProUGUI _focusTipTitle;
+        TextMeshProUGUI _focusTipBody;
 
         RectTransform _layoutSpace;
         RectTransform _minimapRect;
@@ -201,11 +216,11 @@ namespace TitanOrbit.UI
         const float GemPickRowGap = 3f;
         const float TopChromePad = 4f;
         /// <summary>
-        /// Crew row. Tall enough for the player name and a second line (hull name + level)
-        /// inside the 5px vertical padding.
+        /// Player band. Name, fleet, score, and mute use the full row width.
+        /// The job squares sit in a second band under this, only when that hull has toggles.
         /// </summary>
         const float RowHeight = 44f;
-        /// <summary>Command-deck rows sit a little taller so the gold rail and star rank read.</summary>
+        /// <summary>Command-deck player band. The job band adds the same height as a crew row.</summary>
         const float CommanderRowHeight = 50f;
         const float SectionBannerHeight = 20f;
         const float RowSpacing = 3f;
@@ -217,6 +232,59 @@ namespace TitanOrbit.UI
         const float PlayerBadgeSize = 26f;
         /// <summary>Comms mute hit target after the score. Small so the name column stays readable.</summary>
         const float MuteCellSize = 22f;
+        /// <summary>Attack, Mine, Capture, Defend, Upgrade.</summary>
+        const int FocusColumnCount = 5;
+        /// <summary>Gap between the square job buttons.</summary>
+        const float FocusColGap = 4f;
+        /// <summary>Square hit target. The glyph sits in the middle.</summary>
+        const float FocusSquare = 22f;
+        /// <summary>Glyph drawn inside each square.</summary>
+        const float FocusIconSize = 12f;
+        /// <summary>Word band under the player lines.</summary>
+        const float FocusBandHeight = 26f;
+        /// <summary>"AI Focus" line above the all-ships squares.</summary>
+        const float FocusTitleHeight = 16f;
+        /// <summary>Title plus the square row. The scroll starts under this.</summary>
+        const float FocusChromeHeight = FocusTitleHeight + FocusBandHeight;
+        /// <summary>
+        /// Left inset of the header squares. Matches the scroll's extra 2px, the
+        /// content pad, and the row's own left pad so a header square sits over its column.
+        /// </summary>
+        const float FocusHeaderPad = 10f;
+
+        /// <summary>Same order as the column headers. One bit each.</summary>
+        static readonly TheatricalAiFocus[] FocusBits =
+        {
+            TheatricalAiFocus.Attack,
+            TheatricalAiFocus.Mine,
+            TheatricalAiFocus.Capture,
+            TheatricalAiFocus.Defend,
+            TheatricalAiFocus.Upgrade,
+        };
+
+        /// <summary>Hover title, same order as <see cref="FocusBits"/>.</summary>
+        static readonly string[] FocusTipTitles = { "ATTACK", "MINE", "CAPTURE", "DEFEND", "UPGRADE" };
+        /// <summary>One sentence under the title. What that job will look for.</summary>
+        static readonly string[] FocusTipBodies =
+        {
+            "Hunt an enemy ship.",
+            "Mine a nearby asteroid for gems.",
+            "Carry troops and take a planet.",
+            "Hold a friendly world an enemy is capturing.",
+            "Buy the next hull at the home world.",
+        };
+
+        /// <summary>Lit job. Bright cyan chip so on reads against the dark panel.</summary>
+        static readonly Color FocusOn = new Color(0.22f, 0.82f, 1f, 1f);
+        /// <summary>Job that is off. Dark plate, easy to miss next to a lit chip on purpose.</summary>
+        static readonly Color FocusOff = new Color(0.06f, 0.08f, 0.11f, 0.72f);
+        /// <summary>Column header when some ships have the bit and some do not.</summary>
+        static readonly Color FocusMixed = new Color(0.12f, 0.42f, 0.58f, 0.96f);
+        /// <summary>Dark glyph on a lit square. Off glyphs stay gray on the dark plate.</summary>
+        static readonly Color FocusLabelOn = new Color(0.02f, 0.07f, 0.12f, 1f);
+        static readonly Color FocusLabelOff = new Color(0.62f, 0.68f, 0.76f, 0.55f);
+        /// <summary>Pilot line. Ice, not pure white, with a dark outline so it reads over space.</summary>
+        static readonly Color FleetNameColor = new Color(0.86f, 0.93f, 1f, 1f);
 
         // Role icon colors — match minimap top-of-team dots.
         static readonly Color BadgeKiller = new Color(0.35f, 0.55f, 1f, 1f);
@@ -242,6 +310,8 @@ namespace TitanOrbit.UI
         static readonly Color MuteOpenCaption = new Color(0.62f, 0.78f, 0.95f, 0.95f);
         /// <summary>Dimmer speaker with a slash when that pilot is muted.</summary>
         static readonly Color MuteClosedCaption = new Color(0.42f, 0.52f, 0.62f, 0.88f);
+        /// <summary>Crosshair, gem, flag, shield, up-chevron. White pixels; the square tints them.</summary>
+        static Sprite[] s_FocusIcons;
         /// <summary>Shared speaker glyph, waves on. Built once; Image.color tints it.</summary>
         static Sprite s_SpeakerOpen;
         /// <summary>Shared speaker glyph with a slash cut through it.</summary>
@@ -317,6 +387,13 @@ namespace TitanOrbit.UI
             public Image MuteFill;
             /// <summary>Speaker glyph. Waves while heard; a slash through the horn when muted.</summary>
             public Image MuteIcon;
+            /// <summary>Player band. Full width. The job squares sit under it, not beside it.</summary>
+            public RectTransform Details;
+            /// <summary>Square job buttons under the player lines. Hidden on other human rows.</summary>
+            public GameObject FocusRoot;
+            public Button[] FocusButtons;
+            public Image[] FocusPlates;
+            public Image[] FocusIcons;
         }
 
         /// <summary>
@@ -335,7 +412,7 @@ namespace TitanOrbit.UI
         {
             public int OwnerNetworkId;
             public string Name;
-            /// <summary>Ship name and level under the player name. Example: "Astro Eagle  ·  Lv 4".</summary>
+            /// <summary>Family and hull under the title. Example: "Astro Eagle - Dart".</summary>
             public string HullCaption;
             public int BadgeId;
             public int Kills;
@@ -350,6 +427,8 @@ namespace TitanOrbit.UI
             public bool IsCommander;
             /// <summary>1-based place by combined score. Gold chrome uses <see cref="IsCommander"/>, not this.</summary>
             public int ScoreRank;
+            /// <summary>Spawned-bot job mask. 0 is classic. Humans stay 0.</summary>
+            public byte AiFocus;
         }
 
         /// <summary>
@@ -414,13 +493,19 @@ namespace TitanOrbit.UI
             int[] demoCounts = { 4, 2, 1, 0, 0 };
             PaintPlanetControlBar(3, 0, demoCounts, 10);
 
-            string[] names = { "Nova", "Viper", "Echo", "Ranger" };
+            string[] names =
+            {
+                "Nova",
+                "Viper",
+                "Echo",
+                "Ranger",
+            };
             string[] hulls =
             {
-                "Astro Eagle  ·  Lv 4",
-                "Cosmic Shark  ·  Lv 2",
-                "Space Excalibur  ·  Lv 6",
-                "Titan  ·  Lv 7",
+                "Astro Eagle - Lv 4 Hawk",
+                "Cosmic Shark - Lv 2 Fang",
+                "Space Excalibur - Lv 6 Lance",
+                "Titan - Lv 7 Colossus",
             };
             int[] scores = { 1280, 640, 210, 40 };
             int[] demoBadgeIds = { 1, 2, 3, 0 };
@@ -476,7 +561,7 @@ namespace TitanOrbit.UI
             if (_canvasGroup != null)
             {
                 _canvasGroup.alpha = hide ? 0f : 1f;
-                // [TITAN-ORBIT] Hits are the mute cells, planet-share tabs, and the TAB keycap.
+                // [TITAN-ORBIT] Hits are the mute cells, AI job toggles, planet-share tabs, and the TAB keycap.
                 // Enable the group only while visible so a faded panel cannot steal
                 // combat clicks. Names, row scores, and the plate stay click-through.
                 bool allowMuteClicks = !hide;
@@ -1339,9 +1424,9 @@ namespace TitanOrbit.UI
         // =========================================================================
 
         /// <summary>
-        /// Width = minimap width; bottom sits just above the minimap; top inset from canvas top.
-        /// Uses <see cref="RectTransform.rect"/> only — blip children must not affect layout
-        /// (CalculateRelativeRectTransformBounds was drifting the panel while flying).
+        /// Width = minimap width. Job squares sit under each eligible row. Bottom sits
+        /// just above the minimap. Uses <see cref="RectTransform.rect"/> only — blip
+        /// children must not affect layout.
         /// </summary>
         void UpdatePanelLayoutIfNeeded()
         {
@@ -1472,14 +1557,15 @@ namespace TitanOrbit.UI
                 int kills = Mathf.Max(0, a.Kills);
                 int gems = Mathf.Max(0, a.GemsDeposited);
                 int people = Mathf.Max(0, a.PeopleDelivered);
-                string name = EcsGameBridge.GetCachedPlayerDisplayName(a.OwnerNetworkId);
-                if (name.Length > 22)
-                    name = name.Substring(0, 22);
+                string player = EcsGameBridge.GetCachedPlayerDisplayName(a.OwnerNetworkId);
+                // Title is the pilot only. Level and hull sit on the second line.
+                string name = string.IsNullOrEmpty(player) ? "Pilot" : player;
 
                 _sorted.Add(new RowData
                 {
                     OwnerNetworkId = a.OwnerNetworkId,
                     Name = name,
+                    AiFocus = a.AiFocus,
                     HullCaption = ResolveHullCaption(a),
                     BadgeId = EcsGameBridge.GetCachedPlayerBadgeId(a.OwnerNetworkId),
                     Kills = kills,
@@ -1563,6 +1649,8 @@ namespace TitanOrbit.UI
             });
 
             EnsureRowCount(_sorted.Count);
+            bool canEditOrders = CanEditViewedOrders();
+            bool canEditOwn = CanEditOwnFocus();
             for (int i = 0; i < _sorted.Count; i++)
             {
                 RowData r = _sorted[i];
@@ -1582,12 +1670,294 @@ namespace TitanOrbit.UI
                     r.OwnerNetworkId == bestTransporterId);
                 ApplyPlayerBadge(w, r.BadgeId);
                 PaintMuteButton(w);
+                bool own = r.IsLocalPlayer;
+                bool bot = BotShipIds.IsBot(r.OwnerNetworkId);
+                byte focus = own ? (byte)TheatricalAiFocusState.Current : r.AiFocus;
+                PaintFocusRow(w, focus, own || bot, own ? canEditOwn : canEditOrders && bot);
             }
 
             for (int i = _sorted.Count; i < _rows.Count; i++)
                 _rows[i].Root.SetActive(false);
 
+            UpdatePanelLayoutIfNeeded();
+            PaintFocusHeader(canEditOrders, canEditOwn);
             LayoutScoreboard(_sorted.Count, commanderCount);
+        }
+
+        /// <summary>
+        /// True when the local player may change AI ships on the team currently open.
+        /// That team must be their own, and they must hold a living command seat.
+        /// No seat means the buttons stay visible and dead.
+        /// </summary>
+        bool CanEditViewedOrders()
+        {
+            if (!TryGetJoinedLocalTeam(out TeamId local))
+                return false;
+
+            TeamId viewed = IndexToTeam(_viewedTeamIndex);
+            if (viewed != local)
+                return false;
+
+            int localId = EcsGameBridge.GetLocalNetworkId();
+            if (localId <= 0)
+                return false;
+
+            return ShipTopOfTeamRoles.HoldsCommandSeat(local, localId);
+        }
+
+        /// <summary>
+        /// True when the open roster is the local player's team, so their row can
+        /// change the idle-autopilot mask. That does not require a command seat.
+        /// Bot orders still do.
+        /// </summary>
+        bool CanEditOwnFocus()
+        {
+            if (!TryGetJoinedLocalTeam(out TeamId local))
+                return false;
+            return IndexToTeam(_viewedTeamIndex) == local;
+        }
+
+        /// <summary>
+        /// Lights the five job squares under the player lines. Shown for spawned bots
+        /// and for the local ship. Other players leave that band hidden.
+        /// Clicks raycast only while <paramref name="canEdit"/> is true.
+        /// </summary>
+        static void PaintFocusRow(RowWidgets w, byte rawMask, bool show, bool canEdit)
+        {
+            if (w == null || w.FocusRoot == null)
+                return;
+
+            w.FocusRoot.SetActive(show);
+            // Player lines keep the full width. The square band only reserves height when it is open.
+            if (w.Details != null)
+                w.Details.offsetMin = new Vector2(0f, show ? FocusBandHeight : 0f);
+            if (!show || w.FocusPlates == null)
+                return;
+
+            // Zero is idle for both. Sanitize keeps a cleared local mask cleared.
+            // ResolveSpawned does the same for a bot. Spawn writes Classic, not zero.
+            TheatricalAiFocus mask = w.IsLocalPlayer
+                ? TheatricalAiFocusState.Sanitize((TheatricalAiFocus)rawMask)
+                : TheatricalAiFocusRules.ResolveSpawned(rawMask);
+            for (int i = 0; i < FocusBits.Length && i < w.FocusPlates.Length; i++)
+            {
+                bool on = TheatricalAiFocusRules.Has(mask, FocusBits[i]);
+                w.FocusPlates[i].color = on ? FocusOn : FocusOff;
+                // Stay a hover target when the click is locked, so the tip still opens.
+                w.FocusPlates[i].raycastTarget = true;
+                if (w.FocusIcons != null && i < w.FocusIcons.Length && w.FocusIcons[i] != null)
+                {
+                    Color glyph = on ? FocusLabelOn : FocusLabelOff;
+                    if (!canEdit)
+                        glyph.a *= 0.45f;
+                    w.FocusIcons[i].color = glyph;
+                }
+                if (w.FocusButtons != null && i < w.FocusButtons.Length && w.FocusButtons[i] != null)
+                    w.FocusButtons[i].interactable = canEdit;
+            }
+        }
+
+        /// <summary>
+        /// Paints the sticky job squares from the ships this player can change:
+        /// their own hull, and bots when they hold a command seat. All-on is cyan.
+        /// Mixed is dimmer. All-off is quiet.
+        /// </summary>
+        void PaintFocusHeader(bool canEditOrders, bool canEditOwn)
+        {
+            if (_focusHeaderPlates == null)
+                return;
+
+            int ships = 0;
+            for (int i = 0; i < _sorted.Count; i++)
+            {
+                if (RowFocusEditable(_sorted[i], canEditOrders, canEditOwn))
+                    ships++;
+            }
+
+            bool allow = ships > 0;
+            if (_focusHeaderRoot != null)
+                _focusHeaderRoot.SetActive(allow);
+            if (_scrollRect != null)
+            {
+                var scrollRt = _scrollRect.transform as RectTransform;
+                if (scrollRt != null)
+                {
+                    float top = _focusChromeTop + (allow ? FocusChromeHeight : 0f);
+                    scrollRt.offsetMax = new Vector2(-PanelSidePad, -top);
+                }
+            }
+
+            for (int col = 0; col < FocusBits.Length && col < _focusHeaderPlates.Length; col++)
+            {
+                int onCount = 0;
+                for (int i = 0; i < _sorted.Count; i++)
+                {
+                    RowData row = _sorted[i];
+                    if (!RowFocusEditable(row, canEditOrders, canEditOwn))
+                        continue;
+                    if (TheatricalAiFocusRules.Has(FocusMask(row), FocusBits[col]))
+                        onCount++;
+                }
+
+                Color plate = FocusOff;
+                Color label = FocusLabelOff;
+                if (ships > 0 && onCount == ships)
+                {
+                    plate = FocusOn;
+                    label = FocusLabelOn;
+                }
+                else if (onCount > 0)
+                {
+                    plate = FocusMixed;
+                    label = FocusLabelOn;
+                }
+
+                _focusHeaderPlates[col].color = plate;
+                _focusHeaderPlates[col].raycastTarget = allow;
+                if (_focusHeaderButtons != null && col < _focusHeaderButtons.Length && _focusHeaderButtons[col] != null)
+                    _focusHeaderButtons[col].interactable = allow;
+                if (_focusHeaderIcons != null && col < _focusHeaderIcons.Length && _focusHeaderIcons[col] != null)
+                    _focusHeaderIcons[col].color = label;
+            }
+        }
+
+        /// <summary>
+        /// True when this row's jobs can be changed from here. The local ship uses
+        /// the idle-autopilot mask. Bots need a command seat on this team.
+        /// </summary>
+        static bool RowFocusEditable(RowData row, bool canEditOrders, bool canEditOwn)
+        {
+            if (row.IsLocalPlayer)
+                return canEditOwn;
+            return canEditOrders && BotShipIds.IsBot(row.OwnerNetworkId);
+        }
+
+        /// <summary>
+        /// Mask painted for one row. The local ship reads the saved autopilot bits.
+        /// A bot reads the ghost byte. Zero on a bot is the classic four jobs.
+        /// </summary>
+        static TheatricalAiFocus FocusMask(RowData row)
+        {
+            if (row.IsLocalPlayer)
+                return TheatricalAiFocusState.Current;
+            return TheatricalAiFocusRules.ResolveSpawned(row.AiFocus);
+        }
+
+        /// <summary>
+        /// Flips one job. The local ship writes <see cref="TheatricalAiFocusState"/>,
+        /// which the input bridge copies onto the next command. A bot sends
+        /// <see cref="SetBotAiFocusCommand"/>. Clearing the last bit idles that hull.
+        /// </summary>
+        void OnFocusBitClicked(RowWidgets w, int column)
+        {
+            if (w == null || column < 0 || column >= FocusBits.Length)
+                return;
+
+            TheatricalAiFocus bit = FocusBits[column];
+            if (w.IsLocalPlayer)
+            {
+                if (!CanEditOwnFocus())
+                    return;
+
+                TheatricalAiFocus own = TheatricalAiFocusState.Current;
+                bool ownOn = !TheatricalAiFocusRules.Has(own, bit);
+                if (!TheatricalAiFocusRules.TrySetBit(own, bit, ownOn, out TheatricalAiFocus ownNext))
+                    return;
+
+                TheatricalAiFocusState.Current = ownNext;
+                PaintFocusRow(w, (byte)ownNext, true, true);
+                return;
+            }
+
+            if (!CanEditViewedOrders() || !BotShipIds.IsBot(w.OwnerNetworkId))
+                return;
+
+            byte raw = FindAnchorFocus(w.OwnerNetworkId);
+            TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(raw);
+            bool turnOn = !TheatricalAiFocusRules.Has(mask, bit);
+            if (!TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
+                return;
+
+            WriteAnchorFocus(w.OwnerNetworkId, (byte)next);
+            PaintFocusRow(w, (byte)next, true, true);
+            BotAiFocusRpcClient.TrySend(w.OwnerNetworkId, (byte)bit, turnOn, applyAll: false);
+        }
+
+        /// <summary>
+        /// Column header. If any ship this player can order is missing the bit,
+        /// turn it on for all of them. If every one has it, turn it off. A hull
+        /// whose last bit goes dark idles. Bots go through one RPC. The local
+        /// ship updates the saved autopilot mask.
+        /// </summary>
+        void OnFocusColumnClicked(int column)
+        {
+            if (column < 0 || column >= FocusBits.Length)
+                return;
+
+            bool canEditOrders = CanEditViewedOrders();
+            bool canEditOwn = CanEditOwnFocus();
+            TheatricalAiFocus bit = FocusBits[column];
+            bool anyOff = false;
+            int ships = 0;
+            for (int i = 0; i < _sorted.Count; i++)
+            {
+                RowData row = _sorted[i];
+                if (!RowFocusEditable(row, canEditOrders, canEditOwn))
+                    continue;
+                ships++;
+                if (!TheatricalAiFocusRules.Has(FocusMask(row), bit))
+                    anyOff = true;
+            }
+
+            if (ships == 0)
+                return;
+
+            bool turnOn = anyOff;
+            if (canEditOrders)
+            {
+                for (int i = 0; i < _teamShips.Count; i++)
+                {
+                    MinimapBlipAnchor anchor = _teamShips[i];
+                    if (anchor == null || !BotShipIds.IsBot(anchor.OwnerNetworkId))
+                        continue;
+                    TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(anchor.AiFocus);
+                    if (TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
+                        anchor.AiFocus = (byte)next;
+                }
+
+                BotAiFocusRpcClient.TrySend(0, (byte)bit, turnOn, applyAll: true);
+            }
+
+            if (canEditOwn &&
+                TheatricalAiFocusRules.TrySetBit(
+                    TheatricalAiFocusState.Current, bit, turnOn, out TheatricalAiFocus ownNext))
+                TheatricalAiFocusState.Current = ownNext;
+
+            RefreshRows();
+        }
+
+        /// <summary>Job mask currently on the viewed-team anchor, or 0 when the blip is gone.</summary>
+        byte FindAnchorFocus(int networkId)
+        {
+            for (int i = 0; i < _teamShips.Count; i++)
+            {
+                MinimapBlipAnchor anchor = _teamShips[i];
+                if (anchor != null && anchor.OwnerNetworkId == networkId)
+                    return anchor.AiFocus;
+            }
+
+            return 0;
+        }
+
+        /// <summary>Optimistic paint. The ghost overwrites this on the next sync.</summary>
+        void WriteAnchorFocus(int networkId, byte mask)
+        {
+            for (int i = 0; i < _teamShips.Count; i++)
+            {
+                MinimapBlipAnchor anchor = _teamShips[i];
+                if (anchor != null && anchor.OwnerNetworkId == networkId)
+                    anchor.AiFocus = mask;
+            }
         }
 
         /// <summary>
@@ -1683,47 +2053,80 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Builds "Astro Eagle  ·  Lv 4", or "Lv 4" when the hull name is not known yet.
-        /// Titans use the catalog display name. Everyone else uses the upgrade-tree name
-        /// for that family, level, and branch — the same string the Orbit Menu prints.
+        /// Second line: fleet, then level and the hull the Orbit Menu prints.
+        /// Authored names start with the family ("Astro Eagle Hawk"), so that prefix
+        /// is dropped and the line reads "Astro Eagle - Lv 4 Hawk". Titans use the
+        /// catalog display name as the ship. An unknown hull keeps the fleet and level.
         /// </summary>
         static string BuildHullCaption(bool known, bool isMega, int level, int branch, int family, int megaCatalog)
         {
-            if (!known)
-                return "Lv " + level;
+            if (s_PlanetNames == null)
+                s_PlanetNames = Resources.Load<PlanetShipFamilyConfig>("PlanetShipFamilyConfig");
 
-            string hull = null;
+            string fleet = s_PlanetNames != null
+                ? s_PlanetNames.GetFamilyDisplayName(family)
+                : string.Empty;
+            string levelLabel = "Lv " + Mathf.Max(1, level);
+
+            if (!known)
+                return JoinHullCaption(fleet, levelLabel, null);
+
+            string ship = null;
             if (isMega)
             {
                 MegaShipCatalog catalog = MegaShipCatalog.Load();
                 if (catalog != null)
-                    hull = catalog.GetDisplayName(megaCatalog);
+                    ship = catalog.GetDisplayName(megaCatalog);
             }
-            else
+            else if (s_PlanetNames != null)
             {
-                if (s_PlanetNames == null)
-                    s_PlanetNames = Resources.Load<PlanetShipFamilyConfig>("PlanetShipFamilyConfig");
-
-                if (s_PlanetNames != null)
-                {
-                    // Same hint ShipStatApplyLogic uses: planet id is ignored once the family index is valid.
-                    bool isHome = family == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
-                    int planetIdHint = isHome ? 0 : 100;
-                    string chassisId = s_PlanetNames.GetChassisIdForLadderSlot(
-                        planetIdHint,
-                        level,
-                        branch,
-                        isHome,
-                        family);
-                    if (!string.IsNullOrEmpty(chassisId))
-                        hull = s_PlanetNames.GetUpgradeTreeShipNameForChassisId(chassisId);
-                }
+                // Same hint ShipStatApplyLogic uses: planet id is ignored once the family index is valid.
+                bool isHome = family == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
+                int planetIdHint = isHome ? 0 : 100;
+                string chassisId = s_PlanetNames.GetChassisIdForLadderSlot(
+                    planetIdHint,
+                    level,
+                    branch,
+                    isHome,
+                    family);
+                if (!string.IsNullOrEmpty(chassisId))
+                    ship = s_PlanetNames.GetUpgradeTreeShipNameForChassisId(chassisId);
             }
 
-            if (string.IsNullOrEmpty(hull))
-                return "Lv " + level;
+            return JoinHullCaption(fleet, levelLabel, StripLeadingFleet(ship, fleet));
+        }
 
-            return hull + "  ·  Lv " + level;
+        /// <summary>"Astro Eagle - Lv 4 Hawk". Missing pieces drop out instead of leaving a stray dash.</summary>
+        static string JoinHullCaption(string fleet, string levelLabel, string ship)
+        {
+            bool hasFleet = !string.IsNullOrEmpty(fleet);
+            bool hasShip = !string.IsNullOrEmpty(ship);
+            if (!hasFleet && !hasShip)
+                return levelLabel ?? string.Empty;
+            if (!hasFleet)
+                return hasShip ? levelLabel + " " + ship : levelLabel;
+            if (!hasShip)
+                return fleet + " - " + levelLabel;
+            return fleet + " - " + levelLabel + " " + ship;
+        }
+
+        /// <summary>
+        /// Drops a leading family label from an authored hull name.
+        /// "Astro Eagle Hawk" with fleet "Astro Eagle" becomes "Hawk".
+        /// A name that is only the fleet stays as-is.
+        /// </summary>
+        static string StripLeadingFleet(string ship, string fleet)
+        {
+            if (string.IsNullOrEmpty(ship) || string.IsNullOrEmpty(fleet))
+                return ship ?? string.Empty;
+            if (ship.Length <= fleet.Length)
+                return ship;
+            if (!ship.StartsWith(fleet, System.StringComparison.OrdinalIgnoreCase))
+                return ship;
+            if (ship[fleet.Length] != ' ')
+                return ship;
+            string rest = ship.Substring(fleet.Length + 1).Trim();
+            return string.IsNullOrEmpty(rest) ? ship : rest;
         }
 
         /// <summary>
@@ -1756,7 +2159,7 @@ namespace TitanOrbit.UI
             if (w.NameText != null)
             {
                 w.NameText.text = name;
-                w.NameText.color = commander ? CommanderName : Color.white;
+                w.NameText.color = commander ? CommanderName : FleetNameColor;
             }
 
             // Hull line stays a caption so the gold score and the player name stay the scan line.
@@ -1892,7 +2295,7 @@ namespace TitanOrbit.UI
             y = PlaceSectionBanner(_commandDeckBanner, y, rowWidth, commanders > 0, true);
             for (int i = 0; i < commanders && i < _rows.Count; i++)
             {
-                y = PlaceScoreRow(_rows[i], y, rowWidth, CommanderRowHeight);
+                y = PlaceScoreRow(_rows[i], y, rowWidth, RowHeightFor(_rows[i], commander: true));
             }
 
             if (commanders > 0 && crew > 0)
@@ -1901,7 +2304,7 @@ namespace TitanOrbit.UI
             y = PlaceSectionBanner(_crewBanner, y, rowWidth, crew > 0, false);
             for (int i = commanders; i < visibleCount && i < _rows.Count; i++)
             {
-                y = PlaceScoreRow(_rows[i], y, rowWidth, RowHeight);
+                y = PlaceScoreRow(_rows[i], y, rowWidth, RowHeightFor(_rows[i], commander: false));
             }
 
             float needed = ContentPadding - y + ContentPadding;
@@ -1967,6 +2370,17 @@ namespace TitanOrbit.UI
             rowRect.anchoredPosition = new Vector2(ContentPadding, y);
             rowRect.sizeDelta = new Vector2(width, height);
             return y - height - RowSpacing;
+        }
+
+        /// <summary>
+        /// Player band, plus the square band when this hull is showing AI toggles.
+        /// </summary>
+        static float RowHeightFor(RowWidgets row, bool commander)
+        {
+            float height = commander ? CommanderRowHeight : RowHeight;
+            if (row != null && row.FocusRoot != null && row.FocusRoot.activeSelf)
+                height += FocusBandHeight;
+            return height;
         }
 
         // =========================================================================
@@ -2297,7 +2711,12 @@ namespace TitanOrbit.UI
                 && _contentRect != null
                 && _planetBarRoot != null
                 && _commandDeckBanner != null
-                && _crewBanner != null)
+                && _crewBanner != null
+                && _focusHeaderRoot != null
+                && _focusHeaderIcons != null
+                && _focusHeaderIcons.Length == FocusColumnCount
+                && _focusHeaderTitle != null
+                && _focusTipRoot != null)
                 return;
 
             // Clean up a half-built tree after domain reload / script recompile.
@@ -2321,6 +2740,7 @@ namespace TitanOrbit.UI
             _canvasGroup = _panelRoot.GetComponent<CanvasGroup>();
             _canvasGroup.blocksRaycasts = false;
             _canvasGroup.interactable = false;
+            BuildFocusTip();
 
             // Team accent edge (kept — user liked this).
             _accentStripe = CreateUiImage(_panelRoot.transform, "AccentStripe", Color.white);
@@ -2529,9 +2949,12 @@ namespace TitanOrbit.UI
             _gemBarButton.navigation = new Navigation { mode = Navigation.Mode.None };
             _gemBarButton.onClick.AddListener(ToggleGemPlanetPicker);
 
-            // --- Scroll area fills everything under the planet bar, title, name, and gem track ---
-            float scrollTop = TopChromePad + PlanetControlBarHeight + 3f + HeaderHeight
+            // --- Job squares sit under the gem track. The roster scrolls beneath them. ---
+            float ordersTop = TopChromePad + PlanetControlBarHeight + 3f + HeaderHeight
                 + GemBarGap + GemTitleHeight + GemTitleToBarGap + GemBarHeight + 2f;
+            _focusChromeTop = ordersTop;
+            BuildFocusHeader(ordersTop);
+            float scrollTop = ordersTop + FocusChromeHeight;
             var scrollGo = new GameObject("Scroll", typeof(RectTransform), typeof(ScrollRect));
             scrollGo.transform.SetParent(_panelRoot.transform, false);
             var scrollRt = scrollGo.GetComponent<RectTransform>();
@@ -2687,8 +3110,9 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One pooled row: role icons | rank | profile badge | name and hull | combined score | mute.
-        /// The hull line is the ship name and its level. Mute is the only Graphic that can receive pointer hits.
+        /// One pooled row: a left details pane (role icons, rank, badge, names, score, mute)
+        /// and a right strip of five AI job toggles. Human rows leave that strip hidden.
+        /// Name and hull labels overflow instead of drawing an ellipsis.
         /// </summary>
         RowWidgets CreateRow(int index)
         {
@@ -2718,7 +3142,16 @@ namespace TitanOrbit.UI
             rail.enabled = false;
             IgnoreLayout(rail.gameObject);
 
-            var hlg = rowGo.AddComponent<HorizontalLayoutGroup>();
+            // Player lines fill the row. PaintFocusRow insets the bottom when the square band is open.
+            var detailsGo = new GameObject("Details", typeof(RectTransform));
+            detailsGo.transform.SetParent(rowGo.transform, false);
+            var detailsRt = detailsGo.GetComponent<RectTransform>();
+            detailsRt.anchorMin = Vector2.zero;
+            detailsRt.anchorMax = Vector2.one;
+            detailsRt.offsetMin = Vector2.zero;
+            detailsRt.offsetMax = Vector2.zero;
+
+            var hlg = detailsGo.AddComponent<HorizontalLayoutGroup>();
             hlg.padding = new RectOffset(6, 8, 5, 5);
             hlg.spacing = 6f;
             hlg.childAlignment = TextAnchor.MiddleLeft;
@@ -2728,7 +3161,7 @@ namespace TitanOrbit.UI
             hlg.childForceExpandWidth = false;
 
             // Role icons first — width collapses to 0 when the player has none.
-            var badges = CreateCell(rowGo.transform, "Badges", 0f);
+            var badges = CreateCell(detailsGo.transform, "Badges", 0f);
             var badgesLayout = badges.gameObject.AddComponent<HorizontalLayoutGroup>();
             badgesLayout.spacing = 3f;
             badgesLayout.childAlignment = TextAnchor.MiddleLeft;
@@ -2737,19 +3170,21 @@ namespace TitanOrbit.UI
             badgesLayout.childForceExpandWidth = false;
             badgesLayout.childForceExpandHeight = false;
 
-            var rank = CreateRowLabel(CreateCell(rowGo.transform, "Rank", 36f), 13, TextAlignmentOptions.Center);
+            var rank = CreateRowLabel(CreateCell(detailsGo.transform, "Rank", 26f), 13, TextAlignmentOptions.Center);
             rank.color = new Color(0.85f, 0.90f, 1f);
 
-            var playerBadgeCell = CreateCell(rowGo.transform, "PlayerBadge", 0f);
+            var playerBadgeCell = CreateCell(detailsGo.transform, "PlayerBadge", 0f);
             var playerBadgeImage = playerBadgeCell.gameObject.AddComponent<Image>();
             playerBadgeImage.preserveAspect = true;
             playerBadgeImage.raycastTarget = false;
             playerBadgeImage.enabled = false;
             playerBadgeImage.color = Color.white;
 
-            var nameCell = CreateCell(rowGo.transform, "Name", -1f);
+            var nameCell = CreateCell(detailsGo.transform, "Name", -1f);
             nameCell.GetComponent<LayoutElement>().flexibleWidth = 1f;
-            // Two lines in the flexible column: player name, then ship name and level.
+            // Clip a very long name inside this cell so it does not paint over the score.
+            nameCell.gameObject.AddComponent<RectMask2D>();
+            // Two lines: "Nova", then "Astro Eagle - Lv 4 Hawk".
             var nameStack = nameCell.gameObject.AddComponent<VerticalLayoutGroup>();
             nameStack.spacing = 0f;
             nameStack.padding = new RectOffset(0, 0, 0, 0);
@@ -2758,21 +3193,26 @@ namespace TitanOrbit.UI
             nameStack.childControlHeight = true;
             nameStack.childForceExpandWidth = true;
             nameStack.childForceExpandHeight = false;
-            var name = CreateRowLabel(nameCell, 14, TextAlignmentOptions.Left);
-            name.color = Color.white;
-            PinRowLineHeight(name, 16f);
-            var ship = CreateRowLabel(nameCell, 11, TextAlignmentOptions.Left);
+            var name = CreateRowLabel(nameCell, 13, TextAlignmentOptions.Left, ellipsis: false);
+            name.color = FleetNameColor;
+            // Dark halo. Pure white on a see-through row disappears over a bright planet.
+            name.outlineWidth = 0.2f;
+            name.outlineColor = new Color32(0, 0, 0, 220);
+            PinRowLineHeight(name, 15f);
+            var ship = CreateRowLabel(nameCell, 11, TextAlignmentOptions.Left, ellipsis: false);
+            ship.outlineWidth = 0.18f;
+            ship.outlineColor = new Color32(0, 0, 0, 210);
             ship.color = CrewCaption;
             PinRowLineHeight(ship, 13f);
 
-            var score = CreateRowLabel(CreateCell(rowGo.transform, "Score", 64f), 15, TextAlignmentOptions.Right);
+            var score = CreateRowLabel(CreateCell(detailsGo.transform, "Score", 48f), 15, TextAlignmentOptions.Right);
             score.color = new Color(0.95f, 0.86f, 0.55f);
             score.fontStyle = FontStyles.Bold;
 
             // --- Comms mute (after score so names and scores stay aligned) ---
             // [TITAN-ORBIT] Local presentation mute. Click reads OwnerNetworkId on the
             // pooled widget so a reused row never toggles the previous occupant.
-            var muteCell = CreateCell(rowGo.transform, "Mute", MuteCellSize);
+            var muteCell = CreateCell(detailsGo.transform, "Mute", MuteCellSize);
             var muteFill = muteCell.gameObject.AddComponent<Image>();
             muteFill.sprite = GetWhiteSprite();
             muteFill.color = MuteFill;
@@ -2801,6 +3241,26 @@ namespace TitanOrbit.UI
 
             muteCell.gameObject.SetActive(false);
 
+            // Square band along the bottom. Hidden until PaintFocusRow sees a bot or the local hull.
+            var ordersGo = new GameObject("Orders", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            ordersGo.transform.SetParent(rowGo.transform, false);
+            var ordersRt = ordersGo.GetComponent<RectTransform>();
+            ordersRt.anchorMin = new Vector2(0f, 0f);
+            ordersRt.anchorMax = new Vector2(1f, 0f);
+            ordersRt.pivot = new Vector2(0.5f, 0f);
+            ordersRt.anchoredPosition = Vector2.zero;
+            ordersRt.sizeDelta = new Vector2(0f, FocusBandHeight);
+            ordersGo.SetActive(false);
+            var ordersLayout = ordersGo.GetComponent<HorizontalLayoutGroup>();
+            ordersLayout.padding = new RectOffset(4, 4, 2, 2);
+            ordersLayout.spacing = FocusColGap;
+            ordersLayout.childAlignment = TextAnchor.MiddleLeft;
+            ordersLayout.childControlWidth = true;
+            ordersLayout.childControlHeight = true;
+            ordersLayout.childForceExpandWidth = false;
+            ordersLayout.childForceExpandHeight = false;
+            var focusButtons = new Button[FocusColumnCount];
+            var focusPlates = new Image[FocusColumnCount];
             var widgets = new RowWidgets
             {
                 Root = rowGo,
@@ -2818,10 +3278,253 @@ namespace TitanOrbit.UI
                 MuteButton = muteButton,
                 MuteFill = muteFill,
                 MuteIcon = speaker,
+                Details = detailsRt,
+                FocusRoot = ordersGo,
+                FocusButtons = focusButtons,
+                FocusPlates = focusPlates,
+                FocusIcons = new Image[FocusColumnCount],
             };
 
+            for (int column = 0; column < FocusColumnCount; column++)
+            {
+                int captured = column;
+                Button button = CreateFocusButton(ordersGo.transform, out Image plate, out Image icon, captured);
+                focusButtons[column] = button;
+                focusPlates[column] = plate;
+                widgets.FocusIcons[column] = icon;
+                button.onClick.AddListener(() => OnFocusBitClicked(widgets, captured));
+                BindFocusTip(button, captured, allShips: false);
+            }
+
+            ordersGo.SetActive(false);
             muteButton.onClick.AddListener(() => OnMuteClicked(widgets));
             return widgets;
+        }
+
+        /// <summary>
+        /// "AI Focus" and the all-ships squares, under the gem track. A square click
+        /// sets that job on every hull this player can order. Hidden when none can.
+        /// </summary>
+        void BuildFocusHeader(float top)
+        {
+            var headerGo = new GameObject("AiFocusHeader", typeof(RectTransform));
+            headerGo.transform.SetParent(_panelRoot.transform, false);
+            var headerRt = headerGo.GetComponent<RectTransform>();
+            headerRt.anchorMin = new Vector2(0f, 1f);
+            headerRt.anchorMax = new Vector2(1f, 1f);
+            headerRt.pivot = new Vector2(0.5f, 1f);
+            headerRt.anchoredPosition = new Vector2(0f, -top);
+            headerRt.sizeDelta = new Vector2(-(PanelSidePad * 2f), FocusChromeHeight);
+
+            _focusHeaderTitle = CreateTmp(
+                headerGo.transform,
+                "Title",
+                12f,
+                TextAlignmentOptions.MidlineLeft,
+                CrewCaption);
+            _focusHeaderTitle.fontStyle = FontStyles.Bold;
+            _focusHeaderTitle.text = "AI Focus";
+            var titleRt = _focusHeaderTitle.rectTransform;
+            titleRt.anchorMin = new Vector2(0f, 1f);
+            titleRt.anchorMax = new Vector2(1f, 1f);
+            titleRt.pivot = new Vector2(0.5f, 1f);
+            titleRt.anchoredPosition = Vector2.zero;
+            titleRt.sizeDelta = new Vector2(-8f, FocusTitleHeight);
+
+            var buttonsGo = new GameObject("Squares", typeof(RectTransform), typeof(HorizontalLayoutGroup));
+            buttonsGo.transform.SetParent(headerGo.transform, false);
+            var buttonsRt = buttonsGo.GetComponent<RectTransform>();
+            buttonsRt.anchorMin = new Vector2(0f, 0f);
+            buttonsRt.anchorMax = new Vector2(1f, 0f);
+            buttonsRt.pivot = new Vector2(0.5f, 0f);
+            buttonsRt.anchoredPosition = Vector2.zero;
+            buttonsRt.sizeDelta = new Vector2(0f, FocusBandHeight);
+            var layout = buttonsGo.GetComponent<HorizontalLayoutGroup>();
+            layout.spacing = FocusColGap;
+            layout.padding = new RectOffset((int)FocusHeaderPad, 4, 2, 2);
+            layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = false;
+            layout.childForceExpandHeight = false;
+
+            _focusHeaderButtons = new Button[FocusColumnCount];
+            _focusHeaderPlates = new Image[FocusColumnCount];
+            _focusHeaderIcons = new Image[FocusColumnCount];
+            for (int column = 0; column < FocusColumnCount; column++)
+            {
+                int captured = column;
+                Button button = CreateFocusButton(buttonsGo.transform, out Image plate, out Image icon, captured);
+                _focusHeaderButtons[column] = button;
+                _focusHeaderPlates[column] = plate;
+                _focusHeaderIcons[column] = icon;
+                button.onClick.AddListener(() => OnFocusColumnClicked(captured));
+                BindFocusTip(button, captured, allShips: true);
+            }
+
+            _focusHeaderRoot = headerGo;
+        }
+
+        /// <summary>Hover card for one job square. Lives on the panel so the row mask cannot clip it.</summary>
+        void BuildFocusTip()
+        {
+            var go = new GameObject(
+                "FocusTip",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(Image),
+                typeof(VerticalLayoutGroup),
+                typeof(ContentSizeFitter));
+            go.transform.SetParent(_panelRoot.transform, false);
+            var rt = go.GetComponent<RectTransform>();
+            rt.anchorMin = new Vector2(0.5f, 0.5f);
+            rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(1f, 0.5f);
+            rt.sizeDelta = new Vector2(188f, 64f);
+            var bg = go.GetComponent<Image>();
+            bg.sprite = GetWhiteSprite();
+            bg.color = new Color(0.012f, 0.016f, 0.028f, 0.98f);
+            bg.raycastTarget = false;
+
+            var layout = go.GetComponent<VerticalLayoutGroup>();
+            layout.padding = new RectOffset(8, 8, 6, 8);
+            layout.spacing = 2f;
+            layout.childAlignment = TextAnchor.UpperLeft;
+            layout.childControlWidth = true;
+            layout.childControlHeight = true;
+            layout.childForceExpandWidth = true;
+            layout.childForceExpandHeight = false;
+            var fitter = go.GetComponent<ContentSizeFitter>();
+            fitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
+            fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+
+            Image accent = CreateUiImage(go.transform, "Accent", new Color(0.22f, 0.82f, 1f, 0.95f));
+            var accentLayout = accent.gameObject.AddComponent<LayoutElement>();
+            accentLayout.preferredHeight = 2f;
+            accentLayout.minHeight = 2f;
+
+            _focusTipTitle = CreateTmp(go.transform, "Title", 12f, TextAlignmentOptions.Left, new Color(0.55f, 0.95f, 1f, 1f));
+            _focusTipTitle.fontStyle = FontStyles.Bold;
+            var titleLayout = _focusTipTitle.gameObject.AddComponent<LayoutElement>();
+            titleLayout.preferredHeight = 16f;
+
+            _focusTipBody = CreateTmp(go.transform, "Body", 11f, TextAlignmentOptions.TopLeft, new Color(0.86f, 0.92f, 0.98f, 1f));
+            _focusTipBody.enableWordWrapping = true;
+            _focusTipBody.overflowMode = TextOverflowModes.Overflow;
+            var bodyLayout = _focusTipBody.gameObject.AddComponent<LayoutElement>();
+            bodyLayout.preferredWidth = 172f;
+
+            go.SetActive(false);
+            _focusTipRoot = go;
+            _focusTipRect = rt;
+        }
+
+        /// <summary>Pointer enter and exit on a job square. The click listener stays on the button.</summary>
+        void BindFocusTip(Button button, int kind, bool allShips)
+        {
+            if (button == null)
+                return;
+            var trigger = button.gameObject.AddComponent<EventTrigger>();
+            var enter = new EventTrigger.Entry { eventID = EventTriggerType.PointerEnter };
+            int captured = kind;
+            enter.callback.AddListener(_ => ShowFocusTip(captured, button.transform as RectTransform, allShips));
+            trigger.triggers.Add(enter);
+            var exit = new EventTrigger.Entry { eventID = EventTriggerType.PointerExit };
+            exit.callback.AddListener(_ => HideFocusTip());
+            trigger.triggers.Add(exit);
+        }
+
+        /// <summary>Small title and sentence, just left of the square so it stays on screen.</summary>
+        void ShowFocusTip(int kind, RectTransform source, bool allShips)
+        {
+            if (_focusTipRoot == null || _focusTipRect == null || source == null || _panelRect == null)
+                return;
+            if ((uint)kind >= (uint)FocusTipTitles.Length)
+                return;
+
+            _focusTipTitle.text = FocusTipTitles[kind];
+            string body = FocusTipBodies[kind];
+            if (allShips)
+                body += "\nEvery ship you can order.";
+            _focusTipBody.text = body;
+            _focusTipBody.ForceMeshUpdate();
+            var bodyLayout = _focusTipBody.GetComponent<LayoutElement>();
+            if (bodyLayout != null)
+                bodyLayout.preferredHeight = Mathf.Max(28f, _focusTipBody.preferredHeight);
+
+            _focusTipRoot.SetActive(true);
+            _focusTipRoot.transform.SetAsLastSibling();
+            LayoutRebuilder.ForceRebuildLayoutImmediate(_focusTipRect);
+
+            Canvas canvas = _panelRect.GetComponentInParent<Canvas>();
+            UnityEngine.Camera cam = canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay
+                ? canvas.worldCamera
+                : null;
+            Vector3 mid = source.TransformPoint(new Vector3(source.rect.xMin, source.rect.center.y, 0f));
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(cam, mid);
+            if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(_panelRect, screen, cam, out Vector2 local))
+                return;
+
+            _focusTipRect.anchorMin = _panelRect.pivot;
+            _focusTipRect.anchorMax = _panelRect.pivot;
+            _focusTipRect.pivot = new Vector2(1f, 0.5f);
+            _focusTipRect.anchoredPosition = local + new Vector2(-6f, 0f);
+        }
+
+        void HideFocusTip()
+        {
+            if (_focusTipRoot != null)
+                _focusTipRoot.SetActive(false);
+        }
+
+        void OnDisable()
+        {
+            HideFocusTip();
+        }
+
+        /// <summary>
+        /// One square job. The plate is the click target. The glyph sits in the center:
+        /// crosshair, gem, flag, shield, or up-chevron.
+        /// </summary>
+        static Button CreateFocusButton(Transform parent, out Image plate, out Image icon, int kind)
+        {
+            var go = new GameObject("Bit", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+            go.transform.SetParent(parent, false);
+            var layout = go.GetComponent<LayoutElement>();
+            layout.minWidth = FocusSquare;
+            layout.preferredWidth = FocusSquare;
+            layout.minHeight = FocusSquare;
+            layout.preferredHeight = FocusSquare;
+            layout.flexibleWidth = 0f;
+            plate = go.GetComponent<Image>();
+            plate.sprite = GetWhiteSprite();
+            plate.color = FocusOff;
+            plate.raycastTarget = true;
+
+            var button = go.GetComponent<Button>();
+            button.targetGraphic = plate;
+            button.transition = Selectable.Transition.ColorTint;
+            var colors = button.colors;
+            colors.normalColor = Color.white;
+            colors.highlightedColor = new Color(0.85f, 0.95f, 1f, 1f);
+            colors.pressedColor = new Color(0.70f, 0.84f, 0.95f, 1f);
+            colors.selectedColor = Color.white;
+            colors.disabledColor = new Color(1f, 1f, 1f, 0.45f);
+            button.colors = colors;
+            button.navigation = new Navigation { mode = Navigation.Mode.None };
+
+            icon = CreateUiImage(go.transform, "Icon", FocusLabelOff);
+            var iconRt = icon.rectTransform;
+            iconRt.anchorMin = new Vector2(0.5f, 0.5f);
+            iconRt.anchorMax = new Vector2(0.5f, 0.5f);
+            iconRt.pivot = new Vector2(0.5f, 0.5f);
+            iconRt.anchoredPosition = Vector2.zero;
+            iconRt.sizeDelta = new Vector2(FocusIconSize, FocusIconSize);
+            icon.preserveAspect = true;
+            icon.raycastTarget = false;
+            icon.sprite = GetFocusIcon(kind);
+
+            return button;
         }
 
         /// <summary>
@@ -2874,8 +3577,16 @@ namespace TitanOrbit.UI
             layout.flexibleWidth = 1f;
         }
 
-        /// <summary>TMP label that fills its cell; ellipsis when names are long.</summary>
-        static TextMeshProUGUI CreateRowLabel(RectTransform parent, int fontSize, TextAlignmentOptions align)
+        /// <summary>
+        /// TMP label that fills its cell. Rank and score still ellipsis. Player and
+        /// hull names pass <paramref name="ellipsis"/> false so a long line is clipped
+        /// by a wider pane instead of being replaced with "...".
+        /// </summary>
+        static TextMeshProUGUI CreateRowLabel(
+            RectTransform parent,
+            int fontSize,
+            TextAlignmentOptions align,
+            bool ellipsis = true)
         {
             var go = new GameObject("Text", typeof(RectTransform));
             go.transform.SetParent(parent, false);
@@ -2884,7 +3595,7 @@ namespace TitanOrbit.UI
             tmp.fontSize = fontSize;
             tmp.alignment = align;
             tmp.enableWordWrapping = false;
-            tmp.overflowMode = TextOverflowModes.Ellipsis;
+            tmp.overflowMode = ellipsis ? TextOverflowModes.Ellipsis : TextOverflowModes.Overflow;
             tmp.raycastTarget = false;
             return tmp;
         }
@@ -3041,6 +3752,135 @@ namespace TitanOrbit.UI
                     }
                 }
             }
+        }
+
+
+        /// <summary>
+        /// Job glyph for one square. 0 crosshair, 1 gem, 2 flag, 3 shield, 4 up-chevron.
+        /// Built once; the cell tints the white pixels.
+        /// </summary>
+        static Sprite GetFocusIcon(int kind)
+        {
+            if (s_FocusIcons == null)
+            {
+                s_FocusIcons = new Sprite[FocusColumnCount];
+                for (int i = 0; i < FocusColumnCount; i++)
+                    s_FocusIcons[i] = BuildFocusIcon(i);
+            }
+
+            if ((uint)kind >= (uint)s_FocusIcons.Length)
+                kind = 0;
+            return s_FocusIcons[kind];
+        }
+
+        /// <summary>Paints one 16×16 job mark. Point filtered so it stays crisp at 12px.</summary>
+        static Sprite BuildFocusIcon(int kind)
+        {
+            const int Size = 16;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            tex.name = "LeaderboardFocus" + kind;
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.hideFlags = HideFlags.HideAndDontSave;
+
+            var pixels = new Color32[Size * Size];
+            var clear = new Color32(0, 0, 0, 0);
+            var ink = new Color32(255, 255, 255, 255);
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = clear;
+
+            void Plot(int x, int y)
+            {
+                if ((uint)x >= Size || (uint)y >= Size)
+                    return;
+                pixels[x + (Size - 1 - y) * Size] = ink;
+            }
+
+            switch (kind)
+            {
+                case 0:
+                    for (int y = 1; y < Size - 1; y++)
+                    {
+                        for (int x = 1; x < Size - 1; x++)
+                        {
+                            int dx = x - 7;
+                            int dy = y - 7;
+                            int d = dx * dx + dy * dy;
+                            if (d >= 22 && d <= 34)
+                                Plot(x, y);
+                        }
+                    }
+                    for (int i = 0; i < 3; i++)
+                    {
+                        Plot(7, i);
+                        Plot(7, Size - 1 - i);
+                        Plot(i, 7);
+                        Plot(Size - 1 - i, 7);
+                    }
+                    Plot(7, 7);
+                    Plot(6, 7);
+                    Plot(8, 7);
+                    Plot(7, 6);
+                    Plot(7, 8);
+                    break;
+                case 1:
+                    for (int y = 0; y < Size; y++)
+                    {
+                        for (int x = 0; x < Size; x++)
+                        {
+                            int dx = x - 7;
+                            int dy = y - 7;
+                            if (dx < 0) dx = -dx;
+                            if (dy < 0) dy = -dy;
+                            if (dx + dy <= 6)
+                                Plot(x, y);
+                        }
+                    }
+                    for (int i = 0; i < 4; i++)
+                        pixels[(4 + i) + (Size - 1 - 5) * Size] = clear;
+                    break;
+                case 2:
+                    for (int y = 1; y <= 14; y++)
+                        Plot(3, y);
+                    for (int y = 2; y <= 8; y++)
+                    {
+                        int reach = 4 + (y <= 5 ? (y - 2) : (8 - y));
+                        for (int x = 4; x <= 4 + reach; x++)
+                            Plot(x, y);
+                    }
+                    break;
+                case 3:
+                    for (int y = 1; y <= 8; y++)
+                        for (int x = 3; x <= 12; x++)
+                            Plot(x, y);
+                    for (int y = 9; y <= 14; y++)
+                    {
+                        int inset = y - 8;
+                        for (int x = 3 + inset; x <= 12 - inset; x++)
+                            Plot(x, y);
+                    }
+                    break;
+                default:
+                    for (int row = 0; row < 2; row++)
+                    {
+                        int top = 2 + row * 7;
+                        for (int step = 0; step < 4; step++)
+                        {
+                            Plot(4 + step, top + step);
+                            Plot(5 + step, top + step);
+                            Plot(11 - step, top + step);
+                            Plot(10 - step, top + step);
+                        }
+                    }
+                    break;
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, true);
+            var sprite = Sprite.Create(tex, new Rect(0f, 0f, Size, Size), new Vector2(0.5f, 0.5f), 100f);
+            sprite.name = tex.name;
+            sprite.hideFlags = HideFlags.HideAndDontSave;
+            return sprite;
         }
 
         /// <summary>Shared 1×1 white sprite for UGUI Image color tints.</summary>

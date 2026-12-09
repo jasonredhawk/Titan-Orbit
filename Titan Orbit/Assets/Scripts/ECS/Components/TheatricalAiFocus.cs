@@ -3,16 +3,16 @@ using UnityEngine;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Jobs a player hull may do while idle theatrical autopilot is flying it.
-    /// Each value is one bit. The cinematic panel toggles bits on and off, and the
-    /// brain picks among the ones that are on. <see cref="All"/> is every job.
-    /// <see cref="ShipInput.TheatricalFocus"/> carries the same byte to the server.
-    /// Spawned bots ignore it and keep the original program.
+    /// Jobs an AI hull may do. Each value is one bit. The cinematic panel toggles
+    /// bits for the local idle hull, and the leaderboard toggles the same bits for
+    /// spawned bots. The brain picks among the ones that are on. <see cref="All"/>
+    /// is every job. <see cref="ShipInput.TheatricalFocus"/> carries the idle-hull
+    /// byte. Spawned bots carry theirs on <see cref="BotAiFocus"/> instead.
     /// </summary>
     [System.Flags]
     public enum TheatricalAiFocus : byte
     {
-        /// <summary>No bits. The wire and a fresh brain treat this as <see cref="All"/>.</summary>
+        /// <summary>No bits. The hull stops. A fresh save still starts at <see cref="All"/>.</summary>
         None = 0,
         /// <summary>Fight a ship in gun range. Alone, also hunt across the torus.</summary>
         Attack = 1 << 0,
@@ -47,32 +47,39 @@ namespace TitanOrbit.ECS
         public static bool Has(TheatricalAiFocus mask, TheatricalAiFocus bit) =>
             bit != 0 && (mask & bit) == bit;
 
+        /// <summary>True when every job bit is off. The hull is idle.</summary>
+        public static bool IsIdle(TheatricalAiFocus mask) =>
+            (mask & TheatricalAiFocus.All) == 0;
+
         /// <summary>
         /// True when this hull may break off to shoot someone already in gun range.
-        /// A zero mask is the full set, which includes attack.
+        /// Idle does not shoot.
         /// </summary>
         public static bool AllowsAttack(TheatricalAiFocus mask) =>
-            mask == 0 || Has(mask, TheatricalAiFocus.Attack);
+            Has(mask, TheatricalAiFocus.Attack);
 
         /// <summary>
         /// True when the toggles match <see cref="Classic"/>. The brain then keeps
         /// its original program, including commander orders. Defend on, or any of
         /// the four classic jobs off, means the panel is narrowing the choice.
+        /// Idle is not classic — a cleared mask must not fall through into mining.
         /// </summary>
-        public static bool IsClassicProgram(TheatricalAiFocus mask)
-        {
-            if (mask == 0)
-                return true;
-            return (mask & TheatricalAiFocus.All) == Classic;
-        }
+        public static bool IsClassicProgram(TheatricalAiFocus mask) =>
+            (mask & TheatricalAiFocus.All) == Classic;
 
         /// <summary>
         /// True when <paramref name="task"/> is one of the jobs still toggled on.
         /// A classic mask allows every task the original program uses.
-        /// Hold and None stay allowed so a ship between jobs is not retasked every tick.
+        /// Idle allows only <see cref="BotTaskKind.None"/>, so a ship that was
+        /// mining stops on the tick the last bit goes dark.
+        /// Mine and collect follow the Mine bit alone. Upgrade does not keep a
+        /// rock run going after Mine is turned off.
         /// </summary>
         public static bool AllowsTask(TheatricalAiFocus mask, BotTaskKind task)
         {
+            if (IsIdle(mask))
+                return task == BotTaskKind.None;
+
             if (IsClassicProgram(mask))
                 return true;
 
@@ -82,10 +89,80 @@ namespace TitanOrbit.ECS
                     return Has(mask, TheatricalAiFocus.Attack);
                 case BotTaskKind.Mine:
                 case BotTaskKind.Collect:
+                    return Has(mask, TheatricalAiFocus.Mine);
                 case BotTaskKind.Deposit:
                     return Has(mask, TheatricalAiFocus.Mine) || Has(mask, TheatricalAiFocus.Upgrade);
                 case BotTaskKind.Upgrade:
-                    return Has(mask, TheatricalAiFocus.Upgrade) || Has(mask, TheatricalAiFocus.Mine);
+                    return Has(mask, TheatricalAiFocus.Upgrade);
+                case BotTaskKind.LoadTroops:
+                case BotTaskKind.UnloadTroops:
+                case BotTaskKind.Transport:
+                    return Has(mask, TheatricalAiFocus.Capture);
+                case BotTaskKind.Defend:
+                    return Has(mask, TheatricalAiFocus.Defend);
+                default:
+                    return true;
+            }
+        }
+
+        /// <summary>
+        /// Mask stored on a spawned bot. Zero is idle: every job was turned off.
+        /// A missing component is not this path — spawn writes <see cref="Classic"/>,
+        /// which is non-zero, so a new bot still starts on the original four jobs.
+        /// Any other value keeps only the five known bits.
+        /// </summary>
+        public static TheatricalAiFocus ResolveSpawned(byte raw) =>
+            (TheatricalAiFocus)(raw & (byte)TheatricalAiFocus.All);
+
+        /// <summary>
+        /// Turns one job on or off. A value that is not a single bit is ignored.
+        /// Clearing the last job is allowed. The hull then idles.
+        /// </summary>
+        /// <returns>False when the mask did not change.</returns>
+        public static bool TrySetBit(
+            TheatricalAiFocus mask,
+            TheatricalAiFocus bit,
+            bool on,
+            out TheatricalAiFocus next)
+        {
+            next = mask;
+            byte bitValue = (byte)bit;
+            // One bit only. All / None is not a column on the leaderboard.
+            if (bitValue == 0 || (bitValue & (bitValue - 1)) != 0)
+                return false;
+
+            byte bits = (byte)((byte)mask & (byte)TheatricalAiFocus.All);
+            byte updated = on ? (byte)(bits | bitValue) : (byte)(bits & ~bitValue);
+            if (updated == bits)
+                return false;
+
+            next = (TheatricalAiFocus)updated;
+            return true;
+        }
+
+        /// <summary>
+        /// True when a comms sentence is still one of the jobs left on.
+        /// An idle mask refuses every sentence, so a cleared ship stays stopped.
+        /// Hold, Follow, and Advance stay allowed while any job bit is still on.
+        /// Mine and collect require the Mine bit. Upgrade does not keep a rock
+        /// order alive. Defend requires the Defend bit.
+        /// </summary>
+        public static bool AllowsSpawnedOrder(TheatricalAiFocus mask, BotTaskKind task)
+        {
+            if (IsIdle(mask))
+                return false;
+
+            switch (task)
+            {
+                case BotTaskKind.Attack:
+                    return Has(mask, TheatricalAiFocus.Attack);
+                case BotTaskKind.Mine:
+                case BotTaskKind.Collect:
+                    return Has(mask, TheatricalAiFocus.Mine);
+                case BotTaskKind.Deposit:
+                    return Has(mask, TheatricalAiFocus.Mine) || Has(mask, TheatricalAiFocus.Upgrade);
+                case BotTaskKind.Upgrade:
+                    return Has(mask, TheatricalAiFocus.Upgrade);
                 case BotTaskKind.LoadTroops:
                 case BotTaskKind.UnloadTroops:
                 case BotTaskKind.Transport:
@@ -99,12 +176,12 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Client-side toggles for <see cref="TheatricalAiFocus"/>. The theatrical panel
+    /// Client-side toggles for <see cref="TheatricalAiFocus"/>. The leaderboard
     /// flips bits. <see cref="Game.ShipInputBridge"/> copies <see cref="Current"/> onto
     /// <see cref="ShipInput.TheatricalFocus"/> while idle autopilot is on.
     /// The server never reads this static — it reads the command byte.
-    /// Remembered in PlayerPrefs so the next cinematic opens on the same set.
-    /// A mask of zero is stored as <see cref="TheatricalAiFocus.All"/>.
+    /// Remembered in PlayerPrefs so the next session opens on the same set.
+    /// A mask of zero is idle. A missing key still starts at <see cref="TheatricalAiFocus.All"/>.
     /// </summary>
     public static class TheatricalAiFocusState
     {
@@ -119,7 +196,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Bits the panel and the input bridge share. Unknown bits are stripped.
-        /// Empty becomes every job on.
+        /// Empty stays empty, which stops the hull.
         /// </summary>
         public static TheatricalAiFocus Current
         {
@@ -146,8 +223,7 @@ namespace TitanOrbit.ECS
             TheatricalAiFocusRules.Has(Current, bit);
 
         /// <summary>
-        /// Flips one job. The last remaining job stays on, so the brain always
-        /// has something it is allowed to choose.
+        /// Flips one job. Clearing the last job is allowed. The hull then idles.
         /// </summary>
         public static void Toggle(TheatricalAiFocus bit)
         {
@@ -156,21 +232,12 @@ namespace TitanOrbit.ECS
             if (bitValue == 0 || (bitValue & (bitValue - 1)) != 0)
                 return;
 
-            TheatricalAiFocus next = Current ^ bit;
-            if ((next & TheatricalAiFocus.All) == 0)
-                return;
-
-            Current = next;
+            Current = Current ^ bit;
         }
 
-        /// <summary>Keeps the five known bits. An empty result is every job on.</summary>
-        public static TheatricalAiFocus Sanitize(TheatricalAiFocus mask)
-        {
-            byte bits = (byte)((byte)mask & (byte)TheatricalAiFocus.All);
-            if (bits == 0)
-                return TheatricalAiFocus.All;
-            return (TheatricalAiFocus)bits;
-        }
+        /// <summary>Keeps the five known bits. An empty result stays idle.</summary>
+        public static TheatricalAiFocus Sanitize(TheatricalAiFocus mask) =>
+            (TheatricalAiFocus)((byte)mask & (byte)TheatricalAiFocus.All);
 
         /// <summary>Reads the saved mask once. A missing key starts with every job on.</summary>
         static void EnsureLoaded()

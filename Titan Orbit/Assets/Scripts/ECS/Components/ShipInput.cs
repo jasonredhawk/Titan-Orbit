@@ -196,7 +196,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Idle theatrical jobs for this hull only. Bits of
         /// <see cref="TheatricalAiFocus"/>. The brain picks among the bits that are
-        /// on. 0 means every job. The server reads it while
+        /// on. 0 means idle: the hull stops. The client sends <see cref="TheatricalAiFocus.All"/>
+        /// until the player turns jobs off. The server reads it while
         /// <see cref="TheatricalAutopilot"/> is set, before the brain replaces this
         /// command with its own stick. Spawned bots ignore it.
         /// Appended after <see cref="WantDropTroops"/> so older command layouts

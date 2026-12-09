@@ -1917,4 +1917,53 @@ namespace TitanOrbit.ECS
         /// <summary>Ramming mass used for the other hull's half of the bounce impulse.</summary>
         public float OtherRammingMass;
     }
+
+    /// <summary>
+    /// [NETCODE] A command-seat player turns one AI job on or off. The server writes
+    /// <see cref="BotAiFocus"/> on that team's spawned bots. Clients see the byte
+    /// through ghost replication — this RPC is the click, not the ongoing state.
+    /// Adding fields changes the protocol: client and Linux headless rebuild together.
+    /// Handled by <see cref="BotAiFocusServerSystem"/>.
+    /// </summary>
+    public struct SetBotAiFocusCommand : IRpcCommand
+    {
+        /// <summary>
+        /// Spawned bot <see cref="GhostOwner.NetworkId"/>. Ignored when
+        /// <see cref="ApplyAll"/> is 1.
+        /// </summary>
+        public int TargetNetworkId;
+
+        /// <summary>One <see cref="TheatricalAiFocus"/> bit. All / None is rejected.</summary>
+        public byte Bit;
+
+        /// <summary>1 turns the bit on. 0 turns it off. Clearing the last bit idles the hull.</summary>
+        public byte On;
+
+        /// <summary>
+        /// 1 applies <see cref="Bit"/> to every spawned bot on the speaker's team.
+        /// 0 applies it to <see cref="TargetNetworkId"/> only.
+        /// </summary>
+        public byte ApplyAll;
+    }
+
+    /// <summary>
+    /// [NETCODE] The orbit menu's auto-purchase marks. One branch per tree level,
+    /// 2 through 7. <see cref="AiUpgradeRoute.Unset"/> means that level is not on
+    /// the path. Handled by <see cref="AiUpgradeRouteServerSystem"/>.
+    /// </summary>
+    public struct SetAiUpgradeRouteCommand : IRpcCommand
+    {
+        /// <summary>Level 2 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B2;
+        /// <summary>Level 3 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B3;
+        /// <summary>Level 4 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B4;
+        /// <summary>Level 5 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B5;
+        /// <summary>Level 6 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B6;
+        /// <summary>Level 7 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
+        public byte B7;
+    }
 }

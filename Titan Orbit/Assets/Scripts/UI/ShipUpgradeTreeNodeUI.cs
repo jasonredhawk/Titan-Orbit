@@ -2513,5 +2513,167 @@ namespace TitanOrbit.UI
             if (handler != null)
                 priceButton.onClick.AddListener(handler);
         }
+
+        /// <summary>
+        /// Corner chip on a tree card. The price chip is still the only buy button.
+        /// This chip only chooses the autopilot ladder.
+        /// </summary>
+        public void SetAutoPurchasePin(bool show, bool selected, UnityEngine.Events.UnityAction onClick)
+        {
+            SetAutoPurchasePin(show, selected, null, onClick);
+        }
+
+        /// <summary>
+        /// Corner chip on a tree card. Lit means this hull is on the local ship's
+        /// autopilot ladder. The mark is that hull's portrait, so the ladder reads
+        /// as ship icons instead of an "AI" caption. A dim chevron is the button
+        /// on every other card. The price chip is still the only buy button.
+        /// </summary>
+        public void SetAutoPurchasePin(bool show, bool selected, Sprite pathIcon, UnityEngine.Events.UnityAction onClick)
+        {
+            // --- Hide the chip on level 1 and on the Your Ship card ---
+            Transform existing = transform.Find("AutoBuy");
+            if (!show)
+            {
+                if (existing != null)
+                    existing.gameObject.SetActive(false);
+                return;
+            }
+
+            Image plate;
+            Image mark;
+            Button pin;
+            if (existing == null)
+            {
+                var go = new GameObject("AutoBuy", typeof(RectTransform), typeof(Image), typeof(Button), typeof(LayoutElement));
+                go.transform.SetParent(transform, false);
+                var layout = go.GetComponent<LayoutElement>();
+                layout.ignoreLayout = true;
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(1f, 1f);
+                rt.anchorMax = new Vector2(1f, 1f);
+                rt.pivot = new Vector2(1f, 1f);
+                rt.anchoredPosition = new Vector2(-4f, -4f);
+                rt.sizeDelta = new Vector2(24f, 24f);
+                plate = go.GetComponent<Image>();
+                plate.raycastTarget = true;
+                pin = go.GetComponent<Button>();
+                pin.targetGraphic = plate;
+                pin.transition = Selectable.Transition.ColorTint;
+                pin.navigation = new Navigation { mode = Navigation.Mode.None };
+
+                var markGo = new GameObject("Mark", typeof(RectTransform), typeof(Image));
+                markGo.transform.SetParent(go.transform, false);
+                var markRt = markGo.GetComponent<RectTransform>();
+                markRt.anchorMin = Vector2.zero;
+                markRt.anchorMax = Vector2.one;
+                markRt.offsetMin = new Vector2(3f, 3f);
+                markRt.offsetMax = new Vector2(-3f, -3f);
+                mark = markGo.GetComponent<Image>();
+                mark.raycastTarget = false;
+                mark.preserveAspect = true;
+            }
+            else
+            {
+                existing.gameObject.SetActive(true);
+                var rt = existing.GetComponent<RectTransform>();
+                if (rt != null)
+                    rt.sizeDelta = new Vector2(24f, 24f);
+                plate = existing.GetComponent<Image>();
+                pin = existing.GetComponent<Button>();
+                Transform markTransform = existing.Find("Mark");
+                if (markTransform == null)
+                {
+                    var markGo = new GameObject("Mark", typeof(RectTransform), typeof(Image));
+                    markGo.transform.SetParent(existing, false);
+                    var markRt = markGo.GetComponent<RectTransform>();
+                    markRt.anchorMin = Vector2.zero;
+                    markRt.anchorMax = Vector2.one;
+                    markRt.offsetMin = new Vector2(3f, 3f);
+                    markRt.offsetMax = new Vector2(-3f, -3f);
+                    mark = markGo.GetComponent<Image>();
+                    mark.raycastTarget = false;
+                    mark.preserveAspect = true;
+                }
+                else
+                    mark = markTransform.GetComponent<Image>();
+
+                // Older sessions drew the letters AI in a child label. The portrait
+                // replaces that caption, so the leftover text stays hidden.
+                Transform label = existing.Find("Label");
+                if (label != null)
+                    label.gameObject.SetActive(false);
+            }
+
+            existing = transform.Find("AutoBuy");
+            if (existing != null)
+                existing.SetAsLastSibling();
+
+            bool showHull = selected && pathIcon != null;
+            plate.color = selected
+                ? new Color(0.16f, 0.45f, 0.62f, 0.98f)
+                : new Color(0.04f, 0.06f, 0.10f, 0.92f);
+            if (mark != null)
+            {
+                mark.sprite = showHull ? pathIcon : RouteChevronSprite();
+                mark.color = showHull
+                    ? Color.white
+                    : new Color(0.55f, 0.78f, 0.95f, selected ? 1f : 0.8f);
+            }
+
+            pin.onClick.RemoveAllListeners();
+            if (onClick != null)
+                pin.onClick.AddListener(onClick);
+        }
+
+        static Sprite _routeChevron;
+
+        /// <summary>
+        /// Small upward chevron. White pixels, tinted by the chip. Means "pick this
+        /// card as the autopilot ladder" on a hull that is not already on it.
+        /// </summary>
+        static Sprite RouteChevronSprite()
+        {
+            if (_routeChevron != null)
+                return _routeChevron;
+
+            const int Size = 16;
+            var tex = new Texture2D(Size, Size, TextureFormat.RGBA32, false);
+            tex.name = "UpgradeRouteChevron";
+            tex.filterMode = FilterMode.Point;
+            tex.wrapMode = TextureWrapMode.Clamp;
+            tex.hideFlags = HideFlags.HideAndDontSave;
+            var pixels = new Color32[Size * Size];
+            var clear = new Color32(0, 0, 0, 0);
+            var ink = new Color32(255, 255, 255, 255);
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = clear;
+
+            // Two strokes meet at the top, like a step up the tree.
+            for (int i = 0; i < 6; i++)
+            {
+                int x0 = 2 + i;
+                int y0 = 4 + i;
+                int x1 = 13 - i;
+                Plot(pixels, Size, x0, y0, ink);
+                Plot(pixels, Size, x0, y0 + 1, ink);
+                Plot(pixels, Size, x1, y0, ink);
+                Plot(pixels, Size, x1, y0 + 1, ink);
+            }
+
+            tex.SetPixels32(pixels);
+            tex.Apply(false, false);
+            _routeChevron = Sprite.Create(tex, new Rect(0f, 0f, Size, Size), new Vector2(0.5f, 0.5f), 16f);
+            _routeChevron.name = tex.name;
+            _routeChevron.hideFlags = HideFlags.HideAndDontSave;
+            return _routeChevron;
+        }
+
+        static void Plot(Color32[] pixels, int size, int x, int y, Color32 ink)
+        {
+            if ((uint)x >= (uint)size || (uint)y >= (uint)size)
+                return;
+            pixels[x + (size - 1 - y) * size] = ink;
+        }
     }
 }

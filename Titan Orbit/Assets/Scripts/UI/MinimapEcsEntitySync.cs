@@ -670,6 +670,9 @@ namespace TitanOrbit.UI
             anchor.ShipLevel = ship.ShipLevel;
             anchor.BranchIndex = ship.BranchIndex;
             anchor.ShipFamilyConfigIndex = ship.ShipFamilyConfigIndex;
+            // Hull gun is ghosted on ShipState. The leaderboard prints it next to the pilot.
+            anchor.BulletBankIndex = ship.HullBulletBankIndex;
+            anchor.HullGunKnown = true;
 
             // --- MEGA hull flag (solid triangle vs X on the minimap) ---
             // [NETCODE] MegaShipState is baked on StarshipGhost and ghosted, so late joiners
@@ -706,6 +709,11 @@ namespace TitanOrbit.UI
             anchor.OwnerNetworkId = 0;
             if (em.HasComponent<GhostOwner>(entity))
                 anchor.OwnerNetworkId = em.GetComponentData<GhostOwner>(entity).NetworkId;
+
+            // [NETCODE] Commander focus byte. Missing on an old ghost reads as classic.
+            anchor.AiFocus = 0;
+            if (em.HasComponent<BotAiFocus>(entity))
+                anchor.AiFocus = em.GetComponentData<BotAiFocus>(entity).Mask;
 
             // --- Match-long scores for top killer / miner / transporter dots ---
             if (em.HasComponent<ShipMatchStats>(entity))
@@ -1054,6 +1062,8 @@ namespace TitanOrbit.UI
             anchor.MegaCatalogIndex = row.MegaCatalog;
             // Scoreboard packet carried the hull. Safe to name it even with no ghost.
             anchor.HullIdentityKnown = true;
+            // Scoreboard packets do not carry the hull gun. Do not keep a stale bank.
+            anchor.HullGunKnown = false;
             anchor.IsMega = (row.Flags & ViewInterestTuning.FlagMega) != 0;
             anchor.IsDead = (row.Flags & ViewInterestTuning.FlagDead) != 0;
             anchor.AwaitingTeamSelection = (row.Flags & ViewInterestTuning.FlagAwaiting) != 0;
@@ -1074,6 +1084,7 @@ namespace TitanOrbit.UI
         static void ApplyBlipIdentity(MinimapBlipAnchor anchor, in ShipWireBlip blip)
         {
             anchor.IsRosterOnly = true;
+            anchor.HullGunKnown = false;
             anchor.OwnerNetworkId = blip.NetworkId;
             anchor.Team = (TeamId)blip.Team;
             anchor.ShipLevel = blip.Level;

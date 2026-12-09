@@ -965,10 +965,9 @@ namespace TitanOrbit.ECS
                 ? math.max(0.25f, maxDistanceForLife / math.max(1f, muzzleSpeed))
                 : weaponCfg.BulletLifetime;
 
-            // Guns: fire power ÷ the Bullet VFX Bank reference. Snipers divide by 50.
+            // Guns and snipers: fire power ÷ the Bullet VFX Bank reference.
             // Missiles use the store-rocket size for this shot's fire power
             // (40 → 1, 60 → 1.2). Damage is unchanged.
-            bool sniperVisual = mount.WeaponKind == ShipWeaponKind.Sniper;
             bool missileVisual = mount.WeaponKind == ShipWeaponKind.Missile;
             float authoredScale = missileVisual
                 ? ShipWeaponMountElement.ResolveAuthoredScale(in mount, weaponCfg.BulletScale)
@@ -989,7 +988,6 @@ namespace TitanOrbit.ECS
                 bankIndex,
                 firePowerExtras,
                 categoryUpgradeScale,
-                sniperVisual,
                 missileVisual);
 
             byte homing = 0;

@@ -939,6 +939,7 @@ namespace TitanOrbit.UI
             // Card body is not a buy button. Only the price chip purchases.
             view.SetClickHandler(null);
             view.SetPriceClickHandler(clickable ? click : null);
+            AiUpgradeRoutePins.Bind(view, ShipLevel, BranchIndex);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }
@@ -1014,6 +1015,7 @@ namespace TitanOrbit.UI
             // Card body is not a buy button. Only the price chip purchases.
             view.SetClickHandler(null);
             view.SetPriceClickHandler(clickable ? click : null);
+            AiUpgradeRoutePins.Bind(view, ShipLevel, BranchIndex);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }

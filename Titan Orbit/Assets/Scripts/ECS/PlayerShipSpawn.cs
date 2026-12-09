@@ -17,6 +17,12 @@ namespace TitanOrbit.ECS
     public static class PlayerShipSpawn
     {
         /// <summary>
+        /// Advances once per spawned AI ship so each hull draws a different ladder.
+        /// Not the player's menu roll. That one lives on the client.
+        /// </summary>
+        static uint _botRouteRoll;
+
+        /// <summary>
         /// Spawns a fresh level-1 hull at the team home rings and points input at it.
         /// Caller overwrites vitals when restoring a saved ship.
         /// </summary>
@@ -191,6 +197,27 @@ namespace TitanOrbit.ECS
                 em.AddComponentData(ship, new BotShipTag());
             if (!em.HasComponent<BotShipBrain>(ship))
                 em.AddComponentData(ship, new BotShipBrain());
+
+            // One ladder for this hull's whole life. Death keeps the same ghost, so
+            // the roll happens once at spawn, not again on the way up the tree.
+            // The player's menu path is a different component write and must not land here.
+            if (!em.HasComponent<AiUpgradeRoute>(ship))
+            {
+                if (_botRouteRoll == 0u)
+                    _botRouteRoll = 0xB0715A11u;
+                em.AddComponentData(ship, AiUpgradeRoutePaths.RollRemoteShip(ref _botRouteRoll));
+            }
+
+            // Classic jobs until a commander changes them. The baker already writes
+            // this byte; set it again so a prefab that baked as zero still starts
+            // with Defend off. A runtime add would not replicate, so only set.
+            if (em.HasComponent<BotAiFocus>(ship))
+            {
+                em.SetComponentData(ship, new BotAiFocus
+                {
+                    Mask = (byte)TheatricalAiFocusRules.Classic,
+                });
+            }
 
             TitanOrbitGhostSendGrace.ArmShipSpawnGrace();
             TitanOrbitServerShipGhostVerifySystem.Enqueue(ship, networkId);

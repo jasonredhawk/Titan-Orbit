@@ -28,9 +28,11 @@ namespace TitanOrbit.NetCode
     ///   A stale listing refresh does not reset that clock or the map age. Until players leave, keep the sim alive.
     /// - A real game end (one team left) closes this lobby for new joiners immediately. If this
     ///   process is still the latest game, it spawns a fresh IsLatest process. If first-team
-    ///   elimination already published that successor, it does not spawn another. This process
-    ///   exits once the end-screen players leave. The next Join Game is that new match — never
-    ///   the finished map.
+    ///   elimination already published that successor and the successor is still joinable, it
+    ///   does not spawn another. If that successor lobby is gone, this match spawns again.
+    ///   This process exits once the end-screen players leave. The next Join Game is that new
+    ///   match — never the finished map. The systemd unit must be Restart=on-failure and
+    ///   KillMode=process so that exit does not kill the successor or boot a duplicate.
     /// - When the last player leaves, orphan ship ghosts are wiped immediately so a new joiner
     ///   cannot be offered a previous player's ship via NetworkId reuse.
     /// - After N successful 1-hour idle recreates only (default 6 ≈ 6h empty), exit so
@@ -63,6 +65,10 @@ namespace TitanOrbit.NetCode
         const float MemoryHealthPollSeconds = 15f;
         /// <summary>After a full handoff fails, wait before starting another (avoids spawn spam every 3s).</summary>
         const float HandoffFailureCooldownSeconds = 300f;
+        /// <summary>Ignore a missing successor until UGS has had time to list the lobby we just confirmed.</summary>
+        const int SuccessorReviveGraceSeconds = 90;
+        /// <summary>Self-heal polls (10s) with no joinable IsLatest lobby before spawning a replacement.</summary>
+        const int SuccessorMissingPollsBeforeRevive = 3;
 
         /// <summary>
         /// [TITAN-ORBIT] How often the background hang thread samples the main-thread stamp.
@@ -92,6 +98,10 @@ namespace TitanOrbit.NetCode
         bool _spawnedFromFull;
         /// <summary>1 after a first-team-elimination handoff confirmed its IsLatest successor.</summary>
         bool _spawnedFromFirstElimination;
+        /// <summary>When the elimination successor lobby was confirmed. Revive waits out UGS index lag.</summary>
+        DateTime? _successorConfirmedUtc;
+        /// <summary>Back-to-back self-heal polls that found no joinable IsLatest lobby after a handoff.</summary>
+        int _successorMissingPolls;
         bool _handoffInProgress;
         DateTime? _rotationHandoffRetryAfterUtc;
         DateTime? _emptySinceUtc;
@@ -251,6 +261,9 @@ namespace TitanOrbit.NetCode
             _gameStartedAtEpochSeconds = createdAtEpochSeconds;
             _pendingFreshMapEpoch = 0;
             _matchIsLatest = isLatest;
+            _spawnedFromFirstElimination = false;
+            _successorConfirmedUtc = null;
+            _successorMissingPolls = 0;
             _emptySinceUtc = DateTime.UtcNow;
             _localLobbyUnjoinableSinceUtc = null;
             _successfulEmptyInProcessRecreates = 0;
@@ -313,6 +326,8 @@ namespace TitanOrbit.NetCode
             _spawnedFromAge = false;
             _spawnedFromFull = false;
             _spawnedFromFirstElimination = false;
+            _successorConfirmedUtc = null;
+            _successorMissingPolls = 0;
             _localLobbyUnjoinableSinceUtc = null;
             if (createdAtEpochSeconds > 0)
             {
@@ -676,6 +691,9 @@ namespace TitanOrbit.NetCode
                     return;
 
                 int playerCount = TitanOrbitSessionManager.Instance.GetServerConnectedPlayerCount();
+                if (await TryReviveEliminationSuccessorAsync())
+                    return;
+
                 if (playerCount > 0)
                 {
                     _localLobbyUnjoinableSinceUtc = null;
@@ -713,6 +731,61 @@ namespace TitanOrbit.NetCode
             {
                 Debug.LogWarning("[TitanOrbitDedicatedServerHost] Self-heal error: " + e.Message);
             }
+        }
+
+        /// <summary>
+        /// The elimination handoff already published a successor, then that lobby disappeared
+        /// (systemd cgroup kill, crash). Spawn another IsLatest game. A live successor is left alone.
+        /// </summary>
+        /// <returns>True when a replacement handoff was started.</returns>
+        async Task<bool> TryReviveEliminationSuccessorAsync()
+        {
+            if (!_spawnedFromFirstElimination || _matchIsLatest || _matchEndCloseStarted || _processExitRequested)
+                return false;
+            if (_handoffInProgress || string.IsNullOrWhiteSpace(_activeLobbyId))
+                return false;
+            if (_rotationHandoffRetryAfterUtc.HasValue && DateTime.UtcNow < _rotationHandoffRetryAfterUtc.Value)
+                return false;
+            if (!_successorConfirmedUtc.HasValue ||
+                (DateTime.UtcNow - _successorConfirmedUtc.Value).TotalSeconds < SuccessorReviveGraceSeconds)
+                return false;
+
+            bool anyJoinableLatest;
+            try
+            {
+                anyJoinableLatest = await TitanOrbitLobbyService.QueryAnyJoinableLatestDedicatedLobbyExistsAsync();
+            }
+            catch (Exception e)
+            {
+                DedicatedServerFileLog.Append("rotation", "Successor revive query failed", e);
+                return false;
+            }
+
+            if (_handoffInProgress || _matchEndCloseStarted || _processExitRequested || _matchIsLatest)
+                return false;
+
+            if (anyJoinableLatest)
+            {
+                _successorMissingPolls = 0;
+                return false;
+            }
+
+            _successorMissingPolls++;
+            DedicatedServerFileLog.Append(
+                "rotation",
+                "Elimination successor not joinable poll=" + _successorMissingPolls + "/" +
+                SuccessorMissingPollsBeforeRevive + " lobby=" + _activeLobbyId);
+            if (_successorMissingPolls < SuccessorMissingPollsBeforeRevive)
+                return false;
+
+            _successorMissingPolls = 0;
+            _spawnedFromFirstElimination = false;
+            Debug.LogWarning("[TitanOrbitDedicatedServerHost] Elimination successor is gone — starting another game.");
+            DedicatedServerFileLog.Append(
+                "rotation",
+                "Successor missing — spawning a replacement for " + _activeLobbyId);
+            BeginRotationHandoff(_activeLobbyId, "successor_missing", nextIsLatest: true);
+            return true;
         }
 
         /// <summary>Starts a single handoff coroutine; keeps <c>_matchIsLatest</c> until successor is confirmed.</summary>
@@ -792,8 +865,13 @@ namespace TitanOrbit.NetCode
                     _spawnedFromAge = true;
                 else if (string.Equals(reason, "full_rotation", StringComparison.Ordinal))
                     _spawnedFromFull = true;
-                else if (string.Equals(reason, "first_team_eliminated", StringComparison.Ordinal))
+                else if (string.Equals(reason, "first_team_eliminated", StringComparison.Ordinal) ||
+                         string.Equals(reason, "successor_missing", StringComparison.Ordinal))
+                {
                     _spawnedFromFirstElimination = true;
+                    _successorConfirmedUtc = DateTime.UtcNow;
+                    _successorMissingPolls = 0;
+                }
 
                 _matchIsLatest = false;
                 _rotationHandoffRetryAfterUtc = null;

@@ -37,6 +37,8 @@ namespace TitanOrbit.Game
     /// <para>
     /// Windows-safe: no map-body <c>ToEntityArray</c>, Instantiates 1/frame after settle.
     /// Cosmetic turret barrels read planet-bound landings from <see cref="CopyAimFlights"/>.
+    /// The corner map reads the same flight list from <see cref="CopyMinimapTroops"/> —
+    /// one dot per sphere already in the air, with no extra ghosts or RPCs.
     /// </para>
     /// </summary>
     [DefaultExecutionOrder(66200)]
@@ -55,6 +57,19 @@ namespace TitanOrbit.Game
             public float3 Velocity;
 
             /// <summary>Owning team as byte (cast to <see cref="TeamId"/>).</summary>
+            public byte Team;
+        }
+
+        /// <summary>
+        /// One troop sphere the minimap may draw. Logical XZ is the wrapped map
+        /// position (same space as ship blips), not the display-tile mesh position.
+        /// </summary>
+        public struct MinimapTroopSample
+        {
+            /// <summary>Canonical map position after wrap. Y is unused.</summary>
+            public float3 LogicalPos;
+
+            /// <summary>Owning team as a byte (cast to <see cref="TeamId"/>).</summary>
             public byte Team;
         }
 
@@ -294,6 +309,43 @@ namespace TitanOrbit.Game
             PeopleTransportVfxBridge.Clear();
             _indexBySequence.Clear();
             _pendingPoses.Clear();
+        }
+
+        /// <summary>
+        /// Copies spheres that are loading or unloading at a planet into
+        /// <paramref name="dst"/>. Parked escorts live on
+        /// <see cref="PeopleTransportEscortPresenter"/> and are not in this list.
+        /// Hold-X space drops (<c>TargetPlanetId</c> &lt; 0) are skipped — they are
+        /// not a planet hop. A recalled unload (flying back to its ship) stays,
+        /// because that sphere is still the planet transfer the player is watching.
+        /// Clears <paramref name="dst"/> first. Safe when this driver is missing.
+        /// </summary>
+        public static void CopyMinimapTroops(List<MinimapTroopSample> dst)
+        {
+            if (dst == null)
+                return;
+            dst.Clear();
+            if (s_Instance == null)
+                return;
+
+            // --- Planet hops only ---
+            // [TITAN-ORBIT] The flight list is already the in-air set. Seated orbs
+            // never enter it, so the minimap does not walk ships or planets.
+            var flights = s_Instance._flights;
+            for (int i = 0; i < flights.Count; i++)
+            {
+                Flight f = flights[i];
+                if (f.Go == null || f.Amount <= 0.01f)
+                    continue;
+                if (f.TargetPlanetId < 0)
+                    continue;
+
+                dst.Add(new MinimapTroopSample
+                {
+                    LogicalPos = f.LogicalPos,
+                    Team = f.Team,
+                });
+            }
         }
 
         /// <summary>

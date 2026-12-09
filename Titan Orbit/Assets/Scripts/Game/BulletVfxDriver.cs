@@ -2720,7 +2720,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Titan gun shell shrink. 1 for a regular ship, a missile, a sniper, or a cannon laser.
+        /// Titan gun and sniper shell shrink. 1 for a regular ship, a missile, or a cannon laser.
         /// </summary>
         /// <remarks>
         /// A Titan hull's <c>LocalTransform.Scale</c> is tier 7 times the catalog family
@@ -2758,8 +2758,7 @@ namespace TitanOrbit.Game
                 {
                     byte kind = gunners[index].WeaponKind;
                     if (kind == ShipWeaponKind.Cannon
-                        || kind == ShipWeaponKind.Missile
-                        || kind == ShipWeaponKind.Sniper)
+                        || kind == ShipWeaponKind.Missile)
                         return 1f;
                 }
             }

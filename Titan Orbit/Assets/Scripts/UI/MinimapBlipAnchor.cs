@@ -75,10 +75,18 @@ namespace TitanOrbit.UI
         public byte ShipFamilyConfigIndex;
 
         /// <summary>
-        /// [TITAN-ORBIT] Planet's rolled <c>BulletVfxBank</c> category
-        /// (<c>PlanetState.BulletBankIndex</c>). Ships unused. Hover tip names the gun.
+        /// [TITAN-ORBIT] <c>BulletVfxBank</c> category. Planets copy
+        /// <c>PlanetState.BulletBankIndex</c>. Ships copy <c>ShipState.HullBulletBankIndex</c>
+        /// when <see cref="HullGunKnown"/> is set. The leaderboard prints that gun
+        /// beside the pilot name.
         /// </summary>
         public byte BulletBankIndex;
+
+        /// <summary>
+        /// True after a live ship ghost copied <c>HullBulletBankIndex</c>. Roster
+        /// packets do not carry the gun, so the leaderboard omits it until then.
+        /// </summary>
+        public bool HullGunKnown;
 
         // --- Ship vitals / cargo (live hold — not match scores) ---
         /// <summary>[TITAN-ORBIT] Current hull points (<c>ShipState.Health</c>).</summary>
@@ -131,6 +139,13 @@ namespace TitanOrbit.UI
         /// [NETCODE] Owner <c>GhostOwner.NetworkId</c> — stable tie-break for top-of-team badges.
         /// </summary>
         public int OwnerNetworkId;
+
+        /// <summary>
+        /// [NETCODE] Spawned-bot job mask from <c>BotAiFocus.Mask</c>. 0 means the
+        /// classic four jobs. Player hulls stay 0. The leaderboard paints this;
+        /// it does not gather ship entities itself.
+        /// </summary>
+        public byte AiFocus;
 
         // --- Planet / body stats for label and scale ---
         /// <summary>Planet level for ring/label display (also = defense slot count when owned).</summary>

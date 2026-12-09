@@ -972,6 +972,7 @@ namespace TitanOrbit.Game
             }
         }
 
+
         static bool IsSelfOrderSpeaking(int networkId, int[] skipNetworkIds, int skipCount)
         {
             if (skipNetworkIds == null || skipCount <= 0)

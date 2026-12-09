@@ -18,9 +18,8 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Fallback ship-bullet tracer reference when <see cref="BulletVfxBank"/> is missing.
         /// The live value is <see cref="BulletVfxBank.BulletReferenceFirePower"/> on
-        /// Resources/BulletVfxBank (default 4). Guns divide by it.
-        /// Snipers use <see cref="SniperVisualReferenceFirePower"/>. Missiles use the
-        /// store-rocket fire-power curve (<see cref="ComputeMissileShotScale"/>).
+        /// Resources/BulletVfxBank (default 4). Guns and snipers divide by it.
+        /// Missiles use the store-rocket fire-power curve (<see cref="ComputeMissileShotScale"/>).
         /// Lasers, turrets, and ramming do not use it.
         /// </summary>
         public const float FixedBulletReferenceDamage = 4f;
@@ -38,13 +37,6 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Size divisor for a sniper only. Guns divide fire power by
-        /// <see cref="BulletVfxBank.BulletReferenceFirePower"/> on the bullet bank asset.
-        /// Missiles do not — a rocket mesh at that divisor is about half a Titan hull.
-        /// </summary>
-        public const float SniperVisualReferenceFirePower = 50f;
-
-        /// <summary>
         /// Rocket mesh scale before the bank global multiply.
         /// <paramref name="curveScale"/> is <see cref="RocketShotMath.ShotVisualScale"/>
         /// (catalog curve × <see cref="RocketShotMath.GlobalMeshScale"/>: 2 at 40, 4 at 240).
@@ -58,15 +50,6 @@ namespace TitanOrbit.Simulation
             float curve = curveScale > 0.01f ? curveScale : 1f;
             float authored = authoredBankScale > 0.01f ? authoredBankScale : 1f;
             return curve * authored;
-        }
-
-        /// <summary>
-        /// Tracer scale for a sniper, before the bank global multiply.
-        /// Fire power ÷ <see cref="SniperVisualReferenceFirePower"/>.
-        /// </summary>
-        public static float ComputeSniperShotScale(float firePower)
-        {
-            return firePower / SniperVisualReferenceFirePower;
         }
 
         /// <summary>
