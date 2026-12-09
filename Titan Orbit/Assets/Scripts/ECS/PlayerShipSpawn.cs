@@ -56,6 +56,13 @@ namespace TitanOrbit.ECS
 
             // [NETCODE] ECB Instantiates would leave the hull invisible to GhostSend until playback.
             ship = em.Instantiate(shipPrefab);
+            // Owner-predicted ghosts are dropped when NetworkId is still 0. Write the owner
+            // before later structural adds so a failed stamp cannot leave an unowned hull.
+            if (em.HasComponent<GhostOwner>(ship))
+                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
+            else
+                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
+
             MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
@@ -74,11 +81,6 @@ namespace TitanOrbit.ECS
                 AwaitingTeamSelection = false,
             });
             em.SetComponentData(ship, LocalTransform.FromPosition(spawnPos));
-
-            if (em.HasComponent<GhostOwner>(ship))
-                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
-            else
-                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
 
             if (!em.HasComponent<ShipAttributeUpgradeState>(ship))
                 em.AddComponentData(ship, new ShipAttributeUpgradeState());
@@ -168,6 +170,11 @@ namespace TitanOrbit.ECS
 
             // Same Instantiates as TrySpawn. No connection — the server brain writes ShipInput.
             ship = em.Instantiate(shipPrefab);
+            if (em.HasComponent<GhostOwner>(ship))
+                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
+            else
+                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
+
             MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
@@ -186,11 +193,6 @@ namespace TitanOrbit.ECS
                 AwaitingTeamSelection = false,
             });
             em.SetComponentData(ship, LocalTransform.FromPosition(spawnPos));
-
-            if (em.HasComponent<GhostOwner>(ship))
-                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
-            else
-                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
 
             if (!em.HasComponent<ShipAttributeUpgradeState>(ship))
                 em.AddComponentData(ship, new ShipAttributeUpgradeState());

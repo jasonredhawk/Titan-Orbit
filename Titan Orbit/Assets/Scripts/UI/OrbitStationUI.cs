@@ -8332,6 +8332,7 @@ namespace TitanOrbit.UI
             if (IsPlanetStoreLocked())
                 return;
             if (currentShip == null || currentPlanet == null || CardShopSystem.Instance == null) return;
+            NotifyServerPlanetStoreOpen();
             // [TITAN-ORBIT] ECS path — skip NGO NetworkObject gates (stubs always fail IsSpawned).
             if (OrbitStationEcsContext.UseEcsStoreRpc)
             {
@@ -8355,6 +8356,7 @@ namespace TitanOrbit.UI
             if (IsPlanetStoreLocked())
                 return;
             if (currentShip == null || currentPlanet == null || CardShopSystem.Instance == null) return;
+            NotifyServerPlanetStoreOpen();
             if (cardEntries == null || index < 0 || index >= cardEntries.Length) return;
             CardData card = cardEntries[index];
             if (card == null) return;
@@ -9074,17 +9076,37 @@ namespace TitanOrbit.UI
                 return false;
             }
 
+            // Orbit Unlocked never shows the ad plate, so this click used to
+            // buy with no unlock RPC. The server then rejected a captured moon
+            // with the ad sentence and there was no button left to press.
+            // The same docked unlock the ad button sends is enough: the handler
+            // runs before purchases in this tick.
+            NotifyServerPlanetStoreOpen();
+            return true;
+        }
+
+        /// <summary>
+        /// Tells the server this docked moon may sell. A free player only does
+        /// this after the video. Orbit Unlocked does it on the buy itself,
+        /// because that account has no video and no plate.
+        /// </summary>
+        void NotifyServerPlanetStoreOpen()
+        {
             int storeId = OrbitStationEcsContext.IsActive
                 ? OrbitStationEcsContext.StorePlanetId
                 : (currentPlanet != null ? currentPlanet.PlanetId : 0);
-            if (storeId > 0 && TitanOrbitAdsGate.ShouldShowAds)
+            if (storeId <= 0)
+                return;
+
+            if (!TitanOrbitAdsGate.ShouldShowAds)
             {
-                PlanetStoreAdUnlocks.SyncMatch();
-                if (PlanetStoreAdUnlocks.Contains(storeId))
-                    MoonOrbitRpcClient.UnlockPlanetStore(storeId);
+                MoonOrbitRpcClient.UnlockPlanetStore(storeId);
+                return;
             }
 
-            return true;
+            PlanetStoreAdUnlocks.SyncMatch();
+            if (PlanetStoreAdUnlocks.Contains(storeId))
+                MoonOrbitRpcClient.UnlockPlanetStore(storeId);
         }
 
         /// <summary>

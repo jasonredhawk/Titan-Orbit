@@ -35,21 +35,46 @@ namespace TitanOrbit.ECS
             // [ECS/DOTS] ECB — RPC entities are destroyed; CommandTarget updates are deferred safely.
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
+            // Resume/abandon call PlayerShipSpawn, which Instantiates and AddComponent.
+            // Those structural changes throw while this query enumerator is still open, so
+            // copy the connections out and handle them after both foreach loops end.
+            // Lists are created only when an RPC arrives — this system ticks every frame.
+            NativeList<Entity> resumes = default;
+            NativeList<Entity> abandons = default;
+
             // --- Resume existing ship RPC ---
             // [NETCODE] ReceiveRpcCommandRequest — incoming RPC entity; destroy after handling.
             foreach (var (req, entity) in SystemAPI.Query<RefRO<ReceiveRpcCommandRequest>>()
                          .WithAll<ResumeExistingShipCommand>().WithEntityAccess())
             {
+                if (!resumes.IsCreated)
+                    resumes = new NativeList<Entity>(2, Allocator.Temp);
+                resumes.Add(req.ValueRO.SourceConnection);
                 ecb.DestroyEntity(entity);
-                HandleResume(ref state, em, ecb, req.ValueRO.SourceConnection);
             }
 
             // --- Abandon ship and re-pick team RPC ---
             foreach (var (req, entity) in SystemAPI.Query<RefRO<ReceiveRpcCommandRequest>>()
                          .WithAll<AbandonShipForRejoinCommand>().WithEntityAccess())
             {
+                if (!abandons.IsCreated)
+                    abandons = new NativeList<Entity>(2, Allocator.Temp);
+                abandons.Add(req.ValueRO.SourceConnection);
                 ecb.DestroyEntity(entity);
-                HandleAbandon(ref state, em, ecb, req.ValueRO.SourceConnection);
+            }
+
+            if (resumes.IsCreated)
+            {
+                for (int i = 0; i < resumes.Length; i++)
+                    HandleResume(ref state, em, ecb, resumes[i]);
+                resumes.Dispose();
+            }
+
+            if (abandons.IsCreated)
+            {
+                for (int i = 0; i < abandons.Length; i++)
+                    HandleAbandon(ref state, em, ecb, abandons[i]);
+                abandons.Dispose();
             }
 
             ecb.Playback(em);

@@ -217,9 +217,9 @@ namespace TitanOrbit.Data
         public const float DefaultHullCollisionMass = 220f;
 
         /// <summary>
-        /// MEGAs plow asteroids: first contact destroys the rock and applies
-        /// rock HP × <see cref="asteroidPlowDamageMultiplier"/> to the hull.
-        /// Bounce / friction / motor-reject are skipped so a field does not slow the hull.
+        /// Titans pass through asteroids. Bounce, friction, and motor-reject are skipped
+        /// so a field does not slow the hull. Contact damage is the shared ram impact and
+        /// grind — a touch does not destroy the rock.
         /// </summary>
         public const bool PlowsAsteroids = true;
 
@@ -306,17 +306,17 @@ namespace TitanOrbit.Data
         [Tooltip("Fallback gems when a Titan hull has no component rows. Live buys sum that hull's parts. Server and UI must agree.")]
         public float purchaseGemCost = DefaultPurchaseGemCost;
 
-        [Header("Asteroid plow")]
+        [Header("Asteroid plow (unused)")]
         [Tooltip(
-            "MEGA hull chip when a rock is plowed: asteroid Health × this. " +
-            "1 = equal health (a 40 HP rock deals 40 hull). 0.5 = half; 2 = double. " +
-            "Does not use ramming power, mass, or closing speed.")]
+            "Not applied. Titans deal and take the same ram impact and grind as other ships. " +
+            "A contact does not destroy the rock or chip the hull for its remaining Health. " +
+            "Kept so existing catalog assets still deserialize.")]
         [Range(0f, 5f)]
         public float asteroidPlowDamageMultiplier = DefaultAsteroidPlowDamageMultiplier;
 
         [Tooltip(
-            "MEGA plow collision VFX size. Boom is remaining rock HP vs a mid-size rock " +
-            "(not hull mass or cannon scale). 1 = default; 0.5 = half.")]
+            "Not applied. Titan ram explosions use the same ram-damage boom as other ships. " +
+            "Kept so existing catalog assets still deserialize.")]
         [Range(0.1f, 2f)]
         public float asteroidPlowImpactVisualScale = DefaultAsteroidPlowImpactVisualScale;
 
@@ -441,7 +441,7 @@ namespace TitanOrbit.Data
         [BulletVfxBankCategory(true, "Default (Laser)")]
         public int weaponSniperBankIndex = InheritTypeTableBankIndex;
 
-        [Tooltip("Tracer / impact visual scale for MEGA snipers. 1 = default bank size. 0 uses 1.")]
+        [Tooltip("Multiplier on the gun fire-power size for MEGA snipers. 1 = a shell as large as a gun of that fire power (too big at sniper power). 0.4 is about 1.5× a 25-power Titan gun. 0 uses 1. Does not change damage.")]
         [Min(0.05f)]
         public float weaponSniperBankScale = DefaultWeaponBankScale;
 
@@ -1055,8 +1055,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Rock-HP → MEGA hull multiplier. Negative authored values fall back to 1.
-        /// 0 is legal (plow destroys the rock, no hull chip).
+        /// Legacy rock-HP → hull multiplier. Contact damage no longer reads this;
+        /// Titans use the shared ram formula. Negative authored values fall back to 1.
         /// </summary>
         public float GetAsteroidPlowDamageMultiplier()
         {
@@ -1065,7 +1065,10 @@ namespace TitanOrbit.Data
                 : DefaultAsteroidPlowDamageMultiplier;
         }
 
-        /// <summary>MEGA plow self-chip: remaining rock Health × <see cref="GetAsteroidPlowDamageMultiplier"/>.</summary>
+        /// <summary>
+        /// Legacy plow self-chip: remaining rock Health × multiplier.
+        /// Live Titan contacts use <see cref="ShipComponentRammingSuggestions"/> instead.
+        /// </summary>
         public static float ComputeAsteroidPlowSelfDamage(float remainingAsteroidHealth, float multiplier)
         {
             return Mathf.Max(0f, remainingAsteroidHealth) * Mathf.Max(0f, multiplier);
@@ -1083,8 +1086,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// MEGA plow collision boom from remaining rock HP — the damage actually applied —
-        /// not hull mass, ramming rating, or cannon fire-power.
+        /// Legacy plow boom from remaining rock HP. Live ram hits size the explosion
+        /// from ram damage, the same way other ships do.
         /// Mid-size rock (halfway between <see cref="AsteroidSettings.MinSize"/> and
         /// <see cref="AsteroidSettings.MaxSize"/>) maps to 1, then × catalog slider.
         /// </summary>

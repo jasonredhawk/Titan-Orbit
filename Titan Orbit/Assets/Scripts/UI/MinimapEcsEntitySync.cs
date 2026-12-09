@@ -87,6 +87,18 @@ namespace TitanOrbit.UI
         public IReadOnlyList<MinimapBlipAnchor> Asteroids => _asteroids;
         public IReadOnlyList<MinimapBlipAnchor> GemMoons => _gemMoons;
 
+        /// <summary>
+        /// Bumps when the asteroid anchor list is rebuilt (kill, respawn, or a new match).
+        /// The minimap copies <see cref="Asteroids"/> only when this changes.
+        /// </summary>
+        public int AsteroidListGeneration { get; private set; }
+
+        /// <summary>
+        /// Last <see cref="EcsWorldVisualizer.AsteroidProxyGeneration"/> already copied
+        /// into <see cref="_asteroids"/>. −1 forces a catch-up after join.
+        /// </summary>
+        int _builtAsteroidProxyGeneration = -1;
+
         /// <summary>[UNITY] Creates hidden root for blip anchor GameObjects.</summary>
         void Awake()
         {
@@ -122,6 +134,10 @@ namespace TitanOrbit.UI
                 _seenPlaySessionGeneration = ClientTeamFlowState.PlaySessionGeneration;
                 ClearAllAnchors();
                 ShipInterestClientCache.Clear();
+                // The world visualizer may still be holding the previous map's meshes
+                // this frame. Catch the counter up so we do not immediately recreate
+                // those diamonds, and publish an empty asteroid list to the minimap.
+                CatchUpAsteroidProxyGeneration();
             }
 
             // --- Join settle / ship Instantiates gate ---
@@ -173,6 +189,9 @@ namespace TitanOrbit.UI
             }
 
             ApplyInterestAnchors();
+            // Respawn meshes are created later in this frame (visualizer runs after this
+            // component). The next Update picks up the generation bump and draws the diamond.
+            TryRefreshAsteroidsFromProxyGeneration();
         }
 
         /// <summary>
@@ -481,15 +500,30 @@ namespace TitanOrbit.UI
                 else if (anchor.Kind == MinimapBlipKind.Asteroid && em.HasComponent<AsteroidState>(entity))
                 {
                     // Rocks do not move. Skip transform writes every LateUpdate (~200 dirty
-                    // Transforms while grinding — Profiler hitch). Only refresh destroyed/size.
+                    // Transforms while grinding — Profiler hitch). A kill drops the anchor
+                    // so the minimap can keep a faded diamond. A respawn grow-in changes
+                    // only the visual scale — LocalTransform stays at the full designer size,
+                    // which used to pop the diamond to full the instant the rock returned.
                     var asteroid = em.GetComponentData<AsteroidState>(entity);
-                    anchor.IsDestroyed = asteroid.IsDestroyed;
-                    float size = math.max(0.25f, lt.Scale);
+                    if (IsAsteroidGone(asteroid))
+                    {
+                        dead.Add(entity);
+                        continue;
+                    }
+
+                    anchor.IsDestroyed = false;
+                    float size = ResolveMinimapAsteroidScale(em, entity, lt.Scale);
                     if (math.abs(anchor.BodySize - size) > 0.01f)
                     {
                         anchor.BodySize = size;
-                        WriteAnchorPoseIfChanged(anchor, lt);
+                        Vector3 scale = Vector3.one * size;
+                        if ((anchor.transform.localScale - scale).sqrMagnitude > 0.0001f)
+                            anchor.transform.localScale = scale;
                     }
+
+                    Vector3 pos = lt.Position;
+                    if ((anchor.transform.position - pos).sqrMagnitude > 0.0001f)
+                        anchor.transform.position = pos;
                 }
             }
 
@@ -527,6 +561,7 @@ namespace TitanOrbit.UI
             _localPlayer = null;
             _localPlayerEntity = Entity.Null;
             RebuildLists();
+            AsteroidListGeneration++;
         }
 
         /// <summary>
@@ -880,7 +915,101 @@ namespace TitanOrbit.UI
             using var transforms = query.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
             for (int i = 0; i < entities.Length; i++)
-                ApplyAsteroidAnchor(entities[i], states[i], transforms[i], alive);
+                ApplyAsteroidAnchor(em, entities[i], states[i], transforms[i], alive);
+        }
+
+        /// <summary>
+        /// Rebuilds asteroid anchors from the live hybrid meshes when that set has changed.
+        /// Called from the minimap Update (so the new diamond is drawn the same frame)
+        /// and from LateUpdate (so a hidden minimap still drops killed rocks).
+        /// </summary>
+        /// <returns>True when <see cref="Asteroids"/> was rebuilt.</returns>
+        public bool TryRefreshAsteroidsFromProxyGeneration()
+        {
+            // --- Join / ship Instantiates: the loading warmup owns this walk ---
+            // [TITAN-ORBIT] A respawn during Settling is rare. Catching up once the hold
+            // ends is one proxy walk, not a walk on every rock as the map streams in.
+            if (ClientJoinSettleCache.Settling || ClientJoinSettleCache.ShouldSkipShipEntityQueries)
+                return false;
+
+            var visualizer = EcsWorldVisualizer.Active;
+            if (visualizer == null)
+                return false;
+
+            int generation = visualizer.AsteroidProxyGeneration;
+            if (generation == _builtAsteroidProxyGeneration)
+                return false;
+
+            var world = EcsGameBridge.GetVisualizationWorld();
+            if (world == null || !world.IsCreated)
+                return false;
+
+            _builtAsteroidProxyGeneration = generation;
+            RefreshAsteroidAnchorsFromProxies(world.EntityManager);
+            return true;
+        }
+
+        /// <summary>
+        /// Remembers the visualizer's current asteroid-mesh generation without copying it.
+        /// Used on a match change so the previous map's still-alive meshes are not
+        /// turned back into diamonds the same frame we destroyed the anchors.
+        /// </summary>
+        void CatchUpAsteroidProxyGeneration()
+        {
+            var visualizer = EcsWorldVisualizer.Active;
+            _builtAsteroidProxyGeneration = visualizer != null
+                ? visualizer.AsteroidProxyGeneration
+                : -1;
+        }
+
+        /// <summary>
+        /// Upserts one anchor per live asteroid mesh and drops anchors whose mesh is gone.
+        /// Proxy list only — never a map-wide asteroid <c>ToEntityArray</c>.
+        /// </summary>
+        void RefreshAsteroidAnchorsFromProxies(EntityManager em)
+        {
+            var alive = _rebuildAliveScratch;
+            alive.Clear();
+
+            var visualizer = EcsWorldVisualizer.Active;
+            if (visualizer == null)
+                return;
+
+            visualizer.CopyAsteroidProxyEntitiesTo(_proxyEntityScratch);
+            for (int i = 0; i < _proxyEntityScratch.Count; i++)
+            {
+                Entity entity = _proxyEntityScratch[i];
+                if (!em.Exists(entity) || !em.HasComponent<LocalTransform>(entity))
+                    continue;
+                if (!em.HasComponent<AsteroidTag>(entity) || !em.HasComponent<AsteroidState>(entity))
+                    continue;
+                SyncOneAsteroid(em, entity, alive);
+            }
+
+            PruneMissingAsteroidAnchors(alive);
+            RebuildLists();
+            AsteroidListGeneration++;
+        }
+
+        /// <summary>
+        /// Drops asteroid anchors that were not in this refresh's live set.
+        /// Ships and planets in <see cref="_anchors"/> stay — <paramref name="aliveAsteroids"/>
+        /// is only rocks.
+        /// </summary>
+        void PruneMissingAsteroidAnchors(HashSet<Entity> aliveAsteroids)
+        {
+            var remove = _pruneScratch;
+            remove.Clear();
+            foreach (var kv in _anchors)
+            {
+                if (kv.Value == null || kv.Value.Kind != MinimapBlipKind.Asteroid)
+                    continue;
+                if (!aliveAsteroids.Contains(kv.Key))
+                    remove.Add(kv.Key);
+            }
+
+            for (int i = 0; i < remove.Count; i++)
+                DestroyAnchor(remove[i]);
         }
 
         /// <summary>
@@ -891,19 +1020,56 @@ namespace TitanOrbit.UI
             // --- Single asteroid from proxy entity ---
             var state = em.GetComponentData<AsteroidState>(entity);
             var lt = em.GetComponentData<LocalTransform>(entity);
-            ApplyAsteroidAnchor(entity, state, lt, alive);
+            ApplyAsteroidAnchor(em, entity, state, lt, alive);
+        }
+
+        /// <summary>True when the rock has been mined or shot out and should leave the solid minimap diamond.</summary>
+        static bool IsAsteroidGone(in AsteroidState state)
+        {
+            // Health <= 0 and NaN both count as dead — the bullet path sometimes
+            // zeroes Health a frame before IsDestroyed is set.
+            return state.IsDestroyed || !(state.Health > 0.01f);
+        }
+
+        /// <summary>
+        /// World-unit size for the minimap diamond. Matches the mesh: a respawn eases
+        /// from a pebble while <c>LocalTransform.Scale</c> stays at the full designer size.
+        /// </summary>
+        static float ResolveMinimapAsteroidScale(EntityManager em, Entity entity, float ltScale)
+        {
+            if (em.Exists(entity) && em.HasComponent<AsteroidRespawnGrowIn>(entity))
+                return AsteroidRespawnGrowInLogic.ComputeVisualScale(
+                    em.GetComponentData<AsteroidRespawnGrowIn>(entity));
+            return math.max(0.25f, ltScale);
         }
 
         /// <summary>Applies AsteroidState + LocalTransform onto a minimap asteroid blip.</summary>
-        void ApplyAsteroidAnchor(Entity entity, AsteroidState state, LocalTransform lt, HashSet<Entity> alive)
+        void ApplyAsteroidAnchor(EntityManager em, Entity entity, AsteroidState state, LocalTransform lt, HashSet<Entity> alive)
         {
-            // --- Write asteroid blip fields ---
+            // --- Skip killed rocks ---
+            // [TITAN-ORBIT] The entity stays until the respawn RPC hard-destroys it.
+            // Keeping an anchor here left a solid diamond on empty space for the whole wait,
+            // then the new mesh had no blip until the next 6 second rebuild.
+            if (IsAsteroidGone(state))
+                return;
+
             alive.Add(entity);
             var anchor = GetOrCreateAnchor(entity, MinimapBlipKind.Asteroid);
-            anchor.IsDestroyed = state.IsDestroyed;
-            anchor.BodySize = math.max(0.25f, lt.Scale);
-            anchor.transform.position = lt.Position;
-            anchor.transform.localScale = Vector3.one * anchor.BodySize;
+            anchor.IsDestroyed = false;
+            // Only dirty the Transform when the pose actually changed. A kill refreshes
+            // every live rock, and writing the same position on all of them would hitch.
+            float displayScale = ResolveMinimapAsteroidScale(em, entity, lt.Scale);
+            Vector3 pos = lt.Position;
+            bool moved = (anchor.transform.position - pos).sqrMagnitude > 0.0001f;
+            bool resized = math.abs(anchor.BodySize - displayScale) > 0.01f;
+            if (!moved && !resized)
+                return;
+
+            anchor.BodySize = displayScale;
+            if (moved)
+                anchor.transform.position = pos;
+            if (resized)
+                anchor.transform.localScale = Vector3.one * displayScale;
         }
 
         MinimapBlipAnchor GetOrCreateAnchor(Entity entity, MinimapBlipKind kind)
@@ -938,7 +1104,14 @@ namespace TitanOrbit.UI
             }
 
             if (anchor != null)
+            {
+                // Deactivate before Destroy so the minimap's same-frame blip pass treats
+                // the mark as gone and can leave a faded diamond. Destroy itself waits
+                // until the end of the frame, which used to keep a solid rock one frame
+                // after the mesh had already disappeared.
+                anchor.gameObject.SetActive(false);
                 Destroy(anchor.gameObject);
+            }
             _anchors.Remove(entity);
         }
 

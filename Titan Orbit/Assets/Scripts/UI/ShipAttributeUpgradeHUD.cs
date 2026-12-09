@@ -30,8 +30,10 @@ namespace TitanOrbit.UI
     /// DPS (<c>firePower × fireRate</c>), not damage per shot — same score as the Orbit
     /// Menu power-bar Fire Power lane. Bottom buttons keep name + gem cost
     /// and paint three purchase states: Ready (affordable), Locked (not enough gems), Maxed.
-    /// Both rows share dark-glass + category-accent chrome (space-gamer HUD). Chip hover opens
-    /// a calculation card from <see cref="ShipAbilityStatBreakdown"/> when the STATS row is on.
+    /// Both rows share dark-glass + category-accent chrome (space-gamer HUD). Resting the pointer
+    /// on a STATS chip for <see cref="abilityStatHoverDelaySeconds"/> opens a calculation card
+    /// from <see cref="ShipAbilityStatBreakdown"/> when the STATS row is on. A quick slide across
+    /// the row does not pop the card.
     /// That card lives on an always-active overlay Canvas (sort 160) so rockets, brakes, turret
     /// pad, comms, and sibling HUD cannot paint through it — even on the first hover.
     /// A RESET chip appears on a slot that has at least one Extra Level. Hold it for
@@ -51,6 +53,8 @@ namespace TitanOrbit.UI
     /// </para>
     /// Strip layout: recomputed only when screen / canvas / minimap size changes; positions are
     /// snapped to whole canvas units so windowed (non-1:1) views do not shimmer.
+    /// Button height uses the same width-fit scale as the title and the Extra Level squares
+    /// (<see cref="E"/>), so a wide strip cannot grow the words while the button stays short.
     /// <para>
     /// [TITAN-ORBIT] Holds a last-good HUD cache during <see cref="ClientJoinSettleCache.GhostSpawnBacklog"/>
     /// (gem Instantiates after asteroid destroy). Without it the strip hid or zeroed ticks for a frame —
@@ -92,9 +96,15 @@ namespace TitanOrbit.UI
         [SerializeField] private float tickColumnRightInset = 14f;
         [Tooltip("Horizontal offset of the tick column from the button's right edge (negative = inset).")]
         [SerializeField] private float tickColumnFromRight = -5f;
-        [Tooltip("Vertical offset of the upgrade tick column (center anchor). Increase to move ticks up.")]
+        [Tooltip("Vertical offset of the upgrade tick column (center anchor). Increase to move ticks up. Clamped so the squares stay inside the button.")]
         [SerializeField] private float ticksCenterYOffset = -3f;
-        [Tooltip("Uniform font size for all ability titles (scaled on mobile with the upgrade bar).")]
+        [Tooltip("Edge length of one Extra Level square before width-fit scale. The button grows so all seven squares, the ability name, and the gem cost sit inside it.")]
+        [SerializeField] private float tickSquareSize = 13f;
+        [Tooltip("Gap between Extra Level squares (logical pixels before width-fit scale).")]
+        [SerializeField] private float tickSquareGap = 2f;
+        [Tooltip("Space above and below the Extra Level column inside the button (logical pixels before width-fit scale).")]
+        [SerializeField] private float tickColumnVerticalPad = 4f;
+        [Tooltip("Uniform font size for all ability titles (scaled with the upgrade bar).")]
         [SerializeField, FormerlySerializedAs("titleFontSizeMax")] private float titleFontSize = 12f;
 
         [Header("Ability reset")]
@@ -104,6 +114,8 @@ namespace TitanOrbit.UI
         [Header("STATS row toggle")]
         [Tooltip("When on, the top value/+per-buy chips and their hover tips are available.")]
         [SerializeField] private bool statsChipsVisible = true;
+        [Tooltip("Seconds the pointer must rest on one STATS chip before the calculation card opens. Leaving early cancels. A quick pass across the row does not pop a card.")]
+        [SerializeField] private float abilityStatHoverDelaySeconds = 1f;
         [Tooltip("Width of the small [S]TATS toggle (logical pixels before scale). Layout never draws it narrower than 72.")]
         [SerializeField] private float statsToggleWidth = 72f;
         [Tooltip("Height of the small STATS toggle control (logical pixels before scale).")]
@@ -231,6 +243,27 @@ namespace TitanOrbit.UI
         private ShipStatTooltipChrome.Handles _abilityTipChrome;
         private int? _activeAbilityTipIndex;
         private int? _pendingHideAbilityTip;
+        /// <summary>
+        /// Chip the pointer is resting on, waiting out <see cref="abilityStatHoverDelaySeconds"/>
+        /// before <see cref="PresentAbilityStatTooltip"/> runs. Null when nothing is pending.
+        /// </summary>
+        private int? _pendingShowAbilityTip;
+        /// <summary>Unscaled time when the pending STATS chip may open its card.</summary>
+        private float _abilityTipShowAtUnscaled;
+        /// <summary>Last laid-out Extra Level square edge, in canvas pixels. Tick rebuilds reuse it.</summary>
+        private float _laidOutTickSquare = 13f;
+        /// <summary>Last laid-out gap between Extra Level squares, in canvas pixels.</summary>
+        private float _laidOutTickGap = 2f;
+        /// <summary>Last laid-out upgrade button size. MEGA chrome reapplies the title box from these.</summary>
+        private float _laidOutButtonW;
+        private float _laidOutButtonH;
+        /// <summary>Title box insets from the last layout pass (canvas pixels).</summary>
+        private float _titleTopInset = 16f;
+        private float _titleBottomInset = 18f;
+        private float _titleSidePad = 4f;
+
+        /// <summary>How many Extra Level squares a fully upgraded ability can show.</summary>
+        const int UpgradeTickSlotCount = 7;
         private string _lastAbilityTipBody = "";
         private ShipSpeedometerHUD _cachedSpeedometer;
         private bool _triedSpeedometerLookup;
@@ -618,7 +651,9 @@ namespace TitanOrbit.UI
             RememberLayoutInputs();
 
             // Skip writes when snapped metrics match last apply — no per-frame position chase.
-            float chipH = SnapUi(S(chipBandHeight));
+            // Chip band uses the width-fit scale (E), same as its font, so a wide strip does not
+            // leave a 12px-designed label inside a band that stayed at the unscaled height.
+            float chipH = SnapUi(E(chipBandHeight));
             bool chipsOn = statsChipsVisible;
             bool metricsUnchanged =
                 !force &&
@@ -643,8 +678,15 @@ namespace TitanOrbit.UI
             _lastStatsChipsVisible = chipsOn;
 
             // [TITAN-ORBIT] Strip = optional chip band + ability buttons. STATS toggle sits top-left.
+            // Button height is content-sized (title + cost + seven squares) on the same scale as
+            // the font. The old `barHeight - 6` path left the button short while E() grew the words
+            // and the squares, so both spilled out of the rect.
             float gap = SnapUi(E(4f));
-            float buttonH = SnapUi(barH - E(6f));
+            float buttonH = ComputeUpgradeButtonHeight(out float tickSquare, out float tickGap);
+            _laidOutTickSquare = tickSquare;
+            _laidOutTickGap = tickGap;
+            _laidOutButtonW = buttonW;
+            _laidOutButtonH = buttonH;
             float toggleH = SnapUi(S(statsToggleHeight));
             float chipBand = chipsOn ? chipH : 0f;
             float chipGap = chipsOn ? gap : 0f;
@@ -696,17 +738,16 @@ namespace TitanOrbit.UI
                     }
                 }
 
-                if (titleTexts[i] != null)
-                    titleTexts[i].fontSize = E(titleFontSize);
-                if (keyLabels[i] != null)
-                    keyLabels[i].fontSize = F(13f);
-                if (costLabels[i] != null)
-                    costLabels[i].fontSize = F(11f);
                 if (_chipValueTexts[i] != null)
+                {
                     _chipValueTexts[i].fontSize = F(12f);
-                LayoutAbilityResetChip(_resetHoldRects[i]);
-                if (_resetHoldLabels[i] != null)
-                    _resetHoldLabels[i].fontSize = F(7f);
+                    RectTransform chipTextRt = _chipValueTexts[i].rectTransform;
+                    chipTextRt.offsetMin = new Vector2(E(3f), E(2f));
+                    chipTextRt.offsetMax = new Vector2(-E(3f), -E(4f));
+                }
+
+                // Title, gem cost, hotkey, and Extra Level squares — all in this button's box.
+                LayoutUpgradeButtonContents(i, buttonW, buttonH);
             }
 
             RefreshStatsToggleVisual();
@@ -716,6 +757,194 @@ namespace TitanOrbit.UI
         {
             if (Application.isPlaying && _uiBuilt)
                 RefreshUpgradeStripLayout(force: true);
+        }
+
+        /// <summary>
+        /// Height of one bottom upgrade button, in canvas pixels, for the current width-fit scale.
+        /// </summary>
+        /// <param name="square">
+        /// Edge length of one Extra Level square. Chosen so seven squares plus gaps fill the
+        /// button's inner height — never a fixed 7px that either overflows or looks tiny.
+        /// </param>
+        /// <param name="gap">Pixel gap between those squares.</param>
+        /// <returns>Snapped button height. At least the scene <see cref="barHeight"/>, the two-line title block, and the seven-square column.</returns>
+        float ComputeUpgradeButtonHeight(out float square, out float gap)
+        {
+            // --- Shared scale ---
+            // E() is the strip's width-fit scale (and the mobile multiplier). Fonts already use it.
+            // The button must use it too, or the words and squares grow while the rect stays at
+            // the unscaled barHeight (75 in SampleScene) and both spill out.
+            gap = Mathf.Max(0f, SnapUi(E(tickSquareGap)));
+            float pad = Mathf.Max(0f, E(tickColumnVerticalPad));
+            float nominalSquare = Mathf.Max(4f, E(tickSquareSize));
+            float titleFont = E(titleFontSize);
+
+            // TMP line height is a bit more than the font size. Two wrapped words ("Health" / "Regen")
+            // need a little over two lines or the second word draws through the gem cost.
+            float titleBlock = titleFont * 2.3f;
+            float costRow = Mathf.Max(E(14f), E(gemIconSize) + E(2f));
+            _titleTopInset = Mathf.Max(0f, E(titleAreaTopInset));
+            _titleBottomInset = E(3f) + costRow + E(2f);
+            _titleSidePad = E(4f);
+
+            float fromText = _titleTopInset + titleBlock + _titleBottomInset;
+            float fromTicks = UpgradeTickSlotCount * nominalSquare
+                + (UpgradeTickSlotCount - 1) * gap
+                + pad * 2f;
+            // Designer floor. Raising barHeight in the Inspector makes the buttons taller
+            // and the squares grow to fill that extra vertical room.
+            float fromInspector = E(barHeight);
+            float buttonH = SnapUi(Mathf.Max(fromText, fromTicks, fromInspector));
+
+            // --- Squares fill the inner height ---
+            // Floor to a whole pixel so the column does not shimmer, and so seven squares
+            // plus gaps cannot add up to more than the button.
+            float inner = Mathf.Max(nominalSquare, buttonH - pad * 2f);
+            float gapSum = gap * (UpgradeTickSlotCount - 1);
+            // A huge inspector gap could eat the whole column. Drop the gap rather than
+            // produce a negative square that the layout group would shove outside the button.
+            if (gapSum >= inner)
+            {
+                gap = 0f;
+                gapSum = 0f;
+            }
+            square = Mathf.Floor((inner - gapSum) / UpgradeTickSlotCount);
+            if (square < 1f)
+                square = Mathf.Max(1f, nominalSquare);
+            return buttonH;
+        }
+
+        /// <summary>
+        /// Places the ability name, hotkey, gem cost, and Extra Level squares inside one button
+        /// so none of them draw outside the rect. Called on strip layout and again when MEGA
+        /// chrome hides the squares and the title can use the right gutter.
+        /// </summary>
+        /// <param name="index">Ability slot 0–9.</param>
+        /// <param name="buttonW">Button width in canvas pixels.</param>
+        /// <param name="buttonH">Button height in canvas pixels.</param>
+        void LayoutUpgradeButtonContents(int index, float buttonW, float buttonH)
+        {
+            if (index < 0 || index >= 10)
+                return;
+
+            float square = _laidOutTickSquare;
+            float tickGap = _laidOutTickGap;
+            float stackH = UpgradeTickSlotCount * square + (UpgradeTickSlotCount - 1) * tickGap;
+            bool ticksOn = tickContainers[index] != null && tickContainers[index].activeSelf;
+            // The column is exactly one square wide so the cells stay square (not stretched
+            // into the old 14px gutter). The title still respects tickColumnRightInset when
+            // that reserved gutter is wider than the square plus its right pad.
+            float columnW = square;
+            float rightPad = Mathf.Max(E(3f), -E(tickColumnFromRight));
+
+            // --- Ability name ---
+            // The box stops above the gem cost and to the left of the squares. Wrap + ellipsis
+            // keeps a long word inside that box instead of painting over the cost or the ticks.
+            if (titleTexts[index] != null)
+            {
+                float rightInset = ticksOn
+                    ? Mathf.Max(rightPad + columnW + E(2f), E(tickColumnRightInset))
+                    : _titleSidePad;
+                RectTransform titleRect = titleTexts[index].rectTransform;
+                titleRect.anchorMin = Vector2.zero;
+                titleRect.anchorMax = Vector2.one;
+                titleRect.offsetMin = new Vector2(_titleSidePad, _titleBottomInset);
+                titleRect.offsetMax = new Vector2(-rightInset, -_titleTopInset);
+                titleTexts[index].fontSize = E(titleFontSize);
+                titleTexts[index].enableWordWrapping = true;
+                titleTexts[index].overflowMode = TextOverflowModes.Ellipsis;
+                titleTexts[index].alignment = TextAlignmentOptions.Center;
+            }
+
+            // --- Hotkey digit, top-left ---
+            if (keyLabels[index] != null)
+            {
+                keyLabels[index].fontSize = F(13f);
+                RectTransform keyRect = keyLabels[index].rectTransform;
+                keyRect.anchoredPosition = new Vector2(E(4f), -E(4f));
+                keyRect.sizeDelta = new Vector2(E(22f), E(16f));
+            }
+
+            // --- Gem icon + cost, bottom center, no wider than this button ---
+            if (costLabels[index] != null)
+            {
+                costLabels[index].fontSize = F(11f);
+                RectTransform costRow = costLabels[index].transform.parent as RectTransform;
+                if (costRow != null)
+                {
+                    float rowH = Mathf.Max(E(14f), E(gemIconSize) + E(2f));
+                    costRow.anchoredPosition = new Vector2(0f, E(3f));
+                    costRow.sizeDelta = new Vector2(Mathf.Max(0f, buttonW - E(8f)), rowH);
+                    LayoutRebuilder.ForceRebuildLayoutImmediate(costRow);
+                }
+            }
+
+            if (costGemIcons[index] != null)
+            {
+                float gemSz = E(gemIconSize);
+                LayoutElement gemLe = costGemIcons[index].GetComponent<LayoutElement>();
+                if (gemLe != null)
+                {
+                    gemLe.preferredWidth = gemSz;
+                    gemLe.preferredHeight = gemSz;
+                }
+                costGemIcons[index].rectTransform.sizeDelta = new Vector2(gemSz, gemSz);
+            }
+
+            // --- Extra Level column, right side, vertically inside the button ---
+            if (tickContainers[index] != null)
+            {
+                RectTransform tickRect = tickContainers[index].GetComponent<RectTransform>();
+                if (tickRect != null)
+                {
+                    // Scene value is negative (inset from the right edge). Never push the column
+                    // out through the right or top/bottom edges.
+                    float freeY = Mathf.Max(0f, (buttonH - stackH) * 0.5f);
+                    float y = Mathf.Clamp(E(ticksCenterYOffset), -freeY, freeY);
+                    tickRect.anchorMin = new Vector2(1f, 0.5f);
+                    tickRect.anchorMax = new Vector2(1f, 0.5f);
+                    tickRect.pivot = new Vector2(1f, 0.5f);
+                    tickRect.anchoredPosition = new Vector2(-rightPad, y);
+                    tickRect.sizeDelta = new Vector2(columnW, stackH);
+
+                    VerticalLayoutGroup tickLayout = tickContainers[index].GetComponent<VerticalLayoutGroup>();
+                    if (tickLayout != null)
+                        tickLayout.spacing = tickGap;
+
+                    ApplyTickCellSize(tickContainers[index], square);
+                    if (ticksOn)
+                        LayoutRebuilder.ForceRebuildLayoutImmediate(tickRect);
+                }
+            }
+
+            LayoutAbilityResetChip(_resetHoldRects[index]);
+            if (_resetHoldLabels[index] != null)
+                _resetHoldLabels[index].fontSize = F(7f);
+        }
+
+        /// <summary>
+        /// Locks every Extra Level square on this button to <paramref name="square"/> pixels.
+        /// Min and preferred match so the vertical layout group cannot squash them when the
+        /// column is exactly as tall as the stack.
+        /// </summary>
+        /// <param name="container">The button's tick column.</param>
+        /// <param name="square">Edge length in canvas pixels.</param>
+        static void ApplyTickCellSize(GameObject container, float square)
+        {
+            if (container == null)
+                return;
+
+            Transform root = container.transform;
+            for (int i = 0; i < root.childCount; i++)
+            {
+                LayoutElement le = root.GetChild(i).GetComponent<LayoutElement>();
+                if (le == null)
+                    continue;
+                le.minWidth = le.preferredWidth = square;
+                le.minHeight = le.preferredHeight = square;
+                le.flexibleWidth = 0f;
+                le.flexibleHeight = 0f;
+            }
         }
 
         private void EnsureUiBuilt()
@@ -856,6 +1085,7 @@ namespace TitanOrbit.UI
             {
                 _activeAbilityTipIndex = null;
                 _pendingHideAbilityTip = null;
+                _pendingShowAbilityTip = null;
                 if (_abilityTipPanel != null && _abilityTipPanel.activeSelf)
                     _abilityTipPanel.SetActive(false);
             }
@@ -1266,8 +1496,46 @@ namespace TitanOrbit.UI
             _abilityTipOverlay.transform.SetAsLastSibling();
         }
 
-        /// <summary>Pointer entered a quick-stat chip — show that ability's calculation card.</summary>
+        /// <summary>
+        /// Pointer entered a quick-stat chip. Starts the dwell timer; the calculation card
+        /// opens from <see cref="FlushPendingAbilityTipShow"/> only if the pointer is still
+        /// here after <see cref="abilityStatHoverDelaySeconds"/>.
+        /// </summary>
         public void ShowAbilityStatTooltip(int abilityIndex)
+        {
+            // STATS row off → chips hidden and hover tips stay dormant.
+            if (!statsChipsVisible)
+                return;
+            if (!_uiBuilt || _abilityTipPanel == null || _abilityTipLabel == null)
+                return;
+            if (abilityIndex < 0 || abilityIndex > 9)
+                return;
+
+            // Neighbor-chip grace: cancel a hide that was queued when the pointer left the previous chip.
+            _pendingHideAbilityTip = null;
+
+            // Already showing this chip (pointer jittered inside it) — do not make them wait again.
+            if (_activeAbilityTipIndex == abilityIndex
+                && _abilityTipPanel.activeSelf)
+            {
+                _pendingShowAbilityTip = null;
+                return;
+            }
+
+            // Sliding onto a different chip must not keep the previous ability's card on screen.
+            if (_activeAbilityTipIndex.HasValue && _activeAbilityTipIndex.Value != abilityIndex)
+                HideAbilityTipImmediate();
+
+            _pendingShowAbilityTip = abilityIndex;
+            _abilityTipShowAtUnscaled = Time.unscaledTime + Mathf.Max(0f, abilityStatHoverDelaySeconds);
+        }
+
+        /// <summary>
+        /// Opens the calculation card for one ability. Called after the hover dwell, not from
+        /// the pointer-enter event itself.
+        /// </summary>
+        /// <param name="abilityIndex">0–9, matching the bottom ability buttons and the STATS chips.</param>
+        void PresentAbilityStatTooltip(int abilityIndex)
         {
             // STATS row off → chips hidden and hover tips stay dormant.
             if (!statsChipsVisible)
@@ -1390,12 +1658,34 @@ namespace TitanOrbit.UI
             }
         }
 
-        /// <summary>Pointer left a chip — defer hide so neighboring chips can cancel.</summary>
+        /// <summary>
+        /// Pointer left a chip. Cancels a dwell that has not opened yet, and queues a hide
+        /// when this chip's card is the one on screen (a same-frame enter on a neighbor clears it).
+        /// </summary>
         public void HideAbilityStatTooltip(int abilityIndex)
         {
+            if (_pendingShowAbilityTip == abilityIndex)
+                _pendingShowAbilityTip = null;
+
             if (_activeAbilityTipIndex != abilityIndex)
                 return;
             _pendingHideAbilityTip = abilityIndex;
+        }
+
+        /// <summary>
+        /// Opens a STATS card whose dwell timer has finished. Runs from Update, not from the
+        /// pointer event, so a one-second rest is a real wait and not "the next frame".
+        /// </summary>
+        void FlushPendingAbilityTipShow()
+        {
+            if (!_pendingShowAbilityTip.HasValue)
+                return;
+            if (Time.unscaledTime < _abilityTipShowAtUnscaled)
+                return;
+
+            int index = _pendingShowAbilityTip.Value;
+            _pendingShowAbilityTip = null;
+            PresentAbilityStatTooltip(index);
         }
 
         void FlushPendingAbilityTipHide()
@@ -1406,6 +1696,12 @@ namespace TitanOrbit.UI
             _pendingHideAbilityTip = null;
             if (_activeAbilityTipIndex != pending)
                 return;
+            HideAbilityTipImmediate();
+        }
+
+        /// <summary>Closes the calculation card immediately and forgets which chip owned it.</summary>
+        void HideAbilityTipImmediate()
+        {
             _activeAbilityTipIndex = null;
             if (_abilityTipPanel != null && _abilityTipPanel.activeSelf)
                 _abilityTipPanel.SetActive(false);
@@ -2130,7 +2426,9 @@ namespace TitanOrbit.UI
             titleText.fontStyle = FontStyles.Bold;
             titleText.alignment = TextAlignmentOptions.Center;
             titleText.enableWordWrapping = true;
-            titleText.overflowMode = TextOverflowModes.Overflow;
+            // Ellipsis, not Overflow: a word that does not fit stays inside the button
+            // instead of drawing through the gem cost or the Extra Level squares.
+            titleText.overflowMode = TextOverflowModes.Ellipsis;
             titleText.enableAutoSizing = false;
             titleText.fontSize = E(titleFontSize);
             titleText.raycastTarget = false;
@@ -2142,8 +2440,10 @@ namespace TitanOrbit.UI
             tickRect.anchorMax = new Vector2(1f, 0.5f);
             tickRect.pivot = new Vector2(1f, 0.5f);
             tickRect.anchoredPosition = new Vector2(E(tickColumnFromRight), E(ticksCenterYOffset));
-            float tickCell = E(7f) + E(2f);
-            tickRect.sizeDelta = new Vector2(E(12f), tickCell * 7f + E(4f));
+            // Real size is applied in LayoutUpgradeButtonContents once the strip scale is known.
+            // This is only a placeholder so the column exists before the first layout pass.
+            float tickCell = E(tickSquareSize) + E(tickSquareGap);
+            tickRect.sizeDelta = new Vector2(E(tickColumnRightInset), tickCell * UpgradeTickSlotCount - E(tickSquareGap));
 
             VerticalLayoutGroup tickLayout = tickContainer.AddComponent<VerticalLayoutGroup>();
             tickLayout.spacing = E(2f);
@@ -2321,7 +2621,10 @@ namespace TitanOrbit.UI
         private void CreateTickMarks(GameObject container, int maxCount)
         {
             // --- Create instance ---
-            maxCount = Mathf.Clamp(maxCount, 0, 7);
+            // Square size comes from the last strip layout so a ship-level change (more squares)
+            // does not snap the column back to the old 7px cells.
+            maxCount = Mathf.Clamp(maxCount, 0, UpgradeTickSlotCount);
+            float square = _laidOutTickSquare > 1f ? _laidOutTickSquare : E(tickSquareSize);
             for (int i = 0; i < maxCount; i++)
             {
                 GameObject tick = new GameObject($"Tick_{i}");
@@ -2330,8 +2633,10 @@ namespace TitanOrbit.UI
                 img.color = new Color(0.3f, 0.3f, 0.35f, 0.8f);
                 img.raycastTarget = false;
                 LayoutElement le = tick.AddComponent<LayoutElement>();
-                le.preferredWidth = E(7f);
-                le.preferredHeight = E(7f);
+                le.minWidth = le.preferredWidth = square;
+                le.minHeight = le.preferredHeight = square;
+                le.flexibleWidth = 0f;
+                le.flexibleHeight = 0f;
             }
         }
 
@@ -2344,8 +2649,8 @@ namespace TitanOrbit.UI
         void ApplyMegaButtonChrome(bool mega)
         {
             // --- Tick column + title inset ---
-            // [TITAN-ORBIT] The ticks are the 7×7 squares that show how many Extra Levels
-            // remain. Painting them as empty or MAXED on a MEGA looked like upgrades were
+            // [TITAN-ORBIT] The ticks are the Extra Level squares (one per ship-level cap, up to 7).
+            // Painting them as empty or MAXED on a MEGA looked like upgrades were
             // still on offer. Buttons stay in the strip; only the squares go away.
             for (int i = 0; i < 10; i++)
             {
@@ -2359,13 +2664,10 @@ namespace TitanOrbit.UI
                         CancelAbilityResetHold();
                 }
 
-                if (titleTexts[i] == null)
-                    continue;
-
-                // When ticks are gone, reclaim the right gutter so the ability name can center.
-                RectTransform titleRect = titleTexts[i].rectTransform;
-                float rightInset = mega ? E(4f) : E(tickColumnRightInset);
-                titleRect.offsetMax = new Vector2(-rightInset, -E(titleAreaTopInset));
+                // Ticks hidden → the name reclaims the right gutter. Ticks shown → the name
+                // stops short of the column. Both use the same box as the strip layout.
+                if (_laidOutButtonH > 1f)
+                    LayoutUpgradeButtonContents(i, _laidOutButtonW, _laidOutButtonH);
             }
         }
 
@@ -2384,7 +2686,7 @@ namespace TitanOrbit.UI
             // MEGA chrome hides this column — do not spawn squares behind SetActive(false).
             if (!tickContainers[index].activeSelf)
                 return;
-            maxLevel = Mathf.Clamp(maxLevel, 0, 7);
+            maxLevel = Mathf.Clamp(maxLevel, 0, UpgradeTickSlotCount);
             Transform container = tickContainers[index].transform;
             int childCount = container.childCount;
 
@@ -2438,6 +2740,7 @@ namespace TitanOrbit.UI
                     {
                         _activeAbilityTipIndex = null;
                         _pendingHideAbilityTip = null;
+                        _pendingShowAbilityTip = null;
                         _abilityTipPanel.SetActive(false);
                     }
                 }
@@ -2548,7 +2851,9 @@ namespace TitanOrbit.UI
 
             TickAbilityResetHold();
             ReleaseAbilityResetPointerIfUp();
+            // Hide first so a chip we just left does not stay up, then open a dwell that finished.
             FlushPendingAbilityTipHide();
+            FlushPendingAbilityTipShow();
         }
 
         /// <summary>

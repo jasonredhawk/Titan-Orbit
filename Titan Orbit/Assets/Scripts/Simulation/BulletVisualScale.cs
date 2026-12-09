@@ -19,6 +19,7 @@ namespace TitanOrbit.Simulation
         /// Fallback ship-bullet tracer reference when <see cref="BulletVfxBank"/> is missing.
         /// The live value is <see cref="BulletVfxBank.BulletReferenceFirePower"/> on
         /// Resources/BulletVfxBank (default 4). Guns and snipers divide by it.
+        /// Snipers then multiply by the catalog Weapon Sniper bank scale.
         /// Missiles use the store-rocket fire-power curve (<see cref="ComputeMissileShotScale"/>).
         /// Lasers, turrets, and ramming do not use it.
         /// </summary>

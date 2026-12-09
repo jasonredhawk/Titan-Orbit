@@ -966,10 +966,12 @@ namespace TitanOrbit.ECS
                 : weaponCfg.BulletLifetime;
 
             // Guns and snipers: fire power ÷ the Bullet VFX Bank reference.
+            // Snipers then multiply by the catalog Weapon Sniper bank scale.
             // Missiles use the store-rocket size for this shot's fire power
             // (40 → 1, 60 → 1.2). Damage is unchanged.
             bool missileVisual = mount.WeaponKind == ShipWeaponKind.Missile;
-            float authoredScale = missileVisual
+            bool sniperVisual = mount.WeaponKind == ShipWeaponKind.Sniper;
+            float authoredScale = missileVisual || sniperVisual
                 ? ShipWeaponMountElement.ResolveAuthoredScale(in mount, weaponCfg.BulletScale)
                 : 1f;
             var plan = BulletShotMath.Build(
@@ -988,7 +990,8 @@ namespace TitanOrbit.ECS
                 bankIndex,
                 firePowerExtras,
                 categoryUpgradeScale,
-                missileVisual);
+                missileVisual,
+                sniperVisual);
 
             byte homing = 0;
             float turnSpeedDeg = 0f;

@@ -339,9 +339,12 @@ namespace TitanOrbit.UI
         int _lastCircularSpriteRebuildFrame = -999;
         // Refresh minimap entity cache less frequently to avoid repeated FindObjectsByType spikes (seen growing to 8–15 ms in logs).
         private const float EntityCacheRefreshInterval = 6f;
-        /// <summary>While dead asteroid ghosts exist, only rescan asteroids on this interval (full RefreshEntityCache(true) every blip tick was very expensive).</summary>
-        private float nextGhostAsteroidRescanTime = -999f;
-        private const float GhostAsteroidRescanInterval = 0.25f;
+        /// <summary>
+        /// Last <see cref="MinimapEcsEntitySync.AsteroidListGeneration"/> copied into
+        /// <see cref="cachedAsteroids"/>. A respawn bumps that generation; the diamond
+        /// list is not waiting on the 6 second full cache refresh anymore.
+        /// </summary>
+        int _copiedAsteroidListGeneration = -1;
         private MinimapBlipAnchor[] cachedShips = System.Array.Empty<MinimapBlipAnchor>();
         private MinimapBlipAnchor[] cachedPlanets = System.Array.Empty<MinimapBlipAnchor>();
         private MinimapBlipAnchor[] cachedHomePlanets = System.Array.Empty<MinimapBlipAnchor>();
@@ -3292,8 +3295,25 @@ namespace TitanOrbit.UI
                 HideTroopHopDotsFrom(0);
                 return;
             }
-            // Normal 6s full refresh. Do NOT force full FindObjects every tick while ghosts exist — that was a major hitch.
+            // Normal 6s full refresh. Asteroid respawns do not wait on this — a mesh
+            // create/park bumps MinimapEcsEntitySync.AsteroidListGeneration and we copy
+            // just that list. Copying every blip list every frame was a hitch.
             RefreshEntityCache(false);
+            bool asteroidAnchorsChanged = false;
+            var asteroidSync = MinimapEcsEntitySync.Instance;
+            if (asteroidSync != null)
+            {
+                // Same-frame draw: the new mesh landed last LateUpdate, so the diamond
+                // can appear on this pass and grow with the pebble instead of popping in
+                // full size several seconds later.
+                asteroidSync.TryRefreshAsteroidsFromProxyGeneration();
+                if (asteroidSync.AsteroidListGeneration != _copiedAsteroidListGeneration)
+                {
+                    _copiedAsteroidListGeneration = asteroidSync.AsteroidListGeneration;
+                    cachedAsteroids = ToArray(asteroidSync.Asteroids);
+                    asteroidAnchorsChanged = true;
+                }
+            }
             // Player + entity proxies share logical/display space; toroidal delta handles the seam.
             Vector3 playerPos = playerTransform.position;
             if (IsFullMapView)
@@ -3301,13 +3321,6 @@ namespace TitanOrbit.UI
             else
                 ApplyCollapsedShipLevelZoom();
 
-            if (deadAsteroidGhosts.Count > 0 && Time.time >= nextGhostAsteroidRescanTime)
-            {
-                nextGhostAsteroidRescanTime = Time.time + GhostAsteroidRescanInterval;
-                var sync = MinimapEcsEntitySync.Instance;
-                if (sync != null)
-                    cachedAsteroids = ToArray(sync.Asteroids);
-            }
             // 1 world unit → minimap pixels (used for blip sizing and asteroid scale updates every frame)
             float worldToMinimapScale = displaySize / (minimapRadius * 2f);
             blipsToRemove.Clear();
@@ -3461,10 +3474,12 @@ namespace TitanOrbit.UI
                 }
             }
 
-            // Asteroid blip creation scans cached asteroids; throttle so huge asteroid counts don't cost every frame.
-            if ((Time.frameCount & 7) == 0)
+            // Asteroid blip creation scans cached asteroids. Most frames the set is unchanged.
+            // A respawn must not wait for the 8-frame throttle or the faded diamond stays
+            // on top of a rock that is already growing back in.
+            if (asteroidAnchorsChanged || (Time.frameCount & 7) == 0)
                 EnsureAsteroidBlips(worldToMinimapScale);
-            if (deadAsteroidGhosts.Count == 0 || (Time.frameCount & 3) == 0)
+            if (asteroidAnchorsChanged || deadAsteroidGhosts.Count == 0 || (Time.frameCount & 3) == 0)
                 RemoveDeadAsteroidGhostsOverlappingLiveAsteroids();
             
             // Rebuild which off-center planets still owe a visible orbit arc this tick.
@@ -3810,6 +3825,11 @@ namespace TitanOrbit.UI
             cachedAsteroids = System.Array.Empty<MinimapBlipAnchor>();
             cachedGemMoons = System.Array.Empty<MinimapBlipAnchor>();
             HideTroopHopDotsFrom(0);
+            // The sync publishes a new generation when it actually drops this match's rocks.
+            // Matching it here keeps the empty cache from being refilled with the old list
+            // in the same blip pass.
+            var sync = MinimapEcsEntitySync.Instance;
+            _copiedAsteroidListGeneration = sync != null ? sync.AsteroidListGeneration : -1;
         }
 
         /// <summary>Destroys faded mined-asteroid diamonds and forgets their world positions.</summary>

@@ -134,6 +134,18 @@ namespace TitanOrbit.Services
         }
 
         /// <summary>
+        /// [UNITY] Domain Reload off wipes <see cref="PlanetStoreUnlockFlags"/> at
+        /// subsystem registration, after this type may already have published a
+        /// purchase. Before the first scene, write the bit again so a paid local
+        /// host is not treated as a free player for the whole Play session.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void RepublishHostStoreUnlock()
+        {
+            PlanetStoreUnlockFlags.SetLocalAccountOwned(IsOrbitUnlockedOwned);
+        }
+
+        /// <summary>
         /// Loads the entitlement stored for the current Unity player.
         /// Guests clear the session view so ads return after sign-out.
         /// </summary>

@@ -30,10 +30,9 @@ namespace TitanOrbit.ECS
     /// <para>
     /// Targets: asteroids (impact + grind) and enemy ships (impact on a new pair, then the
     /// same 4 Hz grind chip while the hulls stay in contact).
-    /// MEGA hulls plow asteroids: first contact instantly destroys the rock and applies
-    /// remaining rock Health × <see cref="MegaShipCatalog.asteroidPlowDamageMultiplier"/>
-    /// (default 1) — no grind, so a field does not stall the hull.
-    /// Plow impact VFX is remaining rock HP vs a mid-size rock, not hull mass or cannon scale.
+    /// Titans use that same ram. A touch does not destroy the rock or chip the hull for
+    /// the rock's remaining Health. Movement still lets a Titan pass through a field
+    /// (<see cref="MegaShipCatalog.PlowsAsteroids"/>); only the damage path is shared.
     /// Hull/gem rules use <see cref="ShipDamageLogic"/>. Clients never predict this.
     /// Dead / 0-HP asteroids are ignored even if PhysX still emits a contact (phantom grind).
     /// Each asteroid impact and grind pulse broadcasts <see cref="BulletHitRpc"/> (Sequence 0)
@@ -42,8 +41,8 @@ namespace TitanOrbit.ECS
     /// through an undamaged mesh. Client VFX still throttles the explosion prefab.
     /// Grind pulses at 4 Hz (<see cref="AsteroidSettings.GrindPulseIntervalSeconds"/>):
     /// each pulse applies that interval's ship damage, then spawns one gem worth that pulse's
-    /// expelled cargo. Regular-ship self-chip (impact and grind) is the ram formula capped
-    /// by the rock's current Health, so a small asteroid cannot dump a full cruise ram
+    /// expelled cargo. Self-chip (impact and grind), including Titans, is the ram formula
+    /// capped by the rock's current Health, so a small asteroid cannot dump a full cruise ram
     /// back into the hull.
     /// </para>
     /// </summary>
@@ -227,68 +226,9 @@ namespace TitanOrbit.ECS
 
                 var contact = contacts[contactIndex];
 
-                bool isMega = MegaShipCatalog.PlowsAsteroids
-                              && state.EntityManager.HasComponent<MegaShipState>(shipEntity)
-                              && state.EntityManager.GetComponentData<MegaShipState>(shipEntity).IsMega;
-
-                // --- MEGA plow: instant kill + rock-HP hull chip, no grind ---
-                // Asteroids are no match for a MEGA hull. Movement bounce/friction are skipped
-                // elsewhere. Self-damage is remaining rock Health × catalog plow slider (default 1).
-                if (isMega && !otherIsShip)
-                {
-                    if (isNewContact && impactedThisTick.Add(key) && !IsDeadAsteroid(ref state, other))
-                    {
-                        float remainingHp = 0f;
-                        if (state.EntityManager.HasComponent<AsteroidState>(other))
-                            remainingHp = math.max(
-                                0f,
-                                state.EntityManager.GetComponentData<AsteroidState>(other).Health);
-
-                        if (remainingHp > 0.01f)
-                            ApplyAsteroidDamage(ref state, other, remainingHp, ship.Team, interactNet);
-                        if (IsDeadAsteroid(ref state, other))
-                            AsteroidDeathPhysics.QueueStripColliders(ecb, state.EntityManager, other);
-
-                        float plowMul = MegaShipCatalog.DefaultAsteroidPlowDamageMultiplier;
-                        float plowVfxMul = MegaShipCatalog.DefaultAsteroidPlowImpactVisualScale;
-                        var megaCatalog = MegaShipCatalog.Load();
-                        if (megaCatalog != null)
-                        {
-                            plowMul = megaCatalog.GetAsteroidPlowDamageMultiplier();
-                            plowVfxMul = megaCatalog.GetAsteroidPlowImpactVisualScale();
-                        }
-
-                        // Boom from remaining rock HP (damage actually applied), not hull mass
-                        // or cannon fire-power. ComputePerShotScale treats HP as bullet damage
-                        // vs a ref of 8 and then ×1.75 kill — mid rocks became ~12× explosions.
-                        float plowVfxScale = MegaShipCatalog.ComputeAsteroidPlowImpactVisualScale(
-                            remainingHp, plowVfxMul);
-                        NotifyRamAsteroidHit(
-                            ref state, ref ecb, shipEntity, other, normalShipFromOther,
-                            math.max(remainingHp, 0.01f), ship.Team, plowVfxScale);
-
-                        float selfDamage = MegaShipCatalog.ComputeAsteroidPlowSelfDamage(
-                            remainingHp, plowMul);
-                        float intensity = ShipComponentRammingSuggestions.ComputeRamImpactGemExpulsionIntensity(
-                            remainingHp, selfDamage);
-                        ApplyShipSelfDamage(
-                            ref state, ref ship, shipEntity, selfDamage, intensity,
-                            gemPrefab, shipPos, spawnServerTime, ecb, now,
-                            damagerNetworkId: 0,
-                            impulseXZ: new float2(normalShipFromOther.x, normalShipFromOther.z),
-                            impulsePower: selfDamage,
-                            sourceEntity: other);
-                        state.EntityManager.SetComponentData(shipEntity, ship);
-                        contact.LastImpactTime = now;
-                    }
-
-                    contact.WasColliding = 1;
-                    contact.MissedTicks = 0;
-                    contacts[contactIndex] = contact;
-                    continue;
-                }
-
                 // --- Impact on contact enter: chip × (1 + current speed / stock cruise) ---
+                // Titans share this path. Movement still passes them through the field;
+                // the hit is ram rating and speed, not the rock's remaining Health.
                 // Rearm hold keeps the contact after a short separation so the next PhysX
                 // event is not a brand-new pair. impactedThisTick covers extra manifolds
                 // in this same step, before that contact write is visible.
@@ -855,9 +795,6 @@ namespace TitanOrbit.ECS
                 return;
             if (IsMoonDockImmune(ref state, shipEntity))
                 return;
-            if (state.EntityManager.HasComponent<MegaShipState>(shipEntity) &&
-                state.EntityManager.GetComponentData<MegaShipState>(shipEntity).IsMega)
-                return;
 
             var input = state.EntityManager.GetComponentData<ShipInput>(shipEntity);
             if (!ShipComponentRammingSuggestions.ShouldGrindFromMotion(
@@ -1215,7 +1152,7 @@ namespace TitanOrbit.ECS
         /// <param name="team">Ramming ship's team.</param>
         /// <param name="visualScaleOverride">
         /// When &gt; 0, use this HitRpc scale instead of cannon fire-power × kill boom.
-        /// MEGA plow passes remaining-HP scale so hull mass cannot inflate the explosion.
+        /// The live ram path leaves this unset so the boom follows ram damage.
         /// </param>
         static void NotifyRamAsteroidHit(
             ref SystemState state,
@@ -1262,8 +1199,7 @@ namespace TitanOrbit.ECS
             }
 
             // --- Visual size from ram damage; finishing blows are a bigger boom ---
-            // Override (MEGA plow) is remaining rock HP vs a mid-size rock — do not feed
-            // that HP into ComputePerShotScale (ref damage 8) or the 1.75× kill boom.
+            // A positive override skips the cannon scale. The live ram path does not set one.
             float scaleMul;
             if (visualScaleOverride > 0f)
             {

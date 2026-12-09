@@ -241,6 +241,21 @@ namespace TitanOrbit.Game
         /// <summary>Asteroid proxy keys only — DetectAsteroidGemBursts must not walk ships/planets/gems.</summary>
         readonly HashSet<Entity> _asteroidProxyEntities = new HashSet<Entity>();
 
+        /// <summary>
+        /// Bumps when an asteroid mesh is created, parked, or handed to a new entity.
+        /// A respawn keeps the rock count the same (one mesh leaves, one mesh returns),
+        /// so the minimap cannot watch the count — it watches this counter.
+        /// </summary>
+        int _asteroidProxyGeneration;
+
+        /// <summary>
+        /// Generation of the live asteroid-mesh set. <see cref="MinimapEcsEntitySync"/>
+        /// copies asteroid blips when this changes, instead of waiting out the 6 second
+        /// full anchor rebuild. A mined rock's faded diamond then becomes a solid one
+        /// the frame the respawned mesh exists.
+        /// </summary>
+        public int AsteroidProxyGeneration => _asteroidProxyGeneration;
+
         /// <summary>Layout slot for each live asteroid proxy so a kill can park that same GameObject.</summary>
         readonly Dictionary<Entity, int> _asteroidLayoutSlots = new Dictionary<Entity, int>();
 
@@ -438,7 +453,12 @@ namespace TitanOrbit.Game
 
             _proxies.Clear();
             _proxyKinds.Clear();
-            _asteroidProxyEntities.Clear();
+            // DestroyProxy already dropped each rock. This catches any key that survived.
+            if (_asteroidProxyEntities.Count > 0)
+            {
+                _asteroidProxyEntities.Clear();
+                _asteroidProxyGeneration++;
+            }
             _gemProxyEntities.Clear();
             _asteroidBurstFired.Clear();
             _asteroidLastKnown.Clear();
@@ -639,6 +659,27 @@ namespace TitanOrbit.Game
             dst.Clear();
             foreach (Entity e in _asteroidProxyEntities)
                 dst.Add(e);
+        }
+
+        /// <summary>
+        /// Drops one asteroid mesh key and publishes <see cref="AsteroidProxyGeneration"/>
+        /// when the set actually changed. Safe to call for ships and gems — a miss does
+        /// not bump the counter.
+        /// </summary>
+        void ForgetAsteroidProxy(Entity entity)
+        {
+            if (_asteroidProxyEntities.Remove(entity))
+                _asteroidProxyGeneration++;
+        }
+
+        /// <summary>
+        /// Records one asteroid mesh key. The generation bumps only when the entity
+        /// was not already in the set (a second register of the same rock is not a respawn).
+        /// </summary>
+        void RememberAsteroidProxy(Entity entity)
+        {
+            if (_asteroidProxyEntities.Add(entity))
+                _asteroidProxyGeneration++;
         }
 
         /// <summary>
@@ -2141,7 +2182,7 @@ namespace TitanOrbit.Game
                     return;
                 UnregisterProxyKindCounts(prev);
                 if (prev == ProxyVisualKind.Asteroid)
-                    _asteroidProxyEntities.Remove(entity);
+                    ForgetAsteroidProxy(entity);
                 else if (prev == ProxyVisualKind.Gem)
                     _gemProxyEntities.Remove(entity);
                 else if (prev == ProxyVisualKind.Ship)
@@ -2150,7 +2191,7 @@ namespace TitanOrbit.Game
 
             _proxyKinds[entity] = kind;
             if (kind == ProxyVisualKind.Asteroid)
-                _asteroidProxyEntities.Add(entity);
+                RememberAsteroidProxy(entity);
             else if (kind == ProxyVisualKind.Gem)
                 _gemProxyEntities.Add(entity);
             else if (kind == ProxyVisualKind.Ship)
@@ -3356,7 +3397,10 @@ namespace TitanOrbit.Game
 
             _proxies.Remove(owner);
             _asteroidLayoutSlots.Remove(owner);
-            _asteroidProxyEntities.Remove(owner);
+            // The parked mesh is about to be registered on the respawned entity.
+            // Forgetting it here lets the minimap drop the dead blip even when the
+            // live rock count does not change.
+            ForgetAsteroidProxy(owner);
             _proxyAsteroidTerritory.Remove(owner);
             if (_proxyKinds.TryGetValue(owner, out ProxyVisualKind kind))
             {
@@ -3400,7 +3444,7 @@ namespace TitanOrbit.Game
             _proxies.Remove(entity);
             _proxyNetworkIds.Remove(entity);
             _asteroidLayoutSlots.Remove(entity);
-            _asteroidProxyEntities.Remove(entity);
+            ForgetAsteroidProxy(entity);
             _proxyAsteroidTerritory.Remove(entity);
             // Mesh is parked — strip ECS collision now or the ship rams empty space.
             ClientAsteroidCollisionCull.TryDisablePhysicsCollider(entity);
@@ -3523,7 +3567,7 @@ namespace TitanOrbit.Game
                     _proxyKinds.Remove(entity);
                 }
 
-                _asteroidProxyEntities.Remove(entity);
+                ForgetAsteroidProxy(entity);
                 _asteroidLayoutSlots.Remove(entity);
                 _gemProxyEntities.Remove(entity);
                 _shipProxyEntities.Remove(entity);

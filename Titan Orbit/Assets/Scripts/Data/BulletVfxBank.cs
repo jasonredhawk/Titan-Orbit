@@ -70,7 +70,7 @@ namespace TitanOrbit.Data
         [Tooltip("Not applied. Tracer size is fire power ÷ Bullet Reference Fire Power, then Global Visual Scale.")]
         [SerializeField] float upgradeVisualScaleMultiplier = 0.5f;
 
-        [Tooltip("Gun and sniper tracer size is this shot's fire power divided by this number. Missiles use the store-rocket size for that fire power. Lasers, turrets, and ramming do not use it.")]
+        [Tooltip("Gun and sniper tracer size is this shot's fire power divided by this number. Snipers then multiply by the Mega Ship Catalog Weapon Sniper bank scale. Missiles use the store-rocket size for that fire power. Lasers, turrets, and ramming do not use it.")]
         [Min(0.01f)]
         [SerializeField] float bulletReferenceFirePower = 4f;
 

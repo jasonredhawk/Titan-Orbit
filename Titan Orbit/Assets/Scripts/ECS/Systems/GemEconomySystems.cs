@@ -156,7 +156,7 @@ namespace TitanOrbit.ECS
     /// when chunks break off. Destroys asteroids when RemainingGems reaches zero.
     /// Range is hull + rock radius (map size from <see cref="MapStateSingleton"/>) —
     /// a 6u aura used to pop small-bias rocks as the ship flew past.
-    /// MEGA hulls skip this (they plow). Stowed turret hulls skip it too.
+    /// Titans mine on hull contact the same way other ships do. Stowed turret hulls skip it.
     /// Each ship tests only asteroids in nearby map cells, not the whole field.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]

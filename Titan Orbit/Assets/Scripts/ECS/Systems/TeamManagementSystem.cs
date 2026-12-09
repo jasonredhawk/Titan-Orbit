@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TitanOrbit;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
@@ -27,6 +28,21 @@ namespace TitanOrbit.ECS
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     public partial class TeamManagementSystem : SystemBase
     {
+        /// <summary>
+        /// Copied out of the RPC query before spawn. EntityManager.Instantiate / AddComponent
+        /// are illegal while that query enumerator is still open.
+        /// </summary>
+        struct PendingTeamRequest
+        {
+            public Entity RpcEntity;
+            public Entity Connection;
+            public int NetworkId;
+            public TeamId Requested;
+        }
+
+        /// <summary>Reused across ticks so an idle server does not allocate a list every frame.</summary>
+        readonly List<PendingTeamRequest> _pendingTeamRequests = new List<PendingTeamRequest>(4);
+
         /// <summary>[ECS/DOTS] Require TeamStateSingleton before processing team picks.</summary>
         protected override void OnCreate()
         {
@@ -40,10 +56,14 @@ namespace TitanOrbit.ECS
         {
             var em = EntityManager;
             var ecb = new EntityCommandBuffer(Allocator.Temp);
+            _pendingTeamRequests.Clear();
 
-            // --- Drain team-pick RPC queue ---
+            // --- Copy the RPC queue, then close the enumerator ---
             // [NETCODE] ReceiveRpcCommandRequest pairs each RPC entity with its source connection.
             // Local Host may inject these directly (no IPC) — see TitanOrbitSessionManager.RequestTeam.
+            // Spawn uses immediate EntityManager structural changes (Instantiate, MatchBody, GhostOwner).
+            // Those throw "Structural changes are not allowed while iterating" if they run inside this
+            // foreach, and the hull is left ownerless so GhostSend refuses it and Join Team never completes.
             foreach (var (cmd, req, entity) in SystemAPI
                          .Query<RefRO<RequestTeamCommand>, RefRO<ReceiveRpcCommandRequest>>()
                          .WithEntityAccess())
@@ -52,13 +72,26 @@ namespace TitanOrbit.ECS
                 if (networkId == 0 && em.HasComponent<NetworkId>(req.ValueRO.SourceConnection))
                     networkId = em.GetComponentData<NetworkId>(req.ValueRO.SourceConnection).Value;
 
-                var connection = req.ValueRO.SourceConnection;
-                var requested = (TeamId)cmd.ValueRO.RequestedTeam;
+                _pendingTeamRequests.Add(new PendingTeamRequest
+                {
+                    RpcEntity = entity,
+                    Connection = req.ValueRO.SourceConnection,
+                    NetworkId = networkId,
+                    Requested = (TeamId)cmd.ValueRO.RequestedTeam,
+                });
+            }
+
+            for (int i = 0; i < _pendingTeamRequests.Count; i++)
+            {
+                PendingTeamRequest pending = _pendingTeamRequests[i];
+                int networkId = pending.NetworkId;
+                Entity connection = pending.Connection;
+                TeamId requested = pending.Requested;
 
                 // [TITAN-ORBIT] Log before spawn so lost-RPC hangs are distinguishable from spawn failures.
                 Debug.Log($"[TeamManagementSystem] Received RequestTeam networkId={networkId} team={requested}.");
 
-                ecb.DestroyEntity(entity);
+                ecb.DestroyEntity(pending.RpcEntity);
 
                 // [NETCODE] Duplicate team RPC (double-click / retry / auto-pick) — acknowledge so
                 // client UI advances. Do not spawn a second ship for the same NetworkId.
