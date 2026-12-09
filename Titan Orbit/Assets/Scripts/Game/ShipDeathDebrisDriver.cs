@@ -370,7 +370,7 @@ namespace TitanOrbit.Game
                     out float3 spin);
 
                 var root = new GameObject($"{DebrisRootName}_Chunk_{c}");
-                root.transform.SetParent(transform, false);
+                MatchPresentationRoot.Adopt(root);
                 root.transform.SetPositionAndRotation(
                     new Vector3(com.x, com.y, com.z),
                     Quaternion.identity);

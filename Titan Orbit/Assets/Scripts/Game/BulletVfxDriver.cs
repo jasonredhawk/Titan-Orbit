@@ -1470,6 +1470,7 @@ namespace TitanOrbit.Game
                 VfxUrpCompat.EnsureAuthoredProjectileVisual(go, projectilePrefab);
             }
 
+            MatchPresentationRoot.Adopt(go);
             go.transform.SetPositionAndRotation(spawnDisplay, rot);
 
             // Scale the tracer ROOT (same as muzzle/impact). Scaling only the visual child
@@ -1855,6 +1856,7 @@ namespace TitanOrbit.Game
                 VfxUrpCompat.EnsureAuthoredProjectileVisual(go, projectilePrefab);
             }
 
+            MatchPresentationRoot.Adopt(go);
             MarkTracerShell(go);
             VfxUrpCompat.BindTracerParticlesToShell(go);
             SetShellAudioEnabled(go, false);
@@ -2818,6 +2820,7 @@ namespace TitanOrbit.Game
                     VfxUrpCompat.EnsureAuthoredProjectileVisual(shell, projectilePrefab);
                 }
 
+                MatchPresentationRoot.Adopt(shell);
                 VfxUrpCompat.ApplyImpactVisualScale(shell, visualScale, lockUniformParticleSize: true);
                 MarkTracerShell(shell);
                 VfxUrpCompat.BindTracerParticlesToShell(shell);

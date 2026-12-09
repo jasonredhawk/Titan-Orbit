@@ -809,6 +809,7 @@ namespace TitanOrbit.ECS
             // --- Server-only sim entity (RPC VFX on clients, not GhostSpawn) ---
             // Bullets / delivery read LocalTransform here. Clients share the closed-form hop.
             Entity transport = ecb.CreateEntity();
+            ecb.AddComponent<MatchBody>(transport);
             ecb.AddComponent<PeopleTransportTag>(transport);
             ecb.AddComponent(transport, LocalTransform.FromPositionRotationScale(spawnPos, quaternion.identity, scale));
             ecb.AddComponent(transport, new PeopleTransportState

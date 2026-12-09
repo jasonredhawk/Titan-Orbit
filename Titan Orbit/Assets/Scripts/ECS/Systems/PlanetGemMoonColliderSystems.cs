@@ -99,6 +99,7 @@ namespace TitanOrbit.ECS
                 ecb.AddComponent(moonEntity, new PhysicsGravityFactor { Value = 0f });
                 ecb.AddSharedComponent(moonEntity, new PhysicsWorldIndex(0));
                 ecb.AddComponent(moonEntity, new PlanetGemMoonColliderTag());
+                ecb.AddComponent<MatchBody>(moonEntity);
                 ecb.AddComponent(moonEntity, new PlanetGemMoonColliderPlanetRef { PlanetEntity = entity });
 
                 // --- Initial pose (sync system keeps this updated each physics step) ---
@@ -142,6 +143,7 @@ namespace TitanOrbit.ECS
                 ecb.AddComponent(shieldEntity, new PhysicsGravityFactor { Value = 0f });
                 ecb.AddSharedComponent(shieldEntity, new PhysicsWorldIndex(0));
                 ecb.AddComponent(shieldEntity, new PlanetGemMoonShieldColliderTag());
+                ecb.AddComponent<MatchBody>(shieldEntity);
                 ecb.AddComponent(shieldEntity, new PlanetGemMoonColliderPlanetRef { PlanetEntity = entity });
                 ecb.AddComponent(shieldEntity, new PlanetGemMoonShieldOwnerState { Owner = owner });
 

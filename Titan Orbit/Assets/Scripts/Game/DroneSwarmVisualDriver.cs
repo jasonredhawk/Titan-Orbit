@@ -580,7 +580,7 @@ namespace TitanOrbit.Game
         ShipDroneGroup CreateGroup(int networkId)
         {
             var hubGo = new GameObject($"DroneSwarmHub_Net{networkId}");
-            hubGo.transform.SetParent(transform, false);
+            MatchPresentationRoot.Adopt(hubGo);
             return new ShipDroneGroup
             {
                 NetworkId = networkId,

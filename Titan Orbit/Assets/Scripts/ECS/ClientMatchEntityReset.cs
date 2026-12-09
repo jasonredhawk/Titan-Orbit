@@ -22,6 +22,7 @@ namespace TitanOrbit.ECS
         public static int DestroyLeftoverMatchEntities(EntityManager em)
         {
             int removed = 0;
+            removed += DestroyTagged<MatchBody>(em);
             removed += DestroyTagged<ClientSeedHydratedMapBody>(em);
             removed += DestroyTagged<ClientSeedHydratedGem>(em);
             removed += DestroyTagged<AsteroidTag>(em);

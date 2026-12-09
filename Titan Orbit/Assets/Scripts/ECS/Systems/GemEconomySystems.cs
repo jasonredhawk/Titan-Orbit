@@ -1659,6 +1659,7 @@ namespace TitanOrbit.ECS
                 return;
 
             Entity gem = ecb.Instantiate(gemPrefab);
+            ecb.AddComponent<MatchBody>(gem);
             ecb.SetComponent(gem, LocalTransform.FromPositionRotationScale(
                 resolved.Position, quaternion.identity, resolved.Scale));
             ecb.SetComponent(gem, new GemState

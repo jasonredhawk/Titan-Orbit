@@ -86,6 +86,7 @@ namespace TitanOrbit.Game
                 instance, materialPool, isHome, team, planetId, shipFamilyConfigIndex);
             moon.Configure(size, planetLevel, isHome, planetId, moonMaterial, team);
             EnsureOrbitRingVisual(instance, visualBody, size, planetLevel, team, isHome, planetId);
+            MatchPresentationRoot.Adopt(instance);
             return true;
         }
 
@@ -390,6 +391,7 @@ namespace TitanOrbit.Game
             // migrate so tiling / bump / displacement hit the visible body, not a destroyed root.
             EnsureAsteroidSpin(instance, worldPosition);
             ApplyAsteroidSurfaceVariation(instance, worldPosition, target);
+            MatchPresentationRoot.Adopt(instance);
             return true;
         }
 

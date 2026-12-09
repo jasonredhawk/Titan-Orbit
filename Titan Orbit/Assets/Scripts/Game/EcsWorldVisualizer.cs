@@ -2044,6 +2044,7 @@ namespace TitanOrbit.Game
                     go = CreatePrimitivePlanetProxy(state.Ownership);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Planet);
                 _proxyPlanetVisuals[entity] = key;
@@ -2072,6 +2073,7 @@ namespace TitanOrbit.Game
                     WorldBodyVisualApplier.EnsureAsteroidSpin(go, lt.Position);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Asteroid);
                 // [TITAN-ORBIT] Backup Instantiates tracking for loading-bar registry repair.
@@ -2109,6 +2111,7 @@ namespace TitanOrbit.Game
                     go.name = "GemTagProxy";
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Gem);
                 go.transform.localScale = Vector3.one * scale;
@@ -2892,6 +2895,7 @@ namespace TitanOrbit.Game
             _proxyBranchIndices[entity] = branchIndex;
             _proxyChassisIds[entity] = chassisId ?? string.Empty;
             _proxyTeams[entity] = team;
+            MatchPresentationRoot.Adopt(go);
             _proxies[entity] = go;
             RegisterProxyKind(entity, ProxyVisualKind.Ship);
 
@@ -3603,6 +3607,7 @@ namespace TitanOrbit.Game
                 if (!_proxies.TryGetValue(entity, out var go) || go == null)
                 {
                     go = PeopleTransportVisualApplier.CreateVisual(peopleTransportVisualPrefab, state.Amount, team);
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                     RegisterProxyKind(entity, ProxyVisualKind.PeopleTransport);
                 }
@@ -3667,6 +3672,7 @@ namespace TitanOrbit.Game
                 if (!_proxies.TryGetValue(entity, out var go) || go == null)
                 {
                     go = new GameObject("BulletTracer");
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
 
                     Vector3 spawnPos = GetBulletVisualPosition(entity, em, tracer.SpawnPosition);
@@ -3779,10 +3785,12 @@ namespace TitanOrbit.Game
                         state.ShipFamilyConfigIndex))
                 {
                     go = CreatePrimitivePlanetProxy(state.Ownership);
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
                 else
                 {
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
 
@@ -3839,6 +3847,7 @@ namespace TitanOrbit.Game
                     WorldBodyVisualApplier.EnsureAsteroidSpin(go, lt.Position);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Asteroid);
                 alive.Add(entity);
@@ -3907,6 +3916,7 @@ namespace TitanOrbit.Game
                             GemVisualTintColors.FallbackLit(state.Tint));
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Gem);
                 alive.Add(entity);
@@ -3997,6 +4007,7 @@ namespace TitanOrbit.Game
                         renderer.material = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
                         renderer.material.color = color;
                     }
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
 

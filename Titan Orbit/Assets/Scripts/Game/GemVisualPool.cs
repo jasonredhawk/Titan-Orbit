@@ -188,7 +188,8 @@ namespace TitanOrbit.Game
 
             // --- Activate for world use ---
             instance.name = instanceName;
-            instance.transform.SetParent(null, false);
+            if (!MatchPresentationRoot.Adopt(instance))
+                instance.transform.SetParent(null, false);
             instance.transform.localScale = Vector3.one * GemVisualApplier.ComputeVisualScale(gemValue);
             instance.transform.rotation = Quaternion.identity;
             instance.SetActive(true);
@@ -261,6 +262,34 @@ namespace TitanOrbit.Game
             available = s_available.Count;
             rented = s_rented.Count;
             createdTotal = s_createdTotal;
+        }
+
+        /// <summary>
+        /// Drops shells parented under <paramref name="parent"/> (and destroyed shells)
+        /// so a match-root clear cannot hand a destroyed gem back out on the next rent.
+        /// Idle shells live on the pool root and stay.
+        /// </summary>
+        public static void ForgetChildrenOf(Transform parent)
+        {
+            if (parent == null)
+                return;
+
+            s_rented.RemoveWhere(go => go == null || go.transform.IsChildOf(parent));
+            s_owned.RemoveWhere(go => go == null || go.transform.IsChildOf(parent));
+            if (s_available.Count == 0)
+                return;
+
+            var keep = new Stack<GameObject>(s_available.Count);
+            while (s_available.Count > 0)
+            {
+                GameObject go = s_available.Pop();
+                if (go == null || go.transform.IsChildOf(parent))
+                    continue;
+                keep.Push(go);
+            }
+
+            while (keep.Count > 0)
+                s_available.Push(keep.Pop());
         }
 
         /// <summary>Creates the hidden pool root once.</summary>

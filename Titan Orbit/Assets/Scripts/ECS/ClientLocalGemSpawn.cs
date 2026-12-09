@@ -519,6 +519,7 @@ namespace TitanOrbit.ECS
             byte phase)
         {
             Entity e = em.Instantiate(gemPrefab);
+            MatchBodyStamp.Stamp(em, e);
             ClientLocalMapBodySpawn.StripGhostNetworking(em, e);
 
             if (!em.HasComponent<ClientSeedHydratedGem>(e))

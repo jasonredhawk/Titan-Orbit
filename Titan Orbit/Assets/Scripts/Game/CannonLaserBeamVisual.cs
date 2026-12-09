@@ -1367,7 +1367,8 @@ namespace TitanOrbit.Game
                 return false;
             }
 
-            var root = Instantiate(prefab, transform);
+            var root = Instantiate(prefab);
+            MatchPresentationRoot.Adopt(root);
             root.name = "CannonLaser_" + key.ShipIndex + "_" + key.MountIndex;
             var vendor = FindVendorBeam(root);
             ApplyVendorLength(vendor, 1f);

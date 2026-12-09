@@ -179,6 +179,70 @@ namespace TitanOrbit.Entities
         }
 
         /// <summary>
+        /// Drops in-flight shells parented under <paramref name="parent"/>. Idle shells stay
+        /// on the pool root. Call this before destroying that parent's children.
+        /// </summary>
+        public static void ForgetChildrenOf(Transform parent)
+        {
+            if (parent == null)
+                return;
+
+            var drop = new List<GameObject>();
+            foreach (GameObject go in s_owned)
+            {
+                if (go == null || go.transform.IsChildOf(parent))
+                    drop.Add(go);
+            }
+
+            for (int i = 0; i < drop.Count; i++)
+            {
+                GameObject go = drop[i];
+                s_owned.Remove(go);
+                if (go != null && s_keyByInstance.TryGetValue(go, out int key))
+                {
+                    s_keyByInstance.Remove(go);
+                    if (s_countByPrefab.TryGetValue(key, out int count) && count > 0)
+                        s_countByPrefab[key] = count - 1;
+                }
+                else
+                {
+                    s_keyByInstance.Remove(go);
+                }
+            }
+
+            if (drop.Count > 0)
+                s_combatCreated = Mathf.Max(0, s_combatCreated - drop.Count);
+
+            if (s_available.Count == 0)
+                return;
+
+            var emptyKeys = new List<int>();
+            foreach (KeyValuePair<int, Stack<GameObject>> pair in s_available)
+            {
+                Stack<GameObject> stack = pair.Value;
+                if (stack == null || stack.Count == 0)
+                    continue;
+
+                var keep = new Stack<GameObject>(stack.Count);
+                while (stack.Count > 0)
+                {
+                    GameObject go = stack.Pop();
+                    if (go == null || go.transform.IsChildOf(parent) || !s_owned.Contains(go))
+                        continue;
+                    keep.Push(go);
+                }
+
+                while (keep.Count > 0)
+                    stack.Push(keep.Pop());
+                if (stack.Count == 0)
+                    emptyKeys.Add(pair.Key);
+            }
+
+            for (int i = 0; i < emptyKeys.Count; i++)
+                s_available.Remove(emptyKeys[i]);
+        }
+
+        /// <summary>
         /// Builds one pooled shell: empty root + projectile visual (prefab or procedural).
         /// </summary>
         static GameObject CreateShell(GameObject projectilePrefab, int key)

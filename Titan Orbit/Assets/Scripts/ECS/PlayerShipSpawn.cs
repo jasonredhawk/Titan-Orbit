@@ -56,6 +56,7 @@ namespace TitanOrbit.ECS
 
             // [NETCODE] ECB Instantiates would leave the hull invisible to GhostSend until playback.
             ship = em.Instantiate(shipPrefab);
+            MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
                 Health = 100f,
@@ -167,6 +168,7 @@ namespace TitanOrbit.ECS
 
             // Same Instantiates as TrySpawn. No connection — the server brain writes ShipInput.
             ship = em.Instantiate(shipPrefab);
+            MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
                 Health = 100f,

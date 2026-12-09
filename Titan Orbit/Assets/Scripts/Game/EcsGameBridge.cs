@@ -1287,6 +1287,7 @@ namespace TitanOrbit.Game
             DroneSwarmVisualDriver.ClearForSessionLeave();
             PlanetaryDefenseVisualDriver.ClearForSessionLeave();
             ShipDeathDebrisDriver.ClearForSessionLeave();
+            MatchPresentationRoot.Clear();
         }
 
         /// <summary>NetCode <see cref="NetworkId"/> for this client's connection entity.</summary>

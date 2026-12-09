@@ -721,6 +721,7 @@ namespace TitanOrbit.ECS
             // --- PrepareForRegeneration ---
             DisposeNativeCollections();
             var em = state.EntityManager;
+            DestroyInstances<MatchBody>(em);
             DestroyInstances<PlanetGemMoonShieldColliderTag>(em);
             DestroyInstances<PlanetGemMoonColliderTag>(em);
             DestroyInstances<PeopleTransportTag>(em);
@@ -835,6 +836,7 @@ namespace TitanOrbit.ECS
                 return;
             var em = state.EntityManager;
             var e = em.Instantiate(prefabs.Planet);
+            MatchBodyStamp.Stamp(em, e);
             em.SetComponentData(e, LocalTransform.FromPositionRotationScale(pos, quaternion.identity, scale));
             int planetId = isHome ? (int)team : nextNeutralPlanetId++;
             int maxPopulation = PlanetPopulationMath.GetMaxPopulation(scale, level);
