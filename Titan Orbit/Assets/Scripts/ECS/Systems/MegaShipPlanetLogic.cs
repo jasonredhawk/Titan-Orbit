@@ -70,6 +70,25 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// True when this buy replaces a Titan the player already flies.
+        /// The destination planet does not need a full gem bank — that bar is only
+        /// the gate for a first Titan (<see cref="IsMegaPurchaseUnlocked"/>).
+        /// The new hull still costs its part total. The old bay is released, so
+        /// the player keeps one Titan, not two. Orbit-menu cards and
+        /// <c>MoonOrbitStoreSystem.TryPurchaseShipUpgradeForNetworkId</c> both use this.
+        /// </summary>
+        /// <param name="alreadyFlyingTitan">
+        /// Server: <see cref="MegaShipState.IsMega"/>. Menus: ship level 7, which is
+        /// the same state after a Titan purchase.
+        /// </param>
+        /// <param name="targetLevel">Upgrade-tree level the player clicked. Titans are 7.</param>
+        public static bool IsPaidTitanSwap(bool alreadyFlyingTitan, int targetLevel)
+        {
+            // [TITAN-ORBIT] Owning a Titan is the ticket. The moon can be any level.
+            return alreadyFlyingTitan && targetLevel >= 7;
+        }
+
+        /// <summary>
         /// Body scale homes were spawned at. Titan unlock divides by this so a home
         /// world stays on the 200 / 400 / 800 curve. Falls back to the designer home
         /// size when no home has spawned yet.

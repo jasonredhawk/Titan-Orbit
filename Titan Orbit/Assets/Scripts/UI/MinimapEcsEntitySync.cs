@@ -134,6 +134,7 @@ namespace TitanOrbit.UI
                 _seenPlaySessionGeneration = ClientTeamFlowState.PlaySessionGeneration;
                 ClearAllAnchors();
                 ShipInterestClientCache.Clear();
+                TroopHopBlipClientCache.Clear();
                 // The world visualizer may still be holding the previous map's meshes
                 // this frame. Catch the counter up so we do not immediately recreate
                 // those diamonds, and publish an empty asteroid list to the minimap.

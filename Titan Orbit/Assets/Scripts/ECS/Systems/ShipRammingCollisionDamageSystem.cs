@@ -30,9 +30,14 @@ namespace TitanOrbit.ECS
     /// <para>
     /// Targets: asteroids (impact + grind) and enemy ships (impact on a new pair, then the
     /// same 4 Hz grind chip while the hulls stay in contact).
-    /// Titans use that same ram. A touch does not destroy the rock or chip the hull for
-    /// the rock's remaining Health. Movement still lets a Titan pass through a field
-    /// (<see cref="MegaShipCatalog.PlowsAsteroids"/>); only the damage path is shared.
+    /// Titans use that same ram. They still pass through a field
+    /// (<see cref="MegaShipCatalog.PlowsAsteroids"/>) — no bounce — but a moving overlap
+    /// is an impact even when the contact normal's closing speed reads ~0. A Titan
+    /// covers the rock in one tick, so the hull center is often already past the rock
+    /// and the normal points along the velocity. Gating on that closing speed skipped
+    /// the hit: the client hid the rock and the hull took nothing. Stopped overlap
+    /// does not count. When the impact destroys the rock, self-damage is the ram
+    /// self-chip capped by the health the rock still had.
     /// Hull/gem rules use <see cref="ShipDamageLogic"/>. Clients never predict this.
     /// Dead / 0-HP asteroids are ignored even if PhysX still emits a contact (phantom grind).
     /// Each asteroid impact and grind pulse broadcasts <see cref="BulletHitRpc"/> (Sequence 0)
@@ -227,13 +232,17 @@ namespace TitanOrbit.ECS
                 var contact = contacts[contactIndex];
 
                 // --- Impact on contact enter: chip × (1 + current speed / stock cruise) ---
-                // Titans share this path. Movement still passes them through the field;
-                // the hit is ram rating and speed, not the rock's remaining Health.
                 // Rearm hold keeps the contact after a short separation so the next PhysX
                 // event is not a brand-new pair. impactedThisTick covers extra manifolds
                 // in this same step, before that contact write is visible.
+                // Titans pass through, so the only overlap tick often has closing ≈ 0
+                // (rock already behind the center). Their own speed arms the impact.
+                // A stopped hull still does not ram.
+                bool approach = closing >= ImpactMinClosingSpeed;
+                if (!approach && TitanPassesThroughAsteroids(ref state, shipEntity))
+                    approach = currentSpeed >= ImpactMinClosingSpeed;
                 bool impactReady = isNewContact
-                    && closing >= ImpactMinClosingSpeed
+                    && approach
                     && impactedThisTick.Add(key);
                 if (impactReady)
                 {
@@ -253,7 +262,9 @@ namespace TitanOrbit.ECS
                             territory,
                             BulletBankCombatLogic.GetRammingPowerMultiplier(ramBankIndex));
                         // Self-chip is the ram formula, but never more than the rock still has.
-                        // A size-1 asteroid must not punch the hull for a full cruise ram.
+                        // A killing blow therefore costs the health the rock had left —
+                        // including a Titan. A size-1 asteroid must not punch the hull
+                        // for a full cruise ram.
                         float selfDamage = ShipComponentRammingSuggestions.CapCollisionSelfDamageToAsteroidHealth(
                             ShipComponentRammingSuggestions.ComputeImpactSelfDamage(
                                 ramRating, currentSpeed, baseCruise),
@@ -1023,6 +1034,18 @@ namespace TitanOrbit.ECS
             float shipR = ReadShipGrindRadius(ref state, shipEntity, shipLt.Scale);
             float otherR = ReadShipGrindRadius(ref state, other, otherLt.Scale);
             return d <= shipR + otherR + ShipComponentRammingSuggestions.GrindOverlapSkin;
+        }
+
+        /// <summary>
+        /// True for a live Titan that passes through asteroids
+        /// (<see cref="MegaShipCatalog.PlowsAsteroids"/>). Used only to arm the
+        /// contact-enter ram when the overlap normal's closing speed is ~0.
+        /// </summary>
+        static bool TitanPassesThroughAsteroids(ref SystemState state, Entity shipEntity)
+        {
+            return MegaShipCatalog.PlowsAsteroids
+                   && state.EntityManager.HasComponent<MegaShipState>(shipEntity)
+                   && state.EntityManager.GetComponentData<MegaShipState>(shipEntity).IsMega;
         }
 
         static bool IsMoonDockImmune(ref SystemState state, Entity shipEntity)

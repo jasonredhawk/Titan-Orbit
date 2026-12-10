@@ -1430,22 +1430,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 7df6dcce6414f5a4386bd780712d9722, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 370.82147
-    powerScoreAtMaxLevel: 530.9568
+    powerScore: 362.9848
+    powerScoreAtMaxLevel: 529.0575
     powerScoreBreakdown:
       offense: 51.63901
-      defense: 83.9637
-      energy: 120.951126
-      mobility: 21.206236
+      defense: 101.14193
+      energy: 97.10605
+      mobility: 21.645435
       capacity: 110.90119
       firePower: 8.6372795
       bulletSpeed: 12
       fireRate: 5.501733
       sustainedDps: 23.760002
       rammingPower: 3.5
-      healthCap: 82.02038
-      healthRegen: 1.9433244
-      energyCap: 109.00607
+      healthCap: 97.961365
+      healthRegen: 3.1805637
+      energyCap: 85.160995
       energyRegen: 11.94505
       moveSpeed: 5.245435
       turnSpeed: 14
@@ -1453,24 +1453,104 @@ MonoBehaviour:
       peopleCap: 37.6325
     powerScoreBreakdownAtShipLevel:
       offense: 51.63901
-      defense: 83.9637
-      energy: 120.951126
-      mobility: 21.206236
+      defense: 101.14193
+      energy: 97.10605
+      mobility: 21.645435
       capacity: 110.90119
       firePower: 8.6372795
       bulletSpeed: 12
       fireRate: 5.501733
       sustainedDps: 23.760002
       rammingPower: 3.5
-      healthCap: 82.02038
-      healthRegen: 1.9433244
-      energyCap: 109.00607
+      healthCap: 97.961365
+      healthRegen: 3.1805637
+      energyCap: 85.160995
       energyRegen: 11.94505
       moveSpeed: 5.245435
       turnSpeed: 14
       gemCap: 73.26869
       peopleCap: 37.6325
     componentMass: 17.713984
+    lockedInUpgradeTree: 0
+  - chassisId: GalaxyRaptor_15
+    upgradeTreeShipName: Talon
+    prefab: {fileID: 1821533767906182752, guid: 254907265f8244c459e53b06f4d9fcd0, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 434.85004
+    powerScoreAtMaxLevel: 959.6034
+    powerScoreBreakdown:
+      offense: 87.94756
+      defense: 48.539333
+      energy: 253.76607
+      mobility: 21.520079
+      capacity: 54
+      firePower: 22.098322
+      bulletSpeed: 12
+      fireRate: 28.34924
+      sustainedDps: 83.15999
+      rammingPower: 3.5
+      healthCap: 47.01294
+      healthRegen: 1.5263942
+      energyCap: 235.81885
+      energyRegen: 17.947222
+      moveSpeed: 5.120079
+      turnSpeed: 14
+      gemCap: 30
+      peopleCap: 24
+    powerScoreBreakdownAtShipLevel:
+      offense: 94.867226
+      defense: 83.27973
+      energy: 356.63214
+      mobility: 21.640158
+      capacity: 68
+      firePower: 26.517986
+      bulletSpeed: 12
+      fireRate: 28.34924
+      sustainedDps: 99.791985
+      rammingPower: 4
+      healthCap: 80.66087
+      healthRegen: 2.6188598
+      energyCap: 327.6377
+      energyRegen: 28.994444
+      moveSpeed: 5.240157
+      turnSpeed: 14
+      gemCap: 40
+      peopleCap: 28
+    componentMass: 13.794848
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_06
     upgradeTreeShipName: Neststar
@@ -1510,22 +1590,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: ca8e2e05fb7bec6479e5e029b2f953ce, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 377.76657
-    powerScoreAtMaxLevel: 866.6098
+    powerScore: 370.924
+    powerScoreAtMaxLevel: 871.6098
     powerScoreBreakdown:
       offense: 52.319775
-      defense: 90.12465
-      energy: 129.48279
-      mobility: 21.08466
+      defense: 108.56334
+      energy: 104.201515
+      mobility: 21.523859
       capacity: 103.27529
       firePower: 10.127684
       bulletSpeed: 12
       fireRate: 4.69209
       sustainedDps: 23.760002
       rammingPower: 3.5
-      healthCap: 88.03873
-      healthRegen: 2.0859184
-      energyCap: 115.57152
+      healthCap: 105.1494
+      healthRegen: 3.4139416
+      energyCap: 90.29025
       energyRegen: 13.9112625
       moveSpeed: 5.123859
       turnSpeed: 14
@@ -1533,18 +1613,18 @@ MonoBehaviour:
       peopleCap: 36.318825
     powerScoreBreakdownAtShipLevel:
       offense: 56.84531
-      defense: 158.8472
-      energy: 182.65591
-      mobility: 21.160143
+      defense: 191.34592
+      energy: 147.26213
+      mobility: 21.599342
       capacity: 138.83324
       firePower: 12.153221
       bulletSpeed: 12
       fireRate: 4.69209
       sustainedDps: 28.512003
       rammingPower: 4
-      healthCap: 155.17072
-      healthRegen: 3.676489
-      energyCap: 161.80014
+      healthCap: 185.32875
+      healthRegen: 6.017167
+      energyCap: 126.40636
       energyRegen: 20.855768
       moveSpeed: 5.1993427
       turnSpeed: 14
@@ -1589,128 +1669,48 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: 62646a7440e0b2b41b90c3bd51279a45, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 446.79794
-    powerScoreAtMaxLevel: 1069.7456
+    minHomePlanetLevel: 3
+    powerScore: 431.0243
+    powerScoreAtMaxLevel: 1481.3536
     powerScoreBreakdown:
       offense: 58.684624
-      defense: 89.399254
-      energy: 148.82184
-      mobility: 20.529263
+      defense: 107.68955
+      energy: 118.54281
+      mobility: 20.968464
       capacity: 150.30264
       firePower: 8.360458
       bulletSpeed: 12
       fireRate: 12.824165
       sustainedDps: 35.64
       rammingPower: 3.5
-      healthCap: 87.330124
-      healthRegen: 2.0691292
-      energyCap: 138.41841
+      healthCap: 104.303085
+      healthRegen: 3.3864634
+      energyCap: 108.13938
       energyRegen: 10.403429
       moveSpeed: 4.568463
       turnSpeed: 14
       gemCap: 99.973694
       peopleCap: 50.32895
     powerScoreBreakdownAtShipLevel:
-      offense: 62.856712
-      defense: 157.64442
-      energy: 201.43857
-      mobility: 20.574495
-      capacity: 226.6053
-      firePower: 10.032549
+      offense: 67.02881
+      defense: 272.1046
+      energy: 202.57706
+      mobility: 21.058928
+      capacity: 302.90793
+      firePower: 11.70464
       bulletSpeed: 12
       fireRate: 12.824165
-      sustainedDps: 42.768
-      rammingPower: 4
-      healthCap: 153.99577
-      healthRegen: 3.6486514
-      energyCap: 186.87376
-      energyRegen: 14.5648
-      moveSpeed: 4.6136947
-      turnSpeed: 14
-      gemCap: 159.9474
-      peopleCap: 66.6579
-    componentMass: 21.774118
-    lockedInUpgradeTree: 0
-  - chassisId: GalaxyRaptor_15
-    upgradeTreeShipName: Talon
-    prefab: {fileID: 1821533767906182752, guid: 254907265f8244c459e53b06f4d9fcd0, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 500.88892
-    powerScoreAtMaxLevel: 1472.2078
-    powerScoreBreakdown:
-      offense: 87.94756
-      defense: 40.29528
-      energy: 319.79535
-      mobility: 21.08088
-      capacity: 54
-      firePower: 22.098322
-      bulletSpeed: 12
-      fireRate: 28.34924
-      sustainedDps: 83.15999
-      rammingPower: 3.5
-      healthCap: 39.36265
-      healthRegen: 0.9326269
-      energyCap: 301.8481
-      energyRegen: 17.947222
-      moveSpeed: 5.120079
-      turnSpeed: 14
-      gemCap: 30
-      peopleCap: 24
-    powerScoreBreakdownAtShipLevel:
-      offense: 101.78689
-      defense: 97.97528
-      energy: 576.94604
-      mobility: 21.321035
-      capacity: 82
-      firePower: 30.93765
-      bulletSpeed: 12
-      fireRate: 28.34924
-      sustainedDps: 116.42399
+      sustainedDps: 49.896
       rammingPower: 4.5
-      healthCap: 95.707664
-      healthRegen: 2.2676196
-      energyCap: 536.90436
-      energyRegen: 40.041664
-      moveSpeed: 5.360235
+      healthCap: 263.54785
+      healthRegen: 8.556747
+      energyCap: 183.85089
+      energyRegen: 18.726171
+      moveSpeed: 4.6589274
       turnSpeed: 14
-      gemCap: 50
-      peopleCap: 32
-    componentMass: 13.794848
+      gemCap: 219.92108
+      peopleCap: 82.98685
+    componentMass: 21.774118
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_03
     upgradeTreeShipName: Wingcrest
@@ -1750,22 +1750,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 50ee9e334d540e048ab0eb0da90882c0, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 481.38287
-    powerScoreAtMaxLevel: 1500.5918
+    powerScore: 454.14532
+    powerScoreAtMaxLevel: 1470.2958
     powerScoreBreakdown:
       offense: 65.1
-      defense: 86.93799
-      energy: 196.3473
-      mobility: 21.841398
+      defense: 104.724724
+      energy: 156.32571
+      mobility: 22.280598
       capacity: 129.95605
       firePower: 13.2
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 47.52
       rammingPower: 3.5
-      healthCap: 84.92583
-      healthRegen: 2.0121636
-      energyCap: 182.95584
+      healthCap: 101.431496
+      healthRegen: 3.2932303
+      energyCap: 142.93425
       energyRegen: 13.391461
       moveSpeed: 5.8805985
       turnSpeed: 14
@@ -1773,18 +1773,18 @@ MonoBehaviour:
       peopleCap: 46.279434
     powerScoreBreakdownAtShipLevel:
       offense: 75.38
-      defense: 219.23555
-      energy: 334.99316
-      mobility: 21.957846
+      defense: 264.0892
+      energy: 266.98627
+      mobility: 22.397045
       capacity: 241.86816
       firePower: 18.48
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 66.528
       rammingPower: 4.5
-      healthCap: 214.16138
-      healthRegen: 5.074166
-      energyCap: 310.88852
+      healthCap: 255.7845
+      healthRegen: 8.30469
+      energyCap: 242.88165
       energyRegen: 24.10463
       moveSpeed: 5.997046
       turnSpeed: 14
@@ -1830,22 +1830,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 410e0f272f0ff884cb4ecadf3f7820d2, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 448.32483
-    powerScoreAtMaxLevel: 1612.621
+    powerScore: 448.5389
+    powerScoreAtMaxLevel: 1672.7832
     powerScoreBreakdown:
       offense: 51.367725
-      defense: 123.497765
-      energy: 128.12364
-      mobility: 21.605396
+      defense: 148.76431
+      energy: 103.07116
+      mobility: 22.044598
       capacity: 141.29881
       firePower: 6.6
       bulletSpeed: 12
       fireRate: 7.2000003
       sustainedDps: 23.76
       rammingPower: 3.5677252
-      healthCap: 120.639435
-      healthRegen: 2.858333
-      energyCap: 114.525604
+      healthCap: 144.0862
+      healthRegen: 4.678123
+      energyCap: 89.47313
       energyRegen: 13.598032
       moveSpeed: 5.644597
       turnSpeed: 14
@@ -1853,18 +1853,18 @@ MonoBehaviour:
       peopleCap: 46.633575
     powerScoreBreakdownAtShipLevel:
       offense: 59.027077
-      defense: 332.07922
-      energy: 225.37883
-      mobility: 21.733591
+      defense: 400.01965
+      energy: 181.6317
+      mobility: 22.17279
       capacity: 290.34845
       firePower: 9.24
       bulletSpeed: 12
       fireRate: 7.2000003
       sustainedDps: 33.264
       rammingPower: 4.587075
-      healthCap: 324.3933
-      healthRegen: 7.6859117
-      energyCap: 199.98691
+      healthCap: 387.44043
+      healthRegen: 12.579233
+      energyCap: 156.23978
       energyRegen: 25.391918
       moveSpeed: 5.7727914
       turnSpeed: 14
@@ -1910,22 +1910,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: fd0df138697c4064491803dc84cc8c93, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 543.9632
-    powerScoreAtMaxLevel: 2419.6694
+    powerScore: 518.38354
+    powerScoreAtMaxLevel: 2404.874
     powerScoreBreakdown:
       offense: 65.1
-      defense: 105.92001
-      energy: 208.1
-      mobility: 21.0608
+      defense: 127.59031
+      energy: 166.1
+      mobility: 21.5
       capacity: 158.74323
       firePower: 13.2
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 47.52
       rammingPower: 3.5
-      healthCap: 103.46851
-      healthRegen: 2.451499
-      energyCap: 192
+      healthCap: 123.57803
+      healthRegen: 4.0122733
+      energyCap: 150
       energyRegen: 16.1
       moveSpeed: 5.1000004
       turnSpeed: 14
@@ -1933,24 +1933,104 @@ MonoBehaviour:
       peopleCap: 52.677605
     powerScoreBreakdownAtShipLevel:
       offense: 80.52
-      defense: 363.85803
-      energy: 466.1
-      mobility: 21.3608
+      defense: 438.30014
+      energy: 373.7
+      mobility: 21.8
       capacity: 412.97293
       firePower: 21.119999
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 76.032005
       rammingPower: 5
-      healthCap: 355.4366
-      healthRegen: 8.421427
-      energyCap: 422.4
+      healthCap: 424.51712
+      healthRegen: 13.783022
+      energyCap: 330
       energyRegen: 43.7
       moveSpeed: 5.3999996
       turnSpeed: 14
       gemCap: 304.2625
       peopleCap: 108.71042
     componentMass: 20.754736
+    lockedInUpgradeTree: 0
+  - chassisId: GalaxyRaptor_14
+    upgradeTreeShipName: Cluster
+    prefab: {fileID: 8803592365555683382, guid: 4451fd156ec87b74983449a54a36f90c, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 574.2446
+    powerScoreAtMaxLevel: 2670.5073
+    powerScoreBreakdown:
+      offense: 64.95971
+      defense: 121.90604
+      energy: 209.01323
+      mobility: 23.815958
+      capacity: 162.3894
+      firePower: 15.881735
+      bulletSpeed: 12
+      fireRate: 12.319734
+      sustainedDps: 47.52
+      rammingPower: 2.7582417
+      healthCap: 118.07251
+      healthRegen: 3.833523
+      energyCap: 181.0216
+      energyRegen: 27.991621
+      moveSpeed: 7.4159575
+      turnSpeed: 14
+      gemCap: 110.40832
+      peopleCap: 51.981083
+    powerScoreBreakdownAtShipLevel:
+      offense: 81.67085
+      defense: 412.33307
+      energy: 512.18616
+      mobility: 24.403828
+      capacity: 436.3736
+      firePower: 25.410776
+      bulletSpeed: 12
+      fireRate: 12.319734
+      sustainedDps: 76.032005
+      rammingPower: 3.940345
+      healthCap: 399.3666
+      healthRegen: 12.966447
+      energyCap: 430.11047
+      energyRegen: 82.075676
+      moveSpeed: 8.003827
+      turnSpeed: 14
+      gemCap: 324.57516
+      peopleCap: 111.79842
+    componentMass: 19.676792
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_10
     upgradeTreeShipName: Crown
@@ -1990,22 +2070,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 2eb9d371b85ff7749b601844e7f35729, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 504.84814
-    powerScoreAtMaxLevel: 2528.0454
+    powerScore: 507.22617
+    powerScoreAtMaxLevel: 2619.5598
     powerScoreBreakdown:
       offense: 51.42455
-      defense: 133.99974
-      energy: 128.03244
-      mobility: 20.541101
+      defense: 161.4149
+      energy: 102.995316
+      mobility: 20.980303
       capacity: 188.47563
       firePower: 7.938631
       bulletSpeed: 12
       fireRate: 5.9859195
       sustainedDps: 23.760002
       rammingPower: 3.5
-      healthCap: 130.89835
-      healthRegen: 3.1013994
-      energyCap: 114.45543
+      healthCap: 156.33896
+      healthRegen: 5.07594
+      energyCap: 89.418304
       energyRegen: 13.577014
       moveSpeed: 4.5803022
       turnSpeed: 14
@@ -2013,18 +2093,18 @@ MonoBehaviour:
       peopleCap: 58.72763
     powerScoreBreakdownAtShipLevel:
       offense: 63.68773
-      defense: 473.52563
-      energy: 293.0476
-      mobility: 20.78132
+      defense: 570.4048
+      energy: 236.74782
+      mobility: 21.22052
       capacity: 534.80865
       firePower: 12.701809
       bulletSpeed: 12
       fireRate: 5.9859195
       sustainedDps: 38.016003
       rammingPower: 5
-      healthCap: 462.56598
-      healthRegen: 10.959664
-      energyCap: 257.3705
+      healthCap: 552.4675
+      healthRegen: 17.937258
+      energyCap: 201.07071
       energyRegen: 35.677105
       moveSpeed: 4.8205204
       turnSpeed: 14
@@ -2070,22 +2150,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5eccd76b6f672b14a8b0025f42a69480, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 507.5801
-    powerScoreAtMaxLevel: 2550.7498
+    powerScore: 513.01965
+    powerScoreAtMaxLevel: 2663.7717
     powerScoreBreakdown:
       offense: 50.646366
-      defense: 146.40533
-      energy: 124.92275
-      mobility: 20.227106
+      defense: 176.35857
+      energy: 100.4091
+      mobility: 20.666306
       capacity: 182.22571
       firePower: 6.6
       bulletSpeed: 12
       fireRate: 7.2000003
       sustainedDps: 23.76
       rammingPower: 2.8463647
-      healthCap: 143.01682
-      healthRegen: 3.3885255
-      energyCap: 112.0624
+      healthCap: 170.8127
+      healthRegen: 5.5458684
+      energyCap: 87.54875
       energyRegen: 12.8603525
       moveSpeed: 4.2663064
       turnSpeed: 14
@@ -2093,18 +2173,18 @@ MonoBehaviour:
       peopleCap: 57.001457
     powerScoreBreakdownAtShipLevel:
       offense: 61.826233
-      defense: 521.4904
-      energy: 286.19333
-      mobility: 20.457945
+      defense: 628.1827
+      energy: 231.04736
+      mobility: 20.897144
       capacity: 505.31317
       firePower: 10.559999
       bulletSpeed: 12
       fireRate: 7.2000003
       sustainedDps: 38.016003
       rammingPower: 4.066235
-      healthCap: 509.4206
-      healthRegen: 12.0698
-      energyCap: 252.09587
+      healthCap: 608.4285
+      healthRegen: 19.754173
+      energyCap: 196.9499
       energyRegen: 34.09746
       moveSpeed: 4.4971447
       turnSpeed: 14
@@ -2149,208 +2229,48 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: 7355a74ad933de1478c49b1c8099629c, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 568.5756
-    powerScoreAtMaxLevel: 2574.4475
+    minHomePlanetLevel: 5
+    powerScore: 549.4594
+    powerScoreAtMaxLevel: 3206.2517
     powerScoreBreakdown:
       offense: 65.1
-      defense: 128.66634
-      energy: 198.54349
-      mobility: 22.38791
+      defense: 154.99033
+      energy: 158.1522
+      mobility: 22.82711
       capacity: 171.96036
       firePower: 13.2
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 47.52
       rammingPower: 3.5
-      healthCap: 125.68838
-      healthRegen: 2.9779584
-      energyCap: 184.64589
+      healthCap: 150.11642
+      healthRegen: 4.873909
+      energyCap: 144.25461
       energyRegen: 13.8976
       moveSpeed: 6.427111
       turnSpeed: 14
       gemCap: 115.56828
       peopleCap: 56.392075
     powerScoreBreakdownAtShipLevel:
-      offense: 80.52
-      defense: 454.84332
-      energy: 403.23413
-      mobility: 22.55437
-      capacity: 465.84143
-      firePower: 21.119999
-      bulletSpeed: 12
-      fireRate: 14.400001
-      sustainedDps: 76.032005
-      rammingPower: 5
-      healthCap: 444.31607
-      healthRegen: 10.527264
-      energyCap: 374.02225
-      energyRegen: 29.211874
-      moveSpeed: 6.5935707
-      turnSpeed: 14
-      gemCap: 342.27313
-      peopleCap: 123.56828
-    componentMass: 21.5667
-    lockedInUpgradeTree: 0
-  - chassisId: GalaxyRaptor_14
-    upgradeTreeShipName: Cluster
-    prefab: {fileID: 8803592365555683382, guid: 4451fd156ec87b74983449a54a36f90c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 604.2258
-    powerScoreAtMaxLevel: 3360.5317
-    powerScoreBreakdown:
-      offense: 64.95971
-      defense: 101.20118
-      energy: 259.69928
-      mobility: 23.376757
-      capacity: 162.3894
-      firePower: 15.881735
-      bulletSpeed: 12
-      fireRate: 12.319734
-      sustainedDps: 47.52
-      rammingPower: 2.7582417
-      healthCap: 98.858894
-      healthRegen: 2.3422825
-      energyCap: 231.70766
-      energyRegen: 27.991621
-      moveSpeed: 7.4159575
-      turnSpeed: 14
-      gemCap: 110.40832
-      peopleCap: 51.981083
-    powerScoreBreakdownAtShipLevel:
-      offense: 87.241234
-      defense: 422.66794
-      energy: 756.92303
-      mobility: 24.160583
-      capacity: 527.70166
-      firePower: 28.587122
-      bulletSpeed: 12
-      fireRate: 12.319734
-      sustainedDps: 85.536
-      rammingPower: 4.3343797
-      healthCap: 412.88538
-      healthRegen: 9.782572
-      energyCap: 656.81934
-      energyRegen: 100.1037
-      moveSpeed: 8.199784
-      turnSpeed: 14
-      gemCap: 395.96414
-      peopleCap: 131.73753
-    componentMass: 19.676792
-    lockedInUpgradeTree: 0
-  - chassisId: GalaxyRaptor_18
-    upgradeTreeShipName: Glide
-    prefab: {fileID: 4748381415767794104, guid: d258e53142a746747bd2f2d24f9254c7, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 607.613
-    powerScoreAtMaxLevel: 3514.906
-    powerScoreBreakdown:
-      offense: 65.1
-      defense: 148.55843
-      energy: 206.48518
-      mobility: 21.4856
-      capacity: 181.47209
-      firePower: 13.2
-      bulletSpeed: 12
-      fireRate: 14.400001
-      sustainedDps: 47.52
-      rammingPower: 3.5
-      healthCap: 145.12007
-      healthRegen: 3.4383574
-      energyCap: 190.75734
-      energyRegen: 15.727848
-      moveSpeed: 5.5247993
-      turnSpeed: 14
-      gemCap: 121.76568
-      peopleCap: 59.706413
-    powerScoreBreakdownAtShipLevel:
       offense: 85.66
-      defense: 656.73944
-      energy: 533.59784
-      mobility: 21.843296
-      capacity: 594.18054
+      defense: 678.8702
+      energy: 375.8383
+      mobility: 23.049057
+      capacity: 563.80176
       firePower: 23.76
       bulletSpeed: 12
       fireRate: 14.400001
       sustainedDps: 85.536
       rammingPower: 5.5
-      healthCap: 641.5393
-      healthRegen: 15.20011
-      energyCap: 484.96185
-      energyRegen: 48.63597
-      moveSpeed: 5.882496
+      healthCap: 657.52203
+      healthRegen: 21.348118
+      energyCap: 341.52167
+      energyRegen: 34.31663
+      moveSpeed: 6.6490574
       turnSpeed: 14
-      gemCap: 441.29703
-      peopleCap: 152.88353
-    componentMass: 33.945663
+      gemCap: 417.84143
+      peopleCap: 145.96036
+    componentMass: 21.5667
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_20
     upgradeTreeShipName: Quill
@@ -2390,22 +2310,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 9aee8a434c8f0ea4b89551d65a207629, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 487.23502
-    powerScoreAtMaxLevel: 2740.227
+    powerScore: 477.40933
+    powerScoreAtMaxLevel: 2760.2427
     powerScoreBreakdown:
       offense: 76.83644
-      defense: 107.49247
-      energy: 168.31213
-      mobility: 23.326149
+      defense: 129.48447
+      energy: 136.49446
+      mobility: 23.765348
       capacity: 154.30504
       firePower: 38.699554
       bulletSpeed: 12
       fireRate: 1.227921
       sustainedDps: 23.759998
       rammingPower: 2.908969
-      healthCap: 105.00458
-      healthRegen: 2.4878933
-      energyCap: 145.45222
+      healthCap: 125.412636
+      healthRegen: 4.0718384
+      energyCap: 113.63455
       energyRegen: 22.859915
       moveSpeed: 7.365349
       turnSpeed: 14
@@ -2413,18 +2333,18 @@ MonoBehaviour:
       peopleCap: 51.91923
     powerScoreBreakdownAtShipLevel:
       offense: 117.45835
-      defense: 454.92343
-      energy: 484.18155
-      mobility: 23.886543
+      defense: 547.9967
+      energy: 394.54538
+      mobility: 24.325743
       capacity: 470.54382
       firePower: 69.659195
       bulletSpeed: 12
       fireRate: 1.227921
       sustainedDps: 42.767994
       rammingPower: 4.571237
-      healthCap: 444.39432
-      healthRegen: 10.5291195
-      energyCap: 409.76535
+      healthCap: 530.7641
+      healthRegen: 17.232601
+      energyCap: 320.12918
       energyRegen: 74.41619
       moveSpeed: 7.925743
       turnSpeed: 14
@@ -2470,22 +2390,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 04f625f8233ffba4b8f7efed29af2761, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 487.23502
-    powerScoreAtMaxLevel: 2740.227
+    powerScore: 477.40933
+    powerScoreAtMaxLevel: 2760.2427
     powerScoreBreakdown:
       offense: 76.83644
-      defense: 107.49247
-      energy: 168.31213
-      mobility: 23.326149
+      defense: 129.48447
+      energy: 136.49446
+      mobility: 23.765348
       capacity: 154.30504
       firePower: 38.699554
       bulletSpeed: 12
       fireRate: 1.227921
       sustainedDps: 23.759998
       rammingPower: 2.908969
-      healthCap: 105.00458
-      healthRegen: 2.4878933
-      energyCap: 145.45222
+      healthCap: 125.412636
+      healthRegen: 4.0718384
+      energyCap: 113.63455
       energyRegen: 22.859915
       moveSpeed: 7.365349
       turnSpeed: 14
@@ -2493,24 +2413,104 @@ MonoBehaviour:
       peopleCap: 51.91923
     powerScoreBreakdownAtShipLevel:
       offense: 117.45835
-      defense: 454.92343
-      energy: 484.18155
-      mobility: 23.886543
+      defense: 547.9967
+      energy: 394.54538
+      mobility: 24.325743
       capacity: 470.54382
       firePower: 69.659195
       bulletSpeed: 12
       fireRate: 1.227921
       sustainedDps: 42.767994
       rammingPower: 4.571237
-      healthCap: 444.39432
-      healthRegen: 10.5291195
-      energyCap: 409.76535
+      healthCap: 530.7641
+      healthRegen: 17.232601
+      energyCap: 320.12918
       energyRegen: 74.41619
       moveSpeed: 7.925743
       turnSpeed: 14
       gemCap: 349.43835
       peopleCap: 121.10545
     componentMass: 27.819622
+    lockedInUpgradeTree: 0
+  - chassisId: GalaxyRaptor_18
+    upgradeTreeShipName: Glide
+    prefab: {fileID: 4748381415767794104, guid: d258e53142a746747bd2f2d24f9254c7, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 591.06256
+    powerScoreAtMaxLevel: 3592.6987
+    powerScoreBreakdown:
+      offense: 65.1
+      defense: 178.95215
+      energy: 164.75702
+      mobility: 21.924799
+      capacity: 181.47209
+      firePower: 13.2
+      bulletSpeed: 12
+      fireRate: 14.400001
+      sustainedDps: 47.52
+      rammingPower: 3.5
+      healthCap: 173.32472
+      healthRegen: 5.627426
+      energyCap: 149.02917
+      energyRegen: 15.727848
+      moveSpeed: 5.5247993
+      turnSpeed: 14
+      gemCap: 121.76568
+      peopleCap: 59.706413
+    powerScoreBreakdownAtShipLevel:
+      offense: 85.66
+      defense: 791.1025
+      energy: 427.51245
+      mobility: 22.282495
+      capacity: 594.18054
+      firePower: 23.76
+      bulletSpeed: 12
+      fireRate: 14.400001
+      sustainedDps: 85.536
+      rammingPower: 5.5
+      healthCap: 766.22504
+      healthRegen: 24.877432
+      energyCap: 378.87646
+      energyRegen: 48.63597
+      moveSpeed: 5.882496
+      turnSpeed: 14
+      gemCap: 441.29703
+      peopleCap: 152.88353
+    componentMass: 33.945663
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_13
     upgradeTreeShipName: Nebula
@@ -2550,22 +2550,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 12d194483c8bbc143b7650b9d122dc38, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 642.119
-    powerScoreAtMaxLevel: 3814.2358
+    powerScore: 624.0948
+    powerScoreAtMaxLevel: 3872.0754
     powerScoreBreakdown:
       offense: 65.33712
-      defense: 141.7774
-      energy: 206.94153
-      mobility: 21.057898
+      defense: 170.78378
+      energy: 165.13655
+      mobility: 21.497097
       capacity: 222.58142
       firePower: 13.455979
       bulletSpeed: 12
       fireRate: 14.381141
       sustainedDps: 47.52
       rammingPower: 3.5
-      healthCap: 138.49599
-      healthRegen: 3.2814116
-      energyCap: 191.1085
+      healthCap: 165.41322
+      healthRegen: 5.370559
+      energyCap: 149.30353
       energyRegen: 15.833017
       moveSpeed: 5.097098
       turnSpeed: 14
@@ -2573,104 +2573,24 @@ MonoBehaviour:
       peopleCap: 66.44135
     powerScoreBreakdownAtShipLevel:
       offense: 86.101906
-      defense: 619.8757
-      energy: 546.3077
-      mobility: 21.446291
+      defense: 746.69666
+      energy: 438.08273
+      mobility: 21.88549
       capacity: 770.85425
       firePower: 24.220762
       bulletSpeed: 12
       fireRate: 14.381141
       sustainedDps: 85.536
       rammingPower: 5.5
-      healthCap: 605.52875
-      healthRegen: 14.346907
-      energyCap: 494.74255
+      healthCap: 723.21564
+      healthRegen: 23.481026
+      energyCap: 386.51764
       energyRegen: 51.5651
       moveSpeed: 5.485491
       turnSpeed: 14
       gemCap: 593.6105
       peopleCap: 177.24374
     componentMass: 22.87552
-    lockedInUpgradeTree: 0
-  - chassisId: GalaxyRaptor_19
-    upgradeTreeShipName: Driftwing
-    prefab: {fileID: 9201083247382314166, guid: 399469de77579624fb8a7a83937930a1, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
-    - variantName: Brown
-      team: 4
-      sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 629.9279
-    powerScoreAtMaxLevel: 4705.603
-    powerScoreBreakdown:
-      offense: 61.188953
-      defense: 168.03296
-      energy: 188.86812
-      mobility: 21.791292
-      capacity: 205.55637
-      firePower: 16.392746
-      bulletSpeed: 12
-      fireRate: 6.7388606
-      sustainedDps: 35.639996
-      rammingPower: 4.057346
-      healthCap: 164.14386
-      healthRegen: 3.8890917
-      energyCap: 169.23558
-      energyRegen: 19.632532
-      moveSpeed: 5.830492
-      turnSpeed: 14
-      gemCap: 142.49121
-      peopleCap: 63.06515
-    powerScoreBreakdownAtShipLevel:
-      offense: 92.39975
-      defense: 903.0535
-      energy: 616.8718
-      mobility: 22.43058
-      capacity: 856.1052
-      firePower: 32.785492
-      bulletSpeed: 12
-      fireRate: 6.7388606
-      sustainedDps: 71.27999
-      rammingPower: 8.875401
-      healthCap: 882.1525
-      healthRegen: 20.901005
-      energyCap: 538.4248
-      energyRegen: 78.447014
-      moveSpeed: 6.4697804
-      turnSpeed: 14
-      gemCap: 651.244
-      peopleCap: 204.8612
-    componentMass: 35.550163
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_16
     upgradeTreeShipName: Skydive
@@ -2710,22 +2630,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 50c873960af13434aaff18066ad1a415, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 762.2034
-    powerScoreAtMaxLevel: 5096.6167
+    powerScore: 729.6078
+    powerScoreAtMaxLevel: 5137.62
     powerScoreBreakdown:
       offense: 82.08171
-      defense: 156.65298
-      energy: 279.2552
-      mobility: 23.236765
+      defense: 188.70279
+      energy: 221.79259
+      mobility: 23.675964
       capacity: 243.61447
       firePower: 19.8
       bulletSpeed: 12
       fireRate: 21.6
       sustainedDps: 71.28
       rammingPower: 6.681711
-      healthCap: 153.02728
-      healthRegen: 3.625705
-      energyCap: 262.68616
+      healthCap: 182.76874
+      healthRegen: 5.9340506
+      energyCap: 205.22356
       energyRegen: 16.569027
       moveSpeed: 7.2759647
       turnSpeed: 14
@@ -2733,18 +2653,18 @@ MonoBehaviour:
       peopleCap: 77.75957
     powerScoreBreakdownAtShipLevel:
       offense: 121.2766
-      defense: 825.2495
-      energy: 768.6455
-      mobility: 23.59696
+      defense: 994.0882
+      energy: 611.37775
+      mobility: 24.036161
       capacity: 971.50464
       firePower: 39.6
       bulletSpeed: 12
       fireRate: 21.6
       sustainedDps: 142.56
       rammingPower: 16.076603
-      healthCap: 806.1493
-      healthRegen: 19.100248
-      energyCap: 718.9384
+      healthCap: 962.8276
+      healthRegen: 31.260635
+      energyCap: 561.67065
       energyRegen: 49.707085
       moveSpeed: 7.636161
       turnSpeed: 14
@@ -2752,85 +2672,85 @@ MonoBehaviour:
       peopleCap: 236.46631
     componentMass: 36.907417
     lockedInUpgradeTree: 0
-  - chassisId: GalaxyRaptor_17
-    upgradeTreeShipName: Starburst
-    prefab: {fileID: 4742967051170767648, guid: ef154a729dd38684da3ca4d964fd8f0c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+  - chassisId: GalaxyRaptor_19
+    upgradeTreeShipName: Driftwing
+    prefab: {fileID: 9201083247382314166, guid: 399469de77579624fb8a7a83937930a1, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+      sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+      sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
     - variantName: Brown
       team: 4
-      sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+      sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+      sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+      sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
     - variantName: Brown
       team: 4
-      sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+      sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
+      sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 706.14166
-    powerScoreAtMaxLevel: 5148.9927
+    powerScore: 627.2857
+    powerScoreAtMaxLevel: 4856.1216
     powerScoreBreakdown:
-      offense: 68.09291
-      defense: 178.91556
-      energy: 198.19965
-      mobility: 21.321896
-      capacity: 260.79932
-      firePower: 18.338797
+      offense: 61.188953
+      defense: 202.411
+      energy: 151.84784
+      mobility: 22.230492
+      capacity: 205.55637
+      firePower: 16.392746
       bulletSpeed: 12
-      fireRate: 10.364911
-      sustainedDps: 47.52
-      rammingPower: 5.389205
-      healthCap: 174.7746
-      healthRegen: 4.1409674
-      energyCap: 184.38129
-      energyRegen: 13.818354
-      moveSpeed: 5.361096
+      fireRate: 6.7388606
+      sustainedDps: 35.639996
+      rammingPower: 4.057346
+      healthCap: 196.04587
+      healthRegen: 6.3651257
+      energyCap: 132.2153
+      energyRegen: 19.632532
+      moveSpeed: 5.830492
       turnSpeed: 14
-      gemCap: 180.14452
-      peopleCap: 80.654816
+      gemCap: 142.49121
+      peopleCap: 63.06515
     powerScoreBreakdownAtShipLevel:
-      offense: 108.37773
-      defense: 941.0282
-      energy: 570.00775
-      mobility: 21.676125
-      capacity: 1090.9119
-      firePower: 36.677593
+      offense: 92.39975
+      defense: 1087.8103
+      energy: 499.09143
+      mobility: 22.869781
+      capacity: 856.1052
+      firePower: 32.785492
       bulletSpeed: 12
-      fireRate: 10.364911
-      sustainedDps: 95.04
-      rammingPower: 17.33523
-      healthCap: 919.2483
-      healthRegen: 21.779924
-      energyCap: 523.60034
-      energyRegen: 46.407402
-      moveSpeed: 5.715325
+      fireRate: 6.7388606
+      sustainedDps: 71.27999
+      rammingPower: 8.875401
+      healthCap: 1053.6024
+      healthRegen: 34.207863
+      energyCap: 420.6444
+      energyRegen: 78.447014
+      moveSpeed: 6.4697804
       turnSpeed: 14
-      gemCap: 819.75885
-      peopleCap: 271.15308
-    componentMass: 29.153925
+      gemCap: 651.244
+      peopleCap: 204.8612
+    componentMass: 35.550163
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_07
     upgradeTreeShipName: Horizon
@@ -2870,22 +2790,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 6e42c47c9d7bd334ab4ab9b6e7f3d700, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 578.7318
-    powerScoreAtMaxLevel: 3492.4172
+    powerScore: 539.4918
+    powerScoreAtMaxLevel: 3430.596
     powerScoreBreakdown:
       offense: 113.375015
-      defense: 113.82123
-      energy: 268.06802
-      mobility: 22.104599
+      defense: 137.10803
+      energy: 212.48865
+      mobility: 22.5438
       capacity: 118.94824
       firePower: 70.29544
       bulletSpeed: 12
       fireRate: 6.0840364
       sustainedDps: 71.28
       rammingPower: 2.9955347
-      healthCap: 111.18686
-      healthRegen: 2.6343718
-      energyCap: 254.0772
+      healthCap: 132.79646
+      healthRegen: 4.311574
+      energyCap: 198.49782
       energyRegen: 13.990829
       moveSpeed: 6.1438
       turnSpeed: 14
@@ -2893,24 +2813,104 @@ MonoBehaviour:
       peopleCap: 38.35958
     powerScoreBreakdownAtShipLevel:
       offense: 195.81012
-      defense: 591.7474
-      energy: 735.0841
-      mobility: 22.408747
+      defense: 712.81366
+      energy: 583.46594
+      mobility: 22.847948
       capacity: 412.51605
       firePower: 140.59088
       bulletSpeed: 12
       fireRate: 6.0840364
       sustainedDps: 142.56
       rammingPower: 5.1352024
-      healthCap: 578.0515
-      healthRegen: 13.695883
-      energyCap: 693.11163
+      healthCap: 690.39813
+      healthRegen: 22.41552
+      energyCap: 541.49347
       energyRegen: 41.97249
       moveSpeed: 6.4479475
       turnSpeed: 14
       gemCap: 317.94525
       peopleCap: 94.5708
     componentMass: 28.99816
+    lockedInUpgradeTree: 0
+  - chassisId: GalaxyRaptor_17
+    upgradeTreeShipName: Starburst
+    prefab: {fileID: 4742967051170767648, guid: ef154a729dd38684da3ca4d964fd8f0c, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+    - variantName: Brown
+      team: 4
+      sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 697.3711
+    powerScoreAtMaxLevel: 5325.0415
+    powerScoreBreakdown:
+      offense: 68.09291
+      defense: 215.52008
+      energy: 157.86624
+      mobility: 21.761097
+      capacity: 260.79932
+      firePower: 18.338797
+      bulletSpeed: 12
+      fireRate: 10.364911
+      sustainedDps: 47.52
+      rammingPower: 5.389205
+      healthCap: 208.74272
+      healthRegen: 6.777361
+      energyCap: 144.04788
+      energyRegen: 13.818354
+      moveSpeed: 5.361096
+      turnSpeed: 14
+      gemCap: 180.14452
+      peopleCap: 80.654816
+    powerScoreBreakdownAtShipLevel:
+      offense: 108.37773
+      defense: 1133.5542
+      energy: 455.47018
+      mobility: 22.115326
+      capacity: 1090.9119
+      firePower: 36.677593
+      bulletSpeed: 12
+      fireRate: 10.364911
+      sustainedDps: 95.04
+      rammingPower: 17.33523
+      healthCap: 1097.9078
+      healthRegen: 35.64636
+      energyCap: 409.06277
+      energyRegen: 46.407402
+      moveSpeed: 5.715325
+      turnSpeed: 14
+      gemCap: 819.75885
+      peopleCap: 271.15308
+    componentMass: 29.153925
     lockedInUpgradeTree: 0
   - chassisId: GalaxyRaptor_04
     upgradeTreeShipName: Gyre
@@ -2950,22 +2950,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: a295c093ce888d6409210c8ac90f8dc9, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 531.572
-    powerScoreAtMaxLevel: 3587.7878
+    powerScore: 536.0282
+    powerScoreAtMaxLevel: 3787.8284
     powerScoreBreakdown:
       offense: 93.4788
-      defense: 146.16432
-      energy: 113.674706
-      mobility: 21.569202
+      defense: 176.06824
+      energy: 91.05452
+      mobility: 22.008402
       capacity: 216.93066
       firePower: 55.116627
       bulletSpeed: 12
       fireRate: 0.86217165
       sustainedDps: 23.759996
       rammingPower: 3.5
-      healthCap: 142.78137
-      healthRegen: 3.382946
-      energyCap: 103.406586
+      healthCap: 170.5315
+      healthRegen: 5.5367365
+      energyCap: 80.7864
       energyRegen: 10.26812
       moveSpeed: 5.6084023
       turnSpeed: 14
@@ -2973,18 +2973,18 @@ MonoBehaviour:
       peopleCap: 71.91026
     powerScoreBreakdownAtShipLevel:
       offense: 161.09543
-      defense: 743.41394
-      energy: 284.5681
-      mobility: 21.708715
+      defense: 895.5098
+      energy: 227.37268
+      mobility: 22.147915
       capacity: 811.09265
       firePower: 110.23325
       bulletSpeed: 12
       fireRate: 0.86217165
       sustainedDps: 47.519993
       rammingPower: 6
-      healthCap: 726.20776
-      healthRegen: 17.206179
-      energyCap: 261.46484
+      healthCap: 867.3491
+      healthRegen: 28.160685
+      energyCap: 204.26941
       energyRegen: 23.10327
       moveSpeed: 5.747915
       turnSpeed: 14
@@ -3030,22 +3030,22 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 58498a5275b9ebc49b83141ea6de2a15, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 701.0218
-    powerScoreAtMaxLevel: 5212.865
+    powerScore: 701.8094
+    powerScoreAtMaxLevel: 5422.1587
     powerScoreBreakdown:
       offense: 62.653797
-      defense: 190.27792
-      energy: 195.52911
-      mobility: 24.072725
+      defense: 229.2071
+      energy: 157.38754
+      mobility: 24.511925
       capacity: 245.4628
       firePower: 20.409384
       bulletSpeed: 12
       fireRate: 5.2387667
       sustainedDps: 35.64
       rammingPower: 3.005646
-      healthCap: 185.87398
-      healthRegen: 4.403949
-      energyCap: 174.36148
+      healthCap: 221.99933
+      healthRegen: 7.207772
+      energyCap: 136.21991
       energyRegen: 21.167627
       moveSpeed: 8.111925
       turnSpeed: 14
@@ -3053,18 +3053,18 @@ MonoBehaviour:
       peopleCap: 76.32492
     powerScoreBreakdownAtShipLevel:
       offense: 95.21007
-      defense: 1019.0231
-      energy: 587.9986
-      mobility: 24.623
+      defense: 1227.5061
+      energy: 475.07864
+      mobility: 25.062199
       capacity: 1036.1685
       firePower: 40.818768
       bulletSpeed: 12
       fireRate: 5.2387667
       sustainedDps: 71.28
       rammingPower: 5.152536
-      healthCap: 995.438
-      healthRegen: 23.585102
-      energyCap: 516.20575
+      healthCap: 1188.9053
+      healthRegen: 38.600822
+      energyCap: 403.28577
       energyRegen: 71.79287
       moveSpeed: 8.662199
       turnSpeed: 14

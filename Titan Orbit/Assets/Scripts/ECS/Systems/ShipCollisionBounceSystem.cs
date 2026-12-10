@@ -349,8 +349,10 @@ namespace TitanOrbit.ECS
 
             ReleaseStaleSlideLatches(latchLookup);
 
-            // Client predicts the rock vanishing so the next physics step cannot pin the MEGA
-            // while HitRpc is still in flight. Server authority + self-damage stay in ramming.
+            // Client predicts a Titan kill only when this overlap's ram would finish
+            // the rock. Hiding every touch deleted the mesh while the server skipped
+            // the impact (closing speed ~0 on a one-tick pass) and the hull took no
+            // damage. Server authority + self-damage stay in ramming.
             // SoftDestroy strips PhysicsCollider (structural) and invalidates ComponentLookup —
             // collect rocks first, then teardown after megaLookup is no longer used.
             if (state.World.IsClient())
@@ -362,7 +364,24 @@ namespace TitanOrbit.ECS
                     ShipPhysicsContactElement pair = pairs[i];
                     if (pair.Kind != ShipPhysicsContactKind.Asteroid)
                         continue;
-                    if (!megaLookup.HasComponent(pair.Ship) || !megaLookup[pair.Ship].IsMega)
+                    if (!MegaShipCatalog.PlowsAsteroids
+                        || !megaLookup.HasComponent(pair.Ship)
+                        || !megaLookup[pair.Ship].IsMega)
+                        continue;
+                    if (culledLookup.HasComponent(pair.Other) ||
+                        !asteroidStateLookup.HasComponent(pair.Other))
+                        continue;
+                    AsteroidState rock = asteroidStateLookup[pair.Other];
+                    if (rock.IsDestroyed || !(rock.Health > 0.01f))
+                        continue;
+                    // Same speed the server uses to arm a Titan pass-through impact.
+                    float speed = ReadSnapshotPlanarSpeed(pair.Ship, snapshotLookup);
+                    if (speed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed
+                        && pair.ClosingSpeed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
+                        continue;
+                    if (!TryAsteroidOverkillReduction(
+                            pair.Ship, rock.Health, motorLookup, shipStateLookup, loadoutLookup,
+                            territoryLookup, snapshotLookup, out _))
                         continue;
                     _seenPlowRocks.Add(pair.Other);
                 }

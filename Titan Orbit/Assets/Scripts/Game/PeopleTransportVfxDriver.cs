@@ -71,6 +71,12 @@ namespace TitanOrbit.Game
 
             /// <summary>Owning team as a byte (cast to <see cref="TeamId"/>).</summary>
             public byte Team;
+
+            /// <summary>
+            /// Server sequence. The minimap uses this to skip a second dot when the
+            /// same hop also arrived in the full-map position packet.
+            /// </summary>
+            public uint Sequence;
         }
 
         /// <summary>One space-dropped pod a wing tractor is pulling this frame.</summary>
@@ -344,6 +350,7 @@ namespace TitanOrbit.Game
                 {
                     LogicalPos = f.LogicalPos,
                     Team = f.Team,
+                    Sequence = f.Sequence,
                 });
             }
         }

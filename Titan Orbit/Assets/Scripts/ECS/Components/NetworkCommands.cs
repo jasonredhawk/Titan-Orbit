@@ -521,6 +521,100 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → one client: up to 8 troop spheres that are loading or unloading.
+    /// Every team is included. This is a minimap dot only — it does not spawn a world mesh.
+    /// World meshes stay on the view-culled <see cref="PeopleTransportSpawnRpc"/> path.
+    /// Several packets share one <see cref="Generation"/> when more than 8 hops are in the air.
+    /// A packet with <see cref="Count"/> 0 clears the client's list.
+    /// </summary>
+    public struct TroopHopBlipRpc : IRpcCommand
+    {
+        /// <summary>Flush id. Packets from an older flush are ignored.</summary>
+        public byte Generation;
+
+        /// <summary>Index of this packet inside the flush (0-based).</summary>
+        public byte PacketIndex;
+
+        /// <summary>How many packets belong to this flush.</summary>
+        public byte PacketCount;
+
+        /// <summary>Live hops in this packet (0–8).</summary>
+        public byte Count;
+
+        /// <summary>Transport sequence, slot 0. Matches the world-mesh flight when both exist.</summary>
+        public uint S0;
+        /// <summary>World X, slot 0.</summary>
+        public float X0;
+        /// <summary>World Z, slot 0.</summary>
+        public float Z0;
+        /// <summary>Team byte, slot 0.</summary>
+        public byte Team0;
+
+        /// <summary>Transport sequence, slot 1.</summary>
+        public uint S1;
+        /// <summary>World X, slot 1.</summary>
+        public float X1;
+        /// <summary>World Z, slot 1.</summary>
+        public float Z1;
+        /// <summary>Team byte, slot 1.</summary>
+        public byte Team1;
+
+        /// <summary>Transport sequence, slot 2.</summary>
+        public uint S2;
+        /// <summary>World X, slot 2.</summary>
+        public float X2;
+        /// <summary>World Z, slot 2.</summary>
+        public float Z2;
+        /// <summary>Team byte, slot 2.</summary>
+        public byte Team2;
+
+        /// <summary>Transport sequence, slot 3.</summary>
+        public uint S3;
+        /// <summary>World X, slot 3.</summary>
+        public float X3;
+        /// <summary>World Z, slot 3.</summary>
+        public float Z3;
+        /// <summary>Team byte, slot 3.</summary>
+        public byte Team3;
+
+        /// <summary>Transport sequence, slot 4.</summary>
+        public uint S4;
+        /// <summary>World X, slot 4.</summary>
+        public float X4;
+        /// <summary>World Z, slot 4.</summary>
+        public float Z4;
+        /// <summary>Team byte, slot 4.</summary>
+        public byte Team4;
+
+        /// <summary>Transport sequence, slot 5.</summary>
+        public uint S5;
+        /// <summary>World X, slot 5.</summary>
+        public float X5;
+        /// <summary>World Z, slot 5.</summary>
+        public float Z5;
+        /// <summary>Team byte, slot 5.</summary>
+        public byte Team5;
+
+        /// <summary>Transport sequence, slot 6.</summary>
+        public uint S6;
+        /// <summary>World X, slot 6.</summary>
+        public float X6;
+        /// <summary>World Z, slot 6.</summary>
+        public float Z6;
+        /// <summary>Team byte, slot 6.</summary>
+        public byte Team6;
+
+        /// <summary>Transport sequence, slot 7.</summary>
+        public uint S7;
+        /// <summary>World X, slot 7.</summary>
+        public float X7;
+        /// <summary>World Z, slot 7.</summary>
+        public float Z7;
+        /// <summary>Team byte, slot 7.</summary>
+        public byte Team7;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → all clients: spawn a cosmetic bullet tracer (muzzle + in-flight).
     /// Bullets are not ghosts — <see cref="BulletSimulationSystem"/> owns damage; clients draw via
     /// <see cref="BulletVfxBridge"/> / <c>BulletVfxDriver</c>. Wire layout must match Linux headless.

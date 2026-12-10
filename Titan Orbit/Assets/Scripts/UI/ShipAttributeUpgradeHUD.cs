@@ -53,8 +53,9 @@ namespace TitanOrbit.UI
     /// </para>
     /// Strip layout: recomputed only when screen / canvas / minimap size changes; positions are
     /// snapped to whole canvas units so windowed (non-1:1) views do not shimmer.
-    /// Button height uses the same width-fit scale as the title and the Extra Level squares
-    /// (<see cref="E"/>), so a wide strip cannot grow the words while the button stays short.
+    /// Button height stays on <see cref="barHeight"/> (the short strip). The ability name
+    /// auto-sizes into that box, and the Extra Level squares shrink to fill it instead of
+    /// pushing the button taller.
     /// <para>
     /// [TITAN-ORBIT] Holds a last-good HUD cache during <see cref="ClientJoinSettleCache.GhostSpawnBacklog"/>
     /// (gem Instantiates after asteroid destroy). Without it the strip hid or zeroed ticks for a frame —
@@ -87,6 +88,8 @@ namespace TitanOrbit.UI
         [SerializeField] private float buttonSpacing = 10f;
         [Tooltip("Height of the quick-stat chip band (value + +per-buy only — no title line).")]
         [SerializeField] private float chipBandHeight = 34f;
+        [Tooltip("STATS chip font (current value and +per-buy). Mobile scale only. A wide strip does not enlarge it.")]
+        [SerializeField] private float statsChipFontSize = 10f;
         [Header("Mobile / touch")]
         [Tooltip("Multiplies bar height, button width, fonts, ticks, and padding on phones/tablets so the bottom upgrade strip is easier to read and tap.")]
         [SerializeField] private float mobileHudScale = 1.48f;
@@ -98,14 +101,14 @@ namespace TitanOrbit.UI
         [SerializeField] private float tickColumnFromRight = -5f;
         [Tooltip("Vertical offset of the upgrade tick column (center anchor). Increase to move ticks up. Clamped so the squares stay inside the button.")]
         [SerializeField] private float ticksCenterYOffset = -3f;
-        [Tooltip("Edge length of one Extra Level square before width-fit scale. The button grows so all seven squares, the ability name, and the gem cost sit inside it.")]
-        [SerializeField] private float tickSquareSize = 13f;
-        [Tooltip("Gap between Extra Level squares (logical pixels before width-fit scale).")]
-        [SerializeField] private float tickSquareGap = 2f;
-        [Tooltip("Space above and below the Extra Level column inside the button (logical pixels before width-fit scale).")]
-        [SerializeField] private float tickColumnVerticalPad = 4f;
-        [Tooltip("Uniform font size for all ability titles (scaled with the upgrade bar).")]
-        [SerializeField, FormerlySerializedAs("titleFontSizeMax")] private float titleFontSize = 12f;
+        [Tooltip("Largest Extra Level square (logical pixels before scale). The column never grows the button; squares shrink to fit barHeight when this would overflow.")]
+        [SerializeField] private float tickSquareSize = 10f;
+        [Tooltip("Gap between Extra Level squares (logical pixels before mobile scale).")]
+        [SerializeField] private float tickSquareGap = 1f;
+        [Tooltip("Space above and below the Extra Level column inside the button (logical pixels before mobile scale).")]
+        [SerializeField] private float tickColumnVerticalPad = 2f;
+        [Tooltip("Ability name on each upgrade button. Mobile scale only — strip width does not enlarge it.")]
+        [SerializeField, FormerlySerializedAs("titleFontSizeMax")] private float titleFontSize = 11f;
 
         [Header("Ability reset")]
         [Tooltip("Hold RESET this long to zero that ability. No gem refund. Release early cancels.")]
@@ -251,9 +254,9 @@ namespace TitanOrbit.UI
         /// <summary>Unscaled time when the pending STATS chip may open its card.</summary>
         private float _abilityTipShowAtUnscaled;
         /// <summary>Last laid-out Extra Level square edge, in canvas pixels. Tick rebuilds reuse it.</summary>
-        private float _laidOutTickSquare = 13f;
+        private float _laidOutTickSquare = 8f;
         /// <summary>Last laid-out gap between Extra Level squares, in canvas pixels.</summary>
-        private float _laidOutTickGap = 2f;
+        private float _laidOutTickGap = 1f;
         /// <summary>Last laid-out upgrade button size. MEGA chrome reapplies the title box from these.</summary>
         private float _laidOutButtonW;
         private float _laidOutButtonH;
@@ -651,9 +654,9 @@ namespace TitanOrbit.UI
             RememberLayoutInputs();
 
             // Skip writes when snapped metrics match last apply — no per-frame position chase.
-            // Chip band uses the width-fit scale (E), same as its font, so a wide strip does not
-            // leave a 12px-designed label inside a band that stayed at the unscaled height.
-            float chipH = SnapUi(E(chipBandHeight));
+            // Chip band stays on the mobile scale (S), same as the button height. Width-fit (E)
+            // would make the chips taller on a wide screen and stack more height on the strip.
+            float chipH = SnapUi(S(chipBandHeight));
             bool chipsOn = statsChipsVisible;
             bool metricsUnchanged =
                 !force &&
@@ -678,9 +681,8 @@ namespace TitanOrbit.UI
             _lastStatsChipsVisible = chipsOn;
 
             // [TITAN-ORBIT] Strip = optional chip band + ability buttons. STATS toggle sits top-left.
-            // Button height is content-sized (title + cost + seven squares) on the same scale as
-            // the font. The old `barHeight - 6` path left the button short while E() grew the words
-            // and the squares, so both spilled out of the rect.
+            // Button height is the inspector bar (SampleScene is 75, minus a small lip). Squares
+            // and the title fit inside that. They do not add a second, taller content height.
             float gap = SnapUi(E(4f));
             float buttonH = ComputeUpgradeButtonHeight(out float tickSquare, out float tickGap);
             _laidOutTickSquare = tickSquare;
@@ -708,7 +710,7 @@ namespace TitanOrbit.UI
             }
 
             if (_statsToggleLabel != null)
-                _statsToggleLabel.fontSize = F(10f);
+                _statsToggleLabel.fontSize = Mathf.Max(8f, S(10f));
 
             for (int i = 0; i < 10; i++)
             {
@@ -738,13 +740,9 @@ namespace TitanOrbit.UI
                     }
                 }
 
-                if (_chipValueTexts[i] != null)
-                {
-                    _chipValueTexts[i].fontSize = F(12f);
-                    RectTransform chipTextRt = _chipValueTexts[i].rectTransform;
-                    chipTextRt.offsetMin = new Vector2(E(3f), E(2f));
-                    chipTextRt.offsetMax = new Vector2(-E(3f), -E(4f));
-                }
+                // STATS numbers stay small enough for the chip. F(12) tracked strip width and
+                // overflowed the 34px band (value, +per-buy, and the bullet-type line).
+                ApplyStatsChipTextStyle(_chipValueTexts[i]);
 
                 // Title, gem cost, hotkey, and Extra Level squares — all in this button's box.
                 LayoutUpgradeButtonContents(i, buttonW, buttonH);
@@ -760,57 +758,60 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Height of one bottom upgrade button, in canvas pixels, for the current width-fit scale.
+        /// Height of one bottom upgrade button, in canvas pixels.
         /// </summary>
         /// <param name="square">
-        /// Edge length of one Extra Level square. Chosen so seven squares plus gaps fill the
-        /// button's inner height — never a fixed 7px that either overflows or looks tiny.
+        /// Edge length of one Extra Level square. Fills the button's inner height, and never
+        /// larger than <see cref="tickSquareSize"/>, so a big square cannot stretch the strip.
         /// </param>
         /// <param name="gap">Pixel gap between those squares.</param>
-        /// <returns>Snapped button height. At least the scene <see cref="barHeight"/>, the two-line title block, and the seven-square column.</returns>
+        /// <returns>
+        /// Snapped button height: inspector <see cref="barHeight"/> on the mobile scale, minus a
+        /// 6px lip. Same height the strip used before the squares were allowed to grow the button.
+        /// </returns>
         float ComputeUpgradeButtonHeight(out float square, out float gap)
         {
-            // --- Shared scale ---
-            // E() is the strip's width-fit scale (and the mobile multiplier). Fonts already use it.
-            // The button must use it too, or the words and squares grow while the rect stays at
-            // the unscaled barHeight (75 in SampleScene) and both spill out.
-            gap = Mathf.Max(0f, SnapUi(E(tickSquareGap)));
-            float pad = Mathf.Max(0f, E(tickColumnVerticalPad));
-            float nominalSquare = Mathf.Max(4f, E(tickSquareSize));
-            float titleFont = E(titleFontSize);
+            // --- Height is the bar, not the square stack ---
+            // S() is mobile scale only. E() also grows with how wide the strip is. Using E()
+            // for seven 13px squares made every button about twice as tall as barHeight (75
+            // in SampleScene). The lip matches the previous `barHeight - 6` button.
+            float buttonH = SnapUi(Mathf.Max(36f, S(barHeight) - S(6f)));
 
-            // TMP line height is a bit more than the font size. Two wrapped words ("Health" / "Regen")
-            // need a little over two lines or the second word draws through the gem cost.
-            float titleBlock = titleFont * 2.3f;
-            float costRow = Mathf.Max(E(14f), E(gemIconSize) + E(2f));
-            _titleTopInset = Mathf.Max(0f, E(titleAreaTopInset));
-            _titleBottomInset = E(3f) + costRow + E(2f);
-            _titleSidePad = E(4f);
+            // Gap and pad stay on the mobile scale too. Width-fit would fatten the gaps and
+            // leave the squares smaller inside the same short button.
+            gap = Mathf.Max(0f, SnapUi(S(tickSquareGap)));
+            float pad = Mathf.Max(0f, S(tickColumnVerticalPad));
+            float squareCap = Mathf.Max(1f, S(tickSquareSize));
 
-            float fromText = _titleTopInset + titleBlock + _titleBottomInset;
-            float fromTicks = UpgradeTickSlotCount * nominalSquare
-                + (UpgradeTickSlotCount - 1) * gap
-                + pad * 2f;
-            // Designer floor. Raising barHeight in the Inspector makes the buttons taller
-            // and the squares grow to fill that extra vertical room.
-            float fromInspector = E(barHeight);
-            float buttonH = SnapUi(Mathf.Max(fromText, fromTicks, fromInspector));
+            // Title box: hotkey band on top, gem cost on the bottom. If those two bands would
+            // eat a short button, scale them down so the name still has a place to sit.
+            float costRow = Mathf.Max(S(12f), S(gemIconSize) + S(2f));
+            _titleTopInset = Mathf.Max(0f, S(titleAreaTopInset));
+            _titleBottomInset = S(2f) + costRow;
+            _titleSidePad = S(4f);
+            float minTitle = S(titleFontSize) * 1.8f;
+            float chrome = _titleTopInset + _titleBottomInset;
+            if (chrome + minTitle > buttonH)
+            {
+                float budget = Mathf.Max(8f, buttonH - minTitle);
+                float shrink = budget / Mathf.Max(1f, chrome);
+                _titleTopInset *= shrink;
+                _titleBottomInset *= shrink;
+            }
 
-            // --- Squares fill the inner height ---
-            // Floor to a whole pixel so the column does not shimmer, and so seven squares
-            // plus gaps cannot add up to more than the button.
-            float inner = Mathf.Max(nominalSquare, buttonH - pad * 2f);
+            // --- Squares fill whatever vertical room the bar actually has ---
+            float inner = Mathf.Max(4f, buttonH - pad * 2f);
             float gapSum = gap * (UpgradeTickSlotCount - 1);
-            // A huge inspector gap could eat the whole column. Drop the gap rather than
-            // produce a negative square that the layout group would shove outside the button.
             if (gapSum >= inner)
             {
                 gap = 0f;
                 gapSum = 0f;
             }
             square = Mathf.Floor((inner - gapSum) / UpgradeTickSlotCount);
+            if (square > squareCap)
+                square = squareCap;
             if (square < 1f)
-                square = Mathf.Max(1f, nominalSquare);
+                square = 1f;
             return buttonH;
         }
 
@@ -850,25 +851,31 @@ namespace TitanOrbit.UI
                 titleRect.anchorMax = Vector2.one;
                 titleRect.offsetMin = new Vector2(_titleSidePad, _titleBottomInset);
                 titleRect.offsetMax = new Vector2(-rightInset, -_titleTopInset);
-                titleTexts[index].fontSize = E(titleFontSize);
+                // Original name size, without the width-fit multiplier. That multiplier is what
+                // made these labels jump from readable to overflowing on a wide screen.
+                titleTexts[index].enableAutoSizing = false;
+                titleTexts[index].fontSize = Mathf.Max(8f, S(titleFontSize));
                 titleTexts[index].enableWordWrapping = true;
                 titleTexts[index].overflowMode = TextOverflowModes.Ellipsis;
                 titleTexts[index].alignment = TextAlignmentOptions.Center;
             }
 
             // --- Hotkey digit, top-left ---
+            // S(), not F(). F() multiplies by strip width and was the oversized extreme.
             if (keyLabels[index] != null)
             {
-                keyLabels[index].fontSize = F(13f);
+                keyLabels[index].enableAutoSizing = false;
+                keyLabels[index].fontSize = Mathf.Max(8f, S(11f));
                 RectTransform keyRect = keyLabels[index].rectTransform;
-                keyRect.anchoredPosition = new Vector2(E(4f), -E(4f));
-                keyRect.sizeDelta = new Vector2(E(22f), E(16f));
+                keyRect.anchoredPosition = new Vector2(S(3f), -S(2f));
+                keyRect.sizeDelta = new Vector2(S(14f), S(11f));
             }
 
             // --- Gem icon + cost, bottom center, no wider than this button ---
             if (costLabels[index] != null)
             {
-                costLabels[index].fontSize = F(11f);
+                costLabels[index].enableAutoSizing = false;
+                costLabels[index].fontSize = Mathf.Max(8f, S(10f));
                 RectTransform costRow = costLabels[index].transform.parent as RectTransform;
                 if (costRow != null)
                 {
@@ -1049,7 +1056,7 @@ namespace TitanOrbit.UI
             _statsToggleLabel = textGo.AddComponent<TextMeshProUGUI>();
             _statsToggleLabel.alignment = TextAlignmentOptions.Center;
             _statsToggleLabel.fontStyle = FontStyles.Bold;
-            _statsToggleLabel.fontSize = F(10f);
+            _statsToggleLabel.fontSize = Mathf.Max(8f, S(10f));
             _statsToggleLabel.color = new Color(0.88f, 0.92f, 0.98f, 1f);
             _statsToggleLabel.raycastTarget = false;
             if (TMP_Settings.defaultFontAsset != null)
@@ -1370,12 +1377,8 @@ namespace TitanOrbit.UI
             textRt.offsetMax = new Vector2(E(-3f), E(-4f));
             TextMeshProUGUI valueText = textGo.AddComponent<TextMeshProUGUI>();
             valueText.richText = true;
-            valueText.enableWordWrapping = true;
-            // [UNITY] Overflow (not Truncate) so the +per-buy number is never clipped off.
-            valueText.overflowMode = TextOverflowModes.Overflow;
-            valueText.alignment = TextAlignmentOptions.Center;
-            valueText.fontSize = F(12f);
             valueText.color = new Color(0.88f, 0.92f, 0.98f, 1f);
+            ApplyStatsChipTextStyle(valueText);
             valueText.raycastTarget = false;
             if (TMP_Settings.defaultFontAsset != null)
                 valueText.font = TMP_Settings.defaultFontAsset;
@@ -1386,6 +1389,34 @@ namespace TitanOrbit.UI
             zone.AbilityIndex = index;
 
             return (chipRect, valueText);
+        }
+
+        /// <summary>
+        /// Sizes one STATS chip label so the current value, the green +per-buy, and the
+        /// optional bullet-type line sit inside the chip. Size is <see cref="statsChipFontSize"/>
+        /// on the mobile scale only. It does not grow with how wide the upgrade strip is.
+        /// </summary>
+        /// <param name="valueText">The chip's TMP label. Ignored when null.</param>
+        void ApplyStatsChipTextStyle(TextMeshProUGUI valueText)
+        {
+            if (valueText == null)
+                return;
+
+            // --- Fit the chip, don't follow strip width ---
+            // Auto-size was keeping the max, and F() had already scaled a 12px stat up with
+            // the strip. A fixed S() size is what actually lands in the 34px chip.
+            float size = Mathf.Max(8f, S(statsChipFontSize));
+            RectTransform textRt = valueText.rectTransform;
+            textRt.anchorMin = Vector2.zero;
+            textRt.anchorMax = Vector2.one;
+            textRt.offsetMin = new Vector2(S(3f), S(1f));
+            textRt.offsetMax = new Vector2(-S(3f), -S(2f));
+            valueText.enableAutoSizing = false;
+            valueText.fontSize = size;
+            valueText.enableWordWrapping = true;
+            // Ellipsis only if auto-size still cannot fit. Overflow painted past the chip.
+            valueText.overflowMode = TextOverflowModes.Ellipsis;
+            valueText.alignment = TextAlignmentOptions.Center;
         }
 
         /// <summary>

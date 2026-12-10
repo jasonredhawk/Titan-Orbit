@@ -219,7 +219,9 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Titans pass through asteroids. Bounce, friction, and motor-reject are skipped
         /// so a field does not slow the hull. Contact damage is the shared ram impact and
-        /// grind — a touch does not destroy the rock.
+        /// grind. A moving overlap counts as that impact even when closing speed reads 0.
+        /// Destroying the rock on that hit still chips the hull (capped to the rock's Health).
+        /// A stopped touch does not destroy the rock.
         /// </summary>
         public const bool PlowsAsteroids = true;
 
@@ -309,7 +311,7 @@ namespace TitanOrbit.Data
         [Header("Asteroid plow (unused)")]
         [Tooltip(
             "Not applied. Titans deal and take the same ram impact and grind as other ships. " +
-            "A contact does not destroy the rock or chip the hull for its remaining Health. " +
+            "A killing blow still chips the hull, capped to the rock's remaining Health. " +
             "Kept so existing catalog assets still deserialize.")]
         [Range(0f, 5f)]
         public float asteroidPlowDamageMultiplier = DefaultAsteroidPlowDamageMultiplier;

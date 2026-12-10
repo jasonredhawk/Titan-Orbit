@@ -1,3 +1,4 @@
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -24,7 +25,9 @@ namespace TitanOrbit.UI
     /// Troops aboard do not paint the ship icon. A hairline under the X or triangle fills left to
     /// right in Troop Cap purple (<c>CurrentPeople / PeopleCapacity</c>), the same idea
     /// as a nameplate bar. Spheres in the air between a ship and a planet get their own
-    /// small team-colored dot, read from <see cref="PeopleTransportVfxDriver"/> (no extra ghosts). Small colored
+    /// small team-colored dot. Nearby meshes come from <see cref="PeopleTransportVfxDriver"/>.
+    /// Every other team's hops, and the whole torus while this map is expanded, come from
+    /// <see cref="TroopHopBlipClientCache"/> (a position packet, not a world mesh). Small colored
     /// circles mark a team's top killer (blue) / gem miner (red) / transporter (yellow).
     /// Also planets, home planets, gem moons, and asteroids. Each team has its own color.
     /// Planet blips also draw a thin orbit ring at the gem-moon / ship orbit radius
@@ -280,7 +283,9 @@ namespace TitanOrbit.UI
         const float TroopHopDotSizePx = 4f;
         /// <summary>Reused sample buffer. Filled each blip pass; never allocated per sphere.</summary>
         readonly List<PeopleTransportVfxDriver.MinimapTroopSample> _troopHopSamples =
-            new List<PeopleTransportVfxDriver.MinimapTroopSample>(32);
+            new List<PeopleTransportVfxDriver.MinimapTroopSample>(64);
+        /// <summary>Sequences already drawn from a world mesh, so the position packet does not add a twin.</summary>
+        readonly HashSet<uint> _troopHopSeen = new HashSet<uint>(64);
         /// <summary>Pooled dot rects. Index matches <see cref="_troopHopDotImages"/>.</summary>
         readonly List<RectTransform> _troopHopDots = new List<RectTransform>(32);
         /// <summary>Pooled dot images. Color is written only when the team byte changes.</summary>
@@ -3535,12 +3540,13 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Places one small team dot for each troop sphere that is loading or unloading
-        /// at a planet. Positions come from <see cref="PeopleTransportVfxDriver.CopyMinimapTroops"/>,
-        /// which already tracks those flights for the world meshes. Parked escorts stay off
-        /// this pass — the ship hairline covers people aboard.
-        /// Runs at the end of <see cref="UpdateBlips"/>, after the radar radius is known.
-        /// Dots outside the circle are hidden. Color is written only when the team changes
-        /// so a moving dot does not dirty the HUD canvas twice.
+        /// at a planet. Nearby spheres use the world-mesh list. Every team the camera
+        /// did not spawn a mesh for comes from <see cref="TroopHopBlipClientCache"/>.
+        /// While the map is expanded that cache is the whole torus, and
+        /// <see cref="minimapRadius"/> is the full-map fit, so nothing is left outside
+        /// the circle. Parked escorts stay off this pass — the ship hairline covers
+        /// people aboard. Color is written only when the team changes. Every team uses
+        /// its full color: a 4px dot at the dimmer enemy tint disappeared into the disc.
         /// </summary>
         void UpdateTroopHopDots(Vector3 playerPos)
         {
@@ -3550,15 +3556,34 @@ namespace TitanOrbit.UI
                 return;
             }
 
-            // --- Read the in-air list (no ECS query) ---
-            // [HYBRID] One frame behind the world mesh: the driver steps positions in
-            // LateUpdate, and this map runs in Update. A minimap dot does not need
-            // the same frame as the sphere.
+            // --- Meshes first, then the position packet for everyone else ---
+            // [HYBRID] The mesh list is one frame behind LateUpdate. The packet is a
+            // few times a second. The mesh wins when both know the same sequence.
             PeopleTransportVfxDriver.CopyMinimapTroops(_troopHopSamples);
+            _troopHopSeen.Clear();
+            for (int i = 0; i < _troopHopSamples.Count; i++)
+            {
+                uint sequence = _troopHopSamples[i].Sequence;
+                if (sequence != 0)
+                    _troopHopSeen.Add(sequence);
+            }
+
+            int packetCount = TroopHopBlipClientCache.Count;
+            for (int i = 0; i < packetCount; i++)
+            {
+                TroopHopWire row = TroopHopBlipClientCache.At(i);
+                if (row.Sequence == 0 || !_troopHopSeen.Add(row.Sequence))
+                    continue;
+                _troopHopSamples.Add(new PeopleTransportVfxDriver.MinimapTroopSample
+                {
+                    LogicalPos = new float3(row.X, 0f, row.Z),
+                    Team = row.Team,
+                    Sequence = row.Sequence,
+                });
+            }
 
             float half = displaySize * 0.5f;
             float radiusSq = minimapRadius * minimapRadius;
-            TeamId localTeam = playerAnchor != null ? playerAnchor.Team : TeamId.None;
             int shown = 0;
 
             for (int i = 0; i < _troopHopSamples.Count; i++)
@@ -3572,16 +3597,12 @@ namespace TitanOrbit.UI
 
                 RectTransform rt = EnsureTroopHopDot(shown);
                 Image img = _troopHopDotImages[shown];
-                // Friendly hops match the ship X. Enemy hops use the same dimmer tint.
                 byte teamByte = sample.Team;
                 if (_troopHopDotTeams[shown] != teamByte)
                 {
                     _troopHopDotTeams[shown] = teamByte;
                     var team = (TeamId)teamByte;
-                    bool friendly = team != TeamId.None && team == localTeam;
-                    img.color = team == TeamId.None
-                        ? Color.white
-                        : (friendly ? GetTeamColor(team) : GetEnemyColor(team));
+                    img.color = team == TeamId.None ? Color.white : GetTeamColor(team);
                 }
 
                 float invRadius = 1f / minimapRadius;
