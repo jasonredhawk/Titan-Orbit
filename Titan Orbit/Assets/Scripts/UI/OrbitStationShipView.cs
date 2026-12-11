@@ -223,10 +223,17 @@ namespace TitanOrbit.Entities
             int familyIndex = ship.ShipFamilyConfigIndex;
 
             bool isHomeFamily = familyIndex == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
-            int planetIdHint = isHomeFamily ? 0 : Mathf.Max(1, storePlanetId);
+            // The world this hull was bought on — not the store the menu is browsing.
+            // Zero falls back to the team capital for a home-family ship that has
+            // not been stamped yet (spawn writes the team number).
+            int treePlanetId = ship.UpgradeTreePlanetId;
+            if (treePlanetId <= 0 && isHomeFamily && ship.Team != TeamId.None)
+                treePlanetId = (int)ship.Team;
 
+            // storePlanetId is the world the menu is browsing. The flown hull
+            // stays on treePlanetId so another moon's tree does not rename this ship.
             CurrentChassisId = config.GetChassisIdForLadderSlot(
-                planetIdHint, ShipLevel, BranchIndex, isHomeFamily, familyIndex);
+                treePlanetId, ShipLevel, BranchIndex, isHomeFamily, familyIndex);
         }
 
         /// <summary>

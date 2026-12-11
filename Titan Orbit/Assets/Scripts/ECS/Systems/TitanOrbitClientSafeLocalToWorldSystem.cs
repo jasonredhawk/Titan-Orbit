@@ -1,26 +1,42 @@
 using Unity.Entities;
-using Unity.NetCode;
+using Unity.Transforms;
 
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Retired: Burst LocalToWorld runs again after join settle so Entities Graphics ships render.
-    /// Kept as a disabled stub so older references / asmdef churn do not break compiles.
-    /// Map-body Crash!!! prevention is MarkFromQuery disabled + Pending-only visualizer — not
-    /// permanent TransformSystemGroup quarantine.
+    /// Turns off Burst <see cref="LocalToWorldSystem"/> on WebGL clients.
+    /// <para>
+    /// Chrome aborts with "memory access out of bounds" in
+    /// <c>ComputeWorldSpaceLocalToWorldJob</c> the moment the first ship ghost
+    /// Instantiates, which is the loading bar at about 70% (asteroid hydrate is
+    /// the first 70%; ghosts are the rest). Hybrid proxies read
+    /// <see cref="LocalTransform"/>, and Entities Graphics is not in the WebGL
+    /// player, so the Burst matrix job is not needed there.
+    /// </para>
+    /// Desktop leaves Burst LocalToWorld enabled and this system disabled.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation | WorldSystemFilterFlags.ThinClientSimulation)]
-    [UpdateInGroup(typeof(SimulationSystemGroup))]
+    [UpdateInGroup(typeof(InitializationSystemGroup), OrderFirst = true)]
     public partial struct TitanOrbitClientSafeLocalToWorldSystem : ISystem
     {
-        /// <summary>Disables this system permanently.</summary>
+        /// <summary>Disables Burst LocalToWorld on WebGL. Disables this system everywhere else.</summary>
         public void OnCreate(ref SystemState state)
         {
-            state.RequireForUpdate<NetworkStreamInGame>();
+#if UNITY_WEBGL && !UNITY_EDITOR
+            SystemHandle ltwHandle = state.WorldUnmanaged.GetExistingUnmanagedSystem<LocalToWorldSystem>();
+            if (ltwHandle != SystemHandle.Null)
+            {
+                ref SystemState ltwState = ref state.WorldUnmanaged.ResolveSystemStateRef(ltwHandle);
+                ltwState.Enabled = false;
+            }
+
             state.Enabled = false;
+#else
+            state.Enabled = false;
+#endif
         }
 
-        /// <summary>No-op.</summary>
+        /// <summary>No per-frame work. Burst LocalToWorld is already off on WebGL.</summary>
         public void OnUpdate(ref SystemState state) { }
     }
 }

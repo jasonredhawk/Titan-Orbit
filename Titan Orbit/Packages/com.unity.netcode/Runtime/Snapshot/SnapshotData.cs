@@ -372,13 +372,13 @@ namespace Unity.NetCode
         static public byte* GetDynamicDataPtr(byte* dynamicDataBuffer, int historyPosition, int bufferLength)
         {
             var headerSize = GetHeaderSize();
-#if ENABLE_UNITY_COLLECTIONS_CHECKS
-            //Must be aligned to 16 bytes
-            if (historyPosition < 0 || historyPosition >GhostSystemConstants.SnapshotHistorySize)
-                throw new System.IndexOutOfRangeException("invalid history position");
-            if(bufferLength < headerSize)
-                throw new System.InvalidOperationException($"Snapshot dynamic buffer must always be at least {headerSize} bytes");
-#endif
+            // [TITAN-ORBIT] These checks used to sit behind ENABLE_UNITY_COLLECTIONS_CHECKS.
+            // WebGL player builds strip that define, so a short buffer returned a pointer
+            // past the allocation and Chrome aborted with "memory access out of bounds".
+            if (dynamicDataBuffer == null || bufferLength <= 0 || (uint)bufferLength < headerSize)
+                return dynamicDataBuffer;
+            if (historyPosition < 0 || historyPosition >= GhostSystemConstants.SnapshotHistorySize)
+                historyPosition = 0;
             var slotCapacity = GetDynamicDataCapacity(headerSize, bufferLength);
             return dynamicDataBuffer + headerSize + historyPosition * slotCapacity;
         }

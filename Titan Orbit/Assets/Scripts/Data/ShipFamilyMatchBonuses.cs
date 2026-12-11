@@ -80,7 +80,9 @@ namespace TitanOrbit.Data
 
             s_MatchSeed = matchSeed;
             // Live bars were summed with the previous seed (or the asset). Drop them once.
+            // Planet upgrade trees are hashed from this same seed. Drop those too.
             ShipFamilyPowerBarNorm.InvalidateCache();
+            PlanetUpgradeTreeRoll.Clear();
             Debug.Log(
                 "[ShipFamilyMatchBonuses] Match seed " + matchSeed +
                 " — home ships stay 1×; other families keep authored bonuses and roll " +
@@ -100,6 +102,7 @@ namespace TitanOrbit.Data
 
             s_MatchSeed = 0;
             ShipFamilyPowerBarNorm.InvalidateCache();
+            PlanetUpgradeTreeRoll.Clear();
         }
 
         /// <summary>

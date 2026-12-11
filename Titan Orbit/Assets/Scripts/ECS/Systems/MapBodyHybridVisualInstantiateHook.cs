@@ -107,6 +107,9 @@ namespace TitanOrbit.Game
             if (entity == Entity.Null || !em.Exists(entity))
                 return;
 
+            // Baked ghost blobs fault the WebGL physics world. Runtime spheres match asteroids.
+            WebGlGhostPhysicsRepair.Repair(em, entity);
+
             // --- Local ship: seed presentation cache during GhostSpawnBacklog ---
             // [TITAN-ORBIT] Post–Join Team ship Instantiates leave bridge lookup gated; without a
             // seed, hasPose stays false then the camera snaps when backlog clears.

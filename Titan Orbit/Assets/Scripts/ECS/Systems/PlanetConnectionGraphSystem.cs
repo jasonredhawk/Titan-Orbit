@@ -399,11 +399,11 @@ namespace TitanOrbit.ECS
             if (!ToroidalMapEcs.ResolveMapSize(preferredW, preferredH, out float mapW, out float mapH))
                 return;
 
-            // --- Quarantine-safe planet snapshots (centers, not moons) ---
+            // --- Client planet snapshots (centers, not moons) ---
+            // [TITAN-ORBIT] Registry only. ToEntityArray on the client faulted WebGL
+            // the frame join settle ended.
             NativeList<PlanetMotorSnapshot> snaps =
-                ClientJoinSettleCache.TransformQuarantine
-                    ? PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.Temp)
-                    : PlanetMotorSnapshotCollection.Collect(ref state, Allocator.Temp);
+                PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.Temp);
 
             var inputs = new NativeList<PlanetConnectionGraphLogic.PlanetInput>(snaps.Length, Allocator.Temp);
             for (int i = 0; i < snaps.Length; i++)

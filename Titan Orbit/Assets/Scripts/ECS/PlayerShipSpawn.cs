@@ -73,6 +73,8 @@ namespace TitanOrbit.ECS
                 BranchIndex = 0,
                 OwnedLadderMask = OwnedShipLadder.StarterMask,
                 ShipFamilyConfigIndex = PlanetShipFamilyAssignment.HomeFamilyConfigIndex,
+                // Home planet id is the team number. That world's rolled starter is this hull.
+                UpgradeTreePlanetId = (int)team,
                 HullBulletBankIndex = PlanetShipFamilyAssignment.DefaultBulletBankIndex,
                 GemCapacity = 50f,
                 CurrentEnergy = 50f,
@@ -185,6 +187,8 @@ namespace TitanOrbit.ECS
                 BranchIndex = 0,
                 OwnedLadderMask = OwnedShipLadder.StarterMask,
                 ShipFamilyConfigIndex = PlanetShipFamilyAssignment.HomeFamilyConfigIndex,
+                // Same home-world roll the players on this team see at their capital.
+                UpgradeTreePlanetId = (int)team,
                 HullBulletBankIndex = PlanetShipFamilyAssignment.DefaultBulletBankIndex,
                 GemCapacity = 50f,
                 CurrentEnergy = 50f,

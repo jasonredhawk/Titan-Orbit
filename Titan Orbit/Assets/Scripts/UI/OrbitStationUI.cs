@@ -1144,6 +1144,15 @@ namespace TitanOrbit.UI
                         if (prefab != null)
                             _ = prefab.name;
                     }
+
+                    if (family.chassisPool == null)
+                        continue;
+                    for (int p = 0; p < family.chassisPool.Count; p++)
+                    {
+                        GameObject pooled = family.chassisPool[p]?.hull?.prefab;
+                        if (pooled != null)
+                            _ = pooled.name;
+                    }
                 }
             }
 
@@ -1182,6 +1191,15 @@ namespace TitanOrbit.UI
                         ShipFamilyChassisTierEntry tier = family.upgradeTree[t];
                         if (tier != null)
                             tier.GetMenuPreviewSprite(team);
+                    }
+
+                    if (family.chassisPool == null)
+                        continue;
+                    for (int p = 0; p < family.chassisPool.Count; p++)
+                    {
+                        ShipFamilyChassisTierEntry pooled = family.chassisPool[p]?.hull;
+                        if (pooled != null)
+                            pooled.GetMenuPreviewSprite(team);
                     }
                 }
             }

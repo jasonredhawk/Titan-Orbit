@@ -42,6 +42,33 @@ namespace TitanOrbit.Editor
             };
         }
 
+        /// <summary>
+        /// Folder size versus the 21 grade slots. The raw list is hidden because
+        /// each row carries a full power bake and would bury the rest of the inspector.
+        /// </summary>
+        static void DrawChassisPoolSummary(ShipFamilyDefinition def)
+        {
+            int pool = def != null && def.chassisPool != null ? def.chassisPool.Count : 0;
+            int grades = 0;
+            for (int level = 1; level <= 6; level++)
+                grades += UpgradeTree.GetShipCountForLevel(level);
+
+            EditorGUILayout.BeginVertical(EditorStyles.helpBox);
+            EditorGUILayout.LabelField("Chassis Pool", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField(
+                "Folder hulls: " + pool + "    Grade slots: " + grades +
+                (pool > grades
+                    ? "    Each planet draws its own " + grades + "."
+                    : "    Not larger than the tree — matches keep the authored lineup."));
+            using (new EditorGUI.DisabledScope(def == null))
+            {
+                if (GUILayout.Button("Collect This Family's Folder Into The Pool"))
+                    ShipFamilyChassisPoolBuilder.Collect(def, showDialog: true);
+            }
+
+            EditorGUILayout.EndVertical();
+        }
+
         private static void DrawMassSummary(ShipFamilyDefinition def)
         {
             if (def == null)
@@ -217,6 +244,11 @@ namespace TitanOrbit.Editor
                 if (prop.name == "upgradeTree")
                 {
                     _upgradeTreeList.DoLayoutList();
+                    continue;
+                }
+                if (prop.name == "chassisPool")
+                {
+                    DrawChassisPoolSummary(target as ShipFamilyDefinition);
                     continue;
                 }
                 if (prop.name == "totalComponentMass")

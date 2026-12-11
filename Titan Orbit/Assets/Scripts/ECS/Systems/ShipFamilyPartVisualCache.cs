@@ -206,6 +206,19 @@ namespace TitanOrbit.ECS
                 if (prefab != null && !prefabs.Contains(prefab))
                     prefabs.Add(prefab);
             }
+
+            // Folder hulls that are not on the authored 21 can still be flown
+            // after a planet roll. Their part meshes have to be in this scan
+            // or a B-key swap on that ship has nothing to copy.
+            if (family.chassisPool != null)
+            {
+                for (int i = 0; i < family.chassisPool.Count; i++)
+                {
+                    GameObject prefab = family.chassisPool[i]?.hull?.prefab;
+                    if (prefab != null && !prefabs.Contains(prefab))
+                        prefabs.Add(prefab);
+                }
+            }
         }
 
         static Transform EnsureHiddenRoot()

@@ -1293,7 +1293,8 @@ namespace TitanOrbit.UI
                 ship.BranchIndex,
                 out chassisId,
                 allowFallback: false,
-                shipFamilyConfigIndex: ship.ShipFamilyConfigIndex);
+                shipFamilyConfigIndex: ship.ShipFamilyConfigIndex,
+                upgradeTreePlanetId: ship.UpgradeTreePlanetId);
         }
 
         /// <summary>
@@ -1392,13 +1393,18 @@ namespace TitanOrbit.UI
             if (!EcsGameBridge.TryGetLocalShipState(out var ship) || ship.Team == TeamId.None)
             {
                 // Menu can open briefly before team is known — still resolve home family ladder.
+                // Pass the docked world so a home capital shows that capital's subset.
+                int earlyPlanet = _storePlanetId > 0
+                    ? _storePlanetId
+                    : OrbitStationEcsContext.StorePlanetId;
                 return ShipStatApplyLogic.TryResolveChassisId(
                     TeamId.TeamA,
                     level,
                     branchIndex,
                     out chassisId,
                     allowFallback: false,
-                    shipFamilyConfigIndex: PlanetShipFamilyAssignment.HomeFamilyConfigIndex);
+                    shipFamilyConfigIndex: PlanetShipFamilyAssignment.HomeFamilyConfigIndex,
+                    upgradeTreePlanetId: earlyPlanet);
             }
 
             // Prefer the docked store planet's family so the tree matches Cosmic Shark / etc.
@@ -1413,13 +1419,17 @@ namespace TitanOrbit.UI
                     familyIndex = planet.ShipFamilyConfigIndex;
             }
 
+            // The open store's world, not the hull already in flight. Two moons
+            // that share a family still show different ships in the same grade.
+            int treePlanet = storePlanetId > 0 ? storePlanetId : ship.UpgradeTreePlanetId;
             return ShipStatApplyLogic.TryResolveChassisId(
                 ship.Team,
                 level,
                 branchIndex,
                 out chassisId,
                 allowFallback: false,
-                shipFamilyConfigIndex: familyIndex);
+                shipFamilyConfigIndex: familyIndex,
+                upgradeTreePlanetId: treePlanet);
         }
 
         /// <summary>

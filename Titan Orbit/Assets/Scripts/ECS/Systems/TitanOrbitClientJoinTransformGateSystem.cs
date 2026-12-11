@@ -9,8 +9,11 @@ namespace TitanOrbit.ECS
     /// <para>
     /// Asteroids are built locally from the match seed (<see cref="ClientMapHydrateSystem"/>),
     /// so the old Instantiates=1 / session-long TransformQuarantine workaround is no longer
-    /// required for map load. <see cref="TransformSystemGroup"/> stays <b>enabled</b> on desktop
-    /// and WebGL. Ghosts cannot replicate if LocalToWorld never runs.
+    /// required for map load. <see cref="TransformSystemGroup"/> stays <b>enabled</b>.
+    /// Ghost replication writes <c>LocalTransform</c>. On WebGL the Burst
+    /// <c>LocalToWorldSystem</c> stays <b>off</b> — that job is what Chrome kills
+    /// at ~70% on the loading bar, when the first ship ghost Instantiates.
+    /// Hybrid proxies read <c>LocalTransform</c>.
     /// </para>
     /// <para>
     /// Settling tracks pre-InGame hydrate + short post-InGame dynamic ghost catch-up.
@@ -25,6 +28,13 @@ namespace TitanOrbit.ECS
     {
         /// <summary>Minimum InGame frames before Settling can exit (dynamic ghost catch-up).</summary>
         public const int MinInGameFramesBeforeExit = 30;
+
+        /// <summary>
+        /// Consecutive frames with an empty spawn buffer and zero placeholders before Settling
+        /// may exit. One quiet frame is not enough: a snapshot gap used to flip Settling off
+        /// while the next Instantiates batch was already queued (Chrome WASM OOB).
+        /// </summary>
+        public const int SpawnIdleFramesBeforeExit = 3;
 
         /// <summary>Hard escape if something stalls Settling forever.</summary>
         public const int HardTimeoutFrames = 3600;
@@ -63,8 +73,9 @@ namespace TitanOrbit.ECS
             bool inGame = !_inGameQuery.IsEmptyIgnoreFilter;
 
             // --- Transform group ---
-            // Seed-hydrate join: TransformSystemGroup and LocalToWorld stay on so ghost
-            // positions replicate. WebGL uses the same path as desktop.
+            // Seed-hydrate join: TransformSystemGroup stays on so parent links update.
+            // WebGL does not enable Burst LocalToWorldSystem. That job faults Chrome
+            // on the first ship ghost (~70% on the loading bar, right after asteroids).
             SetTransformGroupEnabled(ref state, enabled: true);
 
             if (!inGame)
@@ -121,11 +132,13 @@ namespace TitanOrbit.ECS
                 hydrateReady = false;
             // MapProxyBuildReady is published by EcsWorldVisualizer / EcsGameBridge from GO counts.
 
-            // --- Exit Settling when hydrate done + brief InGame catch-up (or timeout) ---
-            // [TITAN-ORBIT] Settling exit does NOT wait for GO proxies — the loading overlay /
-            // Join Team gate does (IsMapLoadingComplete → proxy-ready). That keeps Transform /
-            // backlog logic separate from hybrid Instantiates drain.
-            bool canExit = hardTimeout || (minTime && hydrateReady);
+            // --- Exit Settling when hydrate done + ghost Instantiates idle (or timeout) ---
+            // [TITAN-ORBIT] Do not exit on hydrate alone. Frame 30 used to clear Settling while
+            // ships were still Instantiating (planets still 0). Map and motor gathers then ran
+            // on changing chunks and Chrome aborted with "memory access out of bounds".
+            // GO proxy count is still not a gate — Join Team waits on that separately.
+            bool spawnIdle = !backlog && settle.IdleClearFrames >= SpawnIdleFramesBeforeExit;
+            bool canExit = hardTimeout || (minTime && hydrateReady && spawnIdle);
 
             bool shouldSettle;
             if (settle.JoinSettleCompleted != 0)
@@ -170,12 +183,13 @@ namespace TitanOrbit.ECS
                         "inGameFrames=" + settle.InGameFrames +
                         " joinSettleCompleted=" + settle.JoinSettleCompleted +
                         " hydrateComplete=" + ClientMapHydrateCache.IsComplete +
+                        " spawnIdleFrames=" + settle.IdleClearFrames +
                         (hardTimeout ? " (hard timeout)" : string.Empty));
                 }
             }
         }
 
-        /// <summary>Forces TransformSystemGroup + LocalToWorldSystem on or off.</summary>
+        /// <summary>Forces TransformSystemGroup on or off. Burst LocalToWorld stays off on WebGL.</summary>
         void SetTransformGroupEnabled(ref SystemState state, bool enabled)
         {
             int flag = enabled ? 1 : 0;
@@ -186,17 +200,23 @@ namespace TitanOrbit.ECS
             if (group != null)
                 group.Enabled = enabled;
 
+            // Desktop: Burst LocalToWorld follows the group.
+            // WebGL: leave it off. Proxies and ghosts use LocalTransform.
+            bool burstLocalToWorld = enabled;
+#if UNITY_WEBGL && !UNITY_EDITOR
+            burstLocalToWorld = false;
+#endif
             SystemHandle ltwHandle = state.WorldUnmanaged.GetExistingUnmanagedSystem<LocalToWorldSystem>();
             if (ltwHandle != SystemHandle.Null)
             {
                 ref SystemState ltwState = ref state.WorldUnmanaged.ResolveSystemStateRef(ltwHandle);
-                ltwState.Enabled = enabled;
+                ltwState.Enabled = burstLocalToWorld;
             }
 
             _lastGroupEnabled = flag;
             UnityEngine.Debug.Log(
                 "[JoinSettle] TransformSystemGroup " + (enabled ? "ENABLED" : "DISABLED") +
-                " (seed-hydrate join model).");
+                (burstLocalToWorld ? " LocalToWorld Burst ON." : " LocalToWorld Burst OFF."));
         }
     }
 }

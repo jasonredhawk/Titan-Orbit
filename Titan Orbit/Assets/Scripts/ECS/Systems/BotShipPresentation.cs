@@ -86,7 +86,8 @@ namespace TitanOrbit.ECS
                 branch,
                 out chassisId,
                 allowFallback: true,
-                shipFamilyConfigIndex: family);
+                shipFamilyConfigIndex: family,
+                upgradeTreePlanetId: state.UpgradeTreePlanetId);
         }
 
         /// <summary>

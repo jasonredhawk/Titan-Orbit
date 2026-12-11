@@ -1328,7 +1328,8 @@ namespace TitanOrbit.UI
                         branchIndex,
                         out chassisId,
                         allowFallback: true,
-                        shipFamilyConfigIndex: familyIndex);
+                        shipFamilyConfigIndex: familyIndex,
+                        upgradeTreePlanetId: ship.UpgradeTreePlanetId);
                 }
 
                 _cachedChassisId = chassisId;

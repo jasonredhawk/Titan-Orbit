@@ -499,6 +499,10 @@ namespace Unity.NetCode
 
                                     var dynamicDataBuffer = ghostSnapshotDynamicBufferArray[ent];
                                     var dynamicDataAtTick = SetupDynamicDataAtTick(dataAtTick[ent], snapshotDataOffset, dynamicDataSize, maskBits, dynamicDataBuffer, out var bufLen);
+                                    // [TITAN-ORBIT] -1 means the dynamic snapshot range was not inside the buffer.
+                                    // Skipping is required on WebGL, where the collections-check throw is stripped.
+                                    if (bufLen < 0)
+                                        continue;
                                     var prevBufLen = bufferAccessor.GetBufferLength(ent);
                                     if(prevBufLen != bufLen)
                                     {
@@ -658,7 +662,11 @@ namespace Unity.NetCode
                                 for (int rootEntity = range.StartEntityIndex; rootEntity < range.StartEntityIndex + range.Count; ++rootEntity)
                                 {
                                     var linkedEntityGroup = linkedEntityGroupAccessor[rootEntity];
-                                    var childEntity = linkedEntityGroup[GhostComponentIndex[typeData.FirstComponent + comp].EntityIndex].Value;
+                                    int childIndex = GhostComponentIndex[typeData.FirstComponent + comp].EntityIndex;
+                                    // [TITAN-ORBIT] Unchecked child index is an Editor throw and a WebGL WASM OOB.
+                                    if ((uint)childIndex >= (uint)linkedEntityGroup.Length)
+                                        continue;
+                                    var childEntity = linkedEntityGroup[childIndex].Value;
                                     if (!childEntityLookup.Exists(childEntity))
                                         continue;
                                     var childChunk = childEntityLookup[childEntity];
@@ -675,6 +683,8 @@ namespace Unity.NetCode
 
                                         var dynamicDataBuffer = ghostSnapshotDynamicBufferArray[rootEntity];
                                         var dynamicDataAtTick = SetupDynamicDataAtTick(dataAtTick[rootEntity], snapshotDataOffset, dynamicDataSize, maskBits, dynamicDataBuffer, out var bufLen);
+                                        if (bufLen < 0)
+                                            continue;
                                         var prevBufLen = roBufferAccessor.GetBufferLength(childChunk.IndexInChunk);
                                         if (prevBufLen != bufLen)
                                         {
@@ -984,20 +994,29 @@ namespace Unity.NetCode
             static SnapshotData.DataAtTick SetupDynamicDataAtTick(in SnapshotData.DataAtTick dataAtTick,
                 int snapshotOffset, int snapshotSize, int maskBits, in DynamicBuffer<SnapshotDynamicDataBuffer> ghostSnapshotDynamicBuffer, out int buffernLen)
             {
+                // [TITAN-ORBIT] Caller treats -1 as "skip this buffer". Do not ResizeUninitialized
+                // or CopyFromSnapshot off the end of the snapshot — WebGL has no collections checks.
+                buffernLen = -1;
+                if (!ghostSnapshotDynamicBuffer.IsCreated || ghostSnapshotDynamicBuffer.Length <= 0 || dataAtTick.SnapshotBefore == System.IntPtr.Zero)
+                    return dataAtTick;
+
                 // Retrieve from the snapshot the buffer information and
                 var snapshotData = (int*)(dataAtTick.SnapshotBefore + snapshotOffset);
                 var bufLen = snapshotData[0];
                 var dynamicDataOffset = snapshotData[1];
+                if (bufLen < 0 || bufLen > 8192 || dynamicDataOffset < 0 || snapshotSize < 0)
+                    return dataAtTick;
+                long bytesNeeded = (long)dynamicDataOffset + (long)bufLen * snapshotSize;
+                if (bytesNeeded < 0 || bytesNeeded > ghostSnapshotDynamicBuffer.Length)
+                    return dataAtTick;
+
                 //The dynamic snapshot data is associated with the root entity not the children
                 var dynamicSnapshotDataBeforePtr = SnapshotDynamicBuffersHelper.GetDynamicDataPtr((byte*)ghostSnapshotDynamicBuffer.GetUnsafeReadOnlyPtr(),
                     dataAtTick.BeforeIdx, ghostSnapshotDynamicBuffer.Length);
+                if (dynamicSnapshotDataBeforePtr == null)
+                    return dataAtTick;
                 //var dynamicSnapshotDataCapacity = SnapshotDynamicBuffersHelper.GetDynamicDataCapacity(SnapshotDynamicBuffersHelper.GetHeaderSize(),ghostSnapshotDynamicBuffer.Length);
                 var dynamicMaskSize = SnapshotDynamicBuffersHelper.GetDynamicDataChangeMaskSize(maskBits, bufLen);
-
-#if ENABLE_UNITY_COLLECTIONS_CHECKS
-                if ((dynamicDataOffset + bufLen*snapshotSize) > ghostSnapshotDynamicBuffer.Length)
-                    throw new System.InvalidOperationException("Overflow reading data from dynamic snapshot memory buffer");
-#endif
                 //Copy into the buffer the snapshot data. Use a temporary DataTick to pass some information to the serializer function.
                 //No need to use a DataAtTick per element (would be overkill)
                 buffernLen = bufLen;

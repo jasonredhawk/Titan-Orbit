@@ -185,6 +185,14 @@ namespace TitanOrbit.Data
         [Header("Upgrade Tree")]
         public List<ShipFamilyChassisTierEntry> upgradeTree = new List<ShipFamilyChassisTierEntry>();
 
+        [Header("Chassis Pool")]
+        [Tooltip(
+            "Every hull prefab in this family's folder. During a match each planet, " +
+            "including every team's home world, draws its own subset and sorts those " +
+            "hulls into the 21 grade slots. Empty, or no larger than the grade list, " +
+            "keeps the authored upgrade tree. Fill via Titan Orbit → Ships → Collect Chassis Pools From Folders.")]
+        public List<ShipFamilyChassisCandidate> chassisPool = new List<ShipFamilyChassisCandidate>();
+
         [Header("Team Materials")]
         public List<ShipFamilyTeamMaterialSet> teamMaterials = new List<ShipFamilyTeamMaterialSet>();
 
@@ -302,6 +310,46 @@ namespace TitanOrbit.Data
         /// <summary>HUD hull mass from the cached <see cref="TotalComponentMass"/>.</summary>
         public float ComputeHudHullMassFromTotal() =>
             Mathf.Max(0.5f, TotalComponentMass * DefaultHullMassScale);
+
+        /// <summary>
+        /// Hull row for <paramref name="chassisId"/> in the folder pool, then the authored tree.
+        /// Pool ids look like <c>AstroEagle_N7</c>. Authored slot ids look like <c>AstroEagle_07</c>.
+        /// The pool row's grade stays 1; the planet roll's clone carries the real grade.
+        /// </summary>
+        /// <param name="chassisId">Ladder id or folder id. Empty returns null.</param>
+        /// <returns>The asset row, or null when this family does not own that id.</returns>
+        public ShipFamilyChassisTierEntry FindHull(string chassisId)
+        {
+            if (string.IsNullOrEmpty(chassisId))
+                return null;
+
+            // --- Folder pool first ---
+            // Rolled trees hand out pool ids. Those prefabs are not on the authored
+            // 21-slot list, so the tree search below would miss them.
+            if (chassisPool != null)
+            {
+                for (int i = 0; i < chassisPool.Count; i++)
+                {
+                    ShipFamilyChassisTierEntry hull = chassisPool[i]?.hull;
+                    if (hull != null &&
+                        string.Equals(hull.chassisId, chassisId, StringComparison.OrdinalIgnoreCase))
+                        return hull;
+                }
+            }
+
+            if (upgradeTree == null)
+                return null;
+
+            for (int i = 0; i < upgradeTree.Count; i++)
+            {
+                ShipFamilyChassisTierEntry tier = upgradeTree[i];
+                if (tier != null &&
+                    string.Equals(tier.chassisId, chassisId, StringComparison.OrdinalIgnoreCase))
+                    return tier;
+            }
+
+            return null;
+        }
 
         /// <summary>Recomputes <see cref="TotalComponentMass"/> from the first upgrade-tree prefab with a hull.</summary>
         public void RecalculateTotalComponentMass()
@@ -847,6 +895,35 @@ namespace TitanOrbit.Data
 
             upgradeTreeShipName = generated;
             return true;
+        }
+
+        /// <summary>
+        /// Copy used by a planet's rolled tree. Prefab, art, and power bakes are shared
+        /// with the pool row. Only the grade and the object identity change, so one
+        /// planet can place this hull at level 2 while another places it at level 5
+        /// without writing the shared asset.
+        /// </summary>
+        /// <param name="grade">Tree level 1–6 this planet assigned.</param>
+        /// <returns>A new row. Nested sprite lists are the same references; do not mutate them.</returns>
+        public ShipFamilyChassisTierEntry CloneAtGrade(int grade)
+        {
+            return new ShipFamilyChassisTierEntry
+            {
+                chassisId = chassisId,
+                upgradeTreeShipName = upgradeTreeShipName,
+                prefab = prefab,
+                menuPreviewSprite = menuPreviewSprite,
+                teamMenuPreviewSprites = teamMenuPreviewSprites,
+                theatricalMenuPreviewSprite = theatricalMenuPreviewSprite,
+                teamTheatricalMenuPreviewSprites = teamTheatricalMenuPreviewSprites,
+                minHomePlanetLevel = Mathf.Max(1, grade),
+                powerScore = powerScore,
+                powerScoreAtMaxLevel = powerScoreAtMaxLevel,
+                powerScoreBreakdown = powerScoreBreakdown,
+                powerScoreBreakdownAtShipLevel = powerScoreBreakdownAtShipLevel,
+                componentMass = componentMass,
+                lockedInUpgradeTree = false,
+            };
         }
 
         /// <summary>

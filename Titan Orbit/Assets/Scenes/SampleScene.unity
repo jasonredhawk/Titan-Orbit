@@ -2318,14 +2318,19 @@ MonoBehaviour:
   buttonWidth: 112
   buttonSpacing: 10
   chipBandHeight: 34
+  statsChipFontSize: 10
   mobileHudScale: 1.48
   titleAreaTopInset: 16
   tickColumnRightInset: 14
   tickColumnFromRight: -5
   ticksCenterYOffset: -3
+  tickSquareSize: 10
+  tickSquareGap: 1
+  tickColumnVerticalPad: 2
   titleFontSize: 11
   abilityResetHoldSeconds: 3
   statsChipsVisible: 1
+  abilityStatHoverDelaySeconds: 1
   statsToggleWidth: 52
   statsToggleHeight: 18
   glassFillColor: {r: 0.04, g: 0.06, b: 0.09, a: 0.92}

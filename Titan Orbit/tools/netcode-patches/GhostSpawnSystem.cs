@@ -131,7 +131,10 @@ namespace Unity.NetCode
         // v16 = v15 + on Instantiates failure REQUEUE the pick (do not orphan placeholders).
         //       Debug 1af271: Instantiates froze at 25 with placeholders=48 — failed TrySpawn dropped
         //       the delayed entry while PendingSpawnPlaceholder remained → backlog never drained.
-        public static readonly string TitanOrbitGhostSpawnPatchId = "TO_GhostSpawn_v16_requeueFailedInstantiate";
+        // v17 = v16 + one non-priority interpolated Instantiates per frame. Before Join Team,
+        //       unowned ships are interpolated and the priority pick spent the only map slot on
+        //       them, so planets stayed 0/N until every hull had Instantiated.
+        public static readonly string TitanOrbitGhostSpawnPatchId = "TO_GhostSpawn_v17_planetSlotBesideShips";
 
         // Touched in OnCreate so the linker cannot strip the marker.
         static char s_PatchIdTouch;
@@ -323,6 +326,7 @@ namespace Unity.NetCode
                     GhostSpawnBuffer.Type.Predicted,
                     prefabs,
                     ghostCollectionSingleton,
+                    preferPriority: true,
                     spawnedGhosts,
                     ref successfulInstantiatesThisFrame))
             {
@@ -337,6 +341,25 @@ namespace Unity.NetCode
                     GhostSpawnBuffer.Type.Interpolated,
                     prefabs,
                     ghostCollectionSingleton,
+                    preferPriority: true,
+                    spawnedGhosts,
+                    ref successfulInstantiatesThisFrame))
+            {
+                delayedInstantiatesThisFrame++;
+            }
+
+            // [TITAN-ORBIT] v17: unowned ships are interpolated, and the priority pick above
+            // always chooses them. Without a second non-priority slot, planets stay at 0
+            // until every hull has Instantiated (Chrome join: planets=0/11, ships climbing).
+            if (delayedInstantiatesThisFrame < k_MaxDelayedInstantiatesPerFrame &&
+                TryInstantiateOnePreferPriority(
+                    ref state,
+                    m_DelayedInterpolatedGhostSpawnQueue,
+                    interpolationTargetTick,
+                    GhostSpawnBuffer.Type.Interpolated,
+                    prefabs,
+                    ghostCollectionSingleton,
+                    preferPriority: false,
                     spawnedGhosts,
                     ref successfulInstantiatesThisFrame))
             {
@@ -491,6 +514,7 @@ namespace Unity.NetCode
             GhostSpawnBuffer.Type spawnType,
             NativeArray<GhostCollectionPrefab> prefabs,
             Entity ghostCollectionSingleton,
+            bool preferPriority,
             NativeList<SpawnedGhostMapping> spawnedGhosts,
             ref int successfulInstantiatesThisFrame)
         {
@@ -502,9 +526,10 @@ namespace Unity.NetCode
             while (queue.Count > 0)
                 all.Add(queue.Dequeue());
 
-            // --- First ready index, and first ready priority (gem) if any ---
+            // --- First ready index, first priority (ship/gem), first map body ---
             int firstReady = -1;
             int priorityReady = -1;
+            int firstNonPriority = -1;
             var priority = TitanOrbitJoinLoadCounters.IsPriorityDelayedInstantiate;
             for (int i = 0; i < all.Length; i++)
             {
@@ -512,19 +537,35 @@ namespace Unity.NetCode
                     continue;
                 if (firstReady < 0)
                     firstReady = i;
-                if (priorityReady < 0 && priority != null)
+
+                bool isPriority = false;
+                if (priority != null)
                 {
                     var oldEntity = all[i].oldEntity;
                     if (oldEntity != Entity.Null &&
                         state.EntityManager.Exists(oldEntity) &&
                         priority(state.EntityManager, oldEntity))
                     {
-                        priorityReady = i;
+                        isPriority = true;
                     }
+                }
+
+                if (isPriority)
+                {
+                    if (priorityReady < 0)
+                        priorityReady = i;
+                }
+                else if (firstNonPriority < 0)
+                {
+                    firstNonPriority = i;
                 }
             }
 
-            int pick = priorityReady >= 0 ? priorityReady : firstReady;
+            // preferPriority: ship/gem, else anything ready.
+            // !preferPriority: planet/asteroid only — do not spend this slot on another ship.
+            int pick = preferPriority
+                ? (priorityReady >= 0 ? priorityReady : firstReady)
+                : firstNonPriority;
             bool consumed = false;
             if (pick >= 0)
             {

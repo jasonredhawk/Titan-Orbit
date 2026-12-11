@@ -720,7 +720,8 @@ namespace TitanOrbit.ECS
                     targetBranchIndex,
                     out purchasedChassisId,
                     allowFallback: false,
-                    shipFamilyConfigIndex: storeFamilyIndex))
+                    shipFamilyConfigIndex: storeFamilyIndex,
+                    upgradeTreePlanetId: storePlanetId))
             {
                 message = "No chassis for that upgrade slot.";
                 return false;
@@ -747,8 +748,11 @@ namespace TitanOrbit.ECS
                         }
                     }
                 }
-                else if (ship.ShipFamilyConfigIndex == storeFamilyIndex)
+                else if (ship.ShipFamilyConfigIndex == storeFamilyIndex
+                    && ship.UpgradeTreePlanetId == storePlanetId)
                 {
+                    // Same family and same world: this slot is the hull already in the air.
+                    // Another world of the same family rolled a different ship into the slot.
                     message = "Already flying that hull.";
                     return false;
                 }
@@ -851,6 +855,10 @@ namespace TitanOrbit.ECS
             ship.BranchIndex = targetBranchIndex;
             ship.OwnedLadderMask = ownedMask;
             ship.ShipFamilyConfigIndex = storeFamilyIndex;
+            // Titans keep the regular hull's planet stamp so leaving the Titan
+            // still resolves that world's ship. A family hull adopts this store.
+            if (!buyingMega)
+                ship.UpgradeTreePlanetId = storePlanetId;
             // [TITAN-ORBIT] Planet-rolled gun travels with the hull. Family assets are Laserbolt;
             // this stamp is why Cosmic Shark can fire Rift this match.
             ship.HullBulletBankIndex = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(

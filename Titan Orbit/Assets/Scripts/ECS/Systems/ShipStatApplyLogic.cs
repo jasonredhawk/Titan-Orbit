@@ -51,6 +51,13 @@ namespace TitanOrbit.ECS
         public uint AppliedMatchBonusSeed;
 
         /// <summary>
+        /// Last applied <see cref="ShipState.UpgradeTreePlanetId"/>. The same family
+        /// slot on two worlds is a different prefab. A mismatch forces one re-apply
+        /// so the client mesh catches the ghosted planet stamp.
+        /// </summary>
+        public int AppliedUpgradeTreePlanetId;
+
+        /// <summary>
         /// Which hull-mass formula wrote <see cref="ShipMotorConfig.HullMassReference"/>.
         /// Older ships stored a client-only box volume. A mismatch forces one re-apply
         /// so client and server share the prefab-scale mass.
@@ -124,13 +131,19 @@ namespace TitanOrbit.ECS
         /// <param name="shipFamilyConfigIndex">
         /// Index into PlanetShipFamilyConfig.families. Prefer the ghosted value on <see cref="ShipState"/>.
         /// </param>
+        /// <param name="upgradeTreePlanetId">
+        /// Planet whose folder subset fills this ladder. Pass the store planet when
+        /// painting or buying that world's tree. Pass <see cref="ShipState.UpgradeTreePlanetId"/>
+        /// when resolving the hull already in flight. 0 keeps the authored tree.
+        /// </param>
         public static bool TryResolveChassisId(
             TeamId team,
             int shipLevel,
             int branchIndex,
             out string chassisId,
             bool allowFallback = true,
-            int shipFamilyConfigIndex = -1)
+            int shipFamilyConfigIndex = -1,
+            int upgradeTreePlanetId = 0)
         {
             chassisId = null;
             var config = Config;
@@ -144,25 +157,57 @@ namespace TitanOrbit.ECS
                 : PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
             bool isHomeFamily = familyIndex == PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
 
-            // [TITAN-ORBIT] planetId argument is only used when configIndex is invalid; pass 0 for home
-            // and a synthetic non-home id otherwise so ResolveConfigIndex does not force AstroEagle.
-            int planetIdHint = isHomeFamily ? 0 : 100;
+            // A real planet id selects that world's folder subset. Zero keeps the
+            // authored lineup. Do not substitute planet 100 — neutrals start at 100,
+            // and a missing stamp must not borrow the first neutral's ships.
+            if (upgradeTreePlanetId > 0)
+            {
+                chassisId = config.GetChassisIdForLadderSlot(
+                    upgradeTreePlanetId,
+                    shipLevel,
+                    branchIndex,
+                    isHomePlanet: isHomeFamily,
+                    shipFamilyConfigIndex: familyIndex);
+            }
+            else
+            {
+                chassisId = AuthoredChassisId(config, familyIndex, shipLevel, branchIndex);
+            }
 
-            chassisId = config.GetChassisIdForLadderSlot(
-                planetIdHint,
-                shipLevel,
-                branchIndex,
-                isHomePlanet: isHomeFamily,
-                shipFamilyConfigIndex: familyIndex);
-
-            // [STANDARD] Starter hull only — never map a missing MEGA/L7 click onto Hawk by accident.
+            // [STANDARD] Starter hull only — never map a missing MEGA/L7 click onto the wrong ship.
             if (string.IsNullOrEmpty(chassisId) && allowFallback)
             {
-                chassisId = config.GetChassisIdForPlanetAndIndex(
-                    planetIdHint, 0, isHomePlanet: isHomeFamily, shipFamilyConfigIndex: familyIndex);
+                chassisId = upgradeTreePlanetId > 0
+                    ? config.GetChassisIdForPlanetAndIndex(
+                        upgradeTreePlanetId, 0, isHomePlanet: isHomeFamily, shipFamilyConfigIndex: familyIndex)
+                    : AuthoredChassisId(config, familyIndex, shipLevel: 1, branchIndex: 0);
             }
 
             return !string.IsNullOrEmpty(chassisId);
+        }
+
+        /// <summary>
+        /// Authored grade for a family, ignoring every planet roll. Used when the
+        /// hull has no <see cref="ShipState.UpgradeTreePlanetId"/> yet.
+        /// </summary>
+        static string AuthoredChassisId(
+            PlanetShipFamilyConfig config,
+            int familyIndex,
+            int shipLevel,
+            int branchIndex)
+        {
+            if (config == null)
+                return null;
+
+            int index = PlanetShipFamilyConfig.GetLadderLinearIndex(shipLevel, branchIndex);
+            if (index < 0)
+                return null;
+
+            ShipFamilyDefinition family = config.GetFamilyByConfigIndex(familyIndex)?.shipFamilyDefinition;
+            if (family?.upgradeTree == null || index >= family.upgradeTree.Count)
+                return null;
+
+            return family.upgradeTree[index]?.chassisId;
         }
 
         /// <summary>
@@ -179,8 +224,15 @@ namespace TitanOrbit.ECS
             bool allowFallback = true)
         {
             int familyIndex = PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
+            int treePlanetId = 0;
             if (em.Exists(shipEntity) && em.HasComponent<ShipState>(shipEntity))
-                familyIndex = em.GetComponentData<ShipState>(shipEntity).ShipFamilyConfigIndex;
+            {
+                ShipState live = em.GetComponentData<ShipState>(shipEntity);
+                familyIndex = live.ShipFamilyConfigIndex;
+                // The ghosted stamp is the world this hull was bought on.
+                // Browsing another moon must not retint the ship already in flight.
+                treePlanetId = live.UpgradeTreePlanetId;
+            }
 
             if (em.Exists(shipEntity)
                 && em.HasComponent<MegaShipState>(shipEntity)
@@ -191,7 +243,8 @@ namespace TitanOrbit.ECS
                 return true;
             }
 
-            return TryResolveChassisId(team, shipLevel, branchIndex, out chassisId, allowFallback, familyIndex);
+            return TryResolveChassisId(
+                team, shipLevel, branchIndex, out chassisId, allowFallback, familyIndex, treePlanetId);
         }
 
         /// <summary>
@@ -332,8 +385,13 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] Captured-neutral moon purchases stamp ShipFamilyConfigIndex; resolve with it
             // so Cosmic Shark / etc. stats apply instead of always AstroEagle.
             int familyIndex = PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
+            int treePlanetId = 0;
             if (em.Exists(shipEntity) && em.HasComponent<ShipState>(shipEntity))
-                familyIndex = em.GetComponentData<ShipState>(shipEntity).ShipFamilyConfigIndex;
+            {
+                ShipState liveShip = em.GetComponentData<ShipState>(shipEntity);
+                familyIndex = liveShip.ShipFamilyConfigIndex;
+                treePlanetId = liveShip.UpgradeTreePlanetId;
+            }
 
             // --- MEGA hulls: frozen catalog + PerExtra-only moon-store gear ---
             // [TITAN-ORBIT] Unique-component totals stay static. LOADOUT ShipComponent
@@ -352,7 +410,8 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            if (!TryResolveChassisId(team, shipLevel, branchIndex, out string chassisId, allowFallback: true, familyIndex))
+            if (!TryResolveChassisId(
+                    team, shipLevel, branchIndex, out string chassisId, allowFallback: true, familyIndex, treePlanetId))
                 return;
 
             // --- Chassis parts (plus moon-store extras) then Extra Level ---
@@ -795,6 +854,7 @@ namespace TitanOrbit.ECS
                 AppliedEquipmentFingerprint = equipmentFingerprint,
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
                 AppliedHullMassFormula = HullMassFormulaVersion,
+                AppliedUpgradeTreePlanetId = treePlanetId,
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);

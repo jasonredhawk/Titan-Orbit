@@ -3072,6 +3072,1747 @@ MonoBehaviour:
       peopleCap: 258.56372
     componentMass: 35.29731
     lockedInUpgradeTree: 0
+  chassisPool:
+  - hull:
+      chassisId: GalaxyRaptor_N01
+      upgradeTreeShipName: Glide
+      prefab: {fileID: 4748381415767794104, guid: d258e53142a746747bd2f2d24f9254c7, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: a7da6c2823d08804e9d60e530abffd13, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: aa85c96af4e0ad648a29f8f29dfe84ac, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: abafe31857893094a99b2d32d0aa45ef, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 98a6fd5bfef24aa419074ce6536c4816, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: f79ca23bda6e834458628315c0fa1121, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 591.06256
+      powerScoreAtMaxLevel: 3592.6987
+      powerScoreBreakdown:
+        offense: 65.1
+        defense: 178.95215
+        energy: 164.75702
+        mobility: 21.924799
+        capacity: 181.47209
+        firePower: 13.2
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 47.52
+        rammingPower: 3.5
+        healthCap: 173.32472
+        healthRegen: 5.627426
+        energyCap: 149.02917
+        energyRegen: 15.727848
+        moveSpeed: 5.5247993
+        turnSpeed: 14
+        gemCap: 121.76568
+        peopleCap: 59.706413
+      powerScoreBreakdownAtShipLevel:
+        offense: 85.66
+        defense: 791.1025
+        energy: 427.51245
+        mobility: 22.282495
+        capacity: 594.18054
+        firePower: 23.76
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 85.536
+        rammingPower: 5.5
+        healthCap: 766.22504
+        healthRegen: 24.877432
+        energyCap: 378.87646
+        energyRegen: 48.63597
+        moveSpeed: 5.882496
+        turnSpeed: 14
+        gemCap: 441.29703
+        peopleCap: 152.88353
+      componentMass: 33.945663
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 249
+    gemCostLevel2: 373
+    gemCostLevel3: 495
+    gemCostLevel4: 624
+    gemCostLevel5: 747
+    gemCostLevel6: 865
+  - hull:
+      chassisId: GalaxyRaptor_N02
+      upgradeTreeShipName: Horizon
+      prefab: {fileID: 7624767546194323242, guid: 40f211f4e52e5e74d9be286f1351dede, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: b66e0f094889056438fdb7ebee5a81aa, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: b66e0f094889056438fdb7ebee5a81aa, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: d7e5a6fecfb6af942b7903276b4d3cc0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 20fc7a83739164e4b81c5e83191ad7da, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 6fe2ecbf75aabb548bf0ea6c6fcca252, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 6e42c47c9d7bd334ab4ab9b6e7f3d700, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: b66e0f094889056438fdb7ebee5a81aa, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: b66e0f094889056438fdb7ebee5a81aa, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: d7e5a6fecfb6af942b7903276b4d3cc0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 20fc7a83739164e4b81c5e83191ad7da, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 6fe2ecbf75aabb548bf0ea6c6fcca252, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 6e42c47c9d7bd334ab4ab9b6e7f3d700, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 539.4918
+      powerScoreAtMaxLevel: 3430.596
+      powerScoreBreakdown:
+        offense: 113.375015
+        defense: 137.10803
+        energy: 212.48865
+        mobility: 22.5438
+        capacity: 118.94824
+        firePower: 70.29544
+        bulletSpeed: 12
+        fireRate: 6.0840364
+        sustainedDps: 71.28
+        rammingPower: 2.9955347
+        healthCap: 132.79646
+        healthRegen: 4.311574
+        energyCap: 198.49782
+        energyRegen: 13.990829
+        moveSpeed: 6.1438
+        turnSpeed: 14
+        gemCap: 80.58866
+        peopleCap: 38.35958
+      powerScoreBreakdownAtShipLevel:
+        offense: 195.81012
+        defense: 712.81366
+        energy: 583.46594
+        mobility: 22.847948
+        capacity: 412.51605
+        firePower: 140.59088
+        bulletSpeed: 12
+        fireRate: 6.0840364
+        sustainedDps: 142.56
+        rammingPower: 5.1352024
+        healthCap: 690.39813
+        healthRegen: 22.41552
+        energyCap: 541.49347
+        energyRegen: 41.97249
+        moveSpeed: 6.4479475
+        turnSpeed: 14
+        gemCap: 317.94525
+        peopleCap: 94.5708
+      componentMass: 28.99816
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 343
+    gemCostLevel2: 486
+    gemCostLevel3: 634
+    gemCostLevel4: 784
+    gemCostLevel5: 930
+    gemCostLevel6: 1069
+  - hull:
+      chassisId: GalaxyRaptor_N03
+      upgradeTreeShipName: Quill
+      prefab: {fileID: 7987025844372708068, guid: 57ba33de1168cbd4e9eca8c8ff9ba53f, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: e499372e4a463b042a24e14e8fad4174, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: e499372e4a463b042a24e14e8fad4174, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 64e45e5e7f3cdf1419317fca5fe57030, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 66c04c7f10bd266498dd1ea853b906ce, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 11ca1a8c98db2d6499395dda666d5675, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 9aee8a434c8f0ea4b89551d65a207629, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: e499372e4a463b042a24e14e8fad4174, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: e499372e4a463b042a24e14e8fad4174, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 64e45e5e7f3cdf1419317fca5fe57030, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 66c04c7f10bd266498dd1ea853b906ce, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 11ca1a8c98db2d6499395dda666d5675, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 9aee8a434c8f0ea4b89551d65a207629, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 477.40933
+      powerScoreAtMaxLevel: 2760.2427
+      powerScoreBreakdown:
+        offense: 76.83644
+        defense: 129.48447
+        energy: 136.49446
+        mobility: 23.765348
+        capacity: 154.30504
+        firePower: 38.699554
+        bulletSpeed: 12
+        fireRate: 1.227921
+        sustainedDps: 23.759998
+        rammingPower: 2.908969
+        healthCap: 125.412636
+        healthRegen: 4.0718384
+        energyCap: 113.63455
+        energyRegen: 22.859915
+        moveSpeed: 7.365349
+        turnSpeed: 14
+        gemCap: 102.38581
+        peopleCap: 51.91923
+      powerScoreBreakdownAtShipLevel:
+        offense: 117.45835
+        defense: 547.9967
+        energy: 394.54538
+        mobility: 24.325743
+        capacity: 470.54382
+        firePower: 69.659195
+        bulletSpeed: 12
+        fireRate: 1.227921
+        sustainedDps: 42.767994
+        rammingPower: 4.571237
+        healthCap: 530.7641
+        healthRegen: 17.232601
+        energyCap: 320.12918
+        energyRegen: 74.41619
+        moveSpeed: 7.925743
+        turnSpeed: 14
+        gemCap: 349.43835
+        peopleCap: 121.10545
+      componentMass: 27.819622
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 260
+    gemCostLevel2: 377
+    gemCostLevel3: 495
+    gemCostLevel4: 607
+    gemCostLevel5: 723
+    gemCostLevel6: 840
+  - hull:
+      chassisId: GalaxyRaptor_N04
+      upgradeTreeShipName: Gyre
+      prefab: {fileID: 2100191600605463484, guid: 7720ef37117942743acd498d301a3bfe, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 36adc48335bb57848a44420f0fc6ca7d, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 36adc48335bb57848a44420f0fc6ca7d, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: b7985c3274278a1408fc2d98d0219c07, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 9a24a697b53650e4bae94bffe8129392, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 052216b9021ab3f40b3378996f230e27, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: a295c093ce888d6409210c8ac90f8dc9, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 36adc48335bb57848a44420f0fc6ca7d, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 36adc48335bb57848a44420f0fc6ca7d, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: b7985c3274278a1408fc2d98d0219c07, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 9a24a697b53650e4bae94bffe8129392, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 052216b9021ab3f40b3378996f230e27, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: a295c093ce888d6409210c8ac90f8dc9, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 536.0282
+      powerScoreAtMaxLevel: 3787.8284
+      powerScoreBreakdown:
+        offense: 93.4788
+        defense: 176.06824
+        energy: 91.05452
+        mobility: 22.008402
+        capacity: 216.93066
+        firePower: 55.116627
+        bulletSpeed: 12
+        fireRate: 0.86217165
+        sustainedDps: 23.759996
+        rammingPower: 3.5
+        healthCap: 170.5315
+        healthRegen: 5.5367365
+        energyCap: 80.7864
+        energyRegen: 10.26812
+        moveSpeed: 5.6084023
+        turnSpeed: 14
+        gemCap: 145.0204
+        peopleCap: 71.91026
+      powerScoreBreakdownAtShipLevel:
+        offense: 161.09543
+        defense: 895.5098
+        energy: 227.37268
+        mobility: 22.147915
+        capacity: 811.09265
+        firePower: 110.23325
+        bulletSpeed: 12
+        fireRate: 0.86217165
+        sustainedDps: 47.519993
+        rammingPower: 6
+        healthCap: 867.3491
+        healthRegen: 28.160685
+        energyCap: 204.26941
+        energyRegen: 23.10327
+        moveSpeed: 5.747915
+        turnSpeed: 14
+        gemCap: 604.1273
+        peopleCap: 206.96532
+      componentMass: 24.90298
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 343
+    gemCostLevel2: 498
+    gemCostLevel3: 652
+    gemCostLevel4: 808
+    gemCostLevel5: 964
+    gemCostLevel6: 1117
+  - hull:
+      chassisId: GalaxyRaptor_N05
+      upgradeTreeShipName: Orbitdive
+      prefab: {fileID: 2569893613554919296, guid: 078bf1145dcbbcd478bdfc5a12327b88, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 5a55b91480ed74f408897a63f5c2071c, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 5a55b91480ed74f408897a63f5c2071c, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 0d72d5b6e886c6247b7502e4bf7a016a, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 9e23b5f22ddd1b84f8d5fe934c1ce837, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 798b262cc65b82142af6a2d51842dffa, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 58498a5275b9ebc49b83141ea6de2a15, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5a55b91480ed74f408897a63f5c2071c, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 5a55b91480ed74f408897a63f5c2071c, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 0d72d5b6e886c6247b7502e4bf7a016a, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 9e23b5f22ddd1b84f8d5fe934c1ce837, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 798b262cc65b82142af6a2d51842dffa, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 58498a5275b9ebc49b83141ea6de2a15, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 701.8094
+      powerScoreAtMaxLevel: 5422.1587
+      powerScoreBreakdown:
+        offense: 62.653797
+        defense: 229.2071
+        energy: 157.38754
+        mobility: 24.511925
+        capacity: 245.4628
+        firePower: 20.409384
+        bulletSpeed: 12
+        fireRate: 5.2387667
+        sustainedDps: 35.64
+        rammingPower: 3.005646
+        healthCap: 221.99933
+        healthRegen: 7.207772
+        energyCap: 136.21991
+        energyRegen: 21.167627
+        moveSpeed: 8.111925
+        turnSpeed: 14
+        gemCap: 169.13788
+        peopleCap: 76.32492
+      powerScoreBreakdownAtShipLevel:
+        offense: 95.21007
+        defense: 1227.5061
+        energy: 475.07864
+        mobility: 25.062199
+        capacity: 1036.1685
+        firePower: 40.818768
+        bulletSpeed: 12
+        fireRate: 5.2387667
+        sustainedDps: 71.28
+        rammingPower: 5.152536
+        healthCap: 1188.9053
+        healthRegen: 38.600822
+        energyCap: 403.28577
+        energyRegen: 71.79287
+        moveSpeed: 8.662199
+        turnSpeed: 14
+        gemCap: 777.60474
+        peopleCap: 258.56372
+      componentMass: 35.29731
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 335
+    gemCostLevel2: 498
+    gemCostLevel3: 664
+    gemCostLevel4: 834
+    gemCostLevel5: 1004
+    gemCostLevel6: 1166
+  - hull:
+      chassisId: GalaxyRaptor_N06
+      upgradeTreeShipName: Skydive
+      prefab: {fileID: 7843657793815643861, guid: 14a55a5d81cc34c4ca219635221eed30, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 8cf727c5a6fb2f04b9b670217a1c1f9c, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 8cf727c5a6fb2f04b9b670217a1c1f9c, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: a86a329e59d6ec4439c8880a3513a9d0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: ee585ee2c0c9e3b44b9ffb8661d3711f, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: f22d771fef7ee85409a49742db163954, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 50c873960af13434aaff18066ad1a415, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 8cf727c5a6fb2f04b9b670217a1c1f9c, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 8cf727c5a6fb2f04b9b670217a1c1f9c, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: a86a329e59d6ec4439c8880a3513a9d0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: ee585ee2c0c9e3b44b9ffb8661d3711f, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: f22d771fef7ee85409a49742db163954, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 50c873960af13434aaff18066ad1a415, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 729.6078
+      powerScoreAtMaxLevel: 5137.62
+      powerScoreBreakdown:
+        offense: 82.08171
+        defense: 188.70279
+        energy: 221.79259
+        mobility: 23.675964
+        capacity: 243.61447
+        firePower: 19.8
+        bulletSpeed: 12
+        fireRate: 21.6
+        sustainedDps: 71.28
+        rammingPower: 6.681711
+        healthCap: 182.76874
+        healthRegen: 5.9340506
+        energyCap: 205.22356
+        energyRegen: 16.569027
+        moveSpeed: 7.2759647
+        turnSpeed: 14
+        gemCap: 165.8549
+        peopleCap: 77.75957
+      powerScoreBreakdownAtShipLevel:
+        offense: 121.2766
+        defense: 994.0882
+        energy: 611.37775
+        mobility: 24.036161
+        capacity: 971.50464
+        firePower: 39.6
+        bulletSpeed: 12
+        fireRate: 21.6
+        sustainedDps: 142.56
+        rammingPower: 16.076603
+        healthCap: 962.8276
+        healthRegen: 31.260635
+        energyCap: 561.67065
+        energyRegen: 49.707085
+        moveSpeed: 7.636161
+        turnSpeed: 14
+        gemCap: 735.0383
+        peopleCap: 236.46631
+      componentMass: 36.907417
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 304
+    gemCostLevel2: 448
+    gemCostLevel3: 594
+    gemCostLevel4: 738
+    gemCostLevel5: 873
+    gemCostLevel6: 1013
+  - hull:
+      chassisId: GalaxyRaptor_N07
+      upgradeTreeShipName: Plunge
+      prefab: {fileID: 5351978450880291435, guid: ead7e69abecdb43439102955b26f59c1, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: f53f4227b7b456842a1ae355a94b4f21, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: f53f4227b7b456842a1ae355a94b4f21, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 6dba9f1bb0b06934b813bc590b324a9d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: e1b8105b15e80954d84d204514f754db, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 0f92e9ba9e06c1a419b6194591cf1515, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 410e0f272f0ff884cb4ecadf3f7820d2, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: f53f4227b7b456842a1ae355a94b4f21, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: f53f4227b7b456842a1ae355a94b4f21, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 6dba9f1bb0b06934b813bc590b324a9d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: e1b8105b15e80954d84d204514f754db, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 0f92e9ba9e06c1a419b6194591cf1515, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 410e0f272f0ff884cb4ecadf3f7820d2, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 448.5389
+      powerScoreAtMaxLevel: 1672.7832
+      powerScoreBreakdown:
+        offense: 51.367725
+        defense: 148.76431
+        energy: 103.07116
+        mobility: 22.044598
+        capacity: 141.29881
+        firePower: 6.6
+        bulletSpeed: 12
+        fireRate: 7.2000003
+        sustainedDps: 23.76
+        rammingPower: 3.5677252
+        healthCap: 144.0862
+        healthRegen: 4.678123
+        energyCap: 89.47313
+        energyRegen: 13.598032
+        moveSpeed: 5.644597
+        turnSpeed: 14
+        gemCap: 94.66524
+        peopleCap: 46.633575
+      powerScoreBreakdownAtShipLevel:
+        offense: 59.027077
+        defense: 400.01965
+        energy: 181.6317
+        mobility: 22.17279
+        capacity: 290.34845
+        firePower: 9.24
+        bulletSpeed: 12
+        fireRate: 7.2000003
+        sustainedDps: 33.264
+        rammingPower: 4.587075
+        healthCap: 387.44043
+        healthRegen: 12.579233
+        energyCap: 156.23978
+        energyRegen: 25.391918
+        moveSpeed: 5.7727914
+        turnSpeed: 14
+        gemCap: 211.22173
+        peopleCap: 79.12673
+      componentMass: 27.392818
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 184
+    gemCostLevel2: 273
+    gemCostLevel3: 370
+    gemCostLevel4: 464
+    gemCostLevel5: 561
+    gemCostLevel6: 650
+  - hull:
+      chassisId: GalaxyRaptor_N08
+      upgradeTreeShipName: Sweep
+      prefab: {fileID: 6817212185095471888, guid: 3404694c5a3a7284bb9e2c28247b5e19, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 338042ab1b46ced4d9247acf98b10c99, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 338042ab1b46ced4d9247acf98b10c99, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 980565876cd9cc2438fa7d0d80371588, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 92b9b8a9ff94d9948bd9d472cec2d939, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 5469fc8c4768320489fb237fb792960e, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 5eccd76b6f672b14a8b0025f42a69480, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 338042ab1b46ced4d9247acf98b10c99, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 338042ab1b46ced4d9247acf98b10c99, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 980565876cd9cc2438fa7d0d80371588, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 92b9b8a9ff94d9948bd9d472cec2d939, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 5469fc8c4768320489fb237fb792960e, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 5eccd76b6f672b14a8b0025f42a69480, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 513.01965
+      powerScoreAtMaxLevel: 2663.7717
+      powerScoreBreakdown:
+        offense: 50.646366
+        defense: 176.35857
+        energy: 100.4091
+        mobility: 20.666306
+        capacity: 182.22571
+        firePower: 6.6
+        bulletSpeed: 12
+        fireRate: 7.2000003
+        sustainedDps: 23.76
+        rammingPower: 2.8463647
+        healthCap: 170.8127
+        healthRegen: 5.5458684
+        energyCap: 87.54875
+        energyRegen: 12.8603525
+        moveSpeed: 4.2663064
+        turnSpeed: 14
+        gemCap: 125.22426
+        peopleCap: 57.001457
+      powerScoreBreakdownAtShipLevel:
+        offense: 61.826233
+        defense: 628.1827
+        energy: 231.04736
+        mobility: 20.897144
+        capacity: 505.31317
+        firePower: 10.559999
+        bulletSpeed: 12
+        fireRate: 7.2000003
+        sustainedDps: 38.016003
+        rammingPower: 4.066235
+        healthCap: 608.4285
+        healthRegen: 19.754173
+        energyCap: 196.9499
+        energyRegen: 34.09746
+        moveSpeed: 4.4971447
+        turnSpeed: 14
+        gemCap: 380.1022
+        peopleCap: 125.21098
+      componentMass: 33.367165
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 220
+    gemCostLevel2: 331
+    gemCostLevel3: 447
+    gemCostLevel4: 561
+    gemCostLevel5: 677
+    gemCostLevel6: 787
+  - hull:
+      chassisId: GalaxyRaptor_N09
+      upgradeTreeShipName: Driftwing
+      prefab: {fileID: 9201083247382314166, guid: 399469de77579624fb8a7a83937930a1, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 9f1ddac21f9ed1e47b9f8fe5ed8e2c1a, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 41d212d0695b7484487130e234c6c1d0, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: c51d0cdce7d03c440b160111a7d1f924, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 8c0c0de740787134c92e89118902ab54, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 67fb2893333650247a8f5b91784ca92d, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 627.2857
+      powerScoreAtMaxLevel: 4856.1216
+      powerScoreBreakdown:
+        offense: 61.188953
+        defense: 202.411
+        energy: 151.84784
+        mobility: 22.230492
+        capacity: 205.55637
+        firePower: 16.392746
+        bulletSpeed: 12
+        fireRate: 6.7388606
+        sustainedDps: 35.639996
+        rammingPower: 4.057346
+        healthCap: 196.04587
+        healthRegen: 6.3651257
+        energyCap: 132.2153
+        energyRegen: 19.632532
+        moveSpeed: 5.830492
+        turnSpeed: 14
+        gemCap: 142.49121
+        peopleCap: 63.06515
+      powerScoreBreakdownAtShipLevel:
+        offense: 92.39975
+        defense: 1087.8103
+        energy: 499.09143
+        mobility: 22.869781
+        capacity: 856.1052
+        firePower: 32.785492
+        bulletSpeed: 12
+        fireRate: 6.7388606
+        sustainedDps: 71.27999
+        rammingPower: 8.875401
+        healthCap: 1053.6024
+        healthRegen: 34.207863
+        energyCap: 420.6444
+        energyRegen: 78.447014
+        moveSpeed: 6.4697804
+        turnSpeed: 14
+        gemCap: 651.244
+        peopleCap: 204.8612
+      componentMass: 35.550163
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 295
+    gemCostLevel2: 439
+    gemCostLevel3: 585
+    gemCostLevel4: 730
+    gemCostLevel5: 874
+    gemCostLevel6: 1023
+  - hull:
+      chassisId: GalaxyRaptor_N10
+      upgradeTreeShipName: Starburst
+      prefab: {fileID: 4742967051170767648, guid: ef154a729dd38684da3ca4d964fd8f0c, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 0ffc49499281a6244b015a784bb5adbf, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: ea9b2ae71705eaf4c815d2529403fa62, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: a4565a49376ebf04fb50770699a676ac, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 5f4fc95bd001fdf4db516180f03eb135, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 58a0cd734c901834486b0ed81480a392, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 697.3711
+      powerScoreAtMaxLevel: 5325.0415
+      powerScoreBreakdown:
+        offense: 68.09291
+        defense: 215.52008
+        energy: 157.86624
+        mobility: 21.761097
+        capacity: 260.79932
+        firePower: 18.338797
+        bulletSpeed: 12
+        fireRate: 10.364911
+        sustainedDps: 47.52
+        rammingPower: 5.389205
+        healthCap: 208.74272
+        healthRegen: 6.777361
+        energyCap: 144.04788
+        energyRegen: 13.818354
+        moveSpeed: 5.361096
+        turnSpeed: 14
+        gemCap: 180.14452
+        peopleCap: 80.654816
+      powerScoreBreakdownAtShipLevel:
+        offense: 108.37773
+        defense: 1133.5542
+        energy: 455.47018
+        mobility: 22.115326
+        capacity: 1090.9119
+        firePower: 36.677593
+        bulletSpeed: 12
+        fireRate: 10.364911
+        sustainedDps: 95.04
+        rammingPower: 17.33523
+        healthCap: 1097.9078
+        healthRegen: 35.64636
+        energyCap: 409.06277
+        energyRegen: 46.407402
+        moveSpeed: 5.715325
+        turnSpeed: 14
+        gemCap: 819.75885
+        peopleCap: 271.15308
+      componentMass: 29.153925
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 324
+    gemCostLevel2: 478
+    gemCostLevel3: 638
+    gemCostLevel4: 795
+    gemCostLevel5: 956
+    gemCostLevel6: 1110
+  - hull:
+      chassisId: GalaxyRaptor_N11
+      upgradeTreeShipName: Neststar
+      prefab: {fileID: 1483421972891814399, guid: af53100e1ce08ef4591ec86ca5c43d72, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 494279264faebad4c96d50f01dbce779, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 494279264faebad4c96d50f01dbce779, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 1d118e1b6fc35d34d99488d82696ed2e, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: de1777ccbb66a8140b0d0c6d70b0276d, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 84307695ef1f22d49abba02f7ca52282, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: ca8e2e05fb7bec6479e5e029b2f953ce, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 494279264faebad4c96d50f01dbce779, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 494279264faebad4c96d50f01dbce779, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 1d118e1b6fc35d34d99488d82696ed2e, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: de1777ccbb66a8140b0d0c6d70b0276d, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 84307695ef1f22d49abba02f7ca52282, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: ca8e2e05fb7bec6479e5e029b2f953ce, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 370.924
+      powerScoreAtMaxLevel: 871.6098
+      powerScoreBreakdown:
+        offense: 52.319775
+        defense: 108.56334
+        energy: 104.201515
+        mobility: 21.523859
+        capacity: 103.27529
+        firePower: 10.127684
+        bulletSpeed: 12
+        fireRate: 4.69209
+        sustainedDps: 23.760002
+        rammingPower: 3.5
+        healthCap: 105.1494
+        healthRegen: 3.4139416
+        energyCap: 90.29025
+        energyRegen: 13.9112625
+        moveSpeed: 5.123859
+        turnSpeed: 14
+        gemCap: 66.95647
+        peopleCap: 36.318825
+      powerScoreBreakdownAtShipLevel:
+        offense: 56.84531
+        defense: 191.34592
+        energy: 147.26213
+        mobility: 21.599342
+        capacity: 138.83324
+        firePower: 12.153221
+        bulletSpeed: 12
+        fireRate: 4.69209
+        sustainedDps: 28.512003
+        rammingPower: 4
+        healthCap: 185.32875
+        healthRegen: 6.017167
+        energyCap: 126.40636
+        energyRegen: 20.855768
+        moveSpeed: 5.1993427
+        turnSpeed: 14
+        gemCap: 95.43471
+        peopleCap: 43.39853
+      componentMass: 19.042362
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 135
+    gemCostLevel2: 204
+    gemCostLevel3: 269
+    gemCostLevel4: 335
+    gemCostLevel5: 400
+    gemCostLevel6: 468
+  - hull:
+      chassisId: GalaxyRaptor_N12
+      upgradeTreeShipName: Crown
+      prefab: {fileID: 1405866126538494646, guid: 9495a578267abe94385083bf9bb5242e, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 6be11ddcc66c407488badd3745216bed, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 6be11ddcc66c407488badd3745216bed, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 9c46a1aacf84db848b9d296a140f7843, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 36e4389e29d105e45bda01c33aff2e3e, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 65554d83156ca0544917423d81491d4d, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 2eb9d371b85ff7749b601844e7f35729, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6be11ddcc66c407488badd3745216bed, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 6be11ddcc66c407488badd3745216bed, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 9c46a1aacf84db848b9d296a140f7843, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 36e4389e29d105e45bda01c33aff2e3e, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 65554d83156ca0544917423d81491d4d, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 2eb9d371b85ff7749b601844e7f35729, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 507.22617
+      powerScoreAtMaxLevel: 2619.5598
+      powerScoreBreakdown:
+        offense: 51.42455
+        defense: 161.4149
+        energy: 102.995316
+        mobility: 20.980303
+        capacity: 188.47563
+        firePower: 7.938631
+        bulletSpeed: 12
+        fireRate: 5.9859195
+        sustainedDps: 23.760002
+        rammingPower: 3.5
+        healthCap: 156.33896
+        healthRegen: 5.07594
+        energyCap: 89.418304
+        energyRegen: 13.577014
+        moveSpeed: 4.5803022
+        turnSpeed: 14
+        gemCap: 129.748
+        peopleCap: 58.72763
+      powerScoreBreakdownAtShipLevel:
+        offense: 63.68773
+        defense: 570.4048
+        energy: 236.74782
+        mobility: 21.22052
+        capacity: 534.80865
+        firePower: 12.701809
+        bulletSpeed: 12
+        fireRate: 5.9859195
+        sustainedDps: 38.016003
+        rammingPower: 5
+        healthCap: 552.4675
+        healthRegen: 17.937258
+        energyCap: 201.07071
+        energyRegen: 35.677105
+        moveSpeed: 4.8205204
+        turnSpeed: 14
+        gemCap: 402.36694
+        peopleCap: 132.44173
+      componentMass: 21.966803
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 213
+    gemCostLevel2: 325
+    gemCostLevel3: 432
+    gemCostLevel4: 543
+    gemCostLevel5: 653
+    gemCostLevel6: 759
+  - hull:
+      chassisId: GalaxyRaptor_N13
+      upgradeTreeShipName: Nebula
+      prefab: {fileID: 4879572490782050543, guid: ccb98f2856af19a4e899941944792e60, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 657eecd5b5dc4f34586d14b3dad20eb5, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 657eecd5b5dc4f34586d14b3dad20eb5, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: f61ad86d4553064419a305c3c2ad334d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 5619c21d378d37d459b58f359add4cc8, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: ab52fe7fb1fadf34ba27c97b15cda368, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 12d194483c8bbc143b7650b9d122dc38, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 657eecd5b5dc4f34586d14b3dad20eb5, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 657eecd5b5dc4f34586d14b3dad20eb5, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: f61ad86d4553064419a305c3c2ad334d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 5619c21d378d37d459b58f359add4cc8, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: ab52fe7fb1fadf34ba27c97b15cda368, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 12d194483c8bbc143b7650b9d122dc38, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 624.0948
+      powerScoreAtMaxLevel: 3872.0754
+      powerScoreBreakdown:
+        offense: 65.33712
+        defense: 170.78378
+        energy: 165.13655
+        mobility: 21.497097
+        capacity: 222.58142
+        firePower: 13.455979
+        bulletSpeed: 12
+        fireRate: 14.381141
+        sustainedDps: 47.52
+        rammingPower: 3.5
+        healthCap: 165.41322
+        healthRegen: 5.370559
+        energyCap: 149.30353
+        energyRegen: 15.833017
+        moveSpeed: 5.097098
+        turnSpeed: 14
+        gemCap: 156.14008
+        peopleCap: 66.44135
+      powerScoreBreakdownAtShipLevel:
+        offense: 86.101906
+        defense: 746.69666
+        energy: 438.08273
+        mobility: 21.88549
+        capacity: 770.85425
+        firePower: 24.220762
+        bulletSpeed: 12
+        fireRate: 14.381141
+        sustainedDps: 85.536
+        rammingPower: 5.5
+        healthCap: 723.21564
+        healthRegen: 23.481026
+        energyCap: 386.51764
+        energyRegen: 51.5651
+        moveSpeed: 5.485491
+        turnSpeed: 14
+        gemCap: 593.6105
+        peopleCap: 177.24374
+      componentMass: 22.87552
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 259
+    gemCostLevel2: 379
+    gemCostLevel3: 504
+    gemCostLevel4: 626
+    gemCostLevel5: 752
+    gemCostLevel6: 874
+  - hull:
+      chassisId: GalaxyRaptor_N14
+      upgradeTreeShipName: Talon
+      prefab: {fileID: 1821533767906182752, guid: 254907265f8244c459e53b06f4d9fcd0, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 43f61c31356360a499bb1265c4f93973, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 5084309bbceb5fc4996a754bfc764f2d, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 55a0e10cb82ca0244af5aa1082eb9cd6, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 3cd14746cc2a69e47b76390f9d0c58bc, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 2560c829bc3cbd14f9cb2cb9b94ba94a, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 434.85004
+      powerScoreAtMaxLevel: 959.6034
+      powerScoreBreakdown:
+        offense: 87.94756
+        defense: 48.539333
+        energy: 253.76607
+        mobility: 21.520079
+        capacity: 54
+        firePower: 22.098322
+        bulletSpeed: 12
+        fireRate: 28.34924
+        sustainedDps: 83.15999
+        rammingPower: 3.5
+        healthCap: 47.01294
+        healthRegen: 1.5263942
+        energyCap: 235.81885
+        energyRegen: 17.947222
+        moveSpeed: 5.120079
+        turnSpeed: 14
+        gemCap: 30
+        peopleCap: 24
+      powerScoreBreakdownAtShipLevel:
+        offense: 94.867226
+        defense: 83.27973
+        energy: 356.63214
+        mobility: 21.640158
+        capacity: 68
+        firePower: 26.517986
+        bulletSpeed: 12
+        fireRate: 28.34924
+        sustainedDps: 99.791985
+        rammingPower: 4
+        healthCap: 80.66087
+        healthRegen: 2.6188598
+        energyCap: 327.6377
+        energyRegen: 28.994444
+        moveSpeed: 5.240157
+        turnSpeed: 14
+        gemCap: 40
+        peopleCap: 28
+      componentMass: 13.794848
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 146
+    gemCostLevel2: 202
+    gemCostLevel3: 254
+    gemCostLevel4: 309
+    gemCostLevel5: 364
+    gemCostLevel6: 418
+  - hull:
+      chassisId: GalaxyRaptor_N15
+      upgradeTreeShipName: Soar
+      prefab: {fileID: 6948212410107959493, guid: 2a34f4a1adce0e142b89761df33a596f, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: dab59db4dd70f7e4497a47c8939640e1, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: dab59db4dd70f7e4497a47c8939640e1, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 3c9a6aa29a0706749b201ebd543166dd, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 26863d09260fa28408f33d4c6f9931a4, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 03256beb66dfa3a449edcf99969704fa, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 7df6dcce6414f5a4386bd780712d9722, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: dab59db4dd70f7e4497a47c8939640e1, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: dab59db4dd70f7e4497a47c8939640e1, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 3c9a6aa29a0706749b201ebd543166dd, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 26863d09260fa28408f33d4c6f9931a4, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 03256beb66dfa3a449edcf99969704fa, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 7df6dcce6414f5a4386bd780712d9722, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 362.9848
+      powerScoreAtMaxLevel: 529.0575
+      powerScoreBreakdown:
+        offense: 51.63901
+        defense: 101.14193
+        energy: 97.10605
+        mobility: 21.645435
+        capacity: 110.90119
+        firePower: 8.6372795
+        bulletSpeed: 12
+        fireRate: 5.501733
+        sustainedDps: 23.760002
+        rammingPower: 3.5
+        healthCap: 97.961365
+        healthRegen: 3.1805637
+        energyCap: 85.160995
+        energyRegen: 11.94505
+        moveSpeed: 5.245435
+        turnSpeed: 14
+        gemCap: 73.26869
+        peopleCap: 37.6325
+      powerScoreBreakdownAtShipLevel:
+        offense: 51.63901
+        defense: 101.14193
+        energy: 97.10605
+        mobility: 21.645435
+        capacity: 110.90119
+        firePower: 8.6372795
+        bulletSpeed: 12
+        fireRate: 5.501733
+        sustainedDps: 23.760002
+        rammingPower: 3.5
+        healthCap: 97.961365
+        healthRegen: 3.1805637
+        energyCap: 85.160995
+        energyRegen: 11.94505
+        moveSpeed: 5.245435
+        turnSpeed: 14
+        gemCap: 73.26869
+        peopleCap: 37.6325
+      componentMass: 17.713984
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 127
+    gemCostLevel2: 191
+    gemCostLevel3: 253
+    gemCostLevel4: 318
+    gemCostLevel5: 383
+    gemCostLevel6: 447
+  - hull:
+      chassisId: GalaxyRaptor_N16
+      upgradeTreeShipName: Cluster
+      prefab: {fileID: 8803592365555683382, guid: 4451fd156ec87b74983449a54a36f90c, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: ee12903fa54aa1e43b3ef7597f0acd81, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: d284bae89acf27249bbbe075f7e2e7c1, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: ae310932e1f04a842ac03862ea07d3cb, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 76794b3ce9f21944a893b1495f74f3ac, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 471863b1a7e1ac84fb57d6faa4d65c1b, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 574.2446
+      powerScoreAtMaxLevel: 2670.5073
+      powerScoreBreakdown:
+        offense: 64.95971
+        defense: 121.90604
+        energy: 209.01323
+        mobility: 23.815958
+        capacity: 162.3894
+        firePower: 15.881735
+        bulletSpeed: 12
+        fireRate: 12.319734
+        sustainedDps: 47.52
+        rammingPower: 2.7582417
+        healthCap: 118.07251
+        healthRegen: 3.833523
+        energyCap: 181.0216
+        energyRegen: 27.991621
+        moveSpeed: 7.4159575
+        turnSpeed: 14
+        gemCap: 110.40832
+        peopleCap: 51.981083
+      powerScoreBreakdownAtShipLevel:
+        offense: 81.67085
+        defense: 412.33307
+        energy: 512.18616
+        mobility: 24.403828
+        capacity: 436.3736
+        firePower: 25.410776
+        bulletSpeed: 12
+        fireRate: 12.319734
+        sustainedDps: 76.032005
+        rammingPower: 3.940345
+        healthCap: 399.3666
+        healthRegen: 12.966447
+        energyCap: 430.11047
+        energyRegen: 82.075676
+        moveSpeed: 8.003827
+        turnSpeed: 14
+        gemCap: 324.57516
+        peopleCap: 111.79842
+      componentMass: 19.676792
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 215
+    gemCostLevel2: 313
+    gemCostLevel3: 410
+    gemCostLevel4: 509
+    gemCostLevel5: 605
+    gemCostLevel6: 702
+  - hull:
+      chassisId: GalaxyRaptor_N17
+      upgradeTreeShipName: Dive
+      prefab: {fileID: 6647990366789616294, guid: 561309e6c89d1214489413b9a368e2c5, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 1681bd6198309e44fa851ae524003475, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 1681bd6198309e44fa851ae524003475, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: e314015eed1a74b4eb936e2ce653d872, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 7e2a69e6272d10a46908525bc862b611, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 9129010bb46a1814fbc796a3ed312a10, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 62646a7440e0b2b41b90c3bd51279a45, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1681bd6198309e44fa851ae524003475, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 1681bd6198309e44fa851ae524003475, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: e314015eed1a74b4eb936e2ce653d872, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 7e2a69e6272d10a46908525bc862b611, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 9129010bb46a1814fbc796a3ed312a10, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 62646a7440e0b2b41b90c3bd51279a45, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 431.0243
+      powerScoreAtMaxLevel: 1481.3536
+      powerScoreBreakdown:
+        offense: 58.684624
+        defense: 107.68955
+        energy: 118.54281
+        mobility: 20.968464
+        capacity: 150.30264
+        firePower: 8.360458
+        bulletSpeed: 12
+        fireRate: 12.824165
+        sustainedDps: 35.64
+        rammingPower: 3.5
+        healthCap: 104.303085
+        healthRegen: 3.3864634
+        energyCap: 108.13938
+        energyRegen: 10.403429
+        moveSpeed: 4.568463
+        turnSpeed: 14
+        gemCap: 99.973694
+        peopleCap: 50.32895
+      powerScoreBreakdownAtShipLevel:
+        offense: 67.02881
+        defense: 272.1046
+        energy: 202.57706
+        mobility: 21.058928
+        capacity: 302.90793
+        firePower: 11.70464
+        bulletSpeed: 12
+        fireRate: 12.824165
+        sustainedDps: 49.896
+        rammingPower: 4.5
+        healthCap: 263.54785
+        healthRegen: 8.556747
+        energyCap: 183.85089
+        energyRegen: 18.726171
+        moveSpeed: 4.6589274
+        turnSpeed: 14
+        gemCap: 219.92108
+        peopleCap: 82.98685
+      componentMass: 21.774118
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 148
+    gemCostLevel2: 222
+    gemCostLevel3: 294
+    gemCostLevel4: 368
+    gemCostLevel5: 437
+    gemCostLevel6: 509
+  - hull:
+      chassisId: GalaxyRaptor_N18
+      upgradeTreeShipName: Spiral
+      prefab: {fileID: 3086048336993431180, guid: 7f3dc8d8b6bfd1e4d98311d3cb215608, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 683c003266760af4ca116f82e30e0145, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 683c003266760af4ca116f82e30e0145, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 1a01ed2fe2c15d340879f0a17991d681, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: dc0b094167b12e44890866cae9d776a0, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: e1abaeac0a770944f9d7900a9bf55899, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 7355a74ad933de1478c49b1c8099629c, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 683c003266760af4ca116f82e30e0145, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 683c003266760af4ca116f82e30e0145, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 1a01ed2fe2c15d340879f0a17991d681, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: dc0b094167b12e44890866cae9d776a0, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: e1abaeac0a770944f9d7900a9bf55899, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 7355a74ad933de1478c49b1c8099629c, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 549.4594
+      powerScoreAtMaxLevel: 3206.2517
+      powerScoreBreakdown:
+        offense: 65.1
+        defense: 154.99033
+        energy: 158.1522
+        mobility: 22.82711
+        capacity: 171.96036
+        firePower: 13.2
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 47.52
+        rammingPower: 3.5
+        healthCap: 150.11642
+        healthRegen: 4.873909
+        energyCap: 144.25461
+        energyRegen: 13.8976
+        moveSpeed: 6.427111
+        turnSpeed: 14
+        gemCap: 115.56828
+        peopleCap: 56.392075
+      powerScoreBreakdownAtShipLevel:
+        offense: 85.66
+        defense: 678.8702
+        energy: 375.8383
+        mobility: 23.049057
+        capacity: 563.80176
+        firePower: 23.76
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 85.536
+        rammingPower: 5.5
+        healthCap: 657.52203
+        healthRegen: 21.348118
+        energyCap: 341.52167
+        energyRegen: 34.31663
+        moveSpeed: 6.6490574
+        turnSpeed: 14
+        gemCap: 417.84143
+        peopleCap: 145.96036
+      componentMass: 21.5667
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 223
+    gemCostLevel2: 331
+    gemCostLevel3: 442
+    gemCostLevel4: 551
+    gemCostLevel5: 664
+    gemCostLevel6: 768
+  - hull:
+      chassisId: GalaxyRaptor_N19
+      upgradeTreeShipName: Vortex
+      prefab: {fileID: 3287457765946424422, guid: d4d599f5a93fe784f9362453c3e1b972, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: e116df854868c3c49bb1ffa0a20ff712, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: e116df854868c3c49bb1ffa0a20ff712, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 43fe745880a80664c9e33d472bb91324, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 854fa5c6f7896ab47a59906d6e236bb8, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 4e9bdcb04b364dc46b83164514f56fde, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: fd0df138697c4064491803dc84cc8c93, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: e116df854868c3c49bb1ffa0a20ff712, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: e116df854868c3c49bb1ffa0a20ff712, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: 43fe745880a80664c9e33d472bb91324, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 854fa5c6f7896ab47a59906d6e236bb8, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 4e9bdcb04b364dc46b83164514f56fde, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: fd0df138697c4064491803dc84cc8c93, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 518.38354
+      powerScoreAtMaxLevel: 2404.874
+      powerScoreBreakdown:
+        offense: 65.1
+        defense: 127.59031
+        energy: 166.1
+        mobility: 21.5
+        capacity: 158.74323
+        firePower: 13.2
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 47.52
+        rammingPower: 3.5
+        healthCap: 123.57803
+        healthRegen: 4.0122733
+        energyCap: 150
+        energyRegen: 16.1
+        moveSpeed: 5.1000004
+        turnSpeed: 14
+        gemCap: 106.06563
+        peopleCap: 52.677605
+      powerScoreBreakdownAtShipLevel:
+        offense: 80.52
+        defense: 438.30014
+        energy: 373.7
+        mobility: 21.8
+        capacity: 412.97293
+        firePower: 21.119999
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 76.032005
+        rammingPower: 5
+        healthCap: 424.51712
+        healthRegen: 13.783022
+        energyCap: 330
+        energyRegen: 43.7
+        moveSpeed: 5.3999996
+        turnSpeed: 14
+        gemCap: 304.2625
+        peopleCap: 108.71042
+      componentMass: 20.754736
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 200
+    gemCostLevel2: 293
+    gemCostLevel3: 385
+    gemCostLevel4: 480
+    gemCostLevel5: 570
+    gemCostLevel6: 662
+  - hull:
+      chassisId: GalaxyRaptor_N20
+      upgradeTreeShipName: Wingcrest
+      prefab: {fileID: 7367781271546494478, guid: 831168d8eeef8664f951d8c185d41e60, type: 3}
+      menuPreviewSprite: {fileID: 21300000, guid: 128881c1c42735043be8f331a45e0e5f, type: 3}
+      teamMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 128881c1c42735043be8f331a45e0e5f, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: bf0b3f1b364e6744b85ca99fbf64ac11, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 353df0d56bb14ed4c943a0b0b535af13, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 4da4a7c9dbeb2794cbda6168b13279ed, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 50ee9e334d540e048ab0eb0da90882c0, type: 3}
+      theatricalMenuPreviewSprite: {fileID: 21300000, guid: 128881c1c42735043be8f331a45e0e5f, type: 3}
+      teamTheatricalMenuPreviewSprites:
+      - variantName: Red
+        team: 1
+        sprite: {fileID: 21300000, guid: 128881c1c42735043be8f331a45e0e5f, type: 3}
+      - variantName: Blue
+        team: 2
+        sprite: {fileID: 21300000, guid: bf0b3f1b364e6744b85ca99fbf64ac11, type: 3}
+      - variantName: Green
+        team: 3
+        sprite: {fileID: 21300000, guid: 353df0d56bb14ed4c943a0b0b535af13, type: 3}
+      - variantName: Brown
+        team: 4
+        sprite: {fileID: 21300000, guid: 4da4a7c9dbeb2794cbda6168b13279ed, type: 3}
+      - variantName: Purple
+        team: 5
+        sprite: {fileID: 21300000, guid: 50ee9e334d540e048ab0eb0da90882c0, type: 3}
+      minHomePlanetLevel: 1
+      powerScore: 454.14532
+      powerScoreAtMaxLevel: 1470.2958
+      powerScoreBreakdown:
+        offense: 65.1
+        defense: 104.724724
+        energy: 156.32571
+        mobility: 22.280598
+        capacity: 129.95605
+        firePower: 13.2
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 47.52
+        rammingPower: 3.5
+        healthCap: 101.431496
+        healthRegen: 3.2932303
+        energyCap: 142.93425
+        energyRegen: 13.391461
+        moveSpeed: 5.8805985
+        turnSpeed: 14
+        gemCap: 83.67662
+        peopleCap: 46.279434
+      powerScoreBreakdownAtShipLevel:
+        offense: 75.38
+        defense: 264.0892
+        energy: 266.98627
+        mobility: 22.397045
+        capacity: 241.86816
+        firePower: 18.48
+        bulletSpeed: 12
+        fireRate: 14.400001
+        sustainedDps: 66.528
+        rammingPower: 4.5
+        healthCap: 255.7845
+        healthRegen: 8.30469
+        energyCap: 242.88165
+        energyRegen: 24.10463
+        moveSpeed: 5.997046
+        turnSpeed: 14
+        gemCap: 171.02985
+        peopleCap: 70.83831
+      componentMass: 18.389687
+      lockedInUpgradeTree: 0
+    gemCostLevel1: 157
+    gemCostLevel2: 233
+    gemCostLevel3: 303
+    gemCostLevel4: 378
+    gemCostLevel5: 447
+    gemCostLevel6: 519
   teamMaterials:
   - variantName: Red
     team: 1

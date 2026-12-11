@@ -10,9 +10,11 @@ namespace TitanOrbit.ECS
     /// <c>ToEntityArray</c> scans (chunks may be structurally changing). GameObject Instantiates
     /// stay rate-limited via Pending drain.
     /// <para>
-    /// <see cref="Unity.Transforms.TransformSystemGroup"/> stays <b>enabled</b> on desktop
-    /// (seed-hydrate model). WebGL keeps it disabled (Chrome WASM OOB on join). Session-long
-    /// Transform quarantine was retired on desktop.
+    /// <see cref="Unity.Transforms.TransformSystemGroup"/> stays <b>enabled</b> (seed-hydrate).
+    /// Settling stays on until ghost Instantiates have been idle for a few frames. Ending it
+    /// while ships were still spawning faulted Chrome ("memory access out of bounds").
+    /// Session-long Transform quarantine is retired. Client planet gathers use the
+    /// Instantiates registry, not <c>ToEntityArray</c>.
     /// </para>
     /// Written by <see cref="TitanOrbitClientJoinTransformGateSystem"/>.
     /// </summary>

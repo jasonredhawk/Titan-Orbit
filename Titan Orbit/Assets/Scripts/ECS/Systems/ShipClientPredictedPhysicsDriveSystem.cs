@@ -69,16 +69,13 @@ namespace TitanOrbit.ECS
 
             // --- Planet snapshots (orbit ring + moon shield) ---
             // [ECS/DOTS] TempJob list — disposed after the parallel job completes.
-            // [TITAN-ORBIT] TransformQuarantine is session-long after join. Full Collect
-            // (ToEntityArray) Crash!!! on Windows — use Instantiates registry Collect instead so
-            // passive orbit / moon shield match server prediction. Settling: ship queries already
-            // returned above via ShouldSkipShipEntityQueries; registry Collect is still safe if
-            // that gate ever narrows. Do NOT pass an empty planet list here — that caused choppy
-            // orbit-ring coast (predict coast, authority orbit → reconcile steps).
+            // [TITAN-ORBIT] Client always uses the Instantiates registry. Full Collect
+            // (ToEntityArray) runs only on the server. After Settling ended, the client
+            // path faulted Chrome: "memory access out of bounds". Do NOT pass an empty
+            // planet list on purpose — an empty registry means planets have not
+            // Instantiated yet, which is correct during join.
             NativeList<PlanetMotorSnapshot> planets =
-                ClientJoinSettleCache.TransformQuarantine || ClientJoinSettleCache.Settling
-                    ? PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.TempJob)
-                    : PlanetMotorSnapshotCollection.Collect(ref state, Allocator.TempJob);
+                PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.TempJob);
 
             // --- Moon orbit clock for predicted dock attach / takeoff + territory moon vertices ---
             // [TITAN-ORBIT] Must match server / collider sync — World.ElapsedTime diverges on late-join.

@@ -502,6 +502,10 @@ namespace TitanOrbit.ECS
                 {
                     ship.Team = team;
                     ship.AwaitingTeamSelection = false;
+                    // Home world id is the team number. Stamp it before the server
+                    // snapshot arrives so the starter hull matches that capital's roll.
+                    if (ship.UpgradeTreePlanetId == 0)
+                        ship.UpgradeTreePlanetId = (int)team;
                     em.SetComponentData(entity, ship);
                 }
             }

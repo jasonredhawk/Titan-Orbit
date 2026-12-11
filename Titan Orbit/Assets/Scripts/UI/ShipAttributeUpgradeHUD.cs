@@ -2006,7 +2006,8 @@ namespace TitanOrbit.UI
                     ship.BranchIndex,
                     out string chassisId,
                     allowFallback: true,
-                    ship.ShipFamilyConfigIndex))
+                    ship.ShipFamilyConfigIndex,
+                    ship.UpgradeTreePlanetId))
             {
                 ShipAbilityLevelCounts abilityCounts =
                     ShipAttributeUpgradeLogic.ToAbilityLevelCounts(in attrs);

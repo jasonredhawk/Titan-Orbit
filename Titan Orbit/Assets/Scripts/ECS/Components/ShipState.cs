@@ -58,6 +58,16 @@ namespace TitanOrbit.ECS
         [GhostField] public byte ShipFamilyConfigIndex;
 
         /// <summary>
+        /// [TITAN-ORBIT] Planet whose upgrade-tree roll this hull was taken from.
+        /// Every world, including each team's home, draws its own subset of the
+        /// family folder. Level and branch alone are not enough — the same slot
+        /// on another world can be a different ship. 0 means "not stamped yet"
+        /// and resolvers keep the authored tree. Homes use the team number.
+        /// Ghosted so clients build the same prefab the server simulated.
+        /// </summary>
+        [GhostField] public int UpgradeTreePlanetId;
+
+        /// <summary>
         /// [TITAN-ORBIT] Hull-default <c>BulletVfxBank</c> category copied from the planet where
         /// this hull was bought (or the home world at team spawn). Family assets all default to
         /// Laserbolt (0); the planet roll is what the guns actually start on. B-key may cycle

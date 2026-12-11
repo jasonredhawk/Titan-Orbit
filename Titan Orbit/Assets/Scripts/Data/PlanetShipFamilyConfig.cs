@@ -431,27 +431,10 @@ namespace TitanOrbit.Data
         /// <summary>Gets prefab by chassisId. Resolves family by name prefix in chassisId from each entry's ShipFamilyDefinition.</summary>
         public GameObject GetPrefabByChassisId(string chassisId)
         {
-            // --- Compute value ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return null;
-            int underscoreIdx = chassisId.IndexOf('_');
-            if (underscoreIdx <= 0) return null;
-            string familyNamePrefix = chassisId.Substring(0, underscoreIdx);
-
-            foreach (var f in families)
-            {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                string entryFamilyName = f.shipFamilyDefinition.familyId;
-                if (string.IsNullOrEmpty(entryFamilyName) || !entryFamilyName.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier != null && tier.chassisId == chassisId && tier.prefab != null)
-                        return tier.prefab;
-                }
-                return null;
-            }
-            return null;
+            // Folder-pool ids (AstroEagle_N7) and authored slot ids (AstroEagle_07)
+            // both resolve here. The planet roll only changes which id a slot returns.
+            ShipFamilyChassisTierEntry tier = GetTierEntryForChassisId(chassisId);
+            return tier != null ? tier.prefab : null;
         }
 
         /// <summary>
@@ -460,33 +443,16 @@ namespace TitanOrbit.Data
         /// </summary>
         public Sprite GetMenuPreviewSpriteForChassisId(string chassisId, TeamManager.Team team = TeamManager.Team.None)
         {
-            // --- Resolve family + tier ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return null;
-            int underscoreIdx = chassisId.IndexOf('_');
-            if (underscoreIdx <= 0) return null;
-            string familyNamePrefix = chassisId.Substring(0, underscoreIdx);
-
-            foreach (var f in families)
-            {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                string entryFamilyName = f.shipFamilyDefinition.familyId;
-                if (string.IsNullOrEmpty(entryFamilyName) || !entryFamilyName.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier == null || tier.chassisId != chassisId)
-                        continue;
-
-                    // Theatrical generate writes theatrical* fields; top-down writes menuPreview*.
-                    Sprite theatrical = tier.GetTheatricalMenuPreviewSprite(team);
-                    if (theatrical != null)
-                        return theatrical;
-                    return tier.GetMenuPreviewSprite(team);
-                }
+            // Pool hulls that were never on the authored tree still carry the sprites
+            // the collector copied, or stay blank until theatrical generate runs.
+            ShipFamilyChassisTierEntry tier = GetTierEntryForChassisId(chassisId);
+            if (tier == null)
                 return null;
-            }
-            return null;
+
+            Sprite theatrical = tier.GetTheatricalMenuPreviewSprite(team);
+            if (theatrical != null)
+                return theatrical;
+            return tier.GetMenuPreviewSprite(team);
         }
 
         /// <summary>
@@ -495,30 +461,12 @@ namespace TitanOrbit.Data
         /// </summary>
         public string GetUpgradeTreeShipNameForChassisId(string chassisId)
         {
-            // --- Compute value ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return null;
-            int underscoreIdx = chassisId.IndexOf('_');
-            if (underscoreIdx <= 0) return null;
-            string familyNamePrefix = chassisId.Substring(0, underscoreIdx);
-
-            foreach (var f in families)
-            {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                string entryFamilyName = f.shipFamilyDefinition.familyId;
-                if (string.IsNullOrEmpty(entryFamilyName) || !entryFamilyName.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier != null && tier.chassisId == chassisId)
-                    {
-                        string resolved = tier.ResolveUpgradeTreeShipName();
-                        return string.IsNullOrEmpty(resolved) ? null : resolved;
-                    }
-                }
+            ShipFamilyChassisTierEntry tier = GetTierEntryForChassisId(chassisId);
+            if (tier == null)
                 return null;
-            }
-            return null;
+
+            string resolved = tier.ResolveUpgradeTreeShipName();
+            return string.IsNullOrEmpty(resolved) ? null : resolved;
         }
 
         /// <summary>
@@ -533,29 +481,32 @@ namespace TitanOrbit.Data
             return !string.IsNullOrWhiteSpace(name) ? name : (tier.chassisId ?? string.Empty);
         }
 
-        /// <summary>Upgrade-tree tier entry for a chassis ID, or null.</summary>
+        /// <summary>
+        /// Upgrade-tree or folder-pool row for a chassis ID, or null.
+        /// Pool ids (<c>Family_N7</c>) are how a planet's random subset names its hulls.
+        /// </summary>
         public ShipFamilyChassisTierEntry GetTierEntryForChassisId(string chassisId)
         {
-            // --- Compute value ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return null;
+            // --- Family from the id prefix ---
+            // AstroEagle_N7 and AstroEagle_07 both prefix to AstroEagle. FindHull
+            // checks the folder pool before the authored 21-slot list.
+            if (string.IsNullOrEmpty(chassisId) || families == null)
+                return null;
             int underscoreIdx = chassisId.IndexOf('_');
-            if (underscoreIdx <= 0) return null;
+            if (underscoreIdx <= 0)
+                return null;
             string familyNamePrefix = chassisId.Substring(0, underscoreIdx);
 
-            foreach (var f in families)
+            for (int i = 0; i < families.Count; i++)
             {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                string entryFamilyName = f.shipFamilyDefinition.familyId;
-                if (string.IsNullOrEmpty(entryFamilyName) || !entryFamilyName.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
+                ShipFamilyDefinition family = families[i]?.shipFamilyDefinition;
+                if (family == null || string.IsNullOrEmpty(family.familyId))
                     continue;
-
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier != null && tier.chassisId == chassisId)
-                        return tier;
-                }
-                return null;
+                if (!family.familyId.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
+                    continue;
+                return family.FindHull(chassisId);
             }
+
             return null;
         }
 
@@ -572,42 +523,27 @@ namespace TitanOrbit.Data
         /// <summary>Power score breakdown for this chassis from baked data or live prefab sum.</summary>
         public ShipFamilyPowerScoreBreakdown GetPowerScoreBreakdownForChassisId(string chassisId)
         {
-            // --- Compute value ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return default;
-            int underscoreIdx = chassisId.IndexOf('_');
-            if (underscoreIdx <= 0) return default;
-            string familyNamePrefix = chassisId.Substring(0, underscoreIdx);
-
-            foreach (var f in families)
-            {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                string entryFamilyName = f.shipFamilyDefinition.familyId;
-                if (string.IsNullOrEmpty(entryFamilyName) || !entryFamilyName.Equals(familyNamePrefix, StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier == null || tier.chassisId != chassisId)
-                        continue;
-
-                    if (tier.powerScoreBreakdown.HasDisplayStats)
-                        return tier.powerScoreBreakdown;
-
-                    if (tier.prefab != null &&
-                        ShipFamilyStatsCalculator.TrySumFromPrefab(
-                            tier.prefab,
-                            f.shipFamilyDefinition,
-                            shipLevel: 1,
-                            out ShipComponentAbilityStats stats))
-                    {
-                        return ShipFamilyPowerScoreBreakdown.FromSummedShipStats(
-                            ShipComponentStoreData.GetEffectiveStatsAtShipLevel(stats, 1));
-                    }
-
-                    return default;
-                }
+            // Folder hulls bake this at collect time. A missing bake still sums the prefab.
+            ShipFamilyChassisTierEntry tier = GetTierEntryForChassisId(chassisId);
+            if (tier == null)
                 return default;
+
+            if (tier.powerScoreBreakdown.HasDisplayStats)
+                return tier.powerScoreBreakdown;
+
+            ShipFamilyDefinition family = GetShipFamilyDefinitionForChassisId(chassisId);
+            if (tier.prefab != null &&
+                family != null &&
+                ShipFamilyStatsCalculator.TrySumFromPrefab(
+                    tier.prefab,
+                    family,
+                    shipLevel: 1,
+                    out ShipComponentAbilityStats stats))
+            {
+                return ShipFamilyPowerScoreBreakdown.FromSummedShipStats(
+                    ShipComponentStoreData.GetEffectiveStatsAtShipLevel(stats, 1));
             }
+
             return default;
         }
 
@@ -633,17 +569,28 @@ namespace TitanOrbit.Data
         public ShipPowerBarStatMaxes GetGlobalPowerBarStatMaxes() =>
             ShipFamilyPowerBarNorm.GetGlobalMaxPerStat(this);
 
-        /// <summary>Gets chassis ID for the given planet and ship index (0-based). Uses the entry's ShipFamilyDefinition upgradeTree.</summary>
+        /// <summary>
+        /// Chassis ID for this planet's ladder index.
+        /// During a match, each planet draws its own subset of the family folder
+        /// into the 21 grades. Level 7 indexes fall through and return null so
+        /// Titans stay on the MEGA catalog. With no seed, this is the authored tree.
+        /// </summary>
         public string GetChassisIdForPlanetAndIndex(int planetId, int index, bool isHomePlanet = false, int shipFamilyConfigIndex = -1)
         {
-            // --- Compute value ---
+            // --- Planet lineup, then authored fallback ---
             ShipFamilyEntry family = GetFamilyForPlanet(planetId, isHomePlanet, shipFamilyConfigIndex);
-            if (family?.shipFamilyDefinition?.upgradeTree == null) return null;
-            if (index < 0 || index >= family.shipFamilyDefinition.upgradeTree.Count) return null;
+            ShipFamilyDefinition def = family?.shipFamilyDefinition;
+            if (def == null)
+                return null;
 
-            var tier = family.shipFamilyDefinition.upgradeTree[index];
-            if (tier != null) return tier.chassisId;
-            return null;
+            int configIndex = ResolveConfigIndex(planetId, isHomePlanet, shipFamilyConfigIndex);
+            if (PlanetUpgradeTreeRoll.TryGetSlot(def, configIndex, planetId, index, out ShipFamilyChassisTierEntry rolled))
+                return rolled.chassisId;
+
+            if (def.upgradeTree == null || index < 0 || index >= def.upgradeTree.Count)
+                return null;
+            ShipFamilyChassisTierEntry tier = def.upgradeTree[index];
+            return tier != null ? tier.chassisId : null;
         }
 
         /// <summary>Gets the chassis at the given index for the planet (from that planet's ShipFamilyDefinition upgrade tree).</summary>
@@ -693,27 +640,20 @@ namespace TitanOrbit.Data
         /// <summary>Gets chassis by ID by searching all families' upgrade trees.</summary>
         public ShipChassisDefinition GetChassisByChassisId(string chassisId)
         {
-            // --- Compute value ---
-            if (string.IsNullOrEmpty(chassisId) || families == null) return null;
-            foreach (var f in families)
-            {
-                if (f?.shipFamilyDefinition?.upgradeTree == null) continue;
-                foreach (var tier in f.shipFamilyDefinition.upgradeTree)
-                {
-                    if (tier != null && tier.chassisId == chassisId)
-                    {
-                        var chassis = ScriptableObject.CreateInstance<ShipChassisDefinition>();
-                        chassis.chassisId = tier.chassisId;
-                        chassis.shipFamily = f.shipFamilyDefinition.familyId;
-                        chassis.displayName = ResolveChassisDisplayName(tier);
-                        chassis.basePrefab = tier.prefab;
-                        chassis.originPlanetId = f.planetId;
-                        chassis.minHomePlanetLevel = tier.minHomePlanetLevel;
-                        return chassis;
-                    }
-                }
-            }
-            return null;
+            // Pool ids and authored slot ids share this path. Grade on a pool row
+            // is 1; the orbit tree reads the ladder level separately.
+            ShipFamilyChassisTierEntry tier = GetTierEntryForChassisId(chassisId);
+            if (tier == null)
+                return null;
+
+            ShipFamilyDefinition family = GetShipFamilyDefinitionForChassisId(chassisId);
+            var chassis = ScriptableObject.CreateInstance<ShipChassisDefinition>();
+            chassis.chassisId = tier.chassisId;
+            chassis.shipFamily = family != null ? family.familyId : string.Empty;
+            chassis.displayName = ResolveChassisDisplayName(tier);
+            chassis.basePrefab = tier.prefab;
+            chassis.minHomePlanetLevel = tier.minHomePlanetLevel;
+            return chassis;
         }
 
         /// <summary>Gets prefab for chassis ID (searches all families). Alias for GetPrefabByChassisId.</summary>

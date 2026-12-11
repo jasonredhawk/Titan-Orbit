@@ -428,6 +428,7 @@ namespace TitanOrbit.ECS
                 shipState.ShipLevel = saved.ShipLevel;
                 shipState.BranchIndex = saved.BranchIndex;
                 shipState.ShipFamilyConfigIndex = saved.ShipFamilyConfigIndex;
+                shipState.UpgradeTreePlanetId = saved.UpgradeTreePlanetId;
                 shipState.HullBulletBankIndex = saved.HullBulletBankIndex;
             }
 

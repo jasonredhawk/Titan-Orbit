@@ -220,7 +220,8 @@ namespace TitanOrbit.UI
                 shipState.BranchIndex,
                 out chassisId,
                 allowFallback: true,
-                shipState.ShipFamilyConfigIndex);
+                shipState.ShipFamilyConfigIndex,
+                shipState.UpgradeTreePlanetId);
         }
 
         static bool TryResolveLocalShip(EntityManager em, out Entity ship)

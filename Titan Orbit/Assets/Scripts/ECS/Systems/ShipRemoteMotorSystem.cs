@@ -294,10 +294,9 @@ namespace TitanOrbit.ECS
 
             float now = UnityEngine.Time.unscaledTime;
 
-            // Same gather as owner prediction. Full ToEntityArray Crash!!! under quarantine.
-            var planets = ClientJoinSettleCache.TransformQuarantine || ClientJoinSettleCache.Settling
-                ? PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.Temp)
-                : PlanetMotorSnapshotCollection.Collect(ref state, Allocator.Temp);
+            // Same gather as owner prediction. Client never ToEntityArray planets
+            // (Chrome WASM OOB the frame Settling used to end mid-Instantiates).
+            var planets = PlanetMotorSnapshotCollection.CollectFromClientRegistry(ref state, Allocator.Temp);
             var territory = PlanetConnectionGraphCache.GetRuntimeTrianglesNative(
                 PlanetConnectionGraphSide.Client,
                 planets.AsArray(),
