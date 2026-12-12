@@ -218,10 +218,9 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Titans pass through asteroids. Bounce, friction, and motor-reject are skipped
-        /// so a field does not slow the hull. Contact damage is the shared ram impact and
-        /// grind. A moving overlap counts as that impact even when closing speed reads 0.
-        /// Destroying the rock on that hit still chips the hull (capped to the rock's Health).
-        /// A stopped touch does not destroy the rock.
+        /// so a field does not slow the hull. A moving overlap destroys the rock. The hull
+        /// takes the shared ram self-chip, capped by the rock's Health. A stopped touch
+        /// does not destroy the rock.
         /// </summary>
         public const bool PlowsAsteroids = true;
 
@@ -308,17 +307,17 @@ namespace TitanOrbit.Data
         [Tooltip("Fallback gems when a Titan hull has no component rows. Live buys sum that hull's parts. Server and UI must agree.")]
         public float purchaseGemCost = DefaultPurchaseGemCost;
 
-        [Header("Asteroid plow (unused)")]
+        [Header("Asteroid plow")]
         [Tooltip(
-            "Not applied. Titans deal and take the same ram impact and grind as other ships. " +
-            "A killing blow still chips the hull, capped to the rock's remaining Health. " +
+            "Not applied to the rock. A moving Titan destroys the asteroid outright. " +
+            "Hull chip is the shared ram self-formula, capped by the rock's remaining Health. " +
             "Kept so existing catalog assets still deserialize.")]
         [Range(0f, 5f)]
         public float asteroidPlowDamageMultiplier = DefaultAsteroidPlowDamageMultiplier;
 
         [Tooltip(
-            "Not applied. Titan ram explosions use the same ram-damage boom as other ships. " +
-            "Kept so existing catalog assets still deserialize.")]
+            "Titan plow explosion size. Boom is the rock's Health vs a mid-size rock " +
+            "(not hull mass or cannon scale). 1 = default; 0.5 = half.")]
         [Range(0.1f, 2f)]
         public float asteroidPlowImpactVisualScale = DefaultAsteroidPlowImpactVisualScale;
 
@@ -1088,8 +1087,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Legacy plow boom from remaining rock HP. Live ram hits size the explosion
-        /// from ram damage, the same way other ships do.
+        /// Titan plow boom from the rock's Health. A kill sizes the explosion against a
+        /// mid-size rock so a large asteroid does not become a cannon-scale blast.
         /// Mid-size rock (halfway between <see cref="AsteroidSettings.MinSize"/> and
         /// <see cref="AsteroidSettings.MaxSize"/>) maps to 1, then × catalog slider.
         /// </summary>

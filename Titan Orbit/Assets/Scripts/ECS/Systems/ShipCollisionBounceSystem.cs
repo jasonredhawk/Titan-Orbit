@@ -154,7 +154,6 @@ namespace TitanOrbit.ECS
 
             // --- Lookups for impulse resolve ---
             var snapshotLookup = SystemAPI.GetComponentLookup<ShipPreCollisionVelocity>(true);
-            var motorLookup = SystemAPI.GetComponentLookup<ShipMotorConfig>(true);
             var shipStateLookup = SystemAPI.GetComponentLookup<ShipState>(true);
             var moonDockLookup = SystemAPI.GetComponentLookup<ShipMoonDockState>(true);
             var shieldPlanetLookup = SystemAPI.GetComponentLookup<PlanetGemMoonColliderPlanetRef>(true);
@@ -162,9 +161,6 @@ namespace TitanOrbit.ECS
             var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
             var asteroidStateLookup = SystemAPI.GetComponentLookup<AsteroidState>(true);
             var culledLookup = SystemAPI.GetComponentLookup<AsteroidClientCulledTag>(true);
-            var loadoutLookup = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
-            var territoryLookup = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
-            var contactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             var velocityLookup = SystemAPI.GetComponentLookup<PhysicsVelocity>(false);
             var kinematicsLookup = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false);
@@ -349,10 +345,8 @@ namespace TitanOrbit.ECS
 
             ReleaseStaleSlideLatches(latchLookup);
 
-            // Client predicts a Titan kill only when this overlap's ram would finish
-            // the rock. Hiding every touch deleted the mesh while the server skipped
-            // the impact (closing speed ~0 on a one-tick pass) and the hull took no
-            // damage. Server authority + self-damage stay in ramming.
+            // Client predicts a Titan kill on the same moving overlap the server destroys.
+            // A stopped touch leaves the rock. Server authority + self-damage stay in ramming.
             // SoftDestroy strips PhysicsCollider (structural) and invalidates ComponentLookup —
             // collect rocks first, then teardown after megaLookup is no longer used.
             if (state.World.IsClient())
@@ -374,14 +368,10 @@ namespace TitanOrbit.ECS
                     AsteroidState rock = asteroidStateLookup[pair.Other];
                     if (rock.IsDestroyed || !(rock.Health > 0.01f))
                         continue;
-                    // Same speed the server uses to arm a Titan pass-through impact.
+                    // Same speed the server uses to arm a Titan pass-through kill.
                     float speed = ReadSnapshotPlanarSpeed(pair.Ship, snapshotLookup);
                     if (speed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed
                         && pair.ClosingSpeed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
-                        continue;
-                    if (!TryAsteroidOverkillReduction(
-                            pair.Ship, rock.Health, motorLookup, shipStateLookup, loadoutLookup,
-                            territoryLookup, snapshotLookup, out _))
                         continue;
                     _seenPlowRocks.Add(pair.Other);
                 }

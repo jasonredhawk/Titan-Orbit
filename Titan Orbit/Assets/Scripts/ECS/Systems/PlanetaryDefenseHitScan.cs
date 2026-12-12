@@ -36,6 +36,25 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// Who landed a pad hit, so the piloting ship can take the same hull/gem damage.
+    /// The stowed hull is not its own hit body — without this, only turret HP moves.
+    /// </summary>
+    public struct PlanetaryDefenseHitCredit
+    {
+        public TeamId AttackerTeam;
+        public int AttackerNetworkId;
+        public Entity GemPrefab;
+        public float GemSpawnServerTime;
+        public float2 ImpulseXZ;
+        public float ImpulsePower;
+        public byte SourceKind;
+        public int SourceGhostId;
+        public float2 SourcePosXZ;
+        public bool HasSourcePos;
+        public Entity SourceEntity;
+    }
+
+    /// <summary>
     /// Builds deterministic planetary-defense hit spheres each server tick for
     /// <see cref="BulletSimulationSystem"/> nearest-hit scans.
     /// <para>
@@ -237,25 +256,6 @@ namespace TitanOrbit.ECS
             var regenBuf = PlanetaryDefenseLogic.EnsureRegenBuffer(
                 em, planetEntity, buffer.Length, wipeExisting: false);
             PlanetaryDefenseLogic.StampLastDamage(regenBuf, slotIndex, serverElapsed);
-        }
-
-        /// <summary>
-        /// Who landed a pad hit, so the piloting ship can take the same hull/gem damage.
-        /// The stowed hull is not its own hit body — without this, only turret HP moves.
-        /// </summary>
-        public struct PlanetaryDefenseHitCredit
-        {
-            public TeamId AttackerTeam;
-            public int AttackerNetworkId;
-            public Entity GemPrefab;
-            public float GemSpawnServerTime;
-            public float2 ImpulseXZ;
-            public float ImpulsePower;
-            public byte SourceKind;
-            public int SourceGhostId;
-            public float2 SourcePosXZ;
-            public bool HasSourcePos;
-            public Entity SourceEntity;
         }
 
         /// <summary>

@@ -650,7 +650,8 @@ namespace TitanOrbit.ECS
         /// Asteroid bounce on the same tick as ship-vs-ship. Rocks are binned once.
         /// A writable ship tests its cell and the eight toroidal neighbors. The rock
         /// does not move. Overlap is the yaw-aligned covering box, so a long Titan
-        /// does not plow rocks that sit beside the hull. MEGA plows (overlap only).
+        /// does not plow rocks that sit beside the hull. MEGA plows: no bounce, and a
+        /// one-tick sweep still counts when the end pose has already cleared the rock.
         /// A killing blow reduces into-rock speed instead of reflecting. Every other
         /// overlap reflects with the asteroid restitution and pushes the ship out by
         /// at most one ship-ship separation cap.
@@ -794,7 +795,14 @@ namespace TitanOrbit.ECS
             else
                 broad += ship.Radius;
             float distSq = offset.x * offset.x + offset.z * offset.z;
-            if (distSq >= broad * broad || broad <= 0f)
+            bool mega = MegaShipCatalog.PlowsAsteroids
+                        && megas.HasComponent(ship.Entity)
+                        && megas[ship.Entity].IsMega;
+            bool endNear = broad > 0f && distSq < broad * broad;
+            // A Titan can clear a rock in one step. The end pose is then outside the
+            // box while the hull still swept it. Regular ships stop on the end pose.
+            if (!endNear &&
+                !(mega && SegmentPassesNear(ship.PrePosition, shipPos, rock.Position, broad, mapW, mapH)))
                 return;
 
             // This rock's resistance was already taken on an earlier tick. The server
@@ -803,8 +811,12 @@ namespace TitanOrbit.ECS
             if (_clientBreaksActive && ClientRockBrokenOnEarlierTick(rock.Entity))
                 return;
 
+            float3 vel = ship.Velocity + _deltaV[shipIndex];
+            vel.y = 0f;
+
             float3 normal;
             float penetration;
+            bool sweptOnly = false;
             if (ship.HasHullFootprint != 0)
             {
                 var footprint = new GemCollectMath.HullCollectFootprint
@@ -816,16 +828,43 @@ namespace TitanOrbit.ECS
                 if (!GemCollectMath.TryCircleOverlapsHull(
                         rock.Position, rock.Radius, shipPos, ship.Rotation, footprint,
                         mapW, mapH, out normal, out penetration))
-                    return;
+                {
+                    if (!mega || !GemCollectMath.HullReachesGem(
+                            rock.Position, shipPos, ship.PrePosition, ship.Rotation, footprint,
+                            rock.Radius, mapW, mapH))
+                        return;
+                    sweptOnly = true;
+                    normal = new float3(0f, 0f, 1f);
+                    penetration = 0f;
+                }
             }
             else
             {
-                float dist = math.sqrt(distSq);
+                float dist = math.sqrt(math.max(distSq, 0f));
                 float reach = ship.Radius + rock.Radius;
                 if (dist >= reach)
+                {
+                    if (!mega || !GemCollectMath.SegmentReachesPoint(
+                            rock.Position, ship.PrePosition, shipPos, reach, mapW, mapH))
+                        return;
+                    sweptOnly = true;
+                    normal = new float3(0f, 0f, 1f);
+                    penetration = 0f;
+                }
+                else
+                {
+                    normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
+                    penetration = reach - dist;
+                }
+            }
+
+            if (sweptOnly)
+            {
+                float3 approachDir = vel;
+                approachDir.y = 0f;
+                if (math.lengthsq(approachDir) < 1e-8f)
                     return;
-                normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-                penetration = reach - dist;
+                normal = -math.normalize(approachDir);
             }
             // A remote punch-through that has not cleared the rock yet must not reflect.
             // Predicted hulls clear this flag in the friction pass; remotes do not.
@@ -837,12 +876,16 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            float3 vel = ship.Velocity + _deltaV[shipIndex];
-            vel.y = 0f;
             float closing = math.max(0f, -math.dot(vel, normal));
-            bool mega = MegaShipCatalog.PlowsAsteroids
-                        && megas.HasComponent(ship.Entity)
-                        && megas[ship.Entity].IsMega;
+            // Once the center is past the rock the normal points along the velocity and
+            // closing reads 0. Ram still needs the ship's own speed or the pass is a miss.
+            if (mega && closing < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
+            {
+                float speed = math.length(new float2(vel.x, vel.z));
+                if (speed >= ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
+                    closing = speed;
+            }
+
             if (!mega)
             {
                 bool wasInContact = contacts.HasComponent(ship.Entity)
@@ -893,6 +936,31 @@ namespace TitanOrbit.ECS
                 NormalShipFromOther = normal,
                 ClosingSpeed = closing,
             });
+        }
+
+        /// <summary>
+        /// True when <paramref name="point"/> comes within <paramref name="reach"/> of the
+        /// segment from <paramref name="from"/> to <paramref name="to"/> on the torus.
+        /// Used so a Titan that has already cleared a rock still counts the pass.
+        /// </summary>
+        static bool SegmentPassesNear(
+            float3 from,
+            float3 to,
+            float3 point,
+            float reach,
+            float mapW,
+            float mapH)
+        {
+            if (reach <= 0f)
+                return false;
+            float3 seg = ToroidalMapEcs.ShortestOffsetXZ(from, to, mapW, mapH);
+            seg.y = 0f;
+            float3 toPoint = ToroidalMapEcs.ShortestOffsetXZ(from, point, mapW, mapH);
+            toPoint.y = 0f;
+            float segLenSq = math.lengthsq(seg);
+            float t = segLenSq > 1e-8f ? math.saturate(math.dot(toPoint, seg) / segLenSq) : 0f;
+            float3 miss = toPoint - seg * t;
+            return math.lengthsq(miss) < reach * reach;
         }
 
         /// <summary>
