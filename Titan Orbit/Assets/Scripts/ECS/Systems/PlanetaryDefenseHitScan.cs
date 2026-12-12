@@ -5,6 +5,7 @@ using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
+using Unity.NetCode;
 using Unity.Transforms;
 
 namespace TitanOrbit.ECS
@@ -236,6 +237,177 @@ namespace TitanOrbit.ECS
             var regenBuf = PlanetaryDefenseLogic.EnsureRegenBuffer(
                 em, planetEntity, buffer.Length, wipeExisting: false);
             PlanetaryDefenseLogic.StampLastDamage(regenBuf, slotIndex, serverElapsed);
+        }
+
+        /// <summary>
+        /// Who landed a pad hit, so the piloting ship can take the same hull/gem damage.
+        /// The stowed hull is not its own hit body — without this, only turret HP moves.
+        /// </summary>
+        public struct PlanetaryDefenseHitCredit
+        {
+            public TeamId AttackerTeam;
+            public int AttackerNetworkId;
+            public Entity GemPrefab;
+            public float GemSpawnServerTime;
+            public float2 ImpulseXZ;
+            public float ImpulsePower;
+            public byte SourceKind;
+            public int SourceGhostId;
+            public float2 SourcePosXZ;
+            public bool HasSourcePos;
+            public Entity SourceEntity;
+        }
+
+        /// <summary>
+        /// Turret HP plus the occupying ship's hull. Returns the pilot ship when it is
+        /// still alive after the hit (caller may apply on-hit status). Entity.Null when
+        /// the pad is empty or the pilot is already dead.
+        /// </summary>
+        public static Entity ApplyDamage(
+            EntityManager em,
+            Entity planetEntity,
+            int slotIndex,
+            float damage,
+            double serverElapsed,
+            EntityCommandBuffer ecb,
+            in PlanetaryDefenseHitCredit credit)
+        {
+            int occupant = ReadOccupantNetworkId(em, planetEntity, slotIndex);
+            ApplyDamage(em, planetEntity, slotIndex, damage, serverElapsed);
+            if (occupant <= 0)
+                return Entity.Null;
+
+            return TryDamageOccupant(em, occupant, damage, serverElapsed, ecb, in credit);
+        }
+
+        /// <summary>GhostOwner id of the player in this pad, or 0 when empty / unoccupied.</summary>
+        static int ReadOccupantNetworkId(EntityManager em, Entity planetEntity, int slotIndex)
+        {
+            if (!em.HasBuffer<PlanetaryDefenseSlotElement>(planetEntity))
+                return 0;
+            var buffer = em.GetBuffer<PlanetaryDefenseSlotElement>(planetEntity);
+            if (slotIndex < 0 || slotIndex >= buffer.Length)
+                return 0;
+            var slot = buffer[slotIndex];
+            if (slot.TurretLevel == 0)
+                return 0;
+            return slot.OccupiedByNetworkId;
+        }
+
+        /// <summary>
+        /// Same hull-then-cargo rules as a direct ship hit. Finds the ship by the pad's
+        /// <see cref="PlanetaryDefenseSlotElement.OccupiedByNetworkId"/>.
+        /// </summary>
+        static Entity TryDamageOccupant(
+            EntityManager em,
+            int occupantNetworkId,
+            float damage,
+            double serverElapsed,
+            EntityCommandBuffer ecb,
+            in PlanetaryDefenseHitCredit credit)
+        {
+            if (!TryFindShipByNetworkId(em, occupantNetworkId, out Entity shipEntity))
+                return Entity.Null;
+            if (!em.HasComponent<ShipState>(shipEntity))
+                return Entity.Null;
+
+            var ship = em.GetComponentData<ShipState>(shipEntity);
+            if (ship.IsDead)
+                return Entity.Null;
+
+            bool moonImmune = ShipMoonDockState.IsFullyLandedOnMoon(em, shipEntity);
+            float health = ship.Health;
+            float gems = ship.CurrentGems;
+            bool isDead = ship.IsDead;
+            var result = ShipDamageLogic.ApplyHullAndGemDamage(
+                ref health,
+                ref gems,
+                ref isDead,
+                CardEffectQuery.ScaleIncomingDamage(em, shipEntity, damage),
+                ship.Team,
+                credit.AttackerTeam,
+                gemExpulsionPerHullDamage: ShipDamageLogic.ExcessDamageGemExpulsionPerHullDamage,
+                isImmune: moonImmune);
+
+            ship.Health = health;
+            ship.CurrentGems = gems;
+            ship.IsDead = isDead;
+            em.SetComponentData(shipEntity, ship);
+
+            float hullLost = -result.HealthDelta;
+            if (hullLost > 0.0001f)
+            {
+                ShipHonorStatsLogic.RecordHullLoss(
+                    em, shipEntity, credit.AttackerNetworkId, ship.Team, credit.AttackerTeam,
+                    hullLost, ram: false);
+            }
+
+            if (result.AppliedHullDamage && em.HasComponent<ShipVitalsState>(shipEntity))
+            {
+                var vitals = em.GetComponentData<ShipVitalsState>(shipEntity);
+                vitals.LastHullDamageTime = serverElapsed;
+                em.SetComponentData(shipEntity, vitals);
+            }
+
+            if (result.AppliedHullDamage || result.GemsToExpel > 0.0001f || result.BecameDead)
+            {
+                ShipMatchStatsLogic.SetLastDamager(
+                    em,
+                    shipEntity,
+                    credit.AttackerNetworkId,
+                    (float)serverElapsed,
+                    credit.ImpulseXZ,
+                    credit.ImpulsePower > 0.0001f ? credit.ImpulsePower : damage,
+                    sourceEntity: credit.SourceEntity,
+                    sourceKind: credit.SourceKind,
+                    sourceGhostId: credit.SourceGhostId,
+                    sourcePosXZ: credit.SourcePosXZ,
+                    hasSourcePos: credit.HasSourcePos);
+            }
+
+            if (result.GemsToExpel > 0.0001f && em.HasComponent<LocalTransform>(shipEntity))
+            {
+                float3 shipPos = em.GetComponentData<LocalTransform>(shipEntity).Position;
+                int sourceNetworkId = 0;
+                if (em.HasComponent<GhostOwner>(shipEntity))
+                    sourceNetworkId = em.GetComponentData<GhostOwner>(shipEntity).NetworkId;
+
+                ShipGemExpulsion.SpawnFromDamage(
+                    ecb,
+                    credit.GemPrefab,
+                    shipPos,
+                    result.GemsToExpel,
+                    intensity: 0.5f,
+                    salt: (uint)(shipEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
+                    credit.GemSpawnServerTime,
+                    sourceNetworkId);
+            }
+
+            if (moonImmune || ship.IsDead)
+                return Entity.Null;
+            return shipEntity;
+        }
+
+        static bool TryFindShipByNetworkId(EntityManager em, int networkId, out Entity shipEntity)
+        {
+            shipEntity = Entity.Null;
+            if (networkId <= 0)
+                return false;
+
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<ShipTag>(),
+                ComponentType.ReadOnly<GhostOwner>());
+            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < owners.Length; i++)
+            {
+                if (owners[i].NetworkId != networkId)
+                    continue;
+                shipEntity = entities[i];
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>

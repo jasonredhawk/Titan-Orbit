@@ -312,7 +312,7 @@ namespace TitanOrbit.ECS
                 ApplyPlanet(
                     em, ecb, target, attackerTeam, attackerNetworkId, muzzle, damage, range, mapW, mapH,
                     moonElapsed, serverElapsed, gemPrefab, gemSpawnServerTime, ref result,
-                    bankIndex, firePowerExtraLevels, planetFocus);
+                    bankIndex, firePowerExtraLevels, planetFocus, attackerEntity);
                 return result;
             }
 
@@ -477,7 +477,8 @@ namespace TitanOrbit.ECS
             ref Result result,
             int bankIndex,
             int firePowerExtraLevels,
-            int focus)
+            int focus,
+            Entity attackerEntity = default)
         {
             var planetState = em.GetComponentData<PlanetState>(planet);
             if (planetState.Ownership == attackerTeam)
@@ -525,7 +526,18 @@ namespace TitanOrbit.ECS
             // Pads share the ship row (same bucket as a bullet's planetary-defense hit).
             float padDamage = ScaleFor(
                 bankIndex, BulletBankDamageTarget.ShipOrDrone, damage, firePowerExtraLevels);
-            PlanetaryDefenseHitScan.ApplyDamage(em, planet, pad, padDamage, serverElapsed);
+            PlanetaryDefenseHitScan.ApplyDamage(
+                em, planet, pad, padDamage, serverElapsed, ecb,
+                new PlanetaryDefenseHitCredit
+                {
+                    AttackerTeam = attackerTeam,
+                    AttackerNetworkId = attackerNetworkId,
+                    GemPrefab = gemPrefab,
+                    GemSpawnServerTime = gemSpawnServerTime,
+                    ImpulsePower = padDamage,
+                    SourceKind = (byte)DeathVfxSourceKind.Ship,
+                    SourceEntity = attackerEntity,
+                });
         }
 
         static void ApplyAsteroid(

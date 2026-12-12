@@ -1939,8 +1939,36 @@ namespace TitanOrbit.ECS
                 case BulletHitKind.PlanetaryDefense:
                 {
                     // [TITAN-ORBIT] Slot HP → 0 resets to empty placeholder (rebuild with gems).
-                    PlanetaryDefenseHitScan.ApplyDamage(
-                        state.EntityManager, bestEntity, s_BestDefenseSlot, hitDamage, serverElapsed);
+                    // Occupied pads copy the same hit onto the piloting ship — the hull is
+                    // stowed, so it is not a separate bullet target.
+                    ShipMatchStatsLogic.ClassifyBulletSource(in b, out byte pdSourceKind, out int pdSourceGhost);
+                    float2 pdSourcePos = new float2(b.Position.x, b.Position.z);
+                    if (pdSourceKind == (byte)DeathVfxSourceKind.Turret &&
+                        math.lengthsq(b.SourceOriginXZ) > 1e-6f)
+                        pdSourcePos = b.SourceOriginXZ;
+                    Entity pilot = PlanetaryDefenseHitScan.ApplyDamage(
+                        state.EntityManager, bestEntity, s_BestDefenseSlot, hitDamage, serverElapsed, ecb,
+                        new PlanetaryDefenseHitCredit
+                        {
+                            AttackerTeam = (TeamId)b.OwnerTeam,
+                            AttackerNetworkId = b.OwnerNetworkId,
+                            GemPrefab = gemPrefab,
+                            GemSpawnServerTime = gemSpawnServerTime,
+                            ImpulseXZ = new float2(b.Velocity.x, b.Velocity.z),
+                            ImpulsePower = hitDamage,
+                            SourceKind = pdSourceKind,
+                            SourceGhostId = pdSourceGhost,
+                            SourcePosXZ = pdSourcePos,
+                            HasSourcePos = true,
+                        });
+                    if (pilot != Entity.Null &&
+                        state.EntityManager.HasComponent<LocalTransform>(pilot))
+                    {
+                        float3 pilotPos = state.EntityManager.GetComponentData<LocalTransform>(pilot).Position;
+                        BulletBankHitEffects.ApplyShipOnHit(
+                            state.EntityManager, ecb, pilot, in b, hitPoint, pilotPos,
+                            profile, serverElapsed, mapW, mapH);
+                    }
 
                     // Publish post-hit HP on BulletHitRpc — planet ghost MaxSendRate lags the bar.
                     if (state.EntityManager.HasComponent<PlanetState>(bestEntity))
@@ -1962,7 +1990,9 @@ namespace TitanOrbit.ECS
                         }
                     }
 
-                    TrySpawnWell(ref state, hitPoint, profile, serverElapsed, mapW, mapH, in b, ecb, gemPrefab, hitDamage, bestEntity);
+                    TrySpawnWell(
+                        ref state, hitPoint, profile, serverElapsed, mapW, mapH, in b, ecb, gemPrefab,
+                        hitDamage, bestEntity, s_BestDefenseSlot);
                     return true;
                 }
 
@@ -1982,7 +2012,8 @@ namespace TitanOrbit.ECS
             EntityCommandBuffer ecb,
             Entity gemPrefab,
             float hitDamage = 0f,
-            Entity skipEntity = default)
+            Entity skipEntity = default,
+            int skipDefenseSlot = -1)
         {
             if (profile == null)
                 return;
@@ -2010,7 +2041,8 @@ namespace TitanOrbit.ECS
                     state.EntityManager, hitPoint, profile, mapW, mapH,
                     in bullet, skipEntity, serverElapsed,
                     s_DefenseHitTargets, s_DroneHitTargets,
-                    ecb, gemPrefab, ShipDamageLogic.ExcessDamageGemExpulsionPerHullDamage);
+                    ecb, gemPrefab, ShipDamageLogic.ExcessDamageGemExpulsionPerHullDamage,
+                    skipDefenseSlot);
             }
         }
 
@@ -2050,6 +2082,8 @@ namespace TitanOrbit.ECS
             var shipState = em.GetComponentData<ShipState>(shipEntity);
             if (shipState.IsDead)
                 return;
+            // Stowed hull is not a second body. The pad sphere wins, then
+            // PlanetaryDefenseHitScan copies that hit onto this ship.
             if (em.HasComponent<ShipTurretControlState>(shipEntity) &&
                 em.GetComponentData<ShipTurretControlState>(shipEntity).IsControlling)
                 return;

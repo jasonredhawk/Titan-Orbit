@@ -480,7 +480,8 @@ namespace TitanOrbit.ECS
             List<DroneHitTarget> droneTargets,
             EntityCommandBuffer ecb,
             Entity gemPrefab,
-            float gemExpulsionPerHullDamage)
+            float gemExpulsionPerHullDamage,
+            int skipDefenseSlot = -1)
         {
             if (profile == null || bullet.Damage <= 0.01f)
                 return;
@@ -521,10 +522,13 @@ namespace TitanOrbit.ECS
                 em, hitPoint, radius, shipCenter, skipEntity, ownerTeam, ownerNet,
                 serverElapsed, mapW, mapH, ecb, gemPrefab, gemExpulsionPerHullDamage,
                 sourceKind: blastKind,
-                sourceGhostId: blastGhost);
+                sourceGhostId: blastGhost,
+                skipControllingPilots: true);
             ApplyBlastToAsteroids(
                 em, hitPoint, radius, asteroidCenter, skipEntity, ownerNet, mapW, mapH);
-            ApplyBlastToTurrets(em, hitPoint, radius, shipCenter, skipEntity, ownerTeam, serverElapsed, defenseTargets, mapW, mapH);
+            ApplyBlastToTurrets(
+                em, hitPoint, radius, shipCenter, skipEntity, ownerTeam, ownerNet, serverElapsed,
+                defenseTargets, mapW, mapH, ecb, gemPrefab, blastKind, blastGhost, skipDefenseSlot);
             ApplyBlastToDrones(em, hitPoint, radius, shipCenter, ownerTeam, ownerNet, droneTargets, mapW, mapH);
         }
 
@@ -548,7 +552,8 @@ namespace TitanOrbit.ECS
             float gemExpulsionPerHullDamage,
             bool allowOwnerHits = false,
             byte sourceKind = 0,
-            int sourceGhostId = 0)
+            int sourceGhostId = 0,
+            bool skipControllingPilots = false)
         {
             using var query = em.CreateEntityQuery(
                 ComponentType.ReadOnly<ShipTag>(),
@@ -566,6 +571,13 @@ namespace TitanOrbit.ECS
                 if (shipEntity == skipEntity)
                     continue;
                 if (states[i].IsDead)
+                    continue;
+                // Pad hits already copy onto the pilot. Skip here so a blast
+                // at the turret does not charge the stowed hull a second time.
+                // Mines leave this false — they never touch turret HP.
+                if (skipControllingPilots &&
+                    em.HasComponent<ShipTurretControlState>(shipEntity) &&
+                    em.GetComponentData<ShipTurretControlState>(shipEntity).IsControlling)
                     continue;
                 if (!allowOwnerHits)
                 {
@@ -696,9 +708,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Damages enemy turrets in the blast. Does not skip a whole planet when the primary
-        /// hit was one pad — other pads still take falloff. The struck pad is usually at
-        /// dist≈0 and would double-dip, so we skip pads whose planet is <paramref name="skipEntity"/>
-        /// and whose position is inside 0.35 of center (the primary pad).
+        /// hit was one pad — other pads still take falloff. The struck pad already took full
+        /// damage (and copied it onto its pilot), so skip that slot, or any pad on
+        /// <paramref name="skipEntity"/> within 0.35 of center.
         /// </summary>
         static void ApplyBlastToTurrets(
             EntityManager em,
@@ -707,10 +719,16 @@ namespace TitanOrbit.ECS
             float centerDamage,
             Entity skipEntity,
             byte ownerTeam,
+            int ownerNet,
             double serverElapsed,
             List<PlanetaryDefenseHitTarget> defenseTargets,
             float mapW,
-            float mapH)
+            float mapH,
+            EntityCommandBuffer ecb,
+            Entity gemPrefab,
+            byte sourceKind,
+            int sourceGhostId,
+            int skipDefenseSlot = -1)
         {
             if (defenseTargets == null)
                 return;
@@ -724,14 +742,32 @@ namespace TitanOrbit.ECS
                 float3 pos = pad.Position;
                 pos.y = 0f;
                 float dist = ToroidalMapEcs.ToroidalDistance(center, pos, mapW, mapH);
-                // Primary turret sits on the impact point — skip so it is not double-dipped.
-                if (pad.PlanetEntity == skipEntity && dist < 0.35f)
+                // Primary turret already took the full hit (and copied it onto the pilot).
+                // Slot index covers a contact on the sphere edge; 0.35 still covers
+                // blasts that only know the planet entity.
+                if (pad.PlanetEntity == skipEntity &&
+                    (pad.SlotIndex == skipDefenseSlot || dist < 0.35f))
                     continue;
                 float splash = BlastFalloffDamage(centerDamage, dist, radius);
                 if (splash <= 0.01f)
                     continue;
 
-                PlanetaryDefenseHitScan.ApplyDamage(em, pad.PlanetEntity, pad.SlotIndex, splash, serverElapsed);
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(center, pos, mapW, mapH);
+                PlanetaryDefenseHitScan.ApplyDamage(
+                    em, pad.PlanetEntity, pad.SlotIndex, splash, serverElapsed, ecb,
+                    new PlanetaryDefenseHitCredit
+                    {
+                        AttackerTeam = (TeamId)ownerTeam,
+                        AttackerNetworkId = ownerNet,
+                        GemPrefab = gemPrefab,
+                        GemSpawnServerTime = PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(em, serverElapsed),
+                        ImpulseXZ = new float2(off.x, off.z),
+                        ImpulsePower = splash,
+                        SourceKind = sourceKind,
+                        SourceGhostId = sourceGhostId,
+                        SourcePosXZ = new float2(center.x, center.z),
+                        HasSourcePos = sourceKind == (byte)DeathVfxSourceKind.Mine,
+                    });
             }
         }
 
