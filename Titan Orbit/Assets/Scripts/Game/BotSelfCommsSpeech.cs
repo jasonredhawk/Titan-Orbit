@@ -86,6 +86,11 @@ namespace TitanOrbit.Game
                     noun = "Moon";
                     focus = ShipCommsInbox.FocusKind.Moon;
                     return true;
+                case BotTaskKind.FundTurret:
+                    verb = "Upgrade";
+                    noun = "Turret";
+                    focus = ShipCommsInbox.FocusKind.Planet;
+                    return true;
                 case BotTaskKind.LoadTroops:
                 case BotTaskKind.Transport:
                     verb = "Transport";

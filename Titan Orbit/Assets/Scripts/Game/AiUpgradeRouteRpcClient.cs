@@ -28,6 +28,7 @@ namespace TitanOrbit.Game
                        | (route.B5 << 24);
             hash = hash * 397 ^ route.B6;
             hash = hash * 397 ^ route.B7;
+            hash = hash * 397 ^ route.StorePlanetId;
             if (networkId == _sentNetworkId && hash == _sentHash)
                 return;
             if (!TrySend(route))
@@ -57,9 +58,17 @@ namespace TitanOrbit.Game
                        | (route.B5 << 24);
             hash = hash * 397 ^ route.B6;
             hash = hash * 397 ^ route.B7;
+            hash = hash * 397 ^ route.StorePlanetId;
             _sentNetworkId = networkId;
             _sentHash = hash;
             return true;
+        }
+
+        /// <summary>The next <see cref="EnsureSent"/> sends again, even if the marks match the last packet.</summary>
+        public static void Invalidate()
+        {
+            _sentNetworkId = 0;
+            _sentHash = int.MinValue;
         }
 
         static bool TrySend(AiUpgradeRoute route)
@@ -72,6 +81,7 @@ namespace TitanOrbit.Game
                 B5 = route.B5,
                 B6 = route.B6,
                 B7 = route.B7,
+                StorePlanetId = route.StorePlanetId,
             };
 
             int localId = EcsGameBridge.GetLocalNetworkId();

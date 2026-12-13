@@ -16,11 +16,13 @@ namespace TitanOrbit.UI
         /// while every level under it is empty fills those levels at random.
         /// <paramref name="shipLevel"/> and <paramref name="shipBranch"/> are the
         /// hull this player is flying, so that fill stays on a path the ship can buy.
+        /// <paramref name="storePlanetId"/> is the moon whose tree is open.
         /// </summary>
-        public static void Bind(ShipUpgradeTreeNodeUI view, int shipLevel, int shipBranch)
+        public static void Bind(ShipUpgradeTreeNodeUI view, int shipLevel, int shipBranch, int storePlanetId)
         {
             if (view == null)
                 return;
+            AiUpgradeRouteState.SyncMatch();
             if (view.Level < 2)
             {
                 view.SetAutoPurchasePin(false, false, null);
@@ -37,9 +39,9 @@ namespace TitanOrbit.UI
                 hull = view.PreviewImage.sprite;
             view.SetAutoPurchasePin(true, on, hull, () =>
             {
-                AiUpgradeRouteState.Select(level, branch, shipLevel, shipBranch);
+                AiUpgradeRouteState.Select(level, branch, shipLevel, shipBranch, storePlanetId);
                 AiUpgradeRouteRpcClient.TrySend();
-                RefreshTree(view, shipLevel, shipBranch);
+                RefreshTree(view, shipLevel, shipBranch, storePlanetId);
             });
         }
 
@@ -48,18 +50,18 @@ namespace TitanOrbit.UI
         /// under it, or replace a lower path that can no longer reach it. Turning
         /// a card off clears that chip, so more than the tapped card can change.
         /// </summary>
-        static void RefreshTree(ShipUpgradeTreeNodeUI view, int shipLevel, int shipBranch)
+        static void RefreshTree(ShipUpgradeTreeNodeUI view, int shipLevel, int shipBranch, int storePlanetId)
         {
             ShipUpgradeTreeUI tree = view.GetComponentInParent<ShipUpgradeTreeUI>();
             if (tree == null)
             {
-                Bind(view, shipLevel, shipBranch);
+                Bind(view, shipLevel, shipBranch, storePlanetId);
                 return;
             }
 
             var nodes = tree.Nodes;
             for (int i = 0; i < nodes.Count; i++)
-                Bind(nodes[i], shipLevel, shipBranch);
+                Bind(nodes[i], shipLevel, shipBranch, storePlanetId);
         }
     }
 }

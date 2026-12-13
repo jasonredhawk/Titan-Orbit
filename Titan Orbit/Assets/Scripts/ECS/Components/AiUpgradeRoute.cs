@@ -1,3 +1,4 @@
+using TitanOrbit.Core;
 using TitanOrbit.Data;
 using Unity.Entities;
 using UnityEngine;
@@ -28,6 +29,12 @@ namespace TitanOrbit.ECS
         public byte B6;
         /// <summary>Branch index at level 7, or <see cref="Unset"/>.</summary>
         public byte B7;
+        /// <summary>
+        /// Planet whose upgrade tree these marks belong to. 0 until the player pins
+        /// a card this match. Autopilot buys on that moon, so the highlighted hulls
+        /// are the ones that get purchased.
+        /// </summary>
+        public int StorePlanetId;
 
         /// <summary>Marked branch at <paramref name="level"/>, or <see cref="Unset"/>.</summary>
         public byte Get(int level)
@@ -61,21 +68,37 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Client copy of the auto-purchase marks. The orbit menu paints these on the
-    /// tree cards. The server never reads this static.
+    /// Client copy of the auto-purchase marks for the match that is open now.
+    /// The orbit menu paints these on the tree cards. The server never reads this
+    /// static. A new game starts blank — the old ladder is not kept on this device.
     /// </summary>
     public static class AiUpgradeRouteState
     {
+        /// <summary>Older builds wrote the ladder here. A new game deletes that key.</summary>
         const string PrefKey = "TitanOrbit.AiUpgradeRoute";
 
         static bool _loaded;
+        static int _seenGeneration = int.MinValue;
+        static uint _seenSeed;
         static uint _pick;
+        static int _storePlanetId;
         static byte _b2 = AiUpgradeRoute.Unset;
         static byte _b3 = AiUpgradeRoute.Unset;
         static byte _b4 = AiUpgradeRoute.Unset;
         static byte _b5 = AiUpgradeRoute.Unset;
         static byte _b6 = AiUpgradeRoute.Unset;
         static byte _b7 = AiUpgradeRoute.Unset;
+
+        /// <summary>
+        /// Domain reload and the next Play Mode enter start with an empty ladder.
+        /// <see cref="ClientTeamFlowState"/> bumps its generation the same way.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetSubsystemRegistration() => ClearForNewMatch();
+
+        /// <summary>Play Mode enter with domain reload disabled still starts blank.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        static void ResetBeforeSceneLoad() => ClearForNewMatch();
 
         /// <summary>The six marks, ready to send.</summary>
         public static AiUpgradeRoute Current
@@ -103,11 +126,15 @@ namespace TitanOrbit.ECS
         /// a walk that can. A card above the click that the new ship cannot
         /// reach is replaced the same way. Clearing every card leaves the ladder
         /// empty so autopilot picks at random.
+        /// <paramref name="storePlanetId"/> is the moon whose tree is on screen.
+        /// Autopilot buys that family's hulls.
         /// </summary>
-        public static void Select(int level, int branch, int shipLevel, int shipBranch)
+        public static void Select(int level, int branch, int shipLevel, int shipBranch, int storePlanetId)
         {
             // --- Reject a card the tree does not have ---
             EnsureLoaded();
+            if (storePlanetId > 0)
+                _storePlanetId = storePlanetId;
             if (level < 2 || level > 7)
                 return;
             int count = UpgradeTree.GetShipCountForLevel(level);
@@ -120,7 +147,6 @@ namespace TitanOrbit.ECS
             if (IsMarked(level, branch))
             {
                 Assign(level, AiUpgradeRoute.Unset);
-                Save();
                 return;
             }
 
@@ -159,8 +185,6 @@ namespace TitanOrbit.ECS
                 _b6 = current.B6;
                 _b7 = current.B7;
             }
-
-            Save();
         }
 
         /// <summary>True when some level under <paramref name="level"/> already has a card.</summary>
@@ -190,19 +214,51 @@ namespace TitanOrbit.ECS
             }
         }
 
-        static void Save()
+        /// <summary>
+        /// Drops the ladder when the player leaves a match or the map seed changes.
+        /// The first look at a generation does not wipe marks pinned in this same game.
+        /// A saved ladder from an older build is deleted and not shown.
+        /// </summary>
+        public static bool SyncMatch()
         {
-            PlayerPrefs.SetString(PrefKey, PackString());
-            PlayerPrefs.Save();
+            EnsureLoaded();
+            int generation = ClientTeamFlowState.PlaySessionGeneration;
+            uint seed = ShipFamilyMatchBonuses.ActiveMatchSeed;
+            bool generationChanged = _seenGeneration != int.MinValue && generation != _seenGeneration;
+            bool seedChanged = _seenSeed != 0 && seed != 0 && seed != _seenSeed;
+            bool cleared = generationChanged || seedChanged;
+            if (cleared)
+                ClearForNewMatch();
+            _seenGeneration = generation;
+            if (seed != 0)
+                _seenSeed = seed;
+            return cleared;
+        }
+
+        /// <summary>Empty marks for the next game, and forget the device copy.</summary>
+        public static void ClearForNewMatch()
+        {
+            _loaded = true;
+            _pick = 0u;
+            _storePlanetId = 0;
+            _b2 = AiUpgradeRoute.Unset;
+            _b3 = AiUpgradeRoute.Unset;
+            _b4 = AiUpgradeRoute.Unset;
+            _b5 = AiUpgradeRoute.Unset;
+            _b6 = AiUpgradeRoute.Unset;
+            _b7 = AiUpgradeRoute.Unset;
+            if (PlayerPrefs.HasKey(PrefKey))
+            {
+                PlayerPrefs.DeleteKey(PrefKey);
+                PlayerPrefs.Save();
+            }
         }
 
         static AiUpgradeRoute Pack() => new AiUpgradeRoute
         {
             B2 = _b2, B3 = _b3, B4 = _b4, B5 = _b5, B6 = _b6, B7 = _b7,
+            StorePlanetId = _storePlanetId,
         };
-
-        static string PackString() =>
-            _b2 + "," + _b3 + "," + _b4 + "," + _b5 + "," + _b6 + "," + _b7;
 
         static void EnsureLoaded()
         {
@@ -210,27 +266,18 @@ namespace TitanOrbit.ECS
                 return;
 
             _loaded = true;
-            string saved = PlayerPrefs.GetString(PrefKey, "");
-            if (string.IsNullOrEmpty(saved))
-                return;
-
-            string[] parts = saved.Split(',');
-            if (parts.Length < 6)
-                return;
-
-            _b2 = Parse(parts[0]);
-            _b3 = Parse(parts[1]);
-            _b4 = Parse(parts[2]);
-            _b5 = Parse(parts[3]);
-            _b6 = Parse(parts[4]);
-            _b7 = Parse(parts[5]);
-        }
-
-        static byte Parse(string text)
-        {
-            if (!int.TryParse(text, out int value) || value < 0 || value > 254)
-                return AiUpgradeRoute.Unset;
-            return (byte)value;
+            _b2 = AiUpgradeRoute.Unset;
+            _b3 = AiUpgradeRoute.Unset;
+            _b4 = AiUpgradeRoute.Unset;
+            _b5 = AiUpgradeRoute.Unset;
+            _b6 = AiUpgradeRoute.Unset;
+            _b7 = AiUpgradeRoute.Unset;
+            _storePlanetId = 0;
+            if (PlayerPrefs.HasKey(PrefKey))
+            {
+                PlayerPrefs.DeleteKey(PrefKey);
+                PlayerPrefs.Save();
+            }
         }
     }
 

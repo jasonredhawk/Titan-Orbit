@@ -106,6 +106,10 @@ namespace TitanOrbit.ECS
         Advance = 11,
         /// <summary>Scoop loose gems from a rock this ship just destroyed.</summary>
         Collect = 12,
+        /// <summary>
+        /// Sit still on a defense pad so cargo funds that turret, then moon-dock the rest.
+        /// </summary>
+        FundTurret = 13,
     }
 
     /// <summary>
@@ -149,9 +153,9 @@ namespace TitanOrbit.ECS
         /// </summary>
         public int GoalNetworkId;
         /// <summary>
-        /// 1 after this landing already bought one helpful ability (gem capacity,
-        /// firepower, move speed, or energy regen). Cleared on takeoff so the next
-        /// haul can skim a different stat. The rest of the hold still deposits.
+        /// 1 after this landing already bought its helpful ability ranks (one each of
+        /// gem capacity, firepower, move speed, and energy regen, while a deposit chunk
+        /// is left aboard). Cleared on takeoff so the next haul can buy again.
         /// </summary>
         public byte AttributeBoughtWhileLanded;
         /// <summary>
@@ -223,6 +227,31 @@ namespace TitanOrbit.ECS
         /// </summary>
         public float CombatStickUntil;
         /// <summary>
+        /// Friendly world this ship is still raising after a capture. 0 when it is not
+        /// securing one. Kept across death so the haul resumes on the same planet.
+        /// </summary>
+        public int InvestPlanetId;
+        /// <summary>
+        /// <see cref="InvestPlanetId"/>'s level when the secure started. The ship stays
+        /// until the world is above this (or already 6) and garrisoned.
+        /// </summary>
+        public byte InvestBaselineLevel;
+        /// <summary>
+        /// 1 while this ship must not start a new capture. Home is still below 6, a
+        /// captured world still needs a level, or the next hull is for sale on a moon
+        /// this ship has not bought yet. An unload already in the ring still finishes.
+        /// </summary>
+        public byte FundBeforeCapture;
+        /// <summary>
+        /// 1 after this haul already spent one pad chunk. Cleared when the hold is empty
+        /// so the next haul can fund an empty pad again.
+        /// </summary>
+        public byte TurretBeatPaid;
+        /// <summary>Cargo aboard when this haul started sitting on the pad. 0 while still closing.</summary>
+        public float TurretGemsAtSit;
+        /// <summary>World time the hull first sat inside the pad. 0 while still closing.</summary>
+        public float TurretSitSince;
+        /// <summary>
         /// 1 once <see cref="GoalLevel6Branch"/> has been rolled. Kept across death and
         /// idle park so a half-built ladder is not abandoned for a new target.
         /// </summary>
@@ -291,6 +320,8 @@ namespace TitanOrbit.ECS
                 GoalLevel6Chosen = GoalLevel6Chosen,
                 GoalLevel6Branch = GoalLevel6Branch,
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
+                InvestPlanetId = InvestPlanetId,
+                InvestBaselineLevel = InvestBaselineLevel,
             };
         }
     }
@@ -485,6 +516,17 @@ namespace TitanOrbit.ECS
             {
                 aim.End = EndShip;
                 aim.TargetNetworkId = brain.GoalNetworkId;
+                return aim;
+            }
+
+            // The pad is a point on the ring, not the planet center.
+            if (brain.Task == BotTaskKind.FundTurret)
+            {
+                aim.End = EndPoint;
+                aim.PointX = brain.Goal.x;
+                aim.PointZ = brain.Goal.z;
+                aim.PointRadius = 0.6f;
+                aim.PlanetId = brain.GoalPlanetId;
                 return aim;
             }
 

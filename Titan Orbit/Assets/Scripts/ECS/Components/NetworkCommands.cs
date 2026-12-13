@@ -2059,5 +2059,10 @@ namespace TitanOrbit.ECS
         public byte B6;
         /// <summary>Level 7 branch, or <see cref="AiUpgradeRoute.Unset"/>.</summary>
         public byte B7;
+        /// <summary>
+        /// Planet whose tree these marks were pinned on. 0 means no moon yet.
+        /// Autopilot buys on this world so the family matches the cards.
+        /// </summary>
+        public int StorePlanetId;
     }
 }

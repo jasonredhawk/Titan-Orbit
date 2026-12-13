@@ -15,12 +15,14 @@ namespace TitanOrbit.Simulation
     /// </para>
     /// <para>
     /// [STANDARD] Classical contact impulse along a unit normal with coefficient of restitution
-    /// <c>e</c>. Asteroids stay put and use ship ramming mass against Size ×
-    /// <c>CollisionMassPerSize</c>, with <c>e</c> scaled down as ram damage approaches
-    /// the rock's health. A hit that out-damages the rock does not rebound.
-    /// Planets and moons stay an infinite-mass wall. Ship↔ship is two-body ramming mass.
-    /// A fresh hit stops at the time of impact along the step. A resting overlap eases
-    /// out by <see cref="RestingSeparationStep"/> instead of a fixed teleport.
+    /// <c>e</c>. Asteroids stay put, so the hull cannot keep an inward normal speed: the
+    /// rebound is <c>e × closing × rockMass / (shipMass + rockMass)</c>, and <c>e</c>
+    /// falls as ram damage approaches the rock's health. A hit that out-damages the rock
+    /// does not rebound. Ship mass is the mobility total (hull size + gems + people),
+    /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
+    /// Ship↔ship is two-body on that same mass. A fresh hit leaves on the bounced
+    /// velocity for the rest of the step. A resting overlap eases out by
+    /// <see cref="RestingSeparationStep"/> instead of a fixed teleport.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -439,7 +441,12 @@ namespace TitanOrbit.Simulation
             float depth = math.max(0f, endPenetration) + ShipShipDepenetrationSkin;
             if (!clearOverlap)
                 depth = math.min(depth, RestingSeparationStep);
-            float3 separation = dir * (depth * share);
+            // A gem-loaded partner would otherwise hand the whole overlap to the light hull
+            // in one step. The bounce is the velocity change; this slide only unsticks them.
+            float distance = depth * share;
+            if (clearOverlap)
+                distance = math.min(distance, ShipShipTickMaxSeparation);
+            float3 separation = dir * distance;
             separation.y = 0f;
             return separation;
         }
@@ -486,9 +493,10 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Asteroid hit for one ship step. The rock does not move.
         /// Damage at or above remaining health keeps the integrated path and only cuts
-        /// closing speed by health / damage. A surviving rock stops the hull on the
-        /// surface and bounces with ship mass against rock mass. Restitution falls as
-        /// damage approaches health, so a near-break hit yields instead of pinging.
+        /// closing speed by health / damage. A surviving rock cancels the inward speed
+        /// and adds a rebound scaled by the rock's share of the two masses, so a
+        /// gem-loaded hull leaves more softly instead of drilling back in. Restitution
+        /// falls as damage approaches health, so a near-break hit yields instead of pinging.
         /// </summary>
         public static AsteroidContactResult ResolveAsteroidContact(
             float3 velocity,
@@ -717,15 +725,21 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Finite-mass rock impulse. The rock does not move. A heavier ship or a lighter
-        /// rock takes less of the normal-speed change. Live asteroid bounce uses this.
+        /// Impulse against a body that does not move (an asteroid). Two-body exchange
+        /// would give the rock a velocity and then throw it away, so a ship heavier than
+        /// the rock — a gem-loaded hull against a smaller asteroid — kept moving inward
+        /// and the position correction pulled it back out. The hull cannot pass through,
+        /// so the inward normal speed is removed. The rebound is the wall bounce scaled
+        /// by the rock's share of the two masses: a heavier ship leaves more slowly and
+        /// keeps its tangent speed. A rock much heavier than the ship approaches a full
+        /// wall reflect.
         /// </summary>
         /// <param name="shipVelocity">Ship linear velocity — written on bounce.</param>
         /// <param name="normalShipFromBody">Unit normal from body toward ship.</param>
-        /// <param name="shipMass">Ship collision mass (ramming mass).</param>
+        /// <param name="shipMass">Ship collision mass (mobility total: hull + gems + people).</param>
         /// <param name="bodyMass">Virtual body mass (asteroid Size × mass-per-size).</param>
         /// <param name="restitution">Bounce coefficient from asteroid settings.</param>
-        /// <returns>True when a non-zero impulse was applied.</returns>
+        /// <returns>True when inbound normal speed was stopped and, when <paramref name="restitution"/> is positive, rebounded.</returns>
         public static bool ApplyShipVsStaticMassiveImpulse(
             ref float3 shipVelocity,
             float3 normalShipFromBody,
@@ -733,19 +747,25 @@ namespace TitanOrbit.Simulation
             float bodyMass,
             float restitution)
         {
-            // Body velocity is always zero and stays zero (WorldStatic / intentional).
-            float3 bodyVel = float3.zero;
-            float3 shipVel = shipVelocity;
-            if (!ApplyTwoBodyImpulse(
-                    ref shipVel,
-                    ref bodyVel,
-                    normalShipFromBody,
-                    shipMass,
-                    bodyMass,
-                    restitution))
+            float3 n = normalShipFromBody;
+            n.y = 0f;
+            if (math.lengthsq(n) < 1e-8f)
+                return false;
+            n = math.normalize(n);
+
+            float3 vel = shipVelocity;
+            vel.y = 0f;
+            float vn = math.dot(vel, n);
+            if (vn >= 0f)
                 return false;
 
-            shipVelocity = shipVel;
+            float closing = -vn;
+            float mS = math.max(MinCollisionMass, shipMass);
+            float mB = math.max(MinCollisionMass, bodyMass);
+            float rockShare = mB / (mS + mB);
+            float outward = math.saturate(restitution) * closing * rockShare;
+            vel += n * (closing + outward);
+            shipVelocity = vel;
             return true;
         }
 

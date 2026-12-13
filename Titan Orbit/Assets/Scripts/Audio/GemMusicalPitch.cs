@@ -8,8 +8,9 @@ namespace TitanOrbit.Audio
     /// collect (asteroid pickup) so both use the same clip language. Weapon muzzle
     /// and bullet-impact pitch use the same ladder after
     /// <see cref="FirePowerToPianoAmount"/> — each gun / cannon / rocket / sniper
-    /// treats <b>its authored base</b> as the top C, then walks down toward
-    /// <c>base + perExtra × max Extra Levels</c>.
+    /// treats <b>its authored base</b> as the top note, then walks down a perfect
+    /// fifth toward <c>base + perExtra × max Extra Levels</c>. A two-octave drop
+    /// turned the laser into a slow quiet rumble, so upgrades stay in the clip's crack band.
     /// <para>
     /// [TITAN-ORBIT] Designed for a standard 88-key piano span: value 1 = highest C (C8),
     /// value 88 = lowest A (A0). Each gem-value step is exactly one semitone — including
@@ -38,10 +39,11 @@ namespace TitanOrbit.Audio
         public const int NotesPerOctave = 12;
 
         /// <summary>
-        /// Keys on one weapon-type piano (two octaves). Base fire power = key 1
-        /// (top C). Max Extra Level fire power = key 24 (two octaves down).
+        /// Keys on one weapon-type piano (a perfect fifth). Base fire power = key 1
+        /// (top). Max Extra Level fire power = key 8 (7 semitones down).
+        /// Wider spans pitch the laser clip out of its audible crack.
         /// </summary>
-        public const int WeaponTypePianoKeyCount = 24;
+        public const int WeaponTypePianoKeyCount = 8;
 
         /// <summary>
         /// Family upgrade-tree cap used for the weapon-pitch ceiling.
@@ -153,10 +155,11 @@ namespace TitanOrbit.Audio
 
         /// <summary>
         /// Per-weapon-type piano: authored <paramref name="baseFirePower"/> is the
-        /// top C (key 1). The low end is
+        /// top note (key 1). The low end is
         /// <c>base + perExtra × <see cref="MaxWeaponExtraLevelSteps"/></c>
         /// (L6 ship + L6 Fire Power purchases). Live Extra Level fire power
-        /// InverseLerps that span onto <see cref="WeaponTypePianoKeyCount"/> keys.
+        /// InverseLerps that span onto <see cref="WeaponTypePianoKeyCount"/> keys
+        /// (a fifth, not two octaves).
         /// MEGA unique guns / cannons / rockets / snipers author PerExtra 0, so
         /// they stay on the top C. Bank damage multipliers are ignored — pass
         /// mount Extra Level fire power, not bank-scaled <c>plan.Damage</c>.
@@ -164,7 +167,7 @@ namespace TitanOrbit.Audio
         /// <param name="liveFirePower">Current Extra Level fire power (pre-bank).</param>
         /// <param name="baseFirePower">Catalog / unique-component base (top C).</param>
         /// <param name="firePowerPerExtraLevel">Catalog Per Extra Level step.</param>
-        /// <returns>Piano amount for <see cref="ResolvePitch"/> (1…24).</returns>
+        /// <returns>Piano amount for <see cref="ResolvePitch"/> (1…8).</returns>
         public static float FirePowerToPianoAmount(
             float liveFirePower,
             float baseFirePower,
@@ -180,7 +183,7 @@ namespace TitanOrbit.Audio
             if (max <= bas + 0.001f)
                 return 1f;
 
-            // --- Base = top C; max Extra Level = two octaves down ---
+            // --- Base = top note; max Extra Level = a perfect fifth down ---
             float t = Mathf.InverseLerp(bas, max, live);
             return 1f + Mathf.Clamp01(t) * (WeaponTypePianoKeyCount - 1f);
         }

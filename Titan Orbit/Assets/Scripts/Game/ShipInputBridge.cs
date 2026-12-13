@@ -182,6 +182,12 @@ namespace TitanOrbit.Game
             // Cache Camera.main — looking it up every frame was part of a ~4ms Update (Profiler 41220).
             if (_cachedCamera == null)
                 _cachedCamera = UnityEngine.Camera.main;
+            // A new match drops the previous auto-upgrade ladder before the tree paints it.
+            if (AiUpgradeRouteState.SyncMatch())
+            {
+                AiUpgradeRouteRpcClient.Invalidate();
+                AiUpgradeRouteRpcClient.EnsureSent();
+            }
             var cam = _cachedCamera;
             float2 aimDir = float2.zero;
             float aimDistance = 0f;

@@ -320,6 +320,13 @@ namespace TitanOrbit.UI
         private enum MoonDockCenterView { None, Ships, Gear, Cards }
         private MoonDockCenterView _moonDockCenterView = MoonDockCenterView.None;
         private bool _moonDockMenuClosedByUser;
+
+        /// <summary>
+        /// Center panel that was open when M swapped the Orbit Menu for the full map.
+        /// <see cref="TryResumeMoonDockMenuAfterMap"/> puts this same view back
+        /// (SHIPS, GEAR, or CARDS) instead of always landing on SHIPS.
+        /// </summary>
+        MoonDockCenterView _viewBeforeMapSwap = MoonDockCenterView.Ships;
         private GameObject moonDockStoreSection;
         private GameObject _moonDockStoreToCardsDivider;
         private GameObject _moonDockCardsToEquipmentDivider;
@@ -703,6 +710,52 @@ namespace TitanOrbit.UI
 
         public bool IsMoonDockMenuOpen =>
             _moonDockLayoutActive && _moonDockCenterView != MoonDockCenterView.None;
+
+        /// <summary>
+        /// True while the ship is in the moon-dock layout, including after the player
+        /// dismissed the overlay. The map uses this so M does not try to reopen the
+        /// Orbit Menu after the ship has already left the moon.
+        /// </summary>
+        public bool IsMoonDockSessionActive => _moonDockLayoutActive;
+
+        /// <summary>
+        /// Hides the Orbit Menu so the full map can take the screen, and remembers
+        /// which center panel was open. The ship stays moon-docked. Deposit keeps
+        /// running. <see cref="TryResumeMoonDockMenuAfterMap"/> puts that panel back.
+        /// </summary>
+        public void PauseMoonDockMenuForMap()
+        {
+            if (!IsMoonDockMenuOpen)
+                return;
+
+            // --- Remember the panel, then dismiss ---
+            // CloseMoonDockMenu only clears the view to None. Without this copy,
+            // the next M would always return the player to SHIPS.
+            _viewBeforeMapSwap = _moonDockCenterView;
+            CloseMoonDockMenu();
+        }
+
+        /// <summary>
+        /// Puts the Orbit Menu back after the full map was showing in its place.
+        /// No-op if the ship has left the moon — undock already tore the layout down,
+        /// and forcing the overlay open would show a store with no docked hull.
+        /// </summary>
+        /// <returns>True when the overlay is on screen again.</returns>
+        public bool TryResumeMoonDockMenuAfterMap()
+        {
+            if (!_moonDockLayoutActive || _moonDockCenterView != MoonDockCenterView.None)
+                return false;
+
+            // --- Same panel the player left ---
+            // × sets _moonDockMenuClosedByUser. Clear it so the next land still
+            // auto-opens, and so this resume is not treated as a player dismiss.
+            _moonDockMenuClosedByUser = false;
+            MoonDockCenterView view = _viewBeforeMapSwap;
+            if (view == MoonDockCenterView.None)
+                view = MoonDockCenterView.Ships;
+            SetMoonDockCenterView(view, reuseWarmedTree: true);
+            return true;
+        }
 
         /// <summary>
         /// Escape while gem-moon docked used to toggle this overlay. That key now opens

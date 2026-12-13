@@ -68,6 +68,7 @@ namespace TitanOrbit.ECS
                 B5 = Clean(5, cmd.B5),
                 B6 = Clean(6, cmd.B6),
                 B7 = Clean(7, cmd.B7),
+                StorePlanetId = cmd.StorePlanetId > 0 ? cmd.StorePlanetId : 0,
             };
         }
 

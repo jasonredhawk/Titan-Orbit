@@ -1005,6 +1005,7 @@ namespace TitanOrbit.Game
                     return new Color(0.95f, 0.55f, 0.12f, 1f);
                 case BotTaskKind.Deposit:
                 case BotTaskKind.Upgrade:
+                case BotTaskKind.FundTurret:
                     return new Color(0.95f, 0.78f, 0.22f, 1f);
                 case BotTaskKind.LoadTroops:
                 case BotTaskKind.UnloadTroops:

@@ -764,7 +764,9 @@ namespace TitanOrbit.UI
                 : null);
             int routeShipLevel = currentShip != null ? currentShip.ShipLevel : 1;
             int routeShipBranch = currentShip != null ? currentShip.BranchIndex : 0;
-            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch);
+            Planet routeStore = GetShipUpgradeStorePlanet();
+            int routeStoreId = routeStore != null ? routeStore.PlanetId : 0;
+            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch, routeStoreId);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }
@@ -845,7 +847,9 @@ namespace TitanOrbit.UI
             view.SetPriceClickHandler(clickable ? () => OnUpgradeTreeNodeClicked(nodeLevel, nodeBranch) : null);
             int routeShipLevel = currentShip != null ? currentShip.ShipLevel : 1;
             int routeShipBranch = currentShip != null ? currentShip.BranchIndex : 0;
-            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch);
+            Planet routeStore = GetShipUpgradeStorePlanet();
+            int routeStoreId = routeStore != null ? routeStore.PlanetId : 0;
+            AiUpgradeRoutePins.Bind(view, routeShipLevel, routeShipBranch, routeStoreId);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }

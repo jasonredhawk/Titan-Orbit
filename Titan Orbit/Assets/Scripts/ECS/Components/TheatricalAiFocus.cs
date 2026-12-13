@@ -91,6 +91,7 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Collect:
                     return Has(mask, TheatricalAiFocus.Mine);
                 case BotTaskKind.Deposit:
+                case BotTaskKind.FundTurret:
                     return Has(mask, TheatricalAiFocus.Mine) || Has(mask, TheatricalAiFocus.Upgrade);
                 case BotTaskKind.Upgrade:
                     return Has(mask, TheatricalAiFocus.Upgrade);
@@ -160,6 +161,7 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Collect:
                     return Has(mask, TheatricalAiFocus.Mine);
                 case BotTaskKind.Deposit:
+                case BotTaskKind.FundTurret:
                     return Has(mask, TheatricalAiFocus.Mine) || Has(mask, TheatricalAiFocus.Upgrade);
                 case BotTaskKind.Upgrade:
                     return Has(mask, TheatricalAiFocus.Upgrade);

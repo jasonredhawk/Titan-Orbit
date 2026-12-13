@@ -123,6 +123,30 @@ namespace TitanOrbit.UI
         private bool isExpanded = false;
 
         /// <summary>
+        /// True after M dismissed the Orbit Menu so this full map could show.
+        /// The next M (or the map's ×) puts that same menu back and shrinks the map
+        /// to the corner. Cleared if the ship leaves the moon first — undock must
+        /// not pop the store on the following key press.
+        /// </summary>
+        bool _orbitMenuHiddenForMap;
+
+        /// <summary>
+        /// Set only for the collapse that is handing the screen back to the Orbit Menu.
+        /// Every other collapse (death picker, comms dock) clears
+        /// <see cref="_orbitMenuHiddenForMap"/> so a later M does not reopen a menu
+        /// the player already left.
+        /// </summary>
+        bool _keepOrbitMenuSwap;
+
+        /// <summary>
+        /// True only while that handoff collapse restores HUD canvas groups.
+        /// <c>Destroy</c> waits until end of frame; the Orbit Menu suppressor would
+        /// then reuse a group that is about to be deleted and the HUD would flash
+        /// back on top of the menu. Immediate destroy avoids that.
+        /// </summary>
+        bool _destroyCanvasGroupsImmediately;
+
+        /// <summary>
         /// Scene instance so death UI can force-expand the picker without a Find.
         /// Set in OnEnable; cleared in OnDisable.
         /// </summary>
@@ -1782,8 +1806,30 @@ namespace TitanOrbit.UI
         private void ToggleExpand()
         {
             // Death picker stays full-map so every friendly world is clickable.
+            // Comms dock owns the rect; M must not fight that reparent.
             if (_respawnSelectLocked || _commsDocked)
                 return;
+
+            OrbitStationUI orbit = OrbitStationUI.Instance;
+
+            // --- Orbit Menu ↔ full map ---
+            // While the moon Orbit Menu is up, OrbitMenuHudSuppressor zeros every
+            // gameplay canvas, including this map. M used to expand underneath that
+            // veil, so the map never appeared. M now swaps the two overlays: the
+            // menu hides and the full map shows; the next M puts the same menu back.
+            // The × chip on the expanded map uses this same method, so it returns
+            // to the menu too.
+            if (orbit != null && orbit.IsMoonDockMenuOpen)
+            {
+                ShowMapInsteadOfOrbitMenu(orbit);
+                return;
+            }
+
+            if (_orbitMenuHiddenForMap && isExpanded)
+            {
+                ShowOrbitMenuInsteadOfMap(orbit);
+                return;
+            }
 
             isExpanded = !isExpanded;
 
@@ -1791,6 +1837,58 @@ namespace TitanOrbit.UI
                 ExpandMinimap();
             else
                 CollapseMinimap();
+        }
+
+        /// <summary>
+        /// M while the Orbit Menu is open: close that overlay, restore the HUD
+        /// canvases it had faded, then expand this map to the full torus.
+        /// The ship stays docked. The next M calls <see cref="ShowOrbitMenuInsteadOfMap"/>.
+        /// </summary>
+        /// <param name="orbit">Live moon-dock UI. Caller already checked the menu is open.</param>
+        void ShowMapInsteadOfOrbitMenu(OrbitStationUI orbit)
+        {
+            // --- Dismiss first, then expand ---
+            // Pause remembers SHIPS vs GEAR. ApplyNow restores canvas alphas in
+            // this frame. Expanding before that restore snapshots alpha 0, and
+            // the following LateUpdate paints the HUD back over the map.
+            orbit.PauseMoonDockMenuForMap();
+            OrbitMenuHudSuppressor.ApplyNow(destroyAddedGroupsImmediately: true);
+
+            _orbitMenuHiddenForMap = true;
+            if (!isExpanded)
+            {
+                SetExpanded(true);
+                return;
+            }
+
+            // Already full-map (expanded, then the player docked). SetExpanded
+            // would no-op. Re-hide the HUD only if that fade list is empty —
+            // the dock suppressor may have restored corner panels to full alpha.
+            if (_nonMinimapUiRestore.Count == 0)
+                ApplyHideNonMinimapUi();
+        }
+
+        /// <summary>
+        /// M while the full map is standing in for the Orbit Menu: shrink the map
+        /// and open the same SHIPS / GEAR panel the player left.
+        /// </summary>
+        /// <param name="orbit">Live moon-dock UI, or null if the dock object is gone.</param>
+        void ShowOrbitMenuInsteadOfMap(OrbitStationUI orbit)
+        {
+            // --- Collapse, then reopen ---
+            // _keepOrbitMenuSwap stops CollapseMinimap from forgetting this swap.
+            // Immediate destroy lets the suppressor add a fresh CanvasGroup after
+            // the map releases the ones it added.
+            _keepOrbitMenuSwap = true;
+            _destroyCanvasGroupsImmediately = true;
+            if (isExpanded)
+                SetExpanded(false);
+            _destroyCanvasGroupsImmediately = false;
+            _keepOrbitMenuSwap = false;
+            _orbitMenuHiddenForMap = false;
+
+            if (orbit != null && orbit.TryResumeMoonDockMenuAfterMap())
+                OrbitMenuHudSuppressor.ApplyNow(destroyAddedGroupsImmediately: false);
         }
         
         private void ExpandMinimap()
@@ -2016,7 +2114,15 @@ namespace TitanOrbit.UI
                 s.Group.alpha = s.Alpha;
                 s.Group.interactable = s.Interactable;
                 s.Group.blocksRaycasts = s.BlocksRaycasts;
-                if (s.AddedByMinimap)
+                if (!s.AddedByMinimap)
+                    continue;
+
+                // The Orbit Menu handoff adds a new group on this same object
+                // before the frame ends. A deferred Destroy would delete that
+                // new hide and the HUD would draw on top of the menu.
+                if (_destroyCanvasGroupsImmediately)
+                    DestroyImmediate(s.Group);
+                else
                     Destroy(s.Group);
             }
 
@@ -2073,6 +2179,11 @@ namespace TitanOrbit.UI
         private void CollapseMinimap()
         {
             if (minimapRect == null) return;
+
+            // Death, comms, and a normal M collapse are not "return to the Orbit Menu".
+            // Drop the swap flag so the next M only resizes the map.
+            if (!_keepOrbitMenuSwap)
+                _orbitMenuHiddenForMap = false;
 
             HUDController.SetMinimapExpandedObscuresHud(false);
             RestoreNonMinimapUi();
@@ -2678,7 +2789,18 @@ namespace TitanOrbit.UI
                 return;
             }
 
+            // Leaving the moon while the full map stands in for the Orbit Menu
+            // ends the swap. The next M only collapses the map — it must not
+            // reopen a store for a ship that is no longer docked.
+            if (_orbitMenuHiddenForMap)
+            {
+                OrbitStationUI dock = OrbitStationUI.Instance;
+                if (dock == null || !dock.IsMoonDockSessionActive)
+                    _orbitMenuHiddenForMap = false;
+            }
+
             // Toggle minimap expanded/minimized with M key. Not while typing a note.
+            // While the Orbit Menu is up, ToggleExpand swaps that menu and the full map.
             if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame
                 && !PlayerInputHandler.IsTextEntryFocused())
                 ToggleExpand();

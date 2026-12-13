@@ -17,10 +17,12 @@ namespace TitanOrbit.ECS
     /// The motor has already written velocity. This system integrates that velocity,
     /// then resolves ship-vs-ship circles and ship-vs-asteroid overlap against the
     /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
-    /// Asteroids stay put. The ship bounces with its ramming mass against the rock's
-    /// Size × CollisionMassPerSize, and a fresh hit stops where the hull first touched
-    /// along this step. A hit that out-damages the rock keeps the path and only loses
-    /// closing speed. Unity Physics must not depenetrate that pose afterward — the eased
+    /// Asteroids stay put. The ship bounces with the same mass the speed tax uses
+    /// (hull size + gems + people) against the rock's Size × CollisionMassPerSize.
+    /// The rock does not take the momentum, so a heavier hull still leaves the surface,
+    /// just more slowly. A fresh hit continues on that bounced velocity. A hit that
+    /// out-damages the rock keeps the path and only loses closing speed. Unity Physics
+    /// must not depenetrate that pose afterward — the eased
     /// PhysX pop was the ghost snapshot, and it walked the hull off the predicted path.
     /// Planets and moons still bounce from the physics contact stream.
     /// On the client, a remote hull is not simulated by Unity Physics (no
@@ -1191,7 +1193,7 @@ namespace TitanOrbit.ECS
                 PrePosition = start,
                 Velocity = velocity,
                 Rotation = transform.Rotation,
-                Mass = RammingMass(entity, motors, ships, mobility),
+                Mass = CollisionMass(entity, motors, ships, mobility),
                 Radius = HullRadius(entity, transform.Scale, radii, colliders),
                 HullHalfExtents = halfExtents,
                 HullBevel = bevel,
@@ -1238,32 +1240,38 @@ namespace TitanOrbit.ECS
             localCenter = footprint.LocalCenter;
         }
 
-        static float RammingMass(
+        /// <summary>
+        /// Mass for this tick's bounce. Same total the speed tax uses: hull reference
+        /// times the cargo weight per component size, plus gems and people. The ramming
+        /// figure (linear HP bulk and a 2.5× gem scale) made a loaded hull so heavy
+        /// that it stopped bouncing off ships and smaller rocks. Titans still floor
+        /// at the catalog hull mass; their cruise stays untaxed.
+        /// </summary>
+        static float CollisionMass(
             Entity entity,
             ComponentLookup<ShipMotorConfig> motors,
             ComponentLookup<ShipState> ships,
             ShipCargoMobilitySettings mobility)
         {
-            if (!motors.HasComponent(entity) || !ships.HasComponent(entity))
+            if (!motors.HasComponent(entity) || !ships.HasComponent(entity) || mobility == null)
                 return ShipCollisionImpulseLogic.MinCollisionMass;
 
             ShipMotorConfig motor = motors[entity];
             ShipState ship = ships[entity];
             float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float mass = ShipMassLogic.ComputeRammingMass(
-                motor.HullMassReference,
-                ship.MaxHealth,
-                motor.ChassisReferenceHealth,
+            float componentSize = motor.HullMassReference > 0f
+                ? motor.HullMassReference
+                : math.max(ShipMassLogic.MinMass, baseMass * ShipMassLogic.HullMassScale);
+            float mass = ShipMobilityResolution.ComputeTotalMassBurst(
                 ship.CurrentGems,
-                baseMass,
                 ship.CurrentPeople,
+                componentSize,
                 mobility.massPerGem,
-                mobility.massPerPerson);
-            // Titans skip the speed/accel tax. The bounce still uses this hull + cargo mass,
-            // and never treats the hull as lighter than the catalog floor.
+                mobility.massPerPerson,
+                mobility.massPerComponentSize);
             if (motor.SkipMassTax != 0)
                 mass = math.max(mass, MegaShipCatalog.MinHullCollisionMass);
-            return mass;
+            return math.max(ShipCollisionImpulseLogic.MinCollisionMass, mass);
         }
 
         static float HullRadius(

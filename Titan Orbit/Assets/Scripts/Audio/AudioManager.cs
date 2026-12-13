@@ -187,6 +187,12 @@ namespace TitanOrbit.Audio
         }
 
         /// <summary>
+        /// Pitch at piano amount 1. Prefab clips scale around their authored pitch
+        /// by <c>resolved / this</c> so a stock laser stays at the pitch it was mixed for.
+        /// </summary>
+        public float WeaponPitchRoot => Mathf.Max(0.01f, weaponPitchMax);
+
+        /// <summary>
         /// Extra PlayOneShot scale for this fire power. Guns stay at 1;
         /// Titan / high-FP cannons rise toward <see cref="heavyShootVolumeMul"/>.
         /// There is no separate cannon clip or weapon-type mixer.

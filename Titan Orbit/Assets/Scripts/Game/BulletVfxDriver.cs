@@ -1428,6 +1428,11 @@ namespace TitanOrbit.Game
             // hit nearby geometry dropped the flash on a lot of barrels.
             // Same presented size as the shell. Camera height does not grow it.
             float pianoLive = req.FirePowerLive > 0.01f ? req.FirePowerLive : req.Damage;
+            // Own barrels stay full. Remote guns taper across the inner view and
+            // go silent off screen — the shared 48u hear range was still audible there.
+            float bulletHear = BulletMuzzlePresentation.IsLocalOwner(req.OwnerNetworkId)
+                ? 1f
+                : GameplaySfxProximity.BulletVolumeAt(spawnDisplay);
             BulletVisualFactory.PlayMuzzleVfx(
                 spawnDisplay,
                 req.Velocity,
@@ -1437,7 +1442,8 @@ namespace TitanOrbit.Game
                 presentedScale,
                 pianoLive,
                 req.FirePowerBase,
-                req.FirePowerPerExtra);
+                req.FirePowerPerExtra,
+                bulletHear);
 
             // --- Fire start one-shot ---
             // [TITAN-ORBIT] Shared AudioManager clip. Not the Sci-Fi muzzle prefab —
@@ -1448,7 +1454,7 @@ namespace TitanOrbit.Game
                 BulletVisualFactory.GetFirePowerSoundPitch(
                     pianoLive, req.FirePowerBase, req.FirePowerPerExtra),
                 BulletVisualFactory.GetFirePowerShootVolume(req.Damage)
-                    * GameplaySfxProximity.VolumeAt(spawnDisplay));
+                    * bulletHear);
 
             // --- Pooled tracer shell (destroy-probe: spawnMs ~14 ms was Instantiates here) ---
             GameObject projectilePrefab = null;
@@ -1554,11 +1560,14 @@ namespace TitanOrbit.Game
             SetShellAudioEnabled(go, true);
             MarkTracerShell(go);
             VfxUrpCompat.BindTracerParticlesToShell(go);
-            VfxUrpCompat.PrepareVfxInstance(go);
+            // Before enable so PlayOnAwake starts 2D at the fire-power pitch.
+            // Setting it after Prepare left the first samples on the prefab's 3D rolloff.
             BulletVisualFactory.SetAudioPitchInHierarchy(
                 go, BulletVisualFactory.GetFirePowerSoundPitch(
                     pianoLive, req.FirePowerBase, req.FirePowerPerExtra),
-                spawnDisplay);
+                spawnDisplay,
+                bulletHear);
+            VfxUrpCompat.PrepareVfxInstance(go);
             if (splitExtras != null)
             {
                 for (int s = 0; s < splitExtras.Length; s++)
