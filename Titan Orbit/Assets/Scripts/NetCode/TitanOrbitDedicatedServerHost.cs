@@ -716,9 +716,24 @@ namespace TitanOrbit.NetCode
                 }
 
                 if (!_localLobbyUnjoinableSinceUtc.HasValue)
+                {
+                    // One bad read must not delete the match a disconnected player is about to rejoin.
+                    // Rotation recreates after StaleLobbyRecreateSeconds if it is still unjoinable.
                     _localLobbyUnjoinableSinceUtc = DateTime.UtcNow;
+                    DedicatedServerFileLog.Append(
+                        "self_heal",
+                        "Lobby unjoinable; waiting before recreate lobby=" + _activeLobbyId);
+                    Debug.LogWarning("[TitanOrbitDedicatedServerHost] Self-heal: lobby " + _activeLobbyId +
+                                     " looks unjoinable. Keeping it until the stale window elapses.");
+                    return;
+                }
 
-                // [TITAN-ORBIT] Self-heal must ALWAYS try in-process recreate — never exit here.
+                int waitSeconds = _config != null ? _config.StaleLobbyRecreateSeconds : 10;
+                double unjoinableSeconds = (DateTime.UtcNow - _localLobbyUnjoinableSinceUtc.Value).TotalSeconds;
+                if (unjoinableSeconds < waitSeconds)
+                    return;
+
+                // [TITAN-ORBIT] Self-heal must recreate in-process — never exit here.
                 // Exiting when there is already no joinable lobby made Join Game empty more often.
                 Debug.LogWarning("[TitanOrbitDedicatedServerHost] Self-heal: no joinable latest lobby in UGS; recreating.");
                 DedicatedServerFileLog.Append("self_heal", "self_heal_no_joinable_latest lobby=" + _activeLobbyId);
@@ -1087,6 +1102,22 @@ namespace TitanOrbit.NetCode
                 int playerCount = TitanOrbitSessionManager.Instance.GetServerConnectedPlayerCount();
                 if (playerCount > 0)
                     return;
+
+                // A Join Game screen that queried an empty list posts one of these requests.
+                // That happens after a disconnect even when this lobby is still the live match
+                // (UGS lag, a stale read). Replacing it publishes a new game and the in-flight
+                // rejoin is holding the old Relay code. Only recreate when this lobby is actually
+                // gone or closed. A rate limit or timeout counts as still joinable.
+                bool ourLobbyJoinable = await TitanOrbitLobbyService.TryIsLobbyJoinableByIdAsync(_activeLobbyId);
+                if (ourLobbyJoinable)
+                {
+                    DedicatedServerFileLog.Append(
+                        "lobby",
+                        "Match request ignored; current lobby is still joinable id=" + _activeLobbyId);
+                    Debug.Log("[TitanOrbitDedicatedServerHost] Match request ignored — lobby " +
+                              _activeLobbyId + " is still joinable.");
+                    return;
+                }
 
                 // [TITAN-ORBIT] Match request must recreate in-process — never exit (would empty Join Game).
                 var result = await TitanOrbitSessionManager.Instance.RecreateDedicatedMatchAsync(_config, forceIsLatest: true);

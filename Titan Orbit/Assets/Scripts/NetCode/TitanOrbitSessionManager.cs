@@ -287,9 +287,22 @@ namespace TitanOrbit.NetCode
 
         IEnumerator ResetAfterUnexpectedDisconnect()
         {
+            // Captured so a Join that starts during this reset is not thrown out of its new lobby.
+            int epoch = _clientSessionEpoch;
             Task reset = ResetDedicatedClientSessionAsync(LastStatusMessage);
             while (!reset.IsCompleted)
                 yield return null;
+
+            if (epoch == _clientSessionEpoch)
+            {
+                // Menu leave already does this. A drop used to keep the UGS membership, so the
+                // next Join was still inside the lobby the server was about to replace.
+                _activeLobbyId = null;
+                Task leave = TitanOrbitLobbyService.TryLeaveAllJoinedLobbiesAsync("unexpected_disconnect");
+                while (!leave.IsCompleted)
+                    yield return null;
+            }
+
             _unexpectedDisconnectResetRunning = false;
         }
 
@@ -2384,9 +2397,11 @@ namespace TitanOrbit.NetCode
                     remaining = after.CalculateEntityCount();
                     if (remaining > 0)
                     {
-                        Debug.LogWarning("[TitanOrbitSessionManager] " + remaining +
-                                         " NetworkStreamConnection(s) still present after leave. " +
-                                         "The next Join will not attach until they disconnect.");
+                        // Dead Relay often stays in Disconnecting and never raises Disconnected.
+                        // The close was already requested. Drop the record so the next Join can attach.
+                        int forced = ReleaseStuckClientConnectionEntities(clientWorld.EntityManager);
+                        Debug.LogWarning("[TitanOrbitSessionManager] Dropped " + forced +
+                                         " stuck connection record(s) after leave so the next Join can attach.");
                     }
                 }
             }
@@ -2630,21 +2645,40 @@ namespace TitanOrbit.NetCode
                             !_recreateDedicatedMatchInProgress &&
                             _serverConfig != null)
                         {
-                            // [TITAN-ORBIT] Empty-only. Always in-process recreate — do not exit on
-                            // heartbeat failure (that closed the only lobby and worsened Join Game empty).
-                            Debug.LogWarning("[TitanOrbitSessionManager] Heartbeat failed " +
-                                             _consecutiveHeartbeatFailures + " times; recreating lobby.");
-                            DedicatedServerFileLog.Append("heartbeat",
-                                "Recreate after " + _consecutiveHeartbeatFailures + " consecutive failures.");
-                            Task<TitanOrbitSessionManager.DedicatedMatchRecreateResult> recreateTask =
-                                RecreateDedicatedMatchAsync(_serverConfig, forceIsLatest: true);
-                            while (!recreateTask.IsCompleted)
+                            // A retry storm rate-limits UGS. Heartbeat then fails while the lobby
+                            // is still the match they are trying to rejoin. Do not publish a new
+                            // game until this lobby is confirmed gone or no longer joinable.
+                            Task<bool> joinableTask =
+                                TitanOrbitLobbyService.TryIsLobbyJoinableByIdAsync(_activeLobbyId);
+                            while (!joinableTask.IsCompleted)
                                 yield return null;
-                            if (!recreateTask.IsFaulted && recreateTask.Result != null)
+
+                            if (!joinableTask.IsFaulted && joinableTask.Result)
                             {
-                                var result = recreateTask.Result;
-                                TitanOrbitDedicatedServerHost.NotifyLobbyReplacedFromSession(
-                                    result.LobbyId, result.CreatedAtEpochSeconds, result.IsLatest, freshMap: false);
+                                _consecutiveHeartbeatFailures = 0;
+                                Debug.LogWarning("[TitanOrbitSessionManager] Heartbeat failed but lobby " +
+                                                 _activeLobbyId + " is still joinable; not recreating.");
+                                DedicatedServerFileLog.Append("heartbeat",
+                                    "Skipped recreate; lobby still joinable id=" + _activeLobbyId);
+                            }
+                            else
+                            {
+                                // [TITAN-ORBIT] Empty-only. Always in-process recreate — do not exit on
+                                // heartbeat failure (that closed the only lobby and worsened Join Game empty).
+                                Debug.LogWarning("[TitanOrbitSessionManager] Heartbeat failed " +
+                                                 _consecutiveHeartbeatFailures + " times; recreating lobby.");
+                                DedicatedServerFileLog.Append("heartbeat",
+                                    "Recreate after " + _consecutiveHeartbeatFailures + " consecutive failures.");
+                                Task<TitanOrbitSessionManager.DedicatedMatchRecreateResult> recreateTask =
+                                    RecreateDedicatedMatchAsync(_serverConfig, forceIsLatest: true);
+                                while (!recreateTask.IsCompleted)
+                                    yield return null;
+                                if (!recreateTask.IsFaulted && recreateTask.Result != null)
+                                {
+                                    var result = recreateTask.Result;
+                                    TitanOrbitDedicatedServerHost.NotifyLobbyReplacedFromSession(
+                                        result.LobbyId, result.CreatedAtEpochSeconds, result.IsLatest, freshMap: false);
+                                }
                             }
                         }
                     }
@@ -2724,6 +2758,15 @@ namespace TitanOrbit.NetCode
             }
             catch (Exception ex)
             {
+                // Rate limit or a canceled call is not a dead lobby. Counting it used to
+                // recreate the match while a disconnected player was trying to rejoin.
+                if (TitanOrbitLobbyService.IsTransientLobbyApiFailure(ex))
+                {
+                    Debug.LogWarning("[TitanOrbitSessionManager] Heartbeat delayed (" + ex.Message +
+                                     "); keeping this lobby.");
+                    return true;
+                }
+
                 Debug.LogWarning("[TitanOrbitSessionManager] Heartbeat failed: " + ex.Message);
                 return false;
             }
@@ -3269,6 +3312,54 @@ namespace TitanOrbit.NetCode
                 if (hasDriver &&
                     TryReadTransportState(driver, connection, out NetworkConnection.State state) &&
                     state != NetworkConnection.State.Disconnected)
+                    continue;
+
+                using (var types = em.GetComponentTypes(entity, Allocator.Temp))
+                {
+                    for (int t = 0; t < types.Length; t++)
+                    {
+                        if (!types[t].IsCleanupComponent &&
+                            !types[t].IsCleanupBufferComponent &&
+                            !types[t].IsCleanupSharedComponent)
+                            continue;
+                        ecb.RemoveComponent(entity, types[t]);
+                    }
+                }
+
+                ecb.DestroyEntity(entity);
+                released++;
+            }
+
+            ecb.Playback(em);
+            ecb.Dispose();
+            return released;
+        }
+
+        /// <summary>
+        /// Drops every client connection record, including one stuck in Disconnecting.
+        /// </summary>
+        /// <param name="em">Client world entity manager.</param>
+        /// <returns>How many records were removed.</returns>
+        /// <remarks>
+        /// A dead Relay socket often never reaches <see cref="NetworkConnection.State.Disconnected"/>,
+        /// so <see cref="ReleaseStaleClientConnectionEntities"/> leaves it forever and the next
+        /// Join refuses to attach. Call this only after disconnect was already requested and
+        /// the handshake has had time to finish. The close packet cannot be delivered on a
+        /// dead allocation; the server drops that connection on its own timeout.
+        /// </remarks>
+        internal static int ReleaseStuckClientConnectionEntities(EntityManager em)
+        {
+            using var query = em.CreateEntityQuery(ComponentType.ReadOnly<NetworkStreamConnection>());
+            if (query.IsEmptyIgnoreFilter)
+                return 0;
+
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            var ecb = new EntityCommandBuffer(Allocator.Temp);
+            int released = 0;
+            for (int i = 0; i < entities.Length; i++)
+            {
+                Entity entity = entities[i];
+                if (!em.Exists(entity))
                     continue;
 
                 using (var types = em.GetComponentTypes(entity, Allocator.Temp))

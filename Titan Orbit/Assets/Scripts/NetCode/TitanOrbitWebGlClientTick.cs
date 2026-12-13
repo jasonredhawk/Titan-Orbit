@@ -156,8 +156,20 @@ namespace TitanOrbit.NetCode
         /// <summary>Frames spent on this visit. Caps a driver that cannot be rebuilt.</summary>
         byte _attempts;
 
+        /// <summary>
+        /// Frames the old socket has stayed live after disconnect was requested.
+        /// A dead Relay allocation often never leaves Disconnecting.
+        /// </summary>
+        byte _disconnectWait;
+
         /// <summary>Logged once per close so a slow Relay disconnect does not spam the console.</summary>
         byte _loggedWait;
+
+        /// <summary>
+        /// Client ticks to wait for a Relay close before dropping a socket that will not finish.
+        /// About three seconds at the 60 Hz simulation rate.
+        /// </summary>
+        const byte DisconnectWaitTicks = 180;
 
         /// <summary>
         /// Disconnects a live socket and waits until receive drops the entity, then swaps the
@@ -171,6 +183,7 @@ namespace TitanOrbit.NetCode
             {
                 _held = incoming;
                 _attempts = 0;
+                _disconnectWait = 0;
                 _loggedWait = 0;
             }
 
@@ -206,8 +219,22 @@ namespace TitanOrbit.NetCode
                               " live socket(s) before rebuilding the driver.");
                 }
 
+                // Disconnecting is still "live", and a dead Relay socket never becomes
+                // Disconnected. Waiting forever is what blocked every later Join.
+                if (_disconnectWait < DisconnectWaitTicks)
+                {
+                    _disconnectWait++;
+                    return;
+                }
+
+                int forced = TitanOrbitSessionManager.ReleaseStuckClientConnectionEntities(em);
+                Debug.LogWarning("[TitanOrbitClient] Dropped " + forced +
+                                 " socket(s) that stayed open after disconnect. The next Join can attach.");
+                _disconnectWait = 0;
                 return;
             }
+
+            _disconnectWait = 0;
 
             int stale = TitanOrbitSessionManager.ReleaseStaleClientConnectionEntities(em);
             if (stale > 0)
