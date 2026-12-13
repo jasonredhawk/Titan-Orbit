@@ -17,8 +17,10 @@ namespace TitanOrbit.ECS
     /// The motor has already written velocity. This system integrates that velocity,
     /// then resolves ship-vs-ship circles and ship-vs-asteroid overlap against the
     /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
-    /// Asteroids stay put (infinite-mass wall). The ship takes the bounce and a capped
-    /// separation. Unity Physics must not depenetrate that pose afterward — the eased
+    /// Asteroids stay put. The ship bounces with its ramming mass against the rock's
+    /// Size × CollisionMassPerSize, and a fresh hit stops where the hull first touched
+    /// along this step. A hit that out-damages the rock keeps the path and only loses
+    /// closing speed. Unity Physics must not depenetrate that pose afterward — the eased
     /// PhysX pop was the ghost snapshot, and it walked the hull off the predicted path.
     /// Planets and moons still bounce from the physics contact stream.
     /// On the client, a remote hull is not simulated by Unity Physics (no
@@ -342,7 +344,7 @@ namespace TitanOrbit.ECS
                 _deltaP[i] = float3.zero;
             }
 
-            SolveNearbyPairs(mapW, mapH);
+            SolveNearbyPairs(mapW, mapH, dt);
 
             _rocks.Clear();
             foreach (var (rockState, rockTransform, rockEntity) in SystemAPI
@@ -359,13 +361,14 @@ namespace TitanOrbit.ECS
                     Position = rockTransform.ValueRO.Position,
                     Radius = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockTransform.ValueRO.Scale),
                     Health = rockState.ValueRO.Health,
+                    Size = rockState.ValueRO.Size,
                 });
             }
 
             var rockSettings = AsteroidSettingsCache.ResolveOrDefault();
             rockSettings.ClampValues();
             SolveNearbyAsteroids(
-                mapW, mapH, rockSettings.BounceRestitution,
+                mapW, mapH, dt, rockSettings.BounceRestitution, rockSettings.CollisionMassPerSize,
                 megaLookup, motorLookup, shipLookup,
                 loadoutLookup, territoryLookup, asteroidContactLookup);
             if (isClient)
@@ -396,8 +399,16 @@ namespace TitanOrbit.ECS
                 float3 dp = _deltaP[i];
                 dp.y = 0f;
                 float dpLen = math.length(dp);
-                if (dpLen > ShipCollisionImpulseLogic.ShipShipResolveMaxSeparation)
-                    dp *= ShipCollisionImpulseLogic.ShipShipResolveMaxSeparation / dpLen;
+                // A fresh hit may rewind the whole step back to the surface. That rewind
+                // is this tick's travel, which can exceed the planet separation cap.
+                // Planet shoves still fit under the cap when the step was short.
+                float3 traveled = ToroidalMapEcs.ShortestOffsetXZ(body.PrePosition, body.Position, mapW, mapH);
+                traveled.y = 0f;
+                float separationCap = math.length(traveled)
+                    + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
+                    + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
+                if (dpLen > separationCap)
+                    dp *= separationCap / dpLen;
 
                 float3 pos = body.Position + dp;
                 pos.y = 0f;
@@ -534,7 +545,7 @@ namespace TitanOrbit.ECS
         /// ship checks its own cell and the eight neighbors (wrapped on the torus). Far
         /// pairs never reach the impulse.
         /// </summary>
-        void SolveNearbyPairs(float mapW, float mapH)
+        void SolveNearbyPairs(float mapW, float mapH, float dt)
         {
             int count = _bodies.Length;
             if (count < 2)
@@ -575,7 +586,7 @@ namespace TitanOrbit.ECS
                         do
                         {
                             if (j > i)
-                                TryShovePair(i, j, mapW, mapH);
+                                TryShovePair(i, j, mapW, mapH, dt);
                         }
                         while (_bins.TryGetNextValue(out j, ref it));
                     }
@@ -583,42 +594,32 @@ namespace TitanOrbit.ECS
             }
         }
 
-        void TryShovePair(int i, int j, float mapW, float mapH)
+        void TryShovePair(int i, int j, float mapW, float mapH, float dt)
         {
             ShipTickBody a = _bodies[i];
             ShipTickBody b = _bodies[j];
             if (a.Write == 0 && b.Write == 0)
                 return;
 
-            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(b.Position, a.Position, mapW, mapH);
-            offset.y = 0f;
-            float3 incoming = ToroidalMapEcs.ShortestOffsetXZ(b.PrePosition, a.PrePosition, mapW, mapH);
-            incoming.y = 0f;
             float reach = a.Radius + b.Radius;
-            float distSq = offset.x * offset.x + offset.z * offset.z;
-            float incomingSq = incoming.x * incoming.x + incoming.z * incoming.z;
-            // A fast pair can swap sides in one step. The post-step normal then points
-            // out the far side and the impulse lets them finish the plow.
-            bool crossed = incomingSq > 1e-8f && distSq > 1e-8f && math.dot(incoming, offset) < 0f;
-            if (distSq >= reach * reach && !crossed)
+            float3 endA = a.Position + _deltaP[i];
+            float3 endB = b.Position + _deltaP[j];
+            endA.y = 0f;
+            endB.y = 0f;
+            // Stop at the first contact along the step. A center swap used to flip
+            // the normal and shove both hulls back to the side they came from.
+            if (!ShipCollisionImpulseLogic.TryCircleTimeOfImpact(
+                    a.PrePosition, endA, b.PrePosition, endB, reach, mapW, mapH,
+                    out float hitTime, out float3 normal, out bool startedInside, out float endPenetration))
                 return;
 
-            float dist = math.sqrt(distSq);
-            float3 normal;
-            if (crossed)
-            {
-                float incomingDist = math.sqrt(incomingSq);
-                normal = incoming / incomingDist;
-                // Past the center: signed distance is negative, so separation
-                // pushes both hulls back to the side they came from.
-                dist = -dist;
-            }
-            else
-            {
-                normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-            }
+            float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(a.PrePosition, endA, mapW, mapH);
+            float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(b.PrePosition, endB, mapW, mapH);
+            float3 velA = a.Velocity + _deltaV[i];
+            float3 velB = b.Velocity + _deltaV[j];
             ShipCollisionImpulseLogic.ComputeDeterministicShipShip(
-                a.Velocity, b.Velocity, normal, a.Mass, b.Mass, reach - dist,
+                velA, velB, normal, a.Mass, b.Mass,
+                motionA, motionB, hitTime, startedInside, endPenetration, dt,
                 out float3 dVa, out float3 dVb, out float3 dPa, out float3 dPb,
                 out float closing);
 
@@ -652,16 +653,17 @@ namespace TitanOrbit.ECS
         /// does not move. Overlap is the yaw-aligned covering box, so a long Titan
         /// does not plow rocks that sit beside the hull. MEGA plows: no bounce, and a
         /// one-tick sweep still counts when the end pose has already cleared the rock.
-        /// A killing blow reduces into-rock speed instead of reflecting. Every other
-        /// overlap reflects with the asteroid restitution and pushes the ship out by
-        /// at most one ship-ship separation cap.
+        /// A killing blow reduces into-rock speed and keeps the path. A surviving rock
+        /// stops on the surface and bounces with ship mass against Size × mass-per-size.
         /// Neighbor rocks are applied in canonical XZ order so a multi-rock tick matches
         /// on every peer. Hash-map walk order is not that order.
         /// </summary>
         void SolveNearbyAsteroids(
             float mapW,
             float mapH,
+            float dt,
             float restitution,
+            float massPerSize,
             ComponentLookup<MegaShipState> megas,
             ComponentLookup<ShipMotorConfig> motors,
             ComponentLookup<ShipState> ships,
@@ -726,7 +728,7 @@ namespace TitanOrbit.ECS
                 for (int n = 0; n < _asteroidOrder.Length; n++)
                 {
                     TryAsteroidPair(
-                        i, _asteroidOrder[n], mapW, mapH, restitution,
+                        i, _asteroidOrder[n], mapW, mapH, dt, restitution, massPerSize,
                         megas, motors, ships, loadouts, territory, contacts);
                 }
             }
@@ -774,7 +776,9 @@ namespace TitanOrbit.ECS
             int rockIndex,
             float mapW,
             float mapH,
+            float dt,
             float restitution,
+            float massPerSize,
             ComponentLookup<MegaShipState> megas,
             ComponentLookup<ShipMotorConfig> motors,
             ComponentLookup<ShipState> ships,
@@ -799,10 +803,10 @@ namespace TitanOrbit.ECS
                         && megas.HasComponent(ship.Entity)
                         && megas[ship.Entity].IsMega;
             bool endNear = broad > 0f && distSq < broad * broad;
-            // A Titan can clear a rock in one step. The end pose is then outside the
-            // box while the hull still swept it. Regular ships stop on the end pose.
+            // A fast step can clear a rock before the end pose. The sweep still counts
+            // so a regular hull stops on the surface instead of tunneling.
             if (!endNear &&
-                !(mega && SegmentPassesNear(ship.PrePosition, shipPos, rock.Position, broad, mapW, mapH)))
+                !SegmentPassesNear(ship.PrePosition, shipPos, rock.Position, broad, mapW, mapH))
                 return;
 
             // This rock's resistance was already taken on an earlier tick. The server
@@ -814,10 +818,7 @@ namespace TitanOrbit.ECS
             float3 vel = ship.Velocity + _deltaV[shipIndex];
             vel.y = 0f;
 
-            float3 normal;
-            float penetration;
-            bool sweptOnly = false;
-            if (ship.HasHullFootprint != 0)
+            if (!mega)
             {
                 var footprint = new GemCollectMath.HullCollectFootprint
                 {
@@ -825,82 +826,35 @@ namespace TitanOrbit.ECS
                     Bevel = ship.HullBevel,
                     LocalCenter = ship.HullLocalCenter,
                 };
-                if (!GemCollectMath.TryCircleOverlapsHull(
-                        rock.Position, rock.Radius, shipPos, ship.Rotation, footprint,
-                        mapW, mapH, out normal, out penetration))
-                {
-                    if (!mega || !GemCollectMath.HullReachesGem(
-                            rock.Position, shipPos, ship.PrePosition, ship.Rotation, footprint,
-                            rock.Radius, mapW, mapH))
-                        return;
-                    sweptOnly = true;
-                    normal = new float3(0f, 0f, 1f);
-                    penetration = 0f;
-                }
-            }
-            else
-            {
-                float dist = math.sqrt(math.max(distSq, 0f));
-                float reach = ship.Radius + rock.Radius;
-                if (dist >= reach)
-                {
-                    if (!mega || !GemCollectMath.SegmentReachesPoint(
-                            rock.Position, ship.PrePosition, shipPos, reach, mapW, mapH))
-                        return;
-                    sweptOnly = true;
-                    normal = new float3(0f, 0f, 1f);
-                    penetration = 0f;
-                }
-                else
-                {
-                    normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-                    penetration = reach - dist;
-                }
-            }
-
-            if (sweptOnly)
-            {
-                float3 approachDir = vel;
-                approachDir.y = 0f;
-                if (math.lengthsq(approachDir) < 1e-8f)
-                    return;
-                normal = -math.normalize(approachDir);
-            }
-            // A remote punch-through that has not cleared the rock yet must not reflect.
-            // Predicted hulls clear this flag in the friction pass; remotes do not.
-            if (ship.Remote != 0
-                && contacts.HasComponent(ship.Entity)
-                && contacts[ship.Entity].PunchThrough != 0)
-            {
-                _touchedRock[shipIndex] = 1;
-                return;
-            }
-
-            float closing = math.max(0f, -math.dot(vel, normal));
-            // Once the center is past the rock the normal points along the velocity and
-            // closing reads 0. Ram still needs the ship's own speed or the pass is a miss.
-            if (mega && closing < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
-            {
-                float speed = math.length(new float2(vel.x, vel.z));
-                if (speed >= ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
-                    closing = speed;
-            }
-
-            if (!mega)
-            {
                 bool wasInContact = contacts.HasComponent(ship.Entity)
                                     && contacts[ship.Entity].InContact != 0;
-                float speedReduction = 0f;
-                bool killingBlow = !wasInContact
-                                   && closing >= ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed
-                                   && TryAsteroidOverkill(
-                                       ship.Entity, rock.Health, math.length(vel),
-                                       motors, ships, loadouts, territory, out speedReduction);
-                if (killingBlow)
+                float damage = AsteroidImpactDamage(
+                    ship.Entity, math.length(vel), motors, ships, loadouts, territory);
+                float rockMass = ShipCollisionImpulseLogic.ComputeAsteroidCollisionMass(rock.Size, massPerSize);
+                ShipCollisionImpulseLogic.AsteroidContactResult resolved =
+                    ShipCollisionImpulseLogic.ResolveAsteroidContact(
+                        vel, ship.PrePosition, shipPos, rock.Position, rock.Radius, ship.Radius,
+                        ship.HasHullFootprint != 0, footprint, ship.Rotation,
+                        ship.Mass, rockMass, restitution, damage, rock.Health,
+                        !wasInContact,
+                        ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed,
+                        mapW, mapH, dt);
+                if (!resolved.Hit)
+                    return;
+
+                // A remote punch-through that has not cleared the rock yet must not reflect.
+                // Predicted hulls clear this flag in the friction pass; remotes do not.
+                if (ship.Remote != 0
+                    && contacts.HasComponent(ship.Entity)
+                    && contacts[ship.Entity].PunchThrough != 0)
                 {
-                    float3 reduced = vel;
-                    if (ShipCollisionImpulseLogic.ApplyForwardSpeedReduction(ref reduced, normal, speedReduction))
-                        _deltaV[shipIndex] += reduced - vel;
+                    _touchedRock[shipIndex] = 1;
+                    return;
+                }
+
+                _deltaV[shipIndex] += resolved.Velocity - vel;
+                if (resolved.PunchThrough)
+                {
                     if (contacts.HasComponent(ship.Entity))
                     {
                         ShipAsteroidContactState contact = contacts[ship.Entity];
@@ -913,19 +867,92 @@ namespace TitanOrbit.ECS
                     // health/damage slowdown is the whole resistance on both sides.
                     if (_clientBreaksActive
                         && TryAsteroidOverkill(
-                            ship.Entity, rock.Health, math.length(reduced),
+                            ship.Entity, rock.Health, math.length(resolved.Velocity),
                             motors, ships, loadouts, territory, out _))
                         NoteClientAsteroidBreak(rock.Entity, _simTick);
                 }
                 else
                 {
-                    float3 bounced = vel;
-                    if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(ref bounced, normal, restitution))
-                        _deltaV[shipIndex] += bounced - vel;
-                    float depth = math.max(0f, penetration) + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
-                    depth = math.min(depth, ShipCollisionImpulseLogic.ShipShipTickMaxSeparation);
-                    _deltaP[shipIndex] += normal * depth;
+                    _deltaP[shipIndex] += resolved.DeltaPosition;
                 }
+
+                _touchedRock[shipIndex] = 1;
+                _asteroidContacts.Add(new ShipTickAsteroidContactElement
+                {
+                    Ship = ship.Entity,
+                    Asteroid = rock.Entity,
+                    NormalShipFromOther = resolved.NormalShipFromRock,
+                    ClosingSpeed = resolved.ClosingSpeed,
+                });
+                return;
+            }
+
+            float3 normal;
+            bool sweptOnly = false;
+            if (ship.HasHullFootprint != 0)
+            {
+                var footprint = new GemCollectMath.HullCollectFootprint
+                {
+                    HalfExtents = ship.HullHalfExtents,
+                    Bevel = ship.HullBevel,
+                    LocalCenter = ship.HullLocalCenter,
+                };
+                if (!GemCollectMath.TryCircleOverlapsHull(
+                        rock.Position, rock.Radius, shipPos, ship.Rotation, footprint,
+                        mapW, mapH, out normal, out _))
+                {
+                    if (!GemCollectMath.HullReachesGem(
+                            rock.Position, shipPos, ship.PrePosition, ship.Rotation, footprint,
+                            rock.Radius, mapW, mapH))
+                        return;
+                    sweptOnly = true;
+                    normal = new float3(0f, 0f, 1f);
+                }
+            }
+            else
+            {
+                float dist = math.sqrt(math.max(distSq, 0f));
+                float reach = ship.Radius + rock.Radius;
+                if (dist >= reach)
+                {
+                    if (!GemCollectMath.SegmentReachesPoint(
+                            rock.Position, ship.PrePosition, shipPos, reach, mapW, mapH))
+                        return;
+                    sweptOnly = true;
+                    normal = new float3(0f, 0f, 1f);
+                }
+                else
+                {
+                    normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
+                }
+            }
+
+            if (sweptOnly)
+            {
+                float3 approachDir = vel;
+                approachDir.y = 0f;
+                if (math.lengthsq(approachDir) < 1e-8f)
+                    return;
+                normal = -math.normalize(approachDir);
+            }
+
+            // A remote punch-through that has not cleared the rock yet must not reflect.
+            if (ship.Remote != 0
+                && contacts.HasComponent(ship.Entity)
+                && contacts[ship.Entity].PunchThrough != 0)
+            {
+                _touchedRock[shipIndex] = 1;
+                return;
+            }
+
+            float closing = math.max(0f, -math.dot(vel, normal));
+            // Once the center is past the rock the normal points along the velocity and
+            // closing reads 0. Ram still needs the ship's own speed or the pass is a miss.
+            if (closing < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
+            {
+                float speed = math.length(new float2(vel.x, vel.z));
+                if (speed >= ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
+                    closing = speed;
             }
 
             _touchedRock[shipIndex] = 1;
@@ -1022,6 +1049,37 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Ram damage this hull would deal at <paramref name="currentSpeed"/>.
+        /// Zero when the motor or ship state is missing. Used both to decide a
+        /// punch-through and to scale how hard a surviving rock yields.
+        /// </summary>
+        static float AsteroidImpactDamage(
+            Entity ship,
+            float currentSpeed,
+            ComponentLookup<ShipMotorConfig> motors,
+            ComponentLookup<ShipState> ships,
+            ComponentLookup<ShipLoadoutState> loadouts,
+            ComponentLookup<ShipTerritoryBoostLatch> territory)
+        {
+            if (!motors.HasComponent(ship) || !ships.HasComponent(ship))
+                return 0f;
+
+            float bankMul = 1f;
+            if (loadouts.HasComponent(ship))
+            {
+                int bank = BulletBankFireResolve.ResolveFireBankIndex(loadouts[ship]);
+                bankMul = BulletBankCombatLogic.GetRammingPowerMultiplier(bank);
+            }
+
+            float territoryMult = 1f;
+            if (territory.HasComponent(ship) && territory[ship].LatchedMult > 1f)
+                territoryMult = territory[ship].LatchedMult;
+
+            return ShipRammingCollisionDamageSystem.ComputeAsteroidImpactDamage(
+                ships[ship], motors[ship], currentSpeed, territoryMult, bankMul);
+        }
+
+        /// <summary>
         /// True when this first contact's ram damage exceeds the rock's health.
         /// Later ticks of the same push bounce instead, matching the old contact-enter rule.
         /// </summary>
@@ -1036,22 +1094,8 @@ namespace TitanOrbit.ECS
             out float speedReduction)
         {
             speedReduction = 0f;
-            if (!motors.HasComponent(ship) || !ships.HasComponent(ship))
-                return false;
-
-            float bankMul = 1f;
-            if (loadouts.HasComponent(ship))
-            {
-                int bank = BulletBankFireResolve.ResolveFireBankIndex(loadouts[ship]);
-                bankMul = BulletBankCombatLogic.GetRammingPowerMultiplier(bank);
-            }
-
-            float territoryMult = 1f;
-            if (territory.HasComponent(ship) && territory[ship].LatchedMult > 1f)
-                territoryMult = territory[ship].LatchedMult;
-
-            float damage = ShipRammingCollisionDamageSystem.ComputeAsteroidImpactDamage(
-                ships[ship], motors[ship], currentSpeed, territoryMult, bankMul);
+            float damage = AsteroidImpactDamage(
+                ship, currentSpeed, motors, ships, loadouts, territory);
             if (!(damage > 0.01f) || !(asteroidHealth < damage))
                 return false;
 
@@ -1206,7 +1250,7 @@ namespace TitanOrbit.ECS
             ShipMotorConfig motor = motors[entity];
             ShipState ship = ships[entity];
             float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            return ShipMassLogic.ComputeRammingMass(
+            float mass = ShipMassLogic.ComputeRammingMass(
                 motor.HullMassReference,
                 ship.MaxHealth,
                 motor.ChassisReferenceHealth,
@@ -1215,6 +1259,11 @@ namespace TitanOrbit.ECS
                 ship.CurrentPeople,
                 mobility.massPerGem,
                 mobility.massPerPerson);
+            // Titans skip the speed/accel tax. The bounce still uses this hull + cargo mass,
+            // and never treats the hull as lighter than the catalog floor.
+            if (motor.SkipMassTax != 0)
+                mass = math.max(mass, MegaShipCatalog.MinHullCollisionMass);
+            return mass;
         }
 
         static float HullRadius(
@@ -1497,6 +1546,7 @@ namespace TitanOrbit.ECS
             public float3 Position;
             public float Radius;
             public float Health;
+            public float Size;
         }
 
         struct WorldWallBody

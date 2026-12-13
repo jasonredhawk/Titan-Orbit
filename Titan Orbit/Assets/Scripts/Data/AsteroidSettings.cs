@@ -21,9 +21,10 @@ namespace TitanOrbit.Data
     /// top-miner bonuses stay their own colours). Client visuals only.
     /// <see cref="GrindPulseIntervalSeconds"/> is how often a thrusting hull chips the rock
     /// (0.25 = 4 Hz; each pulse spawns one gem worth that pulse's ship damage).
-    /// <see cref="BounceRestitution"/> is the wall coefficient for ship↔asteroid rebound
-    /// (rocks stay put; incoming speed reflects along the contact normal).
-    /// <see cref="CollisionMassPerSize"/> is kept on the asset but does not drive rebound.
+    /// <see cref="BounceRestitution"/> is the base coefficient for ship↔asteroid rebound
+    /// (rocks stay put). It is scaled down as ram damage approaches the rock's health.
+    /// <see cref="CollisionMassPerSize"/> is the rock's rebound mass per designer Size
+    /// (mass = Size × this). A heavier ship or a lighter rock changes speed less.
     /// <see cref="RespawnDelaySeconds"/> is how long a destroyed rock stays gone before the
     /// server spawns a fresh hull at the same pose (default 30).
     /// Cosmetic tumble uses <see cref="MinSpinSpeed"/>–<see cref="MaxSpinSpeed"/>
@@ -125,15 +126,18 @@ namespace TitanOrbit.Data
 
         [Header("Collision bounce")]
         [Tooltip(
-            "Unused by live bounce (rocks are immovable walls). Kept so existing AsteroidSettings " +
-            "assets do not churn. Virtual mass = Size × this if a later system needs it.")]
+            "Rock rebound mass per designer Size. Live bounce uses Size × this as the static " +
+            "mass: a heavier ship or a lighter rock loses less speed. The rock does not move. " +
+            "The asset value is left as tuned — raise it if pebbles feel like paper, lower it " +
+            "if giants still feel like walls.")]
         [Min(0.01f)]
         public float CollisionMassPerSize = 1f;
 
         [Tooltip(
-            "One bounce coefficient for ships, asteroids, planets, moons, and moon shields " +
-            "(0 = inelastic stick along the normal, 1 = perfectly elastic). PhysX materials " +
-            "are restitution 0 so ShipCollisionBounceSystem owns rebound.")]
+            "Base bounce coefficient for asteroids, planets, moons, and moon shields " +
+            "(0 = inelastic stick along the normal, 1 = perfectly elastic). Asteroid rebound " +
+            "also scales with ship mass, rock mass, and how close ram damage is to the rock's " +
+            "health. PhysX materials are restitution 0 so the kinematic tick owns rebound.")]
         [Range(0f, 1f)]
         public float BounceRestitution = 0.55f;
 
@@ -235,8 +239,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Virtual collision mass from designer Size. Live bounce does not use this —
-        /// rocks are immovable walls. Kept for assets and retired seam helpers.
+        /// Rebound mass from designer Size. Live asteroid bounce uses Size ×
+        /// <see cref="CollisionMassPerSize"/>. The rock does not move.
         /// </summary>
         public float ComputeCollisionMass(float size)
         {

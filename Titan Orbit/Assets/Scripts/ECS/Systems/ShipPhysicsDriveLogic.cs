@@ -263,12 +263,21 @@ namespace TitanOrbit.ECS
             ShipMobilityResolution.TaxedMotorStats taxed;
             if (skipMassTax)
             {
+                // Titans keep chassis speed / accel / turn. Mass is still hull + cargo
+                // so readers of totalMass (ram force, gem spray) are not handed zero.
+                float totalMass = ShipMobilityResolution.ComputeTotalMassBurst(
+                    shipState.CurrentGems,
+                    shipState.CurrentPeople,
+                    componentSize,
+                    massPerGem,
+                    massPerPerson,
+                    massPerComponentSize);
                 taxed = new ShipMobilityResolution.TaxedMotorStats
                 {
                     MaxSpeed = motor.MaxSpeed,
                     EngineThrust = motor.EngineThrust,
                     RotationSpeed = motor.RotationSpeed,
-                    TotalMass = 0f,
+                    TotalMass = totalMass,
                 };
             }
             else

@@ -67,9 +67,9 @@ namespace TitanOrbit.ECS
         [GhostField] public float Health;
 
         /// <summary>
-        /// [TITAN-ORBIT] Designer Size rolled at spawn (drives HP, gems, and visual scale).
-        /// Ghosted so client prediction matches the server. Live bounce treats rocks as
-        /// immovable walls — Size does not scale rebound.
+        /// [TITAN-ORBIT] Designer Size rolled at spawn (drives HP, gems, visual scale, and
+        /// rebound mass). Ghosted so client prediction matches the server. Rock mass is
+        /// Size × AsteroidSettings.CollisionMassPerSize. The rock does not move.
         /// </summary>
         [GhostField] public float Size;
 

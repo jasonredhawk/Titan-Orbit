@@ -1,3 +1,4 @@
+using TitanOrbit.Generation;
 using Unity.Mathematics;
 
 namespace TitanOrbit.Simulation
@@ -14,8 +15,12 @@ namespace TitanOrbit.Simulation
     /// </para>
     /// <para>
     /// [STANDARD] Classical contact impulse along a unit normal with coefficient of restitution
-    /// <c>e</c>. Live bounce uses one designer <c>e</c> (<c>AsteroidSettings.BounceRestitution</c>):
-    /// world bodies are an infinite-mass wall; ship↔ship is two-body ramming mass.
+    /// <c>e</c>. Asteroids stay put and use ship ramming mass against Size ×
+    /// <c>CollisionMassPerSize</c>, with <c>e</c> scaled down as ram damage approaches
+    /// the rock's health. A hit that out-damages the rock does not rebound.
+    /// Planets and moons stay an infinite-mass wall. Ship↔ship is two-body ramming mass.
+    /// A fresh hit stops at the time of impact along the step. A resting overlap eases
+    /// out by <see cref="RestingSeparationStep"/> instead of a fixed teleport.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -41,11 +46,18 @@ namespace TitanOrbit.Simulation
         public const float ShipShipTickRestEpsilon = 0.05f;
 
         /// <summary>
-        /// Largest positional split applied along the contact normal in one tick.
-        /// A deeper overlap slides out over later ticks. One tick does not jump the hull
-        /// to the fully separated pose.
+        /// Largest positional split applied along a planet or moon normal in one tick.
+        /// Ship and asteroid contacts stop at the time of impact instead.
+        /// A deeper planet overlap slides out over later ticks.
         /// </summary>
         public const float ShipShipTickMaxSeparation = 0.75f;
+
+        /// <summary>
+        /// Resting overlap eases out by at most this distance per tick.
+        /// About one slow-cruise step at 60 Hz. A fresh impact does not use this —
+        /// it stops where the hull first touched along this step.
+        /// </summary>
+        public const float RestingSeparationStep = 0.15f;
 
         /// <summary>
         /// Safety cap on one tick of stacked ship-vs-ship separation. Same slide as
@@ -108,8 +120,8 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Virtual asteroid collision mass from designer Size × mass-per-size.
-        /// Kept for retired seam helpers and Inspector assets — live bounce treats rocks as
-        /// immovable walls (<see cref="ApplyInfiniteMassWallImpulse"/>).
+        /// Live asteroid bounce uses this as the static body in
+        /// <see cref="ApplyShipVsStaticMassiveImpulse"/>. The rock does not move.
         /// </summary>
         /// <param name="asteroidSize">Designer Size stored on <c>AsteroidState.Size</c>.</param>
         /// <param name="massPerSize">From <c>AsteroidSettings.CollisionMassPerSize</c>.</param>
@@ -222,7 +234,8 @@ namespace TitanOrbit.Simulation
         /// Equal mass exchanges the normal velocity on a real approach. A heavier hull
         /// takes less of that change, so the lighter hull rebounds farther. A slow
         /// re-contact shares the normal speed by mass and does not add another rebound.
-        /// Resting overlap still separates and does not change velocity.
+        /// A fresh hit rebounds on this step: the rest of the tick moves at the bounced
+        /// velocity. An overlap that is already there separates in this step.
         /// </summary>
         public static void ComputeDeterministicShipShip(
             float3 velocityA,
@@ -230,7 +243,12 @@ namespace TitanOrbit.Simulation
             float3 normalAFromB,
             float massA,
             float massB,
-            float penetration,
+            float3 motionA,
+            float3 motionB,
+            float hitTime,
+            bool startedInside,
+            float endPenetration,
+            float dt,
             out float3 deltaVelocityA,
             out float3 deltaVelocityB,
             out float3 deltaPositionA,
@@ -250,16 +268,9 @@ namespace TitanOrbit.Simulation
             else
                 n = math.normalize(n);
 
-            float depth = math.max(0f, penetration) + ShipShipDepenetrationSkin;
-            depth = math.min(depth, ShipShipResolveMaxSeparation);
             float mA = math.max(MinCollisionMass, massA);
             float mB = math.max(MinCollisionMass, massB);
             float share = 1f / (mA + mB);
-            if (depth > 0f)
-            {
-                deltaPositionA = n * (depth * mB * share);
-                deltaPositionB = -n * (depth * mA * share);
-            }
 
             float3 vA = velocityA;
             float3 vB = velocityB;
@@ -267,30 +278,447 @@ namespace TitanOrbit.Simulation
             vB.y = 0f;
             float vnRel = math.dot(vA - vB, n);
             closingSpeed = math.max(0f, -vnRel);
-            if (vnRel >= -ShipShipTickRestEpsilon)
-                return;
 
-            // A real approach exchanges normal speed (elastic). A slow re-contact while
-            // the hulls are still overlapped only shares that speed by mass (inelastic),
-            // so thrust cannot bounce the pair again every tick.
-            float restitution = closingSpeed >= ShipShipTapClosingSpeed
+            // A real approach exchanges normal speed. A shove that only just overlaps
+            // still rebounds — treating it as a rest was a stick, not a bounce.
+            // A slow grind that is already buried shares speed and does not ping again.
+            bool freshHit = !startedInside;
+            float restitution = (freshHit || closingSpeed >= ShipShipTapClosingSpeed)
                 ? ShipShipTickRestitution
                 : 0f;
 
             float3 bouncedA = vA;
             float3 bouncedB = vB;
-            if (!ApplyTwoBodyImpulse(
-                    ref bouncedA, ref bouncedB, n, mA, mB, restitution))
-                return;
+            if (vnRel < -ShipShipTickRestEpsilon)
+            {
+                ApplyTwoBodyImpulse(ref bouncedA, ref bouncedB, n, mA, mB, restitution);
+                deltaVelocityA = bouncedA - vA;
+                deltaVelocityB = bouncedB - vB;
+            }
 
-            deltaVelocityA = bouncedA - vA;
-            deltaVelocityB = bouncedB - vB;
+            // Leave on the bounced velocity for the rest of this step. Parking on the
+            // contact until the next tick is the hitch. An overlap that is already
+            // there clears in this step instead of crawling out.
+            deltaPositionA = ContactDeparture(
+                motionA, n, bouncedA, hitTime, startedInside, endPenetration, mB * share, dt, clearOverlap: true);
+            deltaPositionB = ContactDeparture(
+                motionB, -n, bouncedB, hitTime, startedInside, endPenetration, mA * share, dt, clearOverlap: true);
         }
 
         /// <summary>
-        /// Legacy finite-mass rock impulse (retired seam path). Live asteroid bounce uses
-        /// <see cref="ApplyInfiniteMassWallImpulse"/> so a static rock always reflects incoming speed.
-        /// The body does not move; only the ship velocity is rewritten.
+        /// First time in this step when two moving circles on the torus meet.
+        /// <paramref name="hitTime"/> is 0 when they already overlap at the start and
+        /// still overlap at the end. A step that begins outside and crosses the circle
+        /// stops at the entry, including a pass that would end on the far side.
+        /// A step that begins inside and ends clear is not a hit — pulling back would snap.
+        /// </summary>
+        public static bool TryCircleTimeOfImpact(
+            float3 fromA,
+            float3 toA,
+            float3 fromB,
+            float3 toB,
+            float reach,
+            float mapW,
+            float mapH,
+            out float hitTime,
+            out float3 normalAFromB,
+            out bool startedInside,
+            out float endPenetration)
+        {
+            hitTime = 0f;
+            normalAFromB = new float3(1f, 0f, 0f);
+            startedInside = false;
+            endPenetration = 0f;
+            if (reach <= 0f)
+                return false;
+
+            float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(fromA, toA, mapW, mapH);
+            float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(fromB, toB, mapW, mapH);
+            motionA.y = 0f;
+            motionB.y = 0f;
+            float3 rel0 = ToroidalMapEcs.ShortestOffsetXZ(fromB, fromA, mapW, mapH);
+            rel0.y = 0f;
+            float3 relMotion = motionA - motionB;
+            relMotion.y = 0f;
+
+            float reachSq = reach * reach;
+            float dist0Sq = math.lengthsq(rel0);
+            float dist0 = math.sqrt(dist0Sq);
+            float3 rel1 = rel0 + relMotion;
+            float dist1 = math.sqrt(math.lengthsq(rel1));
+            endPenetration = math.max(0f, reach - dist1);
+
+            if (dist0Sq <= reachSq)
+            {
+                // Pushed in and came out the far side. Bounce off the side they started on.
+                // A hull that simply slid clear (moving apart) is left alone.
+                if (dist1 * dist1 > reachSq)
+                {
+                    if (math.dot(rel0, relMotion) >= 0f)
+                        return false;
+                    startedInside = false;
+                    hitTime = 0f;
+                    endPenetration = 0f;
+                    ContactNormal(rel0, relMotion, out normalAFromB);
+                    return true;
+                }
+
+                startedInside = true;
+                hitTime = 0f;
+                ContactNormal(rel1, relMotion, out normalAFromB);
+                return true;
+            }
+
+            float a = math.lengthsq(relMotion);
+            if (a < 1e-8f)
+                return false;
+            float b = 2f * math.dot(rel0, relMotion);
+            float c = dist0Sq - reachSq;
+            float disc = b * b - 4f * a * c;
+            if (disc < 0f)
+                return false;
+            float t = (-b - math.sqrt(disc)) / (2f * a);
+            if (t > 1f)
+                return false;
+            if (t <= 1e-4f)
+            {
+                if (dist1 * dist1 > reachSq)
+                    return false;
+                startedInside = false;
+                hitTime = 0f;
+                endPenetration = 0f;
+                ContactNormal(rel0, relMotion, out normalAFromB);
+                return true;
+            }
+
+            hitTime = t;
+            startedInside = false;
+            endPenetration = 0f;
+            ContactNormal(rel0 + relMotion * t, relMotion, out normalAFromB);
+            return true;
+        }
+
+        /// <summary>
+        /// Where this body should be relative to the end of its free step.
+        /// A fresh hit spends the rest of the step on <paramref name="bouncedVelocity"/>
+        /// instead of sitting on the contact. An overlap clears along
+        /// <paramref name="separationDir"/> in this step when <paramref name="clearOverlap"/> is set.
+        /// </summary>
+        public static float3 ContactDeparture(
+            float3 motion,
+            float3 separationDir,
+            float3 bouncedVelocity,
+            float hitTime,
+            bool startedInside,
+            float endPenetration,
+            float massShare,
+            float dt,
+            bool clearOverlap)
+        {
+            float3 dir = separationDir;
+            dir.y = 0f;
+            if (math.lengthsq(dir) < 1e-8f)
+                dir = new float3(1f, 0f, 0f);
+            else
+                dir = math.normalize(dir);
+
+            float share = math.saturate(massShare);
+            float stepDt = dt > 1e-5f ? dt : 1f / 60f;
+            if (!startedInside)
+            {
+                float remain = 1f - math.saturate(hitTime);
+                float3 step = motion;
+                step.y = 0f;
+                float3 bounced = bouncedVelocity;
+                bounced.y = 0f;
+                float3 delta = -step * remain + bounced * (stepDt * remain) + dir * (ShipShipDepenetrationSkin * share);
+                delta.y = 0f;
+                return delta;
+            }
+
+            float depth = math.max(0f, endPenetration) + ShipShipDepenetrationSkin;
+            if (!clearOverlap)
+                depth = math.min(depth, RestingSeparationStep);
+            float3 separation = dir * (depth * share);
+            separation.y = 0f;
+            return separation;
+        }
+
+        /// <summary>
+        /// Move one body from the end of its step back onto the contact, plus its share of the skin.
+        /// A resting overlap moves along <paramref name="separationDir"/> by at most
+        /// <see cref="RestingSeparationStep"/>.
+        /// </summary>
+        public static void SurfaceCorrection(
+            float3 motion,
+            float3 separationDir,
+            float hitTime,
+            bool startedInside,
+            float endPenetration,
+            float massShare,
+            out float3 deltaPosition)
+        {
+            float3 dir = separationDir;
+            dir.y = 0f;
+            if (math.lengthsq(dir) < 1e-8f)
+                dir = new float3(1f, 0f, 0f);
+            else
+                dir = math.normalize(dir);
+
+            float share = math.saturate(massShare);
+            if (startedInside)
+            {
+                float ease = math.min(
+                    math.max(0f, endPenetration) + ShipShipDepenetrationSkin,
+                    RestingSeparationStep);
+                deltaPosition = dir * (ease * share);
+            }
+            else
+            {
+                float3 step = motion;
+                step.y = 0f;
+                deltaPosition = step * (math.saturate(hitTime) - 1f) + dir * (ShipShipDepenetrationSkin * share);
+            }
+
+            deltaPosition.y = 0f;
+        }
+
+        /// <summary>
+        /// Asteroid hit for one ship step. The rock does not move.
+        /// Damage at or above remaining health keeps the integrated path and only cuts
+        /// closing speed by health / damage. A surviving rock stops the hull on the
+        /// surface and bounces with ship mass against rock mass. Restitution falls as
+        /// damage approaches health, so a near-break hit yields instead of pinging.
+        /// </summary>
+        public static AsteroidContactResult ResolveAsteroidContact(
+            float3 velocity,
+            float3 fromPosition,
+            float3 toPosition,
+            float3 rockPosition,
+            float rockRadius,
+            float shipCircleRadius,
+            bool useHull,
+            in GemCollectMath.HullCollectFootprint footprint,
+            quaternion shipRotation,
+            float shipMass,
+            float rockMass,
+            float restitution,
+            float impactDamage,
+            float rockHealth,
+            bool allowPunchThrough,
+            float minPunchClosingSpeed,
+            float mapW,
+            float mapH,
+            float dt)
+        {
+            var result = new AsteroidContactResult { Velocity = velocity };
+            float3 vel = velocity;
+            vel.y = 0f;
+            result.Velocity = vel;
+
+            float3 motion = ToroidalMapEcs.ShortestOffsetXZ(fromPosition, toPosition, mapW, mapH);
+            motion.y = 0f;
+            bool hit;
+            float hitTime;
+            bool startedInside;
+            float endPenetration;
+            float3 normal;
+            if (useHull)
+            {
+                hit = TryHullRockTimeOfImpact(
+                    fromPosition, motion, rockPosition, rockRadius, shipRotation, footprint,
+                    mapW, mapH, out hitTime, out normal, out startedInside, out endPenetration);
+            }
+            else
+            {
+                hit = TryCircleTimeOfImpact(
+                    fromPosition, toPosition, rockPosition, rockPosition,
+                    math.max(0f, shipCircleRadius) + math.max(0f, rockRadius),
+                    mapW, mapH, out hitTime, out normal, out startedInside, out endPenetration);
+            }
+
+            if (!hit)
+                return result;
+
+            result.Hit = true;
+            result.NormalShipFromRock = normal;
+            float closing = math.max(0f, -math.dot(vel, normal));
+            result.ClosingSpeed = closing;
+
+            bool breaks = allowPunchThrough
+                          && closing >= minPunchClosingSpeed
+                          && impactDamage > 0.01f
+                          && rockHealth < impactDamage;
+            if (breaks)
+            {
+                float reduction = impactDamage > 1e-4f ? rockHealth / impactDamage : 0f;
+                ApplyForwardSpeedReduction(ref vel, normal, reduction);
+                result.PunchThrough = true;
+                result.Velocity = vel;
+                result.DeltaPosition = float3.zero;
+                return result;
+            }
+
+            float ratio = rockHealth > 0.01f ? math.saturate(impactDamage / rockHealth) : 1f;
+            float e = math.saturate(restitution) * (1f - ratio);
+            ApplyShipVsStaticMassiveImpulse(ref vel, normal, shipMass, rockMass, e);
+            result.Velocity = vel;
+            result.DeltaPosition = ContactDeparture(
+                motion, normal, vel, hitTime, startedInside, endPenetration, 1f, dt, clearOverlap: true);
+            return result;
+        }
+
+        /// <summary>Velocity and placement for one <see cref="ResolveAsteroidContact"/> call.</summary>
+        public struct AsteroidContactResult
+        {
+            public float3 Velocity;
+            public float3 DeltaPosition;
+            public float3 NormalShipFromRock;
+            public float ClosingSpeed;
+            public bool Hit;
+            public bool PunchThrough;
+        }
+
+        /// <summary>
+        /// Time of impact of a yaw-aligned hull against a static rock. Samples the step,
+        /// then bisects the first sample that overlaps. A step that starts clear and
+        /// only touches mid-way still stops at the entry.
+        /// </summary>
+        static bool TryHullRockTimeOfImpact(
+            float3 fromPosition,
+            float3 motion,
+            float3 rockPosition,
+            float rockRadius,
+            quaternion shipRotation,
+            in GemCollectMath.HullCollectFootprint footprint,
+            float mapW,
+            float mapH,
+            out float hitTime,
+            out float3 normalShipFromRock,
+            out bool startedInside,
+            out float endPenetration)
+        {
+            const int Samples = 8;
+            hitTime = 0f;
+            normalShipFromRock = new float3(1f, 0f, 0f);
+            startedInside = false;
+            endPenetration = 0f;
+
+            int firstHit = -1;
+            float3 hitNormal = new float3(1f, 0f, 0f);
+            for (int s = 0; s <= Samples; s++)
+            {
+                float t = s / (float)Samples;
+                if (!HullOverlapsRock(
+                        fromPosition, motion, t, rockPosition, rockRadius, shipRotation, footprint,
+                        mapW, mapH, out float3 normal, out _))
+                    continue;
+                firstHit = s;
+                hitNormal = normal;
+                break;
+            }
+
+            if (firstHit < 0)
+                return false;
+
+            if (firstHit == 0)
+            {
+                if (!HullOverlapsRock(
+                        fromPosition, motion, 1f, rockPosition, rockRadius, shipRotation, footprint,
+                        mapW, mapH, out float3 endNormal, out float endPen))
+                    return false;
+                if (!HullOverlapsRock(
+                        fromPosition, motion, 0f, rockPosition, rockRadius, shipRotation, footprint,
+                        mapW, mapH, out float3 startNormal, out float startPen))
+                    return false;
+
+                // Deep at the start, or a shallow end overlap (a slide along the rock).
+                // A hull that starts on the skin and drives deep stops on that skin.
+                if (startPen > ShipShipDepenetrationSkin || endPen <= RestingSeparationStep)
+                {
+                    startedInside = true;
+                    hitTime = 0f;
+                    normalShipFromRock = endNormal;
+                    endPenetration = endPen;
+                    return true;
+                }
+
+                startedInside = false;
+                hitTime = 0f;
+                endPenetration = 0f;
+                normalShipFromRock = startNormal;
+                return true;
+            }
+
+            float lo = (firstHit - 1) / (float)Samples;
+            float hi = firstHit / (float)Samples;
+            float3 entryNormal = hitNormal;
+            for (int i = 0; i < 6; i++)
+            {
+                float mid = (lo + hi) * 0.5f;
+                if (HullOverlapsRock(
+                        fromPosition, motion, mid, rockPosition, rockRadius, shipRotation, footprint,
+                        mapW, mapH, out float3 midNormal, out _))
+                {
+                    hi = mid;
+                    entryNormal = midNormal;
+                }
+                else
+                {
+                    lo = mid;
+                }
+            }
+
+            hitTime = hi;
+            startedInside = false;
+            endPenetration = 0f;
+            normalShipFromRock = entryNormal;
+            return true;
+        }
+
+        static bool HullOverlapsRock(
+            float3 fromPosition,
+            float3 motion,
+            float t,
+            float3 rockPosition,
+            float rockRadius,
+            quaternion shipRotation,
+            in GemCollectMath.HullCollectFootprint footprint,
+            float mapW,
+            float mapH,
+            out float3 normalShipFromRock,
+            out float penetration)
+        {
+            float3 pos = fromPosition + motion * math.saturate(t);
+            pos.y = 0f;
+            pos = ToroidalMapEcs.Wrap(pos, mapW, mapH);
+            return GemCollectMath.TryCircleOverlapsHull(
+                rockPosition, rockRadius, pos, shipRotation, footprint,
+                mapW, mapH, out normalShipFromRock, out penetration);
+        }
+
+        static void ContactNormal(float3 relative, float3 relativeMotion, out float3 normal)
+        {
+            relative.y = 0f;
+            if (math.lengthsq(relative) > 1e-8f)
+            {
+                normal = math.normalize(relative);
+                return;
+            }
+
+            relativeMotion.y = 0f;
+            if (math.lengthsq(relativeMotion) > 1e-8f)
+            {
+                normal = math.normalize(-relativeMotion);
+                return;
+            }
+
+            normal = new float3(1f, 0f, 0f);
+        }
+
+        /// <summary>
+        /// Finite-mass rock impulse. The rock does not move. A heavier ship or a lighter
+        /// rock takes less of the normal-speed change. Live asteroid bounce uses this.
         /// </summary>
         /// <param name="shipVelocity">Ship linear velocity — written on bounce.</param>
         /// <param name="normalShipFromBody">Unit normal from body toward ship.</param>
@@ -358,8 +786,7 @@ namespace TitanOrbit.Simulation
         /// Remove <paramref name="speedReduction"/> of the into-rock speed and keep the same
         /// direction. Tangential slide is unchanged.
         /// 5 HP / 20 damage → 0.25 → closing speed becomes 75% of incoming.
-        /// 10 HP / 20 damage → 0.50. Health ≥ damage stays on
-        /// <see cref="ApplyInfiniteMassWallImpulse"/> (full bounce).
+        /// 10 HP / 20 damage → 0.50. Health ≥ damage stays on the finite-mass bounce.
         /// </summary>
         /// <param name="shipVelocity">Ship linear velocity — written when it was closing.</param>
         /// <param name="normalShipFromBody">Unit normal from the asteroid toward the ship.</param>
