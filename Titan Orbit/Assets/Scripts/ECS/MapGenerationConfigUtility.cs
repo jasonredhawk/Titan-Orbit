@@ -1,5 +1,6 @@
 using TitanOrbit.Data;
 using TitanOrbit.Simulation;
+using Unity.Entities;
 using UnityEngine;
 
 namespace TitanOrbit.ECS
@@ -60,6 +61,59 @@ namespace TitanOrbit.ECS
         /// </summary>
         public static MapGenerationConfig Default() =>
             FromSettings(ScriptableObject.CreateInstance<MapGenerationSettings>());
+
+        /// <summary>
+        /// Config map generation actually rolls with. The Resources asset wins over the baked
+        /// <see cref="MapGenerationConfig"/> singleton so a SubScene bake cannot place a different
+        /// asteroid field than the recipe clients rebuild.
+        /// </summary>
+        public static MapGenerationConfig ResolveLiveConfig(EntityManager em)
+        {
+            if (MapGenerationSettingsCache.Settings != null)
+                return FromSettings(MapGenerationSettingsCache.Settings);
+
+            using var baked = em.CreateEntityQuery(ComponentType.ReadOnly<MapGenerationConfig>());
+            if (!baked.IsEmptyIgnoreFilter)
+                return baked.GetSingleton<MapGenerationConfig>();
+
+            return Default();
+        }
+
+        /// <summary>
+        /// Writes the inputs <see cref="MapGenerationSystem"/> just used so the recipe RPC and
+        /// occupancy catch-up cannot pick up a different bake or a later asset edit.
+        /// </summary>
+        public static void PublishLayoutRecipe(
+            EntityManager em,
+            Entity mapEntity,
+            in MapGenerationConfig config,
+            uint matchSeed,
+            in MapGenerationLogic.AsteroidBodyTuning asteroid)
+        {
+            if (mapEntity == Entity.Null || !em.Exists(mapEntity))
+                return;
+
+            var stored = config;
+            if (matchSeed != 0)
+                stored.Seed = unchecked((int)matchSeed);
+
+            var snapshot = new MapLayoutRecipeSnapshot
+            {
+                Config = stored,
+                AsteroidMinSize = asteroid.MinSize,
+                AsteroidMaxSize = asteroid.MaxSize,
+                AsteroidSizeSmallBias = asteroid.SizeSmallBias,
+                AsteroidHealthPerSize = asteroid.HealthPerSize,
+                AsteroidGemsPerSize = asteroid.GemsPerSize,
+                AsteroidVisualScaleAtMinSize = asteroid.VisualScaleAtMinSize,
+                AsteroidVisualScaleAtMaxSize = asteroid.VisualScaleAtMaxSize,
+            };
+
+            if (em.HasComponent<MapLayoutRecipeSnapshot>(mapEntity))
+                em.SetComponentData(mapEntity, snapshot);
+            else
+                em.AddComponentData(mapEntity, snapshot);
+        }
 
         /// <summary>
         /// Body scale that keeps the unscaled planet gem curve (200 at level 1, doubling

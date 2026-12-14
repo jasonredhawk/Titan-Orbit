@@ -176,21 +176,29 @@ namespace TitanOrbit.NetCode
                 mapState.TeamCount <= 0)
                 return false;
 
-            MapGenerationConfig config = MapGenerationConfigUtility.Default();
-            using (var cfgQuery = em.CreateEntityQuery(ComponentType.ReadOnly<MapGenerationConfig>()))
+            // Generation prefers the Resources asset and records that choice on the map entity.
+            // The baked MapGenerationConfig singleton is a fallback only — sending it used to
+            // make clients rebuild asteroids on a different spacing/clearance than the rocks
+            // the server actually spawned. Planets were unaffected (they are ghosts).
+            Entity mapEntity = mapQuery.GetSingletonEntity();
+            MapGenerationLogic.AsteroidBodyTuning asteroid;
+            MapGenerationConfig config;
+            if (em.HasComponent<MapLayoutRecipeSnapshot>(mapEntity))
             {
-                if (!cfgQuery.IsEmptyIgnoreFilter)
-                    config = cfgQuery.GetSingleton<MapGenerationConfig>();
-                else if (MapGenerationSettingsCache.Settings != null)
-                    config = MapGenerationConfigUtility.FromSettings(MapGenerationSettingsCache.Settings);
+                var snapshot = em.GetComponentData<MapLayoutRecipeSnapshot>(mapEntity);
+                config = snapshot.Config;
+                asteroid = snapshot.ToAsteroidBody();
+            }
+            else
+            {
+                config = MapGenerationConfigUtility.ResolveLiveConfig(em);
+                asteroid = ResolveAsteroidBodyTuning();
             }
 
             uint seed = mapState.BlueprintSeed != 0
                 ? (uint)mapState.BlueprintSeed
                 : (uint)math.max(1, config.Seed);
             config.Seed = (int)seed;
-
-            var asteroid = ResolveAsteroidBodyTuning();
 
             int livePlanets = 0;
             int liveShips = 0;

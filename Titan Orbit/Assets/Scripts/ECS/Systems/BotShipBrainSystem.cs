@@ -53,8 +53,10 @@ namespace TitanOrbit.ECS
     /// leave a pad past gun range. The nose stays on a lead intercept the whole
     /// time, including while the hull thrusts, brakes, or drifts off a shot. A
     /// small fixed orbit bias keeps two ships from mirroring a head-on ram, and
-    /// it does not flip. Guns fire whenever that nose is on the lead. A bullet
-    /// on a collision course adds one short, capped drift and keeps the same target.
+    /// it does not flip. A regular hull fires when that nose is on the lead.
+    /// A titan fires as soon as the enemy is in range: Shift aim turns the
+    /// turrets through a full circle, and the hull keeps its own flight heading.
+    /// A bullet on a collision course adds one short, capped drift and keeps the same target.
     /// Asteroids, planets, and moons on the way are avoided by sampling headings
     /// toward the goal and taking the one that stays clear the longest. A rock
     /// on that line that is quicker to destroy than to go around is shot, which
@@ -69,7 +71,8 @@ namespace TitanOrbit.ECS
     /// sits on that line, and the nose stays on that rock.
     /// A rock that only clips the body pad does not pull the nose off a shot.
     /// Point-mode guns fire at the aim point, so that bend misses the target.
-    /// When the heading does leave the target, the burst is held.
+    /// When the heading does leave the target, the burst is held. A titan that
+    /// is already shooting an enemy keeps the burst: the dodge only turns the hull.
     /// A run of about 20 units or more holds afterburn — the same Shift overdrive a
     /// player uses — while the energy bar can pay for it, and lets go inside that
     /// so the last stretch is cruise speed.
@@ -843,9 +846,14 @@ namespace TitanOrbit.ECS
                     TrySpendHelpfulAbility(em, shipEntity, ref ship, ref brain, bankLevel);
 
                 bool allowOverdrive = true;
+                bool isTitan = false;
                 if (em.HasComponent<MegaShipState>(shipEntity) &&
                     em.GetComponentData<MegaShipState>(shipEntity).IsMega)
+                {
+                    // Titans have no speed burst. Shift on a titan is turret aim.
                     allowOverdrive = false;
+                    isTitan = true;
+                }
                 float energyRegen = 5f;
                 float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
                 if (em.HasComponent<ShipVitalsConfig>(shipEntity))
@@ -870,14 +878,15 @@ namespace TitanOrbit.ECS
                     mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, hasBullets, liveBullets,
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
-                    !spawnedBot, (byte)focus);
+                    !spawnedBot, (byte)focus, isTitan,
+                    out bool titanGunAim, out float3 titanGunPoint);
                 brain.AppliedTheatricalFocus = (byte)focus;
                 // Map size is the same MapStateSingleton read at the top of OnUpdate.
                 SteerAroundAsteroids(
                     ref input, ref brain, pos, rotation, velocity, shipTransform.Scale,
                     landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
                     ship.CurrentEnergy, shotCost, now, ship.Team, orbitElapsed,
-                    planets.AsArray(), em);
+                    planets.AsArray(), em, ref titanGunAim, ref titanGunPoint);
                 // Fight headings are eased after asteroid steering, so a rock tangent
                 // cannot snap the nose off the ship being shot. A push through a
                 // blocked field keeps the nose on that rock until the lane opens.
@@ -886,6 +895,11 @@ namespace TitanOrbit.ECS
                     brain.AvoidSide == 0 &&
                     (brain.Task == BotTaskKind.Attack || brain.Task == BotTaskKind.Defend))
                     EaseShipAim(ref input, rotation, dt);
+                // Flight heading is whatever steering left in AimPlanarDir. Turrets
+                // then take the enemy lead, including behind the nose. Map width and
+                // height are the MapStateSingleton values from the top of this tick.
+                if (titanGunAim)
+                    ApplyTitanTurretAim(ref input, pos, titanGunPoint, mapW, mapH);
                 // Commander material replaces bot paint while this hull is still on
                 // the order. A finished objective drops it the same tick the ship
                 // goes back to its own program. The same write on a player hull
@@ -2729,6 +2743,10 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Turns the current task into thrust, aim, fire, and deposit for this tick.
         /// <paramref name="chaseAcrossMap"/> keeps an Attack pin's quarry past gun range.
+        /// <paramref name="titanTurrets"/> is a MEGA hull. When it has an enemy in
+        /// range, <paramref name="titanGunAim"/> is set and <paramref name="titanGunPoint"/>
+        /// is the lead. The caller copies the flight heading aside and aims the
+        /// turrets at that point in any direction.
         /// </summary>
         static ShipInput BuildInput(
             ref BotShipBrain brain,
@@ -2758,8 +2776,13 @@ namespace TitanOrbit.ECS
             bool chaseAcrossMap,
             bool allowAttack,
             bool keepAutopilotCommand,
-            byte focusByte)
+            byte focusByte,
+            bool titanTurrets,
+            out bool titanGunAim,
+            out float3 titanGunPoint)
         {
+            titanGunAim = false;
+            titanGunPoint = default;
             // Heading and thrust are separate, same as a player. AimPlanarDir is the
             // direction to face. ShipPhysicsDriveLogic turns the hull toward it at the
             // ship's rotation speed, then thrust accelerates along that facing.
@@ -2902,13 +2925,23 @@ namespace TitanOrbit.ECS
                             thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld, 5f);
                         }
 
-                        // Barrels fire along the nose, or at this aim point in point mode.
-                        // The orbit bias and the dodge drift both stay inside the cone,
-                        // so a moving or evading hull keeps shooting.
-                        float faceDot = evading ? EvadeFacingDot : ShotFacingDot;
-                        fire = !inOrbit &&
-                               dist <= gunRange &&
-                               HullFaces(rotation, pos, lead, mapW, mapH, faceDot);
+                        // Regular barrels fire along the nose. A titan turret can yaw
+                        // a full circle, so the shot does not wait for the hull.
+                        // The orbit bias and the dodge drift both stay inside the cone
+                        // on a regular hull, so a moving or evading ship keeps shooting.
+                        bool inRange = !inOrbit && dist <= gunRange;
+                        if (titanTurrets && inRange)
+                        {
+                            fire = true;
+                            titanGunAim = true;
+                            titanGunPoint = lead;
+                        }
+                        else
+                        {
+                            float faceDot = evading ? EvadeFacingDot : ShotFacingDot;
+                            fire = inRange &&
+                                   HullFaces(rotation, pos, lead, mapW, mapH, faceDot);
+                        }
                     }
                     break;
                 case BotTaskKind.Defend:
@@ -2930,9 +2963,18 @@ namespace TitanOrbit.ECS
                             hold = FollowDistance;
                             float shotDist = ToroidalMapEcs.ToroidalDistance(
                                 pos, hostile.Position, mapW, mapH);
-                            fire = !inOrbit &&
-                                   shotDist <= gunRange &&
-                                   HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
+                            bool inRange = !inOrbit && shotDist <= gunRange;
+                            if (titanTurrets && inRange)
+                            {
+                                fire = true;
+                                titanGunAim = true;
+                                titanGunPoint = aim;
+                            }
+                            else
+                            {
+                                fire = inRange &&
+                                       HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
+                            }
                         }
 
                         float dist = ToroidalMapEcs.ToroidalDistance(pos, cruise, mapW, mapH);
@@ -2991,8 +3033,9 @@ namespace TitanOrbit.ECS
             else if (landed && brain.Task != BotTaskKind.Deposit && brain.Task != BotTaskKind.Upgrade)
                 thrust = true;
 
-            // Secondary target. The mine goal stays put. Guns turn onto a close enemy
-            // and thrust stays off so the hull brakes instead of chasing.
+            // Secondary target. The mine goal stays put. A regular hull turns its
+            // guns onto a close enemy and brakes instead of chasing. A titan keeps
+            // flying and lets the turrets yaw onto that ship.
             // A scoop is the exception: braking here left the drop on the ground while
             // the hull waited out the next scan. Deposit, docking, and orbit are left
             // alone so a level-up is not cut short.
@@ -3010,13 +3053,24 @@ namespace TitanOrbit.ECS
                 TrySecondaryShip(
                     ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap threat))
             {
-                aim = LeadAim(
+                float3 threatLead = LeadAim(
                     pos, velocity, threat.Position, threat.Velocity,
                     bulletSpeed, gunRange, mapW, mapH);
-                shootShip = true;
-                thrust = false;
-                releaseThrust = true;
-                brain.ThrustHeld = 0;
+                if (titanTurrets)
+                {
+                    // Keep flying the rock or the gem. The turrets turn onto the ship.
+                    fire = true;
+                    titanGunAim = true;
+                    titanGunPoint = threatLead;
+                }
+                else
+                {
+                    aim = threatLead;
+                    shootShip = true;
+                    thrust = false;
+                    releaseThrust = true;
+                    brain.ThrustHeld = 0;
+                }
             }
 
             float3 offset = ToroidalMapEcs.ShortestOffsetXZ(pos, aim, mapW, mapH);
@@ -3034,7 +3088,7 @@ namespace TitanOrbit.ECS
                 // the burst does not dump into the rock the ship was mining.
                 fire = HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
             }
-            else if (brain.Task == BotTaskKind.Mine && !inOrbit)
+            else if (!titanGunAim && brain.Task == BotTaskKind.Mine && !inOrbit)
             {
                 float3 toRock = ToroidalMapEcs.ShortestOffsetXZ(pos, brain.Goal, mapW, mapH);
                 toRock.y = 0f;
@@ -3187,7 +3241,9 @@ namespace TitanOrbit.ECS
             TeamId team,
             double orbitElapsed,
             NativeArray<PlanetSnap> planets,
-            EntityManager em)
+            EntityManager em,
+            ref bool titanGunAim,
+            ref float3 titanGunPoint)
         {
             // Thrust inside the dock zone cancels landing. Leave the moon aim alone
             // once the hull is already in that zone. A pad sit must stay still —
@@ -3356,7 +3412,8 @@ namespace TitanOrbit.ECS
                 {
                     ForcePushThrough(
                         ref input, ref brain, AsRock(inside), inside.To, goalDir,
-                        energy, shotCost, gunRange, pos, rotation, mapW, mapH);
+                        energy, shotCost, gunRange, pos, rotation, mapW, mapH,
+                        ref titanGunAim, ref titanGunPoint);
                     return;
                 }
 

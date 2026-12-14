@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using TitanOrbit.Data;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -124,8 +123,8 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Server: packs live-asteroid occupancy from the same seed blueprint the client hydrates,
-    /// and sends <see cref="AsteroidOccupancyRpc"/> once per connection (pre-InGame OK).
+    /// Server: packs live-asteroid occupancy from the spawned layout positions (not a second
+    /// blueprint roll), and sends <see cref="AsteroidOccupancyRpc"/> once per connection (pre-InGame OK).
     /// World: ServerSimulation.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -215,7 +214,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Rebuilds the seed blueprint and marks slots whose pose still has a live server rock.
+        /// Marks slots from the spawned layout buffer. Re-rolling <see cref="MapLayoutBlueprint"/>
+        /// here used the baked config and disagreed with the rocks map generation actually placed,
+        /// so late joiners deleted the wrong asteroids.
         /// </summary>
         bool TryBuildRpc(ref SystemState state, out AsteroidOccupancyRpc rpc)
         {
@@ -227,22 +228,25 @@ namespace TitanOrbit.ECS
             if (seed == 0)
                 return false;
 
-            MapGenerationConfig config = MapGenerationConfigUtility.Default();
-            if (SystemAPI.TryGetSingleton<MapGenerationConfig>(out var cfg))
-                config = cfg;
-            config.Seed = (int)seed;
+            if (!SystemAPI.TryGetSingletonBuffer<MapLayoutEntryElement>(out var layout) ||
+                layout.Length == 0)
+                return false;
 
-            var asteroidBody = MapGenerationLogic.FromAsteroidSettings(
-                AsteroidSettingsCache.ResolveOrDefault());
+            var spawned = new NativeList<float3>(layout.Length, Allocator.Temp);
+            for (int i = 0; i < layout.Length && spawned.Length < AsteroidOccupancyBits.MaxSlots; i++)
+            {
+                if (layout[i].EntityKind != 3)
+                    continue;
+                float3 p = layout[i].Position;
+                p.y = 0f;
+                spawned.Add(p);
+            }
 
-            MapLayoutBlueprint.Build(
-                config,
-                seed,
-                asteroidBody,
-                Allocator.Temp,
-                out _,
-                out var bodies,
-                out var claims);
+            if (spawned.Length == 0)
+            {
+                spawned.Dispose();
+                return false;
+            }
 
             var livePos = new NativeList<float3>(64, Allocator.Temp);
             var liveStates = _liveAsteroidQuery.ToComponentDataArray<AsteroidState>(Allocator.Temp);
@@ -263,13 +267,9 @@ namespace TitanOrbit.ECS
             int slot = 0;
             int dead = 0;
             float epsSq = AsteroidOccupancyBits.SlotEpsilon * AsteroidOccupancyBits.SlotEpsilon;
-            for (int i = 0; i < bodies.Length && slot < AsteroidOccupancyBits.MaxSlots; i++)
+            for (int i = 0; i < spawned.Length; i++)
             {
-                if (bodies[i].EntityKind != 3)
-                    continue;
-
-                float3 want = bodies[i].Position;
-                want.y = 0f;
+                float3 want = spawned[i];
                 bool alive = false;
                 for (int p = 0; p < livePos.Length; p++)
                 {
@@ -309,8 +309,7 @@ namespace TitanOrbit.ECS
             livePos.Dispose();
             liveStates.Dispose();
             liveXf.Dispose();
-            bodies.Dispose();
-            claims.Dispose();
+            spawned.Dispose();
 
             if (slot <= 0)
                 return false;

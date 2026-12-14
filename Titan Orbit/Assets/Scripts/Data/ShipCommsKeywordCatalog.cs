@@ -107,6 +107,7 @@ namespace TitanOrbit.Data
         /// clients but the compose panel hides it; use "Mining" under Tactical.
         /// Indices 47–48 were Scout/Rally and now read Transport/Deposit. Subject
         /// Transport (34) and Dock (38) stay on the wire but are hidden from the matrix.
+        /// Index 16 shipped as "Push" and now reads "Upgrade" (still Tactical).
         /// Index 19 shipped as "Them" and now reads "Us" (Subject — the speaker
         /// plus friendlies in range of that hull). Index 20 shipped as "Us" and now reads "Escort"
         /// under <see cref="ShipCommsKeywordCategory.Commander"/> so the matrix
@@ -131,7 +132,7 @@ namespace TitanOrbit.Data
             new ShipCommsKeyword { label = "GG", category = ShipCommsKeywordCategory.Social },
             new ShipCommsKeyword { label = "Retreat", category = ShipCommsKeywordCategory.Tactical },
             new ShipCommsKeyword { label = "Hold", category = ShipCommsKeywordCategory.Tactical },
-            new ShipCommsKeyword { label = "Push", category = ShipCommsKeywordCategory.Tactical },
+            new ShipCommsKeyword { label = "Upgrade", category = ShipCommsKeywordCategory.Tactical },
             new ShipCommsKeyword { label = "Incoming", category = ShipCommsKeywordCategory.Tactical },
             new ShipCommsKeyword { label = "Heal", category = ShipCommsKeywordCategory.Tactical },
             new ShipCommsKeyword { label = "Us", category = ShipCommsKeywordCategory.Subject },
@@ -231,10 +232,11 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Rewrites shipped chip labels that kept their wire index. Index 19 was
-        /// "Them" and is now "Us"; index 20 was "Us" / "Wing" and is now "Escort". In-memory
-        /// only so a stale Resources asset cannot keep the old words after this code
-        /// ships. Bytes on the RPC do not change.
+        /// Rewrites shipped chip labels that kept their wire index. Index 16 was
+        /// "Push" and is now "Upgrade". Index 19 was "Them" and is now "Us"; index 20
+        /// was "Us" / "Wing" and is now "Escort". In-memory only so a stale Resources
+        /// asset cannot keep the old words after this code ships. Bytes on the RPC
+        /// do not change.
         /// </summary>
         static void MigrateShippedLabels(ShipCommsKeywordCatalog catalog)
         {
@@ -248,6 +250,16 @@ namespace TitanOrbit.Data
                 who.label = "Us";
                 who.category = ShipCommsKeywordCategory.Subject;
                 catalog.keywords[19] = who;
+            }
+
+            // --- Tactical Upgrade (was Push) ---
+            // Same byte the old strike tile used. Sentences now order a hull, planet, or turret.
+            ShipCommsKeyword push = catalog.keywords[16];
+            if (string.Equals(push.label, "Push", StringComparison.OrdinalIgnoreCase))
+            {
+                push.label = "Upgrade";
+                push.category = ShipCommsKeywordCategory.Tactical;
+                catalog.keywords[16] = push;
             }
 
             // --- Commander Escort (was Us, then Wing) ---

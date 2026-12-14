@@ -224,6 +224,7 @@ namespace TitanOrbit.ECS
                     float chunk = GemEconomyConstants.GetDepositChunkAmount(
                         ship.ShipLevel, planet.PlanetLevel, ship.CurrentGems);
                     chunk = math.min(chunk, need);
+                    chunk = BotGemReserve.ClampSpend(em, shipEntity, ship, chunk);
                     if (chunk <= 0.001f)
                         break;
 

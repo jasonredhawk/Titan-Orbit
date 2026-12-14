@@ -24,7 +24,9 @@ namespace TitanOrbit.ECS
     /// and the pre-collision pose is restored so depenetration cannot pop the hull back.
     /// A rock that survives the hit still uses the wall reflect. Planets and moons
     /// use the same wall bounce as regular ships — undoing PhysX depenetration there
-    /// let Titans tunnel through the body. Friendly shields are off via
+    /// let Titans tunnel through the body. A friendly moon rock with thrust already
+    /// off absorbs instead of reflecting, so a long nose clipping a small moon is
+    /// not launched back out of the dock shell. Friendly shields are off via
     /// <see cref="TitanOrbitPhysicsLayers.ShipForTeam"/>. Flying ships that PhysX
     /// exports from the moon rock onto the concentric shield rim get snapshot pose
     /// restore. Dock / takeoff skip bounce and restore pose so PhysX cannot add a
@@ -159,6 +161,7 @@ namespace TitanOrbit.ECS
             var shieldPlanetLookup = SystemAPI.GetComponentLookup<PlanetGemMoonColliderPlanetRef>(true);
             var planetStateLookup = SystemAPI.GetComponentLookup<PlanetState>(true);
             var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
+            var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
             var asteroidStateLookup = SystemAPI.GetComponentLookup<AsteroidState>(true);
             var culledLookup = SystemAPI.GetComponentLookup<AsteroidClientCulledTag>(true);
             var velocityLookup = SystemAPI.GetComponentLookup<PhysicsVelocity>(false);
@@ -234,7 +237,10 @@ namespace TitanOrbit.ECS
                     // Takeoff/landed: restore pose so attach cannot fight a second shove.
                     // Friendly shield: pass-through includes pose (not just bounce skip).
                     // Moon rock (Titan or regular) bounces — restoring pose here tunneled
-                    // Titans through the body.
+                    // Titans through the body. Thrust already off on a friendly rock:
+                    // drop the rebound and keep the solver separation. A reflect kicks
+                    // a long nose out of a small moon's shell, and the next thrust
+                    // tick hits the tip again.
                     if (dockOwnsPose
                         || (pair.Kind == ShipPhysicsContactKind.Shield && friendlyMoonWorld))
                     {
@@ -243,7 +249,14 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, restitution);
+                    float wallRestitution = restitution;
+                    if (pair.Kind == ShipPhysicsContactKind.Moon &&
+                        friendlyMoonWorld &&
+                        inputLookup.HasComponent(pair.Ship) &&
+                        !inputLookup[pair.Ship].Thrust)
+                        wallRestitution = 0f;
+
+                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, wallRestitution);
                 }
             }
 

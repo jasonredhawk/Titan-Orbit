@@ -2482,13 +2482,13 @@ namespace TitanOrbit.Game
         {
             return Eq(label, "Mining") || Eq(label, "Attack") || Eq(label, "Kill")
                 || Eq(label, "Capture") || Eq(label, "Dock") || Eq(label, "Deposit")
-                || Eq(label, "Transport")
+                || Eq(label, "Transport") || Eq(label, "Upgrade")
                 || Eq(label, "Incoming") || Eq(label, "Defend");
         }
 
         static bool IsHostileVerb(string label)
         {
-            return Eq(label, "Attack") || Eq(label, "Kill") || Eq(label, "Push")
+            return Eq(label, "Attack") || Eq(label, "Kill")
                 || Eq(label, "Incoming") || Eq(label, "Capture");
         }
 
@@ -2507,7 +2507,7 @@ namespace TitanOrbit.Game
             if (Eq(label, "Follow")) { color = new Color(0.55f, 0.82f, 1f); return true; }
             if (Eq(label, "Retreat")) { color = new Color(0.65f, 0.40f, 0.78f); return true; }
             if (Eq(label, "Hold")) { color = new Color(0.16f, 0.30f, 0.72f); return true; }
-            if (Eq(label, "Push")) { color = new Color(1f, 0.34f, 0.12f); return true; }
+            if (Eq(label, "Upgrade") || Eq(label, "Push")) { color = new Color(0.95f, 0.78f, 0.22f); return true; }
             if (Eq(label, "Incoming")) { color = new Color(1f, 0.42f, 0.10f); return true; }
             if (Eq(label, "Heal")) { color = new Color(0.20f, 0.85f, 0.32f); return true; }
             if (Eq(label, "Capture")) { color = CaptureActionColor; return true; }

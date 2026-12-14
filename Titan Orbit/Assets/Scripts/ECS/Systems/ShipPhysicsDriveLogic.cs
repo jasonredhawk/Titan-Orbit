@@ -116,7 +116,10 @@ namespace TitanOrbit.ECS
         /// <param name="skipMassTax">True for MEGA hulls — keep chassis speed / accel / turn.</param>
         /// <param name="isMegaShip">
         /// True while <see cref="MegaShipState.IsMega"/>. Disables overdrive and treats
-        /// Shift as a heading lock instead of a speed burst. Regular hulls always yaw.
+        /// Shift as a heading lock instead of a speed burst. A non-zero
+        /// <see cref="ShipInput.MovePlanarDir"/> is an AI titan's flight heading:
+        /// the hull yaws toward that, and the guns stay on the aim point.
+        /// Regular hulls always yaw.
         /// </param>
         /// <param name="shipPhysicsRadius">Live PhysX covering radius for moon-dock attach only.</param>
         /// <param name="pointGuns">
@@ -306,10 +309,20 @@ namespace TitanOrbit.ECS
             float rotationSpeed = taxed.RotationSpeed;
 
             // --- Yaw: dt-capped slerp toward aim (never snap to mouse in one frame) ---
-            // [TITAN-ORBIT] MEGA + Shift: lock heading. Regular hulls always yaw
-            // toward the cursor. Gun meshes stay on that nose while moving, and
-            // converge on the aim point only after the hull stops.
-            if (!(isMegaShip && input.Overdrive))
+            // [TITAN-ORBIT] MEGA + Shift with no flight heading: lock the hull.
+            // Humans leave MovePlanarDir at zero. An AI titan writes the direction
+            // it is flying there, so the hull still yaws while the turrets track
+            // AimPlanarDir through a full circle. Regular hulls always yaw
+            // toward the cursor.
+            if (isMegaShip && input.Overdrive)
+            {
+                if (math.lengthsq(input.MovePlanarDir) > 0.01f)
+                {
+                    AimWorldPoint(in transform.Position, in transform.Rotation, in input.MovePlanarDir, out float2 flightXz);
+                    TryRotateTowardAim(ref transform, in flightXz, rotationSpeed, dt);
+                }
+            }
+            else
             {
                 AimWorldPoint(in transform.Position, in transform.Rotation, in input.AimPlanarDir, out float2 aimWorldXz);
                 TryRotateTowardAim(ref transform, in aimWorldXz, rotationSpeed, dt);

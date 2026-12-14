@@ -18,7 +18,12 @@ namespace TitanOrbit.ECS
         [GhostField(Quantization = 1000)]
         public float2 AimPlanarDir;
 
-        /// <summary>Reserved for future strafe input; currently unused (thrust uses ship forward).</summary>
+        /// <summary>
+        /// Flight heading for an AI titan while <see cref="Overdrive"/> is held.
+        /// Humans leave this at zero, so Shift still locks the hull. A titan brain
+        /// writes the direction the hull should yaw, and the turrets keep
+        /// <see cref="AimPlanarDir"/>. Thrust is still along the nose.
+        /// </summary>
         [GhostField(Quantization = 1000)]
         public float2 MovePlanarDir;
 
@@ -35,10 +40,13 @@ namespace TitanOrbit.ECS
         /// gliding). This bit does not change that.
         /// MEGA hulls: no overdrive. This bit locks heading and aims every gun,
         /// including lasers, at the mouse world point (<see cref="AimPlanarDir"/> ×
-        /// <see cref="AimDistance"/>), including behind the nose. With this bit
-        /// up, projectile guns use the regular-ship rule: the mouse point while
-        /// it is in front of the hull, thrusting or gliding. Lasers keep auto-aim
-        /// until this bit is held. Fire is still required to shoot.
+        /// <see cref="AimDistance"/>), including behind the nose. An AI titan sets
+        /// it the same way while an enemy is in range, and puts the flight heading
+        /// in <see cref="MovePlanarDir"/> so the hull can still yaw.
+        /// With this bit up (Shift released), projectile guns use the regular-ship
+        /// rule: the mouse point while it is in front of the hull, thrusting or
+        /// gliding. Lasers keep auto-aim until this bit is held. Fire is still
+        /// required to shoot.
         /// </summary>
         [GhostField]
         public bool Overdrive;

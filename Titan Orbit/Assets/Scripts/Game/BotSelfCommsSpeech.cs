@@ -47,7 +47,10 @@ namespace TitanOrbit.Game
                 return callout.YouNetworkId > 0;
             }
 
-            if (focus == ShipCommsInbox.FocusKind.Planet || focus == ShipCommsInbox.FocusKind.Moon)
+            if (focus == ShipCommsInbox.FocusKind.Planet
+                || focus == ShipCommsInbox.FocusKind.Moon
+                || focus == ShipCommsInbox.FocusKind.Pad
+                || focus == ShipCommsInbox.FocusKind.Turret)
                 callout.PlanetId = notice.Aim.PlanetId;
 
             if (notice.Aim.End == BotShipAimLogic.EndPoint)
@@ -81,15 +84,29 @@ namespace TitanOrbit.Game
                     focus = ShipCommsInbox.FocusKind.Gem;
                     return true;
                 case BotTaskKind.Deposit:
-                case BotTaskKind.Upgrade:
                     verb = "Deposit";
                     noun = "Moon";
                     focus = ShipCommsInbox.FocusKind.Moon;
                     return true;
+                case BotTaskKind.Upgrade:
+                    // Same three-word shape as "Me Mining Asteroid". The moon end is a
+                    // hull buy. The planet end is that world's level.
+                    verb = "Upgrade";
+                    if (aim.End == BotShipAimLogic.EndPlanet)
+                    {
+                        noun = "Planet";
+                        focus = ShipCommsInbox.FocusKind.Planet;
+                    }
+                    else
+                    {
+                        noun = "Ship";
+                        focus = ShipCommsInbox.FocusKind.Moon;
+                    }
+                    return true;
                 case BotTaskKind.FundTurret:
                     verb = "Upgrade";
                     noun = "Turret";
-                    focus = ShipCommsInbox.FocusKind.Planet;
+                    focus = ShipCommsInbox.FocusKind.Turret;
                     return true;
                 case BotTaskKind.LoadTroops:
                 case BotTaskKind.Transport:
