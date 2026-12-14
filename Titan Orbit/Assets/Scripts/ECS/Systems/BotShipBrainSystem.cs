@@ -3626,7 +3626,8 @@ namespace TitanOrbit.ECS
             input.Overdrive = false;
             input.WantDepositGems = false;
             // Leaving the rock, not the target. Same aim-point rule as a skirt.
-            if (math.dot(steered, goalDir) < AvoidFireDot)
+            // A titan keeps shooting the enemy while the hull slides out.
+            if (!titanGunAim && math.dot(steered, goalDir) < AvoidFireDot)
                 input.Fire = default;
         }
 
@@ -4300,7 +4301,9 @@ namespace TitanOrbit.ECS
             float3 pos,
             quaternion rotation,
             float mapW,
-            float mapH)
+            float mapH,
+            ref bool titanGunAim,
+            ref float3 titanGunPoint)
         {
             float center = math.length(toRock);
             float2 aim = math.normalizesafe(toRock, goalDir);
@@ -4313,6 +4316,22 @@ namespace TitanOrbit.ECS
             brain.AvoidSide = 1;
 
             bool inRange = center <= gunRange + math.max(0f, rock.Radius);
+            // A titan turret can hit this rock without waiting for the nose.
+            // The overlay after steering aims the guns here instead of the enemy.
+            if (titanGunAim)
+            {
+                titanGunPoint = rock.Position;
+                if (inRange && energy >= shotCost)
+                {
+                    var fireEvent = new InputEvent();
+                    fireEvent.Set();
+                    input.Fire = fireEvent;
+                }
+                else
+                    input.Fire = default;
+                return;
+            }
+
             bool facing = HullFaces(rotation, pos, rock.Position, mapW, mapH, 0.86f);
             if (inRange && facing && energy >= shotCost)
             {
@@ -4940,9 +4959,44 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Points a titan at <paramref name="gunPoint"/> the way a player holds Shift:
+        /// every turret yaws to that world point, including behind the nose.
+        /// <see cref="ShipInput.AimPlanarDir"/> is the flight heading until this
+        /// runs, and is copied to <see cref="ShipInput.MovePlanarDir"/> so the hull
+        /// keeps turning. Map width and height come from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static void ApplyTitanTurretAim(
+            ref ShipInput input,
+            float3 pos,
+            float3 gunPoint,
+            float mapW,
+            float mapH)
+        {
+            float3 gunOff = ToroidalMapEcs.ShortestOffsetXZ(pos, gunPoint, mapW, mapH);
+            gunOff.y = 0f;
+            float gunLen = math.length(gunOff);
+            if (gunLen <= 0.05f)
+                return;
+
+            float2 flight = input.AimPlanarDir;
+            if (math.lengthsq(flight) < 0.01f)
+                flight = new float2(gunOff.x / gunLen, gunOff.z / gunLen);
+            else
+                flight = math.normalizesafe(flight);
+
+            input.MovePlanarDir = flight;
+            input.AimPlanarDir = new float2(gunOff.x / gunLen, gunOff.z / gunLen);
+            input.AimDistance = gunLen;
+            // Same Shift flag a player holds on a titan. No speed burst on a MEGA.
+            input.Overdrive = true;
+        }
+
+        /// <summary>
         /// Pulls the fight aim toward the nose's next step so a new lead, a dodge,
         /// or a rock tangent cannot reverse the command in one tick. The motor still
         /// yaws at the hull's own rotation speed, up to <see cref="CombatAimTurnRate"/>.
+        /// A titan copies this eased heading into its flight vector afterward, so
+        /// the turret point is not pulled back onto the nose.
         /// </summary>
         static void EaseShipAim(ref ShipInput input, quaternion rotation, float dt)
         {
