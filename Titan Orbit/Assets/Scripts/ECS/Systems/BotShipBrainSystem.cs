@@ -3419,7 +3419,7 @@ namespace TitanOrbit.ECS
 
                 PushOutOfRock(
                     ref input, ref brain, inside.To, goalDir, goalDist, look, relax, shipR,
-                    pos, mapW, mapH, entries);
+                    pos, mapW, mapH, entries, titanGunAim);
                 return;
             }
 
@@ -3531,7 +3531,8 @@ namespace TitanOrbit.ECS
                 {
                     ForcePushThrough(
                         ref input, ref brain, entries[pushIndex], pushTo, goalDir,
-                        energy, shotCost, gunRange, pos, rotation, mapW, mapH);
+                        energy, shotCost, gunRange, pos, rotation, mapW, mapH,
+                        ref titanGunAim, ref titanGunPoint);
                     return;
                 }
 
@@ -3578,7 +3579,9 @@ namespace TitanOrbit.ECS
             // Point-mode guns fire at this aim point. A bent heading puts that
             // point beside the target, so the burst waits until the nose is back
             // on the shot. Shooting the rock itself already returned above.
-            if (math.dot(bestDir, goalDir) < AvoidFireDot)
+            // A titan turret is not tied to the nose, so the dodge does not
+            // cancel a shot that is already on an enemy.
+            if (!titanGunAim && math.dot(bestDir, goalDir) < AvoidFireDot)
                 input.Fire = default;
         }
 
@@ -3598,7 +3601,8 @@ namespace TitanOrbit.ECS
             float3 pos,
             float mapW,
             float mapH,
-            NativeList<BulletObstacleEntry> entries)
+            NativeList<BulletObstacleEntry> entries,
+            bool titanGunAim)
         {
             float dist = math.length(toRock);
             float2 dir = dist > 0.05f ? toRock / dist : goalDir;
