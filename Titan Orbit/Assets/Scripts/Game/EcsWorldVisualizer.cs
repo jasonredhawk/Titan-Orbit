@@ -58,6 +58,13 @@ namespace TitanOrbit.Game
         /// Still drains every frame so the loading screen absorbs map-build cost.
         /// </summary>
         const int MaxNewWorldBodyProxiesWhileSettling = 8;
+
+        /// <summary>
+        /// Planet prefabs (each one builds its moon visual) while the loading bar is on moons.
+        /// Two per frame so "Loading moons N / target" can tick; asteroids keep the rest of the budget.
+        /// A full post-settle budget of 48 would hitch one frame and freeze the bar.
+        /// </summary>
+        const int MaxPlanetProxiesWhileMoonsPending = 2;
         const string DefaultShipFamilyAssetPath = "Assets/Prefabs/Ships/AstroEagle/AstroEagleShipFamily.asset";
         const string DefaultHomePlanetPath = "Assets/Prefabs/HomePlanet.prefab";
         const string DefaultNeutralPlanetPath = "Assets/Prefabs/Planet.prefab";
@@ -1961,18 +1968,50 @@ namespace TitanOrbit.Game
                     created++;
             }
 
+            // Leave room for the planet cap so a gem burst cannot postpone moon visuals.
+            bool moonsPending = !JoinWorldReadyCache.MoonsReady &&
+                                JoinWorldReadyCache.MoonReadyTarget > 0;
+            int reservedForPlanets = moonsPending
+                ? math.min(MaxPlanetProxiesWhileMoonsPending, frameBudget)
+                : 0;
+
             // Pass 1: gems only
-            for (int i = 0; i < entities.Length && batch.Count < frameBudget; i++)
+            int gemLimit = frameBudget - reservedForPlanets;
+            for (int i = 0; i < entities.Length && batch.Count < gemLimit; i++)
             {
                 if (em.HasComponent<GemTag>(entities[i]))
                     batch.Add(entities[i]);
             }
 
-            // Pass 2: remaining world bodies (skip grow-in — already handled)
+            // Pass 1b: planets ahead of leftover asteroids while moon visuals are the
+            // loading-bar step. Each planet Instantiates the prefab plus its moon.
+            // Cap so the next Update can paint "Loading moons N / target".
+            int planetsQueued = 0;
+            if (moonsPending)
+            {
+                for (int i = 0; i < entities.Length &&
+                     batch.Count < frameBudget &&
+                     planetsQueued < MaxPlanetProxiesWhileMoonsPending; i++)
+                {
+                    Entity entity = entities[i];
+                    if (!em.HasComponent<PlanetTag>(entity) ||
+                        !em.HasComponent<PlanetState>(entity))
+                        continue;
+                    if (em.HasComponent<AsteroidRespawnGrowIn>(entity))
+                        continue;
+                    batch.Add(entity);
+                    planetsQueued++;
+                }
+            }
+
+            // Pass 2: remaining world bodies (skip grow-in — already handled).
+            // Extra planets wait for a later frame while the moon bar is still climbing.
             for (int i = 0; i < entities.Length && batch.Count < frameBudget; i++)
             {
                 if (em.HasComponent<GemTag>(entities[i]) ||
                     em.HasComponent<AsteroidRespawnGrowIn>(entities[i]))
+                    continue;
+                if (moonsPending && em.HasComponent<PlanetTag>(entities[i]))
                     continue;
                 batch.Add(entities[i]);
             }

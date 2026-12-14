@@ -47,6 +47,18 @@ namespace TitanOrbit.Core
         static float s_OptimisticBankSeedBaseline;
 
         /// <summary>
+        /// Until this unscaled time, one deposit beat must not be added on top of a total
+        /// we just copied from the server. The beat and the ledger row are the same gems.
+        /// </summary>
+        static float s_SuppressBeatUntil = -1f;
+
+        /// <summary>
+        /// Optimistic Bank at the moment we copied the server total. A beat that would
+        /// climb past this inside <see cref="s_SuppressBeatUntil"/> is the in-flight chunk.
+        /// </summary>
+        static float s_SuppressedCeiling = -1f;
+
+        /// <summary>
         /// Fired on each local deposit metronome beat with the actual chunk amount.
         /// Orbit Menu UIs subscribe so they can refresh after cargo+Bank optimistic state updates.
         /// </summary>
@@ -174,8 +186,13 @@ namespace TitanOrbit.Core
         /// mid-deposit live tick. Preserves gems already added by client metronome beats.
         /// Ledger drops (store purchases) snap optimistic Bank via <see cref="ApplyAuthoritativeBankAmount"/>.
         /// </summary>
-        /// <param name="authoritativeBank">Contributed-gems amount from RPC.</param>
-        public static void ApplyAuthoritativeBankBaseline(float authoritativeBank)
+        /// <param name="authoritativeBank">Contributed-gems amount from RPC or the live server ledger.</param>
+        /// <param name="inFlightChunk">
+        /// Gems on the latest server beat. A gap of about this size is the chunk the sound
+        /// effect is about to paint. A larger gap is gems the metronome never added — an AI
+        /// deposit, or the menu opening on the total from before that deposit.
+        /// </param>
+        public static void ApplyAuthoritativeBankBaseline(float authoritativeBank, float inFlightChunk = 0f)
         {
             RememberContributedGems(authoritativeBank);
             if (OptimisticDepositBankGems < 0f)
@@ -184,7 +201,16 @@ namespace TitanOrbit.Core
             // Spend path already snapped optimistic ≤ authority.
             if (OptimisticDepositBankGems <= authoritativeBank + 0.51f)
             {
-                ReconcileOptimisticDepositBank(authoritativeBank);
+                // --- One beat still on its way to the speakers ---
+                // Manual deposit keeps Ship and Bank on that tick. AI deposits (and any
+                // gems banked while this menu was closed) jump the ledger by many beats.
+                // Those must show up. Waiting for a reopen was the stale GEM DEPOSITS total.
+                float gap = authoritativeBank - OptimisticDepositBankGems;
+                float oneBeat = Mathf.Max(0.51f, inFlightChunk);
+                if (gap > oneBeat + 0.51f)
+                    RaiseOptimisticBankToAuthority(authoritativeBank);
+                else
+                    ReconcileOptimisticDepositBank(authoritativeBank);
                 return;
             }
 
@@ -201,6 +227,33 @@ namespace TitanOrbit.Core
             }
 
             ReconcileOptimisticDepositBank(authoritativeBank);
+        }
+
+        /// <summary>
+        /// Pulls GEM DEPOSITS up to the server total when that total contains gems the
+        /// client metronome never painted. Beats already painted stay on top of the new seed
+        /// so a manual tick is not added twice. The next beat inside a quarter second is
+        /// treated as the chunk already inside this total.
+        /// </summary>
+        /// <param name="authoritativeBank">Server contributed-gems total.</param>
+        static void RaiseOptimisticBankToAuthority(float authoritativeBank)
+        {
+            float addedByBeats = Mathf.Max(0f, OptimisticDepositBankGems - s_OptimisticBankSeedBaseline);
+            float impliedSeed = authoritativeBank - addedByBeats;
+            if (impliedSeed > s_OptimisticBankSeedBaseline + 0.51f)
+            {
+                s_OptimisticBankSeedBaseline = Mathf.Max(0f, impliedSeed);
+                OptimisticDepositBankGems = s_OptimisticBankSeedBaseline + addedByBeats;
+            }
+            else
+            {
+                OptimisticDepositBankGems = Mathf.Max(0f, authoritativeBank);
+                s_OptimisticBankSeedBaseline = OptimisticDepositBankGems;
+            }
+
+            // The ghost beat for this same transfer can arrive a few frames later.
+            s_SuppressedCeiling = OptimisticDepositBankGems;
+            s_SuppressBeatUntil = Time.unscaledTime + 0.25f;
         }
 
         /// <summary>
@@ -249,7 +302,16 @@ namespace TitanOrbit.Core
             }
 
             if (chunkAmount > 0.001f)
-                OptimisticDepositBankGems += chunkAmount;
+            {
+                // A catch-up just copied this chunk from the server ledger. Adding it
+                // again would paint one extra beat until the menu was closed.
+                bool alreadyInLedger = Time.unscaledTime <= s_SuppressBeatUntil
+                    && OptimisticDepositBankGems <= s_SuppressedCeiling + 0.51f
+                    && OptimisticDepositBankGems + chunkAmount > s_SuppressedCeiling + 0.51f;
+                s_SuppressBeatUntil = -1f;
+                if (!alreadyInLedger)
+                    OptimisticDepositBankGems += chunkAmount;
+            }
 
             if (chunkAmount > 0.001f)
                 LocalDepositBeat?.Invoke(chunkAmount);
@@ -263,6 +325,8 @@ namespace TitanOrbit.Core
             OptimisticDepositCargoGems = -1f;
             OptimisticDepositBankGems = -1f;
             s_OptimisticBankSeedBaseline = 0f;
+            s_SuppressBeatUntil = -1f;
+            s_SuppressedCeiling = -1f;
         }
 
         /// <summary>

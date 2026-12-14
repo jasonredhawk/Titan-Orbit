@@ -187,7 +187,11 @@ namespace TitanOrbit.ECS
         /// the nose every tick.
         /// </summary>
         const float GemStickRadius = 6f;
-        const float DepositFill = 0.75f;
+        /// <summary>
+        /// Hold fraction that sends the ship to a moon. Short of a full hold so the
+        /// last scoop still fits. High enough that a trip is mostly gems.
+        /// </summary>
+        const float DepositFill = 0.9f;
         /// <summary>
         /// Room left in the hold when a mine order is finished. Matches the scoop cutoff:
         /// closer than this, the tractor will not take another gem, so the ship should

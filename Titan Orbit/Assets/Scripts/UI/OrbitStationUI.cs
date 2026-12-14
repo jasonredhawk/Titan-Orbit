@@ -979,8 +979,20 @@ namespace TitanOrbit.UI
                     if (h != null && h.AssignedTeam == ship.ShipTeam) { currentHomePlanet = h; break; }
                 }
             }
-            contributedGems = lastReceivedGems;
-            MoonOrbitClientState.RememberContributedGems(contributedGems);
+            // AI deposits while this overlay is hidden. The cached total is the number
+            // from the last time the menu was open. On a local host the server ledger
+            // is already current — seed from that, not from the stale cache. A stale
+            // Remember looked like a store spend and snapped GEM DEPOSITS back down.
+            if (EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBankOnShow))
+            {
+                lastReceivedGems = liveBankOnShow;
+                contributedGems = liveBankOnShow;
+                MoonOrbitClientState.RememberContributedGems(contributedGems);
+            }
+            else
+            {
+                contributedGems = lastReceivedGems;
+            }
             // One-shot auto-deposit apply on open (not every sidebar refresh — that raced Windows SFX).
             ApplyAutoDepositPreferenceToShip();
             EnsurePanelExists();
@@ -1789,17 +1801,33 @@ namespace TitanOrbit.UI
                 _moonDockOverlayRaycaster.enabled = render;
         }
 
+        /// <summary>
+        /// Gems on the latest server deposit beat. The menu leaves a gap of this size
+        /// for the sound-effect tick, and treats anything larger as an AI deposit
+        /// that has to be painted immediately.
+        /// </summary>
+        static float ReadInFlightDepositChunk()
+        {
+            if (EcsGameBridge.TryGetLocalShipDepositFeedback(out ShipDepositFeedback feedback))
+                return Mathf.Max(0f, feedback.LastChunkAmount);
+            return 0f;
+        }
+
         public void RefreshFromReceivedGems()
         {
             // --- Authoritative Bank from RPC / live ledger ---
-            // [TITAN-ORBIT] While the deposit metronome is driving Ship+Bank, do not snap the
-            // displayed Bank to the server clock (that made GEM DEPOSITS rise independently of
-            // the audible chunk). Soft-reconcile into optimistic Bank instead.
-            if (MoonOrbitClientState.WantDepositGems)
+            // One in-flight beat stays on the metronome so GEM DEPOSITS stays with the
+            // sound. A bigger gap is gems the metronome missed (AI deposit, or the total
+            // from before this menu opened) and has to be painted now.
+            float inFlightChunk = ReadInFlightDepositChunk();
+            bool metronomeBank = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            if (metronomeBank)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(lastReceivedGems);
-                // RPC path may correct a late/stale seed; per-frame live ledger must not.
-                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems);
+                // RPC path may correct a late/stale seed. A gap bigger than one beat
+                // is an AI deposit the metronome never painted.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     contributedGems = optBank;
                 else
@@ -4162,10 +4190,11 @@ namespace TitanOrbit.UI
             // --- Bank label + sidebar ---
             // Prefer metronome optimistic Bank while depositing so GEM DEPOSITS stays in phase
             // with Ship cargo drops and SFX (not the 0.35s / 1s poll clocks).
-            if (MoonOrbitClientState.WantDepositGems &&
-                MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
+            if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
             {
-                contributedGems = optBank;
+                // Manual ticks and AI moon beats both live here. The RPC cache can
+                // still be ahead when the beat was missed — paint whichever is higher.
+                contributedGems = Mathf.Max(optBank, lastReceivedGems);
             }
             else
             {
@@ -4376,10 +4405,13 @@ namespace TitanOrbit.UI
                 return;
 
             // --- Bank (GEM DEPOSITS) ---
-            // [TITAN-ORBIT] While depositing, Bank ticks from server ShipDepositFeedback beats
-            // (NotifyLocalDepositBeat). Live ledger must not paint independently — soft-reconcile only.
+            // [TITAN-ORBIT] A player deposit ticks from ShipDepositFeedback beats so the
+            // number stays with the sound. AI deposits use those same beats, and a ledger
+            // jump bigger than one beat is copied in so the total does not wait for a reopen.
             float bankBalance = contributedGems;
-            bool depositingSynced = MoonOrbitClientState.WantDepositGems;
+            bool depositingSynced = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            float inFlightChunk = ReadInFlightDepositChunk();
 
             if (EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBank))
             {
@@ -4388,8 +4420,10 @@ namespace TitanOrbit.UI
                 if (depositingSynced)
                 {
                     MoonOrbitClientState.EnsureOptimisticDepositBankSeed(contributedGems);
-                    // Per-frame live: epsilon snap only. Late RPC baseline uses ApplyAuthoritativeBankBaseline.
-                    MoonOrbitClientState.ReconcileOptimisticDepositBank(liveBank);
+                    // One in-flight beat stays on the metronome. A larger jump is the
+                    // AI deposit (or a reopen) that used to stay invisible until the
+                    // player left the menu and came back.
+                    MoonOrbitClientState.ApplyAuthoritativeBankBaseline(liveBank, inFlightChunk);
                     if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     {
                         bankBalance = optBank;
@@ -4410,6 +4444,9 @@ namespace TitanOrbit.UI
             else if (depositingSynced)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(contributedGems);
+                // Dedicated client: the ledger arrives as the contributed-gems reply,
+                // already stored in lastReceivedGems. Raise a stale metronome total to it.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                 {
                     bankBalance = optBank;

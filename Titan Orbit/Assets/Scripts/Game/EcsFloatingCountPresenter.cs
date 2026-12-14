@@ -246,16 +246,21 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Local deposit presentation driven by ghosted <see cref="ShipDepositFeedback"/>.
         /// Fires gem-size SFX whenever the server increments <c>BeatSequence</c> (moon orbit or
-        /// turret pad). Orbit Menu Ship/Bank optimistic ticks stay moon-orbit only (pad gems
-        /// never credit Bank). Tagged ship reads stay safe during Instantiates backlog.
+        /// turret pad). Bank ticks for a player deposit toggle and for an AI moon deposit.
+        /// Turret-pad beats stay SFX only — those gems never enter the personal Bank.
+        /// Tagged ship reads stay safe during Instantiates backlog.
         /// </summary>
         void TickLocalDepositMetronome()
         {
             bool moonOrbitDeposit = MoonOrbitClientState.WantDepositGems;
+            // AI banks gems while the player toggle is off. The hull is still on the moon.
+            // A defense-pad beat is not docked, so it must not clear or credit Bank.
+            bool creditMoonBank = moonOrbitDeposit || IsLocalShipMoonDocked();
 
-            // --- Clear optimistic Bank/Ship only when moon-orbit deposit intent turns off ---
-            // [TITAN-ORBIT] Do not return here — turret-pad deposits also bump BeatSequence.
-            if (!moonOrbitDeposit)
+            // --- Drop the predicted total only after we leave the moon ---
+            // [TITAN-ORBIT] Clearing every frame the toggle was off wiped AI deposits
+            // between beats, so GEM DEPOSITS never added up until the menu reopened.
+            if (!creditMoonBank)
             {
                 if (MoonOrbitClientState.TryGetOptimisticDepositCargo(out _) ||
                     MoonOrbitClientState.TryGetOptimisticDepositBank(out _))
@@ -276,7 +281,7 @@ namespace TitanOrbit.Game
                 else if (ship.CurrentGems + 0.51f < _cachedLocalGems)
                     _cachedLocalGems = ship.CurrentGems;
 
-                if (moonOrbitDeposit)
+                if (creditMoonBank)
                     MoonOrbitClientState.EnsureOptimisticDepositCargoSeed(_cachedLocalGems);
                 _cachedLocalTeam = ship.Team;
             }
@@ -307,11 +312,11 @@ namespace TitanOrbit.Game
             if (missed > 1u && EcsGameBridge.TryGetLocalShipState(out ship))
                 _cachedLocalGems = ship.CurrentGems;
 
-            // --- Atomic beat: gem-size SFX (+ moon-orbit optimistic Ship/Bank) ---
+            // --- Atomic beat: gem-size SFX (+ moon Bank when this chunk is a moon deposit) ---
             TryGetLocalShipAnchor(out Transform anchor);
             EmitGemDepositBeat(EcsGameBridge.GetLocalNetworkId(), anchor, chunkAmount, _cachedLocalTeam, 1f);
 
-            if (!moonOrbitDeposit)
+            if (!creditMoonBank)
             {
                 if (_cachedLocalGems >= 0f)
                     _cachedLocalGems = Mathf.Max(0f, _cachedLocalGems - chunkAmount);
@@ -329,6 +334,19 @@ namespace TitanOrbit.Game
                 // No cargo baseline yet — bump Bank only; Ship column keeps reading ghost CurrentGems.
                 MoonOrbitClientState.NotifyLocalDepositBeat(chunkAmount, 0f, updateCargo: false);
             }
+        }
+
+        /// <summary>
+        /// True when the local hull is fully landed on a gem moon. That is the only
+        /// place a deposit beat moves gems into the personal Bank. Defense-pad beats
+        /// use the same feedback counter and must stay out of GEM DEPOSITS.
+        /// </summary>
+        static bool IsLocalShipMoonDocked()
+        {
+            if (!EcsGameBridge.TryGetLocalShipMoonDockState(out ShipMoonDockState dock))
+                return false;
+            return dock.MoonPlanetId != 0
+                && dock.LandingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold;
         }
 
         /// <summary>

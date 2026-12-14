@@ -308,10 +308,17 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] While depositing, soft-reconcile into metronome Bank — never snap the
             // GEM DEPOSITS column to the RPC poll clock (that desynced it from Ship ↓ / SFX).
             MoonOrbitClientState.RememberContributedGems(amount);
-            if (MoonOrbitClientState.WantDepositGems)
+            float inFlightChunk = 0f;
+            if (EcsGameBridge.TryGetLocalShipDepositFeedback(out ShipDepositFeedback feedback))
+                inFlightChunk = Mathf.Max(0f, feedback.LastChunkAmount);
+            bool metronomeBank = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            if (metronomeBank)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(amount);
-                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(amount);
+                // Same catch-up as OrbitStationUI: AI deposits jump the ledger by
+                // more than one beat, and that gap has to show without a reopen.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(amount, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     _contributedGems = optBank;
                 else
@@ -348,9 +355,10 @@ namespace TitanOrbit.UI
                     MoonOrbitClientState.EnsureOptimisticDepositCargoSeed(ghostGems);
             }
 
-            // --- Bank (prefer metronome estimate while depositing) ---
+            // --- Bank (player toggle or AI moon beats) ---
             float bankGems = _contributedGems;
-            if (MoonOrbitClientState.WantDepositGems)
+            if (MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _))
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(_contributedGems);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))

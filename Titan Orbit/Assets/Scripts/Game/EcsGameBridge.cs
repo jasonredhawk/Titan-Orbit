@@ -2607,7 +2607,13 @@ namespace TitanOrbit.Game
             }
 
             if (!JoinWorldReadyCache.MoonsReady)
+            {
+                int moonTarget = JoinWorldReadyCache.MoonReadyTarget;
+                if (moonTarget > 0)
+                    return "Loading moons  " + JoinWorldReadyCache.ReceivedMoonProxies +
+                           " / " + moonTarget;
                 return "Loading moons";
+            }
 
             // ShipsReady stays true: off-screen AI hulls are not in the join snapshot.
             if (!JoinWorldReadyCache.ShipsReady)
