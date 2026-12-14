@@ -424,7 +424,9 @@ namespace TitanOrbit.ECS
             result.AppliedHullDamage = applied.AppliedHullDamage;
             result.GemsToExpel = applied.GemsToExpel;
 
-            if (applied.AppliedHullDamage && em.HasComponent<ShipVitalsState>(target))
+            // Cargo spilled after the hull is already empty is still a hit.
+            if ((applied.AppliedHullDamage || applied.GemsToExpel > 0.0001f) &&
+                em.HasComponent<ShipVitalsState>(target))
             {
                 var vitals = em.GetComponentData<ShipVitalsState>(target);
                 vitals.LastHullDamageTime = serverElapsed;

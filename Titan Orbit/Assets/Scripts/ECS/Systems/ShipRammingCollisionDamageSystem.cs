@@ -1397,11 +1397,15 @@ namespace TitanOrbit.ECS
                     ram);
             }
 
-            if (result.AppliedHullDamage &&
+            // Fixed-step ElapsedTime can already be older than the 3 second tractor
+            // wait, so do not write LastHullDamageTime here. Hull regen stamps the
+            // simulation clock from this flag. Cargo spilled after the hull is empty
+            // still counts — grinding a rock keeps restarting the beam lockout.
+            if ((result.AppliedHullDamage || result.GemsToExpel > 0.0001f) &&
                 state.EntityManager.HasComponent<ShipVitalsState>(shipEntity))
             {
                 var vitals = state.EntityManager.GetComponentData<ShipVitalsState>(shipEntity);
-                vitals.LastHullDamageTime = now;
+                vitals.DamageQuietPending = 1;
                 state.EntityManager.SetComponentData(shipEntity, vitals);
             }
 

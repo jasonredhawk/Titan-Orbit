@@ -677,7 +677,8 @@ namespace TitanOrbit.ECS
     /// No tractor lock is required — flying a wing tip or the hull over a gem is enough.
     /// Wing radius comes from <see cref="TractorBeamSettings"/>. Hull scoop is the covering
     /// collider (long / oval), not a fixed radius from the ship center.
-    /// While <see cref="ShipDamageQuietPeriod"/> is closed (same wait as hull regen), wing-tip
+    /// While <see cref="ShipDamageQuietPeriod"/> is closed (3 seconds after the last
+    /// hull or cargo hit, including asteroid ram and grind), wing-tip
     /// zones are skipped and only the covering collider collects.
     /// Candidates come from <see cref="GemSpatialHash"/> around the hull, each wing, and gems
     /// already pinned to this ship's tractor (a lock on an outer wing sits outside a hull-only
@@ -1172,6 +1173,8 @@ namespace TitanOrbit.ECS
                             shipState.ValueRO.ShipLevel,
                             planetState.ValueRO.PlanetLevel,
                             shipState.ValueRO.CurrentGems);
+                        amount = BotGemReserve.ClampSpend(
+                            state.EntityManager, shipEntity, shipState.ValueRO, amount);
                         if (amount <= 0.001f)
                             break;
 

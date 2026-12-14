@@ -285,7 +285,9 @@ namespace TitanOrbit.ECS
                         em, contactShip, mine.OwnerNetworkId, ship.Team, damageTeam, hullLost, ram: false);
                 }
 
-                if (result.AppliedHullDamage && em.HasComponent<ShipVitalsState>(contactShip))
+                // Cargo spilled after the hull is already empty is still a hit.
+                if ((result.AppliedHullDamage || result.GemsToExpel > 0.0001f) &&
+                    em.HasComponent<ShipVitalsState>(contactShip))
                 {
                     var vitals = em.GetComponentData<ShipVitalsState>(contactShip);
                     vitals.LastHullDamageTime = serverElapsed;

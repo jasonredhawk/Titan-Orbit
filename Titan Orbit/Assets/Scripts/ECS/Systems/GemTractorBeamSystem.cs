@@ -22,14 +22,16 @@ namespace TitanOrbit.ECS
     /// Each wing holds one gem until that beam's extend, cone, and suck-in finish, then
     /// may lock the next crystal. Clients must not invent a second wing assignment.
     /// Flying over a gem that never locked still uses <see cref="GemPickupSystem"/>.
-    /// After a hull hit, beams stay off until <see cref="ShipDamageQuietPeriod"/> —
-    /// the same wait as health regen. The hull covering collider still scoops during that wait.
+    /// After hull or cargo damage, beams stay off for
+    /// <see cref="ShipDamageQuietPeriod.TractorBeamDisableSeconds"/> (3 seconds) from the
+    /// latest hit. Asteroid impact and grind count, including a scrape that only spills
+    /// cargo. The hull covering collider still scoops during that wait.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateAfter(typeof(MiningSystem))]
+    [UpdateAfter(typeof(PredictedFixedStepSimulationSystemGroup))]
     [UpdateAfter(typeof(ShipHullRegenSystem))]
-    [UpdateAfter(typeof(ShipRammingCollisionDamageSystem))]
     [UpdateBefore(typeof(GemMotionSystem))]
     [UpdateBefore(typeof(GemPickupSystem))]
     public partial class GemTractorBeamSystem : SystemBase
@@ -181,8 +183,9 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    // Same quiet window as hull regen. This system runs after
-                    // ShipHullRegenSystem and ramming, so this tick's hit is already stamped.
+                    // 3 seconds after the last hull or cargo hit, including asteroid ram and
+                    // grind. This system runs after ShipHullRegenSystem, which has already
+                    // folded this tick's DamageQuietPending into LastHullDamageTime.
                     // Sticky locks stay; we just do not acquire or commit until the wait ends.
                     // GemPickupSystem still absorbs gems that overlap the hull collider.
                     if (EntityManager.HasComponent<ShipVitalsState>(shipEntity))
