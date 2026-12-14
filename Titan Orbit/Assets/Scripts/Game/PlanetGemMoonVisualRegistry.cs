@@ -12,29 +12,61 @@ namespace TitanOrbit.Game
     /// </summary>
     public static class PlanetGemMoonVisualRegistry
     {
-        /// <summary>PlanetId → live moon proxy; updated on proxy OnEnable/OnDisable.</summary>
+        /// <summary>PlanetId → moon proxy that is enabled right now. Camera cull drops this entry.</summary>
         static readonly Dictionary<int, PlanetGemMoonVisualProxy> ByPlanetId = new Dictionary<int, PlanetGemMoonVisualProxy>();
 
-        /// <summary>Registers or replaces moon proxy for a planet id.</summary>
+        /// <summary>
+        /// Planet ids whose moon visual has been built this session.
+        /// Camera cull disables the proxy (and removes <see cref="ByPlanetId"/>) without
+        /// forgetting the build, so the loading bar does not count backwards.
+        /// </summary>
+        static readonly HashSet<int> BuiltPlanetIds = new HashSet<int>();
+
+        /// <summary>Registers or replaces the enabled moon proxy for a planet id, and remembers that it was built.</summary>
         public static void Register(PlanetGemMoonVisualProxy proxy)
         {
             // --- Register ---
             if (proxy == null || proxy.PlanetId <= 0)
                 return;
             ByPlanetId[proxy.PlanetId] = proxy;
+            BuiltPlanetIds.Add(proxy.PlanetId);
         }
 
         public static void Unregister(PlanetGemMoonVisualProxy proxy)
         {
-            // --- Unregister ---
+            // --- Unregister enabled lookup only ---
+            // [TITAN-ORBIT] Off-screen planets are SetActive(false). That must not
+            // erase a moon the loader already counted.
             if (proxy == null || proxy.PlanetId <= 0)
                 return;
             if (ByPlanetId.TryGetValue(proxy.PlanetId, out var existing) && existing == proxy)
                 ByPlanetId.Remove(proxy.PlanetId);
         }
 
-        /// <summary>How many moon visuals are currently registered.</summary>
+        /// <summary>
+        /// Drops a destroyed moon. A replacement that already registered the same planet id stays counted.
+        /// </summary>
+        public static void NotifyDestroyed(PlanetGemMoonVisualProxy proxy)
+        {
+            if (proxy == null || proxy.PlanetId <= 0)
+                return;
+            Unregister(proxy);
+            if (!ByPlanetId.ContainsKey(proxy.PlanetId))
+                BuiltPlanetIds.Remove(proxy.PlanetId);
+        }
+
+        /// <summary>Enabled moon visuals. Camera-culled moons are absent until they turn back on.</summary>
         public static int Count => ByPlanetId.Count;
+
+        /// <summary>Moon visuals built this session, including ones the camera has turned off.</summary>
+        public static int BuiltCount => BuiltPlanetIds.Count;
+
+        /// <summary>Session leave / Play Mode. Proxy OnDestroy also forgets ids one by one.</summary>
+        public static void Clear()
+        {
+            ByPlanetId.Clear();
+            BuiltPlanetIds.Clear();
+        }
 
         public static bool TryGetMoon(int planetId, out PlanetGemMoonVisualProxy proxy) =>
             ByPlanetId.TryGetValue(planetId, out proxy);
@@ -110,5 +142,11 @@ namespace TitanOrbit.Game
 
             return found;
         }
+
+#if UNITY_EDITOR
+        /// <summary>[UNITY] Domain Reload off leaves the built-id set sticky across Play Mode.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => Clear();
+#endif
     }
 }

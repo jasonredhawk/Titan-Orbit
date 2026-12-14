@@ -1370,7 +1370,7 @@ namespace TitanOrbit.Game
         {
             ClientJoinSettleCache.SetMapProxyBuildReady(
                 IsMapProxyCountReady(out _, out _, out _));
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             // --- Seed-hydrate live-join contract ---
             // [TITAN-ORBIT] JoinWorldReadyCache is the only dismiss gate: hydrate, occupancy,
@@ -1421,7 +1421,7 @@ namespace TitanOrbit.Game
             // dismissed Join Team before rocks had GameObjects.
             ClientJoinSettleCache.SetMapProxyBuildReady(
                 IsMapProxyCountReady(out _, out _, out _));
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             if (IsMapLoadingComplete())
             {
@@ -2513,7 +2513,7 @@ namespace TitanOrbit.Game
             bool proxyReady = IsMapProxyCountReady(out int proxies, out int total, out int readyAt);
             // --- Mirror for ECS join gate (cannot reference this Game assembly) ---
             ClientJoinSettleCache.SetMapProxyBuildReady(proxyReady);
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             if (proxyReady)
             {

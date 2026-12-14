@@ -105,6 +105,8 @@ namespace TitanOrbit.Game
 
         void OnDisable() => PlanetGemMoonVisualRegistry.Unregister(this);
 
+        void OnDestroy() => PlanetGemMoonVisualRegistry.NotifyDestroyed(this);
+
         /// <summary>
         /// [UNITY] Called from planet visual applier when proxy spawns — sets size, level, team, material.
         /// </summary>

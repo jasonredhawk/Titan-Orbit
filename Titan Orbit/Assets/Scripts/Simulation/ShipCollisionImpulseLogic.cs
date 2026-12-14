@@ -20,9 +20,10 @@ namespace TitanOrbit.Simulation
     /// falls as ram damage approaches the rock's health. A hit that out-damages the rock
     /// does not rebound. Ship mass is the mobility total (hull size + gems + people),
     /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
-    /// Ship↔ship is two-body on that same mass. A fresh hit leaves on the bounced
-    /// velocity for the rest of the step. A resting overlap eases out by
-    /// <see cref="RestingSeparationStep"/> instead of a fixed teleport.
+    /// Ship↔ship is two-body on that same mass, along the face of the yaw-aligned
+    /// covering boxes. Tangential speed stays, so a flank hit slides sideways.
+    /// A fresh hit leaves on the shoved velocity for the rest of the step. A
+    /// resting overlap eases out along that same face instead of a teleport.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -34,9 +35,10 @@ namespace TitanOrbit.Simulation
         public const float DefaultShipShipRestitution = 0.75f;
 
         /// <summary>
-        /// Ship-vs-ship bounce used by the deterministic tick. Elastic, so equal mass
-        /// exchanges normal velocity: matching speeds rebound equally, and a heavier
-        /// hull changes speed less than the lighter one. This is not
+        /// Ship-vs-ship restitution on the deterministic tick. Equal mass exchanges
+        /// the closing speed along the face being hit. Tangential speed stays, so a
+        /// flank ram shoves sideways instead of reversing the nose. A slow overlap
+        /// uses 0 and only shares the normal speed. This is not
         /// <c>AsteroidSettings.BounceRestitution</c> (the world-wall coefficient).
         /// </summary>
         public const float ShipShipTickRestitution = 1f;
@@ -233,11 +235,11 @@ namespace TitanOrbit.Simulation
         /// One deterministic ship↔ship overlap. Both sides receive the same mass-weighted
         /// impulse and the same split of the overlap. Callers that do not own a hull
         /// (a client looking at an interpolated ship) discard that side's delta.
-        /// Equal mass exchanges the normal velocity on a real approach. A heavier hull
-        /// takes less of that change, so the lighter hull rebounds farther. A slow
-        /// re-contact shares the normal speed by mass and does not add another rebound.
-        /// A fresh hit rebounds on this step: the rest of the tick moves at the bounced
-        /// velocity. An overlap that is already there separates in this step.
+        /// Both hulls exchange the closing speed along the face being rammed. A heavier
+        /// hull takes less of that change. Tangential speed is kept. A slow overlap
+        /// only shares the normal speed. The hit spends this tick on the exchanged
+        /// velocity, including an overlap that was already there, so the other hull
+        /// moves on impact instead of crawling out.
         /// </summary>
         public static void ComputeDeterministicShipShip(
             float3 velocityA,
@@ -281,9 +283,8 @@ namespace TitanOrbit.Simulation
             float vnRel = math.dot(vA - vB, n);
             closingSpeed = math.max(0f, -vnRel);
 
-            // A real approach exchanges normal speed. A shove that only just overlaps
-            // still rebounds — treating it as a rest was a stick, not a bounce.
-            // A slow grind that is already buried shares speed and does not ping again.
+            // A real approach exchanges normal speed along the face. A slow grind that
+            // is already overlapping only shares that speed, so resting hulls do not ping.
             bool freshHit = !startedInside;
             float restitution = (freshHit || closingSpeed >= ShipShipTapClosingSpeed)
                 ? ShipShipTickRestitution
@@ -291,7 +292,8 @@ namespace TitanOrbit.Simulation
 
             float3 bouncedA = vA;
             float3 bouncedB = vB;
-            if (vnRel < -ShipShipTickRestEpsilon)
+            bool hit = vnRel < -ShipShipTickRestEpsilon;
+            if (hit)
             {
                 ApplyTwoBodyImpulse(ref bouncedA, ref bouncedB, n, mA, mB, restitution);
                 deltaVelocityA = bouncedA - vA;
@@ -300,11 +302,18 @@ namespace TitanOrbit.Simulation
 
             // Leave on the bounced velocity for the rest of this step. Parking on the
             // contact until the next tick is the hitch. An overlap that is already
-            // there clears in this step instead of crawling out.
+            // there still moves at the exchanged speed this tick, plus a capped slide
+            // so a deep overlap does not stay stuck.
             deltaPositionA = ContactDeparture(
                 motionA, n, bouncedA, hitTime, startedInside, endPenetration, mB * share, dt, clearOverlap: true);
             deltaPositionB = ContactDeparture(
                 motionB, -n, bouncedB, hitTime, startedInside, endPenetration, mA * share, dt, clearOverlap: true);
+            if (hit && startedInside)
+            {
+                float stepDt = dt > 1e-5f ? dt : 1f / 60f;
+                deltaPositionA += deltaVelocityA * stepDt;
+                deltaPositionB += deltaVelocityB * stepDt;
+            }
         }
 
         /// <summary>
@@ -397,6 +406,332 @@ namespace TitanOrbit.Simulation
             startedInside = false;
             endPenetration = 0f;
             ContactNormal(rel0 + relMotion * t, relMotion, out normalAFromB);
+            return true;
+        }
+
+        /// <summary>
+        /// First contact of two ships this step. Both baked covering boxes use the
+        /// yaw-aligned faces, so a flank hit pushes out the side instead of along
+        /// the line of centers. A missing bake falls back to the covering circles.
+        /// <paramref name="normalAFromB"/> points from B toward A.
+        /// </summary>
+        public static bool TryShipShipTimeOfImpact(
+            float3 fromA,
+            float3 toA,
+            quaternion rotationA,
+            bool hullA,
+            in GemCollectMath.HullCollectFootprint footprintA,
+            float circleRadiusA,
+            float3 fromB,
+            float3 toB,
+            quaternion rotationB,
+            bool hullB,
+            in GemCollectMath.HullCollectFootprint footprintB,
+            float circleRadiusB,
+            float mapW,
+            float mapH,
+            out float hitTime,
+            out float3 normalAFromB,
+            out bool startedInside,
+            out float endPenetration)
+        {
+            if (hullA && hullB &&
+                footprintA.HalfExtents.x > 0.05f && footprintA.HalfExtents.y > 0.05f &&
+                footprintB.HalfExtents.x > 0.05f && footprintB.HalfExtents.y > 0.05f &&
+                TryPlanarAxes(rotationA, out float2 axisAX, out float2 axisAZ) &&
+                TryPlanarAxes(rotationB, out float2 axisBX, out float2 axisBZ))
+            {
+                return TryHullHullTimeOfImpact(
+                    fromA, toA, rotationA, footprintA, axisAX, axisAZ,
+                    fromB, toB, rotationB, footprintB, axisBX, axisBZ,
+                    mapW, mapH,
+                    out hitTime, out normalAFromB, out startedInside, out endPenetration);
+            }
+
+            float reach = math.max(0f, circleRadiusA) + math.max(0f, circleRadiusB);
+            return TryCircleTimeOfImpact(
+                fromA, toA, fromB, toB, reach, mapW, mapH,
+                out hitTime, out normalAFromB, out startedInside, out endPenetration);
+        }
+
+        /// <summary>
+        /// Swept separating-axis test of two rounded yaw-aligned boxes. Rotation is
+        /// constant for the step. Motion is the toroidal shortest offset, so a wrap
+        /// does not stretch the test across the map.
+        /// </summary>
+        static bool TryHullHullTimeOfImpact(
+            float3 fromA,
+            float3 toA,
+            quaternion rotationA,
+            in GemCollectMath.HullCollectFootprint footprintA,
+            float2 axisAX,
+            float2 axisAZ,
+            float3 fromB,
+            float3 toB,
+            quaternion rotationB,
+            in GemCollectMath.HullCollectFootprint footprintB,
+            float2 axisBX,
+            float2 axisBZ,
+            float mapW,
+            float mapH,
+            out float hitTime,
+            out float3 normalAFromB,
+            out bool startedInside,
+            out float endPenetration)
+        {
+            const float TimeEpsilon = 1e-4f;
+            hitTime = 0f;
+            normalAFromB = new float3(1f, 0f, 0f);
+            startedInside = false;
+            endPenetration = 0f;
+
+            float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(fromA, toA, mapW, mapH);
+            float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(fromB, toB, mapW, mapH);
+            motionA.y = 0f;
+            motionB.y = 0f;
+
+            float3 centerA = FootprintCenter(fromA, rotationA, footprintA.LocalCenter);
+            float3 centerB = FootprintCenter(fromB, rotationB, footprintB.LocalCenter);
+            float3 delta0 = ToroidalMapEcs.ShortestOffsetXZ(centerB, centerA, mapW, mapH);
+            delta0.y = 0f;
+            float3 deltaVel = motionA - motionB;
+            deltaVel.y = 0f;
+
+            float2 innerA = RoundedInnerHalf(footprintA.HalfExtents, footprintA.Bevel);
+            float2 innerB = RoundedInnerHalf(footprintB.HalfExtents, footprintB.Bevel);
+            float bevel = math.max(0f, footprintA.Bevel) + math.max(0f, footprintB.Bevel);
+
+            var faces = new HullFaceSweep();
+            SetFace(ref faces, 0, axisAX, delta0, deltaVel, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB, bevel);
+            SetFace(ref faces, 1, axisAZ, delta0, deltaVel, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB, bevel);
+            SetFace(ref faces, 2, axisBX, delta0, deltaVel, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB, bevel);
+            SetFace(ref faces, 3, axisBZ, delta0, deltaVel, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB, bevel);
+
+            float tIn = float.NegativeInfinity;
+            float tOut = float.PositiveInfinity;
+            for (int i = 0; i < 4; i++)
+            {
+                faces.Get(i, out _, out float sep0, out float sepVel, out float reach);
+                if (!AxisOverlapWindow(sep0, sepVel, reach, out float lo, out float hi))
+                    return false;
+                if (lo > tIn)
+                    tIn = lo;
+                if (hi < tOut)
+                    tOut = hi;
+                if (tIn > tOut + TimeEpsilon)
+                    return false;
+            }
+
+            if (tOut < 0f || tIn > 1f)
+                return false;
+
+            if (tIn <= TimeEpsilon)
+            {
+                const float ClearEpsilon = 1e-3f;
+                MinFace(faces, 0f, out float startPen, out float3 startNormal);
+                MinFace(faces, 1f, out float endPen, out float3 endNormal);
+                bool endClear = endPen < -ClearEpsilon;
+                bool faceFlipped = startPen >= -ClearEpsilon && math.dot(startNormal, endNormal) < 0f;
+                bool separating = math.dot(deltaVel, startNormal) >= 0f;
+                // Left along the side they were already on. Pulling them back would snap.
+                if (endClear && separating)
+                    return false;
+                if (endClear || faceFlipped)
+                {
+                    // Crossed the other hull. Bounce off the face they were closing into.
+                    hitTime = 0f;
+                    startedInside = false;
+                    endPenetration = 0f;
+                    PickImpactFace(faces, 0f, out _, out normalAFromB);
+                    return true;
+                }
+
+                // Already overlapping. Shove along the face they are ramming, not the
+                // shallowest corner. A side press overlaps the length deeply; the
+                // shallow nose face was a tiny aft slide with almost no force.
+                startedInside = true;
+                hitTime = 0f;
+                PickImpactFace(faces, 1f, out float impactPen, out normalAFromB);
+                endPenetration = math.max(0f, impactPen);
+                return true;
+            }
+
+            hitTime = math.saturate(tIn);
+            startedInside = false;
+            endPenetration = 0f;
+            PickImpactFace(faces, hitTime, out _, out normalAFromB);
+            return true;
+        }
+
+        static void SetFace(
+            ref HullFaceSweep faces,
+            int index,
+            float2 axis,
+            float3 delta0,
+            float3 deltaVel,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB,
+            float bevel)
+        {
+            float sep0 = axis.x * delta0.x + axis.y * delta0.z;
+            float sepVel = axis.x * deltaVel.x + axis.y * deltaVel.z;
+            float reach = BoxSupport(axisAX, axisAZ, innerA, axis)
+                          + BoxSupport(axisBX, axisBZ, innerB, axis)
+                          + bevel;
+            faces.Set(index, axis, sep0, sepVel, reach);
+        }
+
+        /// <summary>
+        /// True when the projections overlap on this axis for some time.
+        /// <paramref name="lo"/> and <paramref name="hi"/> are that window.
+        /// </summary>
+        static bool AxisOverlapWindow(float sep0, float sepVel, float reach, out float lo, out float hi)
+        {
+            const float VelEps = 1e-6f;
+            if (math.abs(sepVel) <= VelEps)
+            {
+                lo = 0f;
+                hi = 0f;
+                if (math.abs(sep0) > reach)
+                    return false;
+                lo = float.NegativeInfinity;
+                hi = float.PositiveInfinity;
+                return true;
+            }
+
+            float inv = 1f / sepVel;
+            float tNeg = (-reach - sep0) * inv;
+            float tPos = (reach - sep0) * inv;
+            lo = math.min(tNeg, tPos);
+            hi = math.max(tNeg, tPos);
+            return true;
+        }
+
+        /// <summary>
+        /// Shallowest face at <paramref name="t"/>. The normal points from B toward A.
+        /// Penetration is negative when that face is already clear.
+        /// </summary>
+        static void MinFace(in HullFaceSweep faces, float t, out float penetration, out float3 normalAFromB)
+        {
+            penetration = float.PositiveInfinity;
+            normalAFromB = new float3(1f, 0f, 0f);
+            for (int i = 0; i < 4; i++)
+            {
+                faces.Get(i, out float2 axis, out float sep0, out float sepVel, out float reach);
+                float sep = sep0 + sepVel * t;
+                float pen = reach - math.abs(sep);
+                if (pen >= penetration)
+                    continue;
+                penetration = pen;
+                float sign = FaceSign(sep, sepVel);
+                normalAFromB = new float3(axis.x * sign, 0f, axis.y * sign);
+            }
+
+            if (math.lengthsq(normalAFromB) > 1e-8f)
+                normalAFromB = math.normalize(normalAFromB);
+        }
+
+        /// <summary>
+        /// Face the hulls are actually closing into. The shallowest overlap can be a
+        /// grazing nose while the ram is into the side, which slides them aft and
+        /// transfers almost none of the impact speed. Falls back to that shallow face
+        /// when nothing is closing.
+        /// </summary>
+        static void PickImpactFace(in HullFaceSweep faces, float t, out float penetration, out float3 normalAFromB)
+        {
+            float bestClosing = 0f;
+            float bestPen = 0f;
+            float3 bestNormal = new float3(1f, 0f, 0f);
+            bool found = false;
+            for (int i = 0; i < 4; i++)
+            {
+                faces.Get(i, out float2 axis, out float sep0, out float sepVel, out float reach);
+                float sep = sep0 + sepVel * t;
+                float pen = reach - math.abs(sep);
+                if (pen < -1e-3f)
+                    continue;
+                float sign = FaceSign(sep, sepVel);
+                float closing = -(sepVel * sign);
+                if (closing <= bestClosing)
+                    continue;
+                bestClosing = closing;
+                bestPen = pen;
+                bestNormal = new float3(axis.x * sign, 0f, axis.y * sign);
+                found = true;
+            }
+
+            if (!found || bestClosing <= ShipShipTickRestEpsilon)
+            {
+                MinFace(faces, t, out penetration, out normalAFromB);
+                return;
+            }
+
+            penetration = math.max(0f, bestPen);
+            normalAFromB = math.lengthsq(bestNormal) > 1e-8f
+                ? math.normalize(bestNormal)
+                : new float3(1f, 0f, 0f);
+        }
+
+        /// <summary>
+        /// +1 when A sits on the positive side of the axis. A center that lies on the
+        /// plane uses the closing speed so the shove still points out of B.
+        /// </summary>
+        static float FaceSign(float sep, float sepVel)
+        {
+            if (sep > 1e-4f)
+                return 1f;
+            if (sep < -1e-4f)
+                return -1f;
+            if (sepVel < -1e-6f)
+                return 1f;
+            if (sepVel > 1e-6f)
+                return -1f;
+            return 1f;
+        }
+
+        static float2 RoundedInnerHalf(float2 halfExtents, float bevel)
+        {
+            float b = math.max(0f, bevel);
+            return math.max(halfExtents - new float2(b), float2.zero);
+        }
+
+        static float BoxSupport(float2 edgeX, float2 edgeZ, float2 innerHalf, float2 worldAxis)
+        {
+            return innerHalf.x * math.abs(math.dot(edgeX, worldAxis))
+                   + innerHalf.y * math.abs(math.dot(edgeZ, worldAxis));
+        }
+
+        static float3 FootprintCenter(float3 bodyPosition, quaternion rotation, float2 localCenter)
+        {
+            float3 offset = math.mul(rotation, new float3(localCenter.x, 0f, localCenter.y));
+            offset.y = 0f;
+            float3 center = bodyPosition + offset;
+            center.y = 0f;
+            return center;
+        }
+
+        /// <summary>Yaw axes on XZ. False when the hull is tilted onto one line.</summary>
+        static bool TryPlanarAxes(quaternion rotation, out float2 axisX, out float2 axisZ)
+        {
+            float3 right = math.mul(rotation, new float3(1f, 0f, 0f));
+            float3 forward = math.mul(rotation, new float3(0f, 0f, 1f));
+            right.y = 0f;
+            forward.y = 0f;
+            if (math.lengthsq(right) < 1e-6f || math.lengthsq(forward) < 1e-6f)
+            {
+                axisX = new float2(1f, 0f);
+                axisZ = new float2(0f, 1f);
+                return false;
+            }
+
+            axisX = math.normalize(right.xz);
+            axisZ = math.normalize(forward.xz);
+            if (math.abs(math.dot(axisX, axisZ)) > 0.98f)
+                return false;
             return true;
         }
 
@@ -1088,6 +1423,80 @@ namespace TitanOrbit.Simulation
             float3 corrected = integratedPosition + n * (along * localShare) + tangent;
             corrected.y = solvedPosition.y;
             return corrected;
+        }
+
+        /// <summary>
+        /// Four face axes for one hull-vs-hull sweep. Stored by value so a pair
+        /// test does not allocate.
+        /// </summary>
+        struct HullFaceSweep
+        {
+            float2 _axis0, _axis1, _axis2, _axis3;
+            float _sep0, _sep1, _sep2, _sep3;
+            float _vel0, _vel1, _vel2, _vel3;
+            float _reach0, _reach1, _reach2, _reach3;
+
+            public void Set(int index, float2 axis, float sep0, float sepVel, float reach)
+            {
+                switch (index)
+                {
+                    case 0:
+                        _axis0 = axis;
+                        _sep0 = sep0;
+                        _vel0 = sepVel;
+                        _reach0 = reach;
+                        break;
+                    case 1:
+                        _axis1 = axis;
+                        _sep1 = sep0;
+                        _vel1 = sepVel;
+                        _reach1 = reach;
+                        break;
+                    case 2:
+                        _axis2 = axis;
+                        _sep2 = sep0;
+                        _vel2 = sepVel;
+                        _reach2 = reach;
+                        break;
+                    default:
+                        _axis3 = axis;
+                        _sep3 = sep0;
+                        _vel3 = sepVel;
+                        _reach3 = reach;
+                        break;
+                }
+            }
+
+            public readonly void Get(int index, out float2 axis, out float sep0, out float sepVel, out float reach)
+            {
+                switch (index)
+                {
+                    case 0:
+                        axis = _axis0;
+                        sep0 = _sep0;
+                        sepVel = _vel0;
+                        reach = _reach0;
+                        return;
+                    case 1:
+                        axis = _axis1;
+                        sep0 = _sep1;
+                        sepVel = _vel1;
+                        reach = _reach1;
+                        return;
+                    case 2:
+                        axis = _axis2;
+                        sep0 = _sep2;
+                        sepVel = _vel2;
+                        reach = _reach2;
+                        return;
+                    default:
+                        axis = _axis3;
+                        sep0 = _sep3;
+                        sepVel = _vel3;
+                        reach = _reach3;
+                        return;
+                }
+            }
         }
     }
 }

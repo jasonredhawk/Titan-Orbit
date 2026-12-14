@@ -15,8 +15,9 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// One ship-motion step shared by the server and the predicting client.
     /// The motor has already written velocity. This system integrates that velocity,
-    /// then resolves ship-vs-ship circles and ship-vs-asteroid overlap against the
+    /// then resolves ship-vs-ship and ship-vs-asteroid overlap against the
     /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
+    /// Ship-vs-ship uses that circle only when the covering box is not baked yet.
     /// Asteroids stay put. The ship bounces with the same mass the speed tax uses
     /// (hull size + gems + people) against the rock's Size × CollisionMassPerSize.
     /// The rock does not take the momentum, so a heavier hull still leaves the surface,
@@ -464,8 +465,6 @@ namespace TitanOrbit.ECS
                         // leftover gap; this tick does not sit on that sample.
                         remoteMotor.PendingPosError = float3.zero;
                         remoteMotor.PendingYawError = 0f;
-                        remoteMotor.PendingVelError = float3.zero;
-                        remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
                     }
                     else
                     {
@@ -477,6 +476,11 @@ namespace TitanOrbit.ECS
                         remain.y = 0f;
                         remoteMotor.PendingPosError = remain;
                     }
+
+                    // Velocity or slide. A pre-contact sample must not blend the old
+                    // direction back through the shove. A newer sample still flies a real gap.
+                    remoteMotor.PendingVelError = float3.zero;
+                    remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
 
                     remoteMotorLookup[body.Entity] = remoteMotor;
                     if (remoteHistoryLookup.HasBuffer(body.Entity))
@@ -603,15 +607,19 @@ namespace TitanOrbit.ECS
             if (a.Write == 0 && b.Write == 0)
                 return;
 
-            float reach = a.Radius + b.Radius;
             float3 endA = a.Position + _deltaP[i];
             float3 endB = b.Position + _deltaP[j];
             endA.y = 0f;
             endB.y = 0f;
-            // Stop at the first contact along the step. A center swap used to flip
-            // the normal and shove both hulls back to the side they came from.
-            if (!ShipCollisionImpulseLogic.TryCircleTimeOfImpact(
-                    a.PrePosition, endA, b.PrePosition, endB, reach, mapW, mapH,
+            // Face of the covering box, swept across this step. A circle of the long
+            // axis put the normal through the centers, so a flank hit shoved the
+            // other hull aft. The circle remains only when a box is not baked.
+            // The sweep still stops at the first contact, so a center that crosses
+            // cannot flip the face and shove both hulls back the way they came.
+            if (!ShipCollisionImpulseLogic.TryShipShipTimeOfImpact(
+                    a.PrePosition, endA, a.Rotation, a.HasHullFootprint != 0, FootprintOf(a), a.Radius,
+                    b.PrePosition, endB, b.Rotation, b.HasHullFootprint != 0, FootprintOf(b), b.Radius,
+                    mapW, mapH,
                     out float hitTime, out float3 normal, out bool startedInside, out float endPenetration))
                 return;
 
@@ -1274,6 +1282,16 @@ namespace TitanOrbit.ECS
             return math.max(ShipCollisionImpulseLogic.MinCollisionMass, mass);
         }
 
+        static GemCollectMath.HullCollectFootprint FootprintOf(in ShipTickBody body)
+        {
+            return new GemCollectMath.HullCollectFootprint
+            {
+                HalfExtents = body.HullHalfExtents,
+                Bevel = body.HullBevel,
+                LocalCenter = body.HullLocalCenter,
+            };
+        }
+
         static float HullRadius(
             Entity entity,
             float scale,
@@ -1534,7 +1552,7 @@ namespace TitanOrbit.ECS
             /// <summary>Yaw of the covering box. Asteroid tests use this, not a circle.</summary>
             public quaternion Rotation;
             public float Mass;
-            /// <summary>Planar circle radius. Ship-vs-ship only. Asteroids use the box.</summary>
+            /// <summary>Planar circle used when the covering box is not baked yet.</summary>
             public float Radius;
             /// <summary>World XZ half extents of the covering collider. X is right, Y is forward.</summary>
             public float2 HullHalfExtents;

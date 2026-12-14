@@ -443,6 +443,7 @@ namespace TitanOrbit.Game
             Active = null;
             s_GlobalVisualSyncFrame = -1;
             ClientJoinSettleCache.SetMapProxyBuildReady(false);
+            PlanetGemMoonVisualRegistry.Clear();
         }
 
         /// <summary>

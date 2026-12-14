@@ -1027,8 +1027,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Caps planar speed at <paramref name="maxSpeed"/>. Zero and sub-cap velocities
-        /// are left unchanged. Shared by the thrust motor and the post-physics planar pass
-        /// so solver separation cannot leave the speedometer above the cruise tick.
+        /// are left unchanged. The thrust motor uses this while under cruise. After a
+        /// shove, the planar pass caps only the along-nose component.
         /// </summary>
         public static void ClampPlanarSpeed(ref float3 vel, float maxSpeed)
         {
@@ -1041,6 +1041,27 @@ namespace TitanOrbit.ECS
                 return;
 
             vel = math.normalize(vel) * maxSpeed;
+        }
+
+        /// <summary>
+        /// Caps speed along the nose at <paramref name="maxSpeed"/>. Cross-track speed
+        /// from a shove is left for recoil decay. Speed toward the stern is left alone
+        /// so a contact is not pulled back onto the cruise vector.
+        /// </summary>
+        public static void ClampPlanarForwardSpeed(ref float3 vel, float3 forward, float maxSpeed)
+        {
+            if (maxSpeed <= 0.001f)
+                return;
+
+            vel.y = 0f;
+            forward.y = 0f;
+            if (math.lengthsq(forward) < 1e-8f)
+                return;
+
+            forward = math.normalize(forward);
+            float along = math.dot(vel, forward);
+            if (along > maxSpeed)
+                vel -= forward * (along - maxSpeed);
         }
 
         /// <summary>

@@ -59,7 +59,10 @@ namespace TitanOrbit.ECS
         /// <summary>NetCode <see cref="GhostCount.GhostCountInstantiatedOnClient"/>.</summary>
         public static int GhostCountInstantiated { get; private set; }
 
-        /// <summary>Live <c>PlanetGemMoonVisualProxy</c> count (Game registry; presentation moons).</summary>
+        /// <summary>
+        /// Moon visuals built this join (<c>PlanetGemMoonVisualRegistry.BuiltCount</c>).
+        /// Includes planets the camera has turned off. Not the enabled-only lookup.
+        /// </summary>
         public static int ReceivedMoonProxies { get; private set; }
 
         /// <summary>
