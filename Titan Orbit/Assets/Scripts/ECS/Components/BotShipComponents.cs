@@ -164,10 +164,24 @@ namespace TitanOrbit.ECS
         /// </summary>
         public int GoalNetworkId;
         /// <summary>
-        /// Ranks bought on this mining outing, across all ten abilities. Cleared on
-        /// landing. The deposit does not buy. Ten is a full pass for the outing.
+        /// Ranks bought on this mining outing. Cleared on landing so the deposit
+        /// itself does not buy. Before hull level 6 this stays at 1 after the one
+        /// rank that helps the next haul. At level 6 it counts toward a full pass
+        /// of all ten abilities.
         /// </summary>
         public byte AttributeBoughtWhileLanded;
+        /// <summary>1 after this hull died. The next mining outing may buy one health rank, then this clears.</summary>
+        public byte WantsHealthRank;
+        /// <summary>1 after the guns ran the energy bar dry. The next outing may buy energy regen, then this clears.</summary>
+        public byte WantsEnergyRegen;
+        /// <summary>1 after the guns fired with energy to spare. Used once gem capacity is already caught up.</summary>
+        public byte WantsOffenseRank;
+        /// <summary>
+        /// 1 while this hull is attacking or on the way to a capture. Deposits then
+        /// leave <see cref="BotGemReserve"/> aboard. 0 on a funding landing, and the
+        /// whole hold goes into the moon.
+        /// </summary>
+        public byte KeepGemBuffer;
         /// <summary>
         /// World time before this hull may buy or replace gear again. 0 while it is
         /// not docked, so the next landing checks the store immediately.
@@ -357,6 +371,10 @@ namespace TitanOrbit.ECS
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
                 InvestPlanetId = InvestPlanetId,
                 InvestBaselineLevel = InvestBaselineLevel,
+                WantsHealthRank = WantsHealthRank,
+                WantsEnergyRegen = WantsEnergyRegen,
+                WantsOffenseRank = WantsOffenseRank,
+                KeepGemBuffer = KeepGemBuffer,
             };
         }
     }
@@ -751,9 +769,10 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Cargo an AI hull keeps aboard. Death needs both hull and gems empty, so this
-    /// floor is extra health after the hull breaks. Deposits, turret pads, and
-    /// ability buys spend only the gems above it.
+    /// Cargo an AI hull keeps aboard while it is attacking or flying out to capture.
+    /// Death needs both hull and gems empty, so that reserve is extra health after
+    /// the hull breaks. A funding landing deposits the whole hold. The reserve is
+    /// kept only while <see cref="BotShipBrain.KeepGemBuffer"/> is set.
     /// </summary>
     public static class BotGemReserve
     {
@@ -785,16 +804,22 @@ namespace TitanOrbit.ECS
             em.HasComponent<BotShipTag>(ship) || em.HasComponent<TheatricalAutopilotTag>(ship);
 
         /// <summary>
-        /// Shrinks a deposit or pad chunk so it cannot spend the health floor.
-        /// Other hulls get the chunk unchanged.
+        /// Shrinks a deposit or pad chunk so an attack or capture haul cannot spend
+        /// its health reserve. A funding landing, and any hull that is not an AI
+        /// ship, gets the chunk unchanged.
         /// </summary>
         public static float ClampSpend(EntityManager em, Entity ship, in ShipState state, float chunk)
         {
             if (!KeepsFloor(em, ship))
                 return chunk;
+            if (!em.HasComponent<BotShipBrain>(ship) ||
+                em.GetComponentData<BotShipBrain>(ship).KeepGemBuffer == 0)
+                return chunk;
             float spare = state.CurrentGems - HealthFloor(in state);
             if (chunk > spare)
                 chunk = spare;
+            if (chunk < 0f)
+                chunk = 0f;
             return chunk;
         }
     }
