@@ -18,8 +18,9 @@ namespace TitanOrbit.ECS
     /// muzzles and tractor reach match the visible upgrade-tree hull without requiring a manual
     /// catalog re-bake menu pass.
     /// <para>
-    /// Re-applies only when the chassis identity changes — not when a hull simply has zero wings
-    /// (that used to Instantiates the prefab every frame and could stall join loading near 92%).
+    /// Re-applies the full collider only when the chassis identity changes. A hull with zero
+    /// wings used to Instantiates the prefab every frame and stall join loading near 92%.
+    /// Wingless ships and titans still receive one hull-center beam, once, from the refill pass.
     /// </para>
     /// </summary>
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -142,7 +143,8 @@ namespace TitanOrbit.ECS
             pending.Dispose();
 
             // --- Pass 3: refill undercounted wing+weapon buffers (chassis already applied) ---
-            // Empty buffers are valid. Only refill when the prefab has more bodies than the buffer.
+            // A ship or titan with zero tractor beams gets one hull-center beam, once.
+            // Do not treat "fewer wings than the prefab" as a full collider rebuild.
             var refill = new NativeList<PendingCatalogApply>(4, Allocator.Temp);
             foreach (var (ship, entity) in SystemAPI
                          .Query<RefRO<ShipState>>()
@@ -258,7 +260,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when this chassis was already applied but wing/weapon buffers have fewer slots
-        /// than the prefab. Empty is valid (unarmed / no wings) — do not re-bake every tick.
+        /// than the prefab, or the ship has no tractor beam at all. A missing beam is filled
+        /// once; the next tick sees length &gt; 0 and stops. Do not Instantiate the prefab here.
         /// </summary>
         static bool NeedsAttachmentRefill(
             EntityManager em,
@@ -283,19 +286,21 @@ namespace TitanOrbit.ECS
             if (!applied.ChassisId.Equals(new FixedString64Bytes(chassisId)))
                 return false;
 
-            GameObject chassisPrefab = ResolveChassisPrefab(config, chassisId);
-            if (chassisPrefab == null)
-                return false;
-
             int currentWings = em.HasBuffer<ShipWingTractorBeamElement>(entity)
                 ? em.GetBuffer<ShipWingTractorBeamElement>(entity).Length
                 : 0;
             int currentWeapons = em.HasBuffer<ShipWeaponMountElement>(entity)
                 ? em.GetBuffer<ShipWeaponMountElement>(entity).Length
                 : 0;
+
+            // Missing prefab still grants one hull beam. Counting stays on the cached prefab walk.
+            GameObject chassisPrefab = ResolveChassisPrefab(config, chassisId);
+            if (chassisPrefab == null)
+                return currentWings == 0;
+
             int expectedWings = ShipChassisPrefabBakeUtility.CountDistinctWingBodies(chassisPrefab);
             int expectedWeapons = ShipChassisPrefabBakeUtility.CountDistinctWeaponBodies(chassisPrefab);
-            return expectedWings > currentWings || expectedWeapons > currentWeapons;
+            return currentWings == 0 || expectedWings > currentWings || expectedWeapons > currentWeapons;
         }
 
         /// <summary>
@@ -326,12 +331,17 @@ namespace TitanOrbit.ECS
 
             catalog.TryGetEntry(chassisId, out var entry);
             GameObject chassisPrefab = ResolveChassisPrefab(config, chassisId);
-            if (entry == null && chassisPrefab == null)
-                return;
 
             int currentWings = em.HasBuffer<ShipWingTractorBeamElement>(entity)
                 ? em.GetBuffer<ShipWingTractorBeamElement>(entity).Length
                 : 0;
+            if (entry == null && chassisPrefab == null)
+            {
+                if (currentWings == 0)
+                    ApplyWingTractorBeams(em, entity, null, null);
+                return;
+            }
+
             int currentWeapons = em.HasBuffer<ShipWeaponMountElement>(entity)
                 ? em.GetBuffer<ShipWeaponMountElement>(entity).Length
                 : 0;
@@ -353,7 +363,8 @@ namespace TitanOrbit.ECS
                 TryApplyMegaWeaponMountStats(em, entity);
             }
 
-            if (expectedWings > currentWings)
+            // expectedWings counts Wing children only. Zero children still need one hull beam.
+            if (currentWings == 0 || expectedWings > currentWings)
                 ApplyWingTractorBeams(em, entity, entry, chassisPrefab);
 
             // Refill writes prefab-space locals. Re-apply the hull-center shift
@@ -595,7 +606,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Fills <see cref="ShipWingTractorBeamElement"/> from a live chassis prefab bake when possible,
-        /// else from the catalog entry list.
+        /// else from the catalog entry list. A ship or titan with no wing slot gets one hull-center beam.
         /// </summary>
         static void ApplyWingTractorBeams(
             EntityManager em,
@@ -614,15 +625,18 @@ namespace TitanOrbit.ECS
             {
                 for (int i = 0; i < WingBakeScratch.Count; i++)
                     buffer.Add(ToWingElement(WingBakeScratch[i]));
-                return;
+            }
+            // --- Path B: catalog ScriptableObject fallback ---
+            else if (entry?.WingTractorBeams != null)
+            {
+                for (int i = 0; i < entry.WingTractorBeams.Count; i++)
+                    buffer.Add(ToWingElement(entry.WingTractorBeams[i]));
             }
 
-            // --- Path B: catalog ScriptableObject fallback ---
-            if (entry?.WingTractorBeams == null)
-                return;
-
-            for (int i = 0; i < entry.WingTractorBeams.Count; i++)
-                buffer.Add(ToWingElement(entry.WingTractorBeams[i]));
+            // Ship or titan with no wing slot: one beam on the hull. Runs once per chassis
+            // apply; the refill pass stops once the buffer length is no longer zero.
+            if (buffer.Length == 0)
+                buffer.Add(ShipWingTractorBeamElement.CreateDefaultHullBeam());
         }
 
         /// <summary>Family ladder prefab, or MEGA catalog prefab for <c>MEGA_###</c> ids.</summary>

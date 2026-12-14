@@ -604,9 +604,12 @@ namespace TitanOrbit.ECS
             if (chassisPrefab == null)
                 return false;
 
-            if (TryCopyCachedWings(chassisPrefab, dst))
-                return dst.Count > 0;
+            // An empty cache is a miss. Older bakes stored "no wings" and then never
+            // retried, so hulls without a Wing child stayed beamless for the session.
+            if (TryCopyCachedWings(chassisPrefab, dst) && dst.Count > 0)
+                return true;
 
+            dst.Clear();
             BakeWingTractorBeams(chassisPrefab.transform, dst);
             StoreCachedWings(chassisPrefab, dst);
             return dst.Count > 0;
@@ -659,8 +662,13 @@ namespace TitanOrbit.ECS
             // --- Distinct wing bodies (left/right/… not tip children or "Wings" folders) ---
             var bodies = new List<Transform>(8);
             CollectDistinctWingBodies(root, bodies);
+            // Regular ships and titans (MEGA hulls) with no Wing child still pull gems.
+            // One beam at the hull origin — same default stats as an unauthored wing.
             if (bodies.Count == 0)
+            {
+                dst.Add(CreateDefaultHullBakeData());
                 return;
+            }
 
             var authorings = root.GetComponentsInChildren<ShipWingTractorBeamAuthoring>(true);
 
@@ -700,6 +708,24 @@ namespace TitanOrbit.ECS
                     });
                 }
             }
+        }
+
+        /// <summary>
+        /// Hull-center tractor slot. Stats match <see cref="ShipWingTractorBeamParams.DefaultWing"/>.
+        /// </summary>
+        static ShipWingTractorBeamBakeData CreateDefaultHullBakeData()
+        {
+            ShipWingTractorBeamParams d = ShipWingTractorBeamParams.DefaultWing;
+            return new ShipWingTractorBeamBakeData
+            {
+                LocalPosition = float3.zero,
+                TractorBeamDistance = d.TractorBeamDistance,
+                TractorBeamDistancePerLevel = d.TractorBeamDistancePerLevel,
+                TractorBeamPower = d.TractorBeamPower,
+                TractorBeamPowerPerLevel = d.TractorBeamPowerPerLevel,
+                MaxGems = d.MaxGems,
+                MaxGemsPerLevel = d.MaxGemsPerLevel,
+            };
         }
 
         /// <summary>

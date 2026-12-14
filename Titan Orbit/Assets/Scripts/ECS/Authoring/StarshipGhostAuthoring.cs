@@ -381,6 +381,10 @@ namespace TitanOrbit.ECS.Authoring
                             MaxGemsPerLevel = 2f,
                         });
                     }
+
+                    // No Wing child (including titan / MEGA hulls) — still one beam on the hull.
+                    if (wings.Length == 0)
+                        wings.Add(ShipWingTractorBeamElement.CreateDefaultHullBeam());
                 }
             }
         }

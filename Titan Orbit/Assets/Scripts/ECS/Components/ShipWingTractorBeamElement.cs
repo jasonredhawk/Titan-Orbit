@@ -41,6 +41,26 @@ namespace TitanOrbit.ECS
         public float MaxGemsPerLevel;
 
         /// <summary>
+        /// One hull-center beam for a ship or titan that has no wing tractor slot.
+        /// Stats match <see cref="ShipWingTractorBeamParams.DefaultWing"/>.
+        /// Local offset stays zero so the beam sits on the ship entity, not a mesh pivot.
+        /// </summary>
+        public static ShipWingTractorBeamElement CreateDefaultHullBeam()
+        {
+            ShipWingTractorBeamParams d = ShipWingTractorBeamParams.DefaultWing;
+            return new ShipWingTractorBeamElement
+            {
+                LocalPosition = float3.zero,
+                TractorBeamDistance = d.TractorBeamDistance,
+                TractorBeamDistancePerLevel = d.TractorBeamDistancePerLevel,
+                TractorBeamPower = d.TractorBeamPower,
+                TractorBeamPowerPerLevel = d.TractorBeamPowerPerLevel,
+                MaxGems = d.MaxGems,
+                MaxGemsPerLevel = d.MaxGemsPerLevel,
+            };
+        }
+
+        /// <summary>
         /// [STANDARD] Converts buffer element to simulation params struct for GemTractorBeamMath.
         /// </summary>
         /// <returns>Blittable params struct for shared tractor beam math.</returns>
