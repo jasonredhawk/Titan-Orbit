@@ -743,10 +743,12 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Hold-X and death drops stay on the dropping team's skin while allies can
-        /// still rescue them. A thin bar drains across
+        /// still rescue them. A white bar drains across
         /// <see cref="PeopleTransportConstants.TroopDropTeamBoundSeconds"/> (same hop
-        /// clock the tractor uses). When it empties, the hull switches to grey so
-        /// the pod reads as free for an enemy scoop. Planet hops are unchanged.
+        /// clock the tractor uses). When it empties, the hull switches to grey and a
+        /// second bar drains across the time left to capture the pod, until
+        /// <see cref="PeopleTransportConstants.TroopDropLifetimeSeconds"/>. Planet hops
+        /// are unchanged.
         /// </summary>
         void SyncSpaceDropCapture(ref Flight f, float clock)
         {
@@ -755,9 +757,27 @@ namespace TitanOrbit.Game
 
             float age = math.max(0f, clock - f.HopSpawnTime);
             float bound = PeopleTransportConstants.TroopDropTeamBoundSeconds;
-            bool open = bound <= 0.01f || age >= bound;
-            float remaining = open ? 0f : 1f - (age / bound);
-            PeopleTransportNameplate.SyncCaptureCountdown(f.Go, remaining, show: !open);
+            float life = PeopleTransportConstants.TroopDropLifetimeSeconds;
+            bool teamBound = bound > 0.01f && age < bound;
+            bool open = !teamBound && age < life;
+            if (teamBound)
+            {
+                float remaining = 1f - (age / bound);
+                PeopleTransportNameplate.SyncCaptureCountdown(f.Go, remaining, show: true, captureWindow: false);
+            }
+            else if (open)
+            {
+                float window = life - math.max(bound, 0f);
+                float into = age - math.max(bound, 0f);
+                float remaining = window > 0.01f ? 1f - math.saturate(into / window) : 0f;
+                PeopleTransportNameplate.SyncCaptureCountdown(
+                    f.Go, remaining, show: window > 0.01f, captureWindow: true);
+            }
+            else
+            {
+                PeopleTransportNameplate.SyncCaptureCountdown(f.Go, 0f, show: false);
+            }
+
             if (!open || f.CaptureNeutral)
                 return;
 
