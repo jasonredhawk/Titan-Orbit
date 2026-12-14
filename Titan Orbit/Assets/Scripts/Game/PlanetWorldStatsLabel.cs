@@ -13,7 +13,7 @@ namespace TitanOrbit.Game
     /// World-space label floating above a planet body. Reads as cockpit telemetry, not a
     /// spreadsheet: Rajdhani place name, optional HOME PLANET stamp, <c>FLEET</c> / <c>GUN</c>
     /// rails, then a labeled people stack — <c>CREW</c> (live count), <c>CAP</c> (hold limit),
-    /// and <c>+N LINK</c> when connection triangles add extra beds. Under that, a gem line
+    /// and <c>+N LINK</c> when connected planets add extra beds. Under that, a gem line
     /// shows gems stored now over the cost to reach the next level (240 / 3200 at level 5).
     /// Optional capture-contributor name sits between identity and the people stack.
     /// Client / hybrid presentation only — reads replicated <see cref="PlanetState"/> and the

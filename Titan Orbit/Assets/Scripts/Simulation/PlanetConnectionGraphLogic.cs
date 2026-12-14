@@ -18,7 +18,9 @@ namespace TitanOrbit.Simulation
     /// <b>short-embeddable facial</b> 3-cliques (all three sides are shortest geodesics in one chart,
     /// and no other same-team planet sits inside) so drawers never invent a long opposite-side chord
     /// and never stack overlapping fills when an interior capture subdivides a larger triangle.
-    /// Lone edges are visual-only; bonuses need a filled embeddable face.
+    /// Troop cap is a flat +5% of base per incident edge, including a lone edge (four links = +20%,
+    /// not scaled by planet level and not stacked per triangle). Gem yield, territory speed, and
+    /// comms jam still need a filled embeddable face.
     /// </para>
     /// Point-in-triangle tests short-embed charts (same geodesic disk the fill draws), not a
     /// VertexA-only Euclidean unwrap that can disagree across seams.
@@ -42,10 +44,11 @@ namespace TitanOrbit.Simulation
         public const float TerritoryBoostStickySeconds = 1.25f;
 
         /// <summary>
-        /// [TITAN-ORBIT] Original balance: +5% max pop and growth per triangle average level, stacked
-        /// onto each corner planet.
+        /// [TITAN-ORBIT] Flat troop-cap bonus per incident link, including a lone edge.
+        /// Four links add 20% of the base cap (<c>base × (1 + 0.05 × linkCount)</c>). Not multiplied
+        /// by planet level and not stacked once per triangle.
         /// </summary>
-        public const float PerTrianglePlanetBonusFraction = 0.05f;
+        public const float PerLinkPlanetBonusFraction = 0.05f;
 
         /// <summary>One owned planet fed into <see cref="RebuildFullGraph"/>.</summary>
         public struct PlanetInput
@@ -662,12 +665,31 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Stacks per-triangle planet bonuses: for each triangle corner, add
-        /// <c>0.05 × AverageLevel</c>. Writes into <paramref name="bonusByPlanetId"/> keyed by planet id
-        /// (caller supplies a map via parallel arrays).
+        /// How many published edges touch <paramref name="planetId"/>. Lone edges count.
+        /// Each edge is one link, so a triangle corner with two sides counts as two links.
         /// </summary>
-        public static float GetCornerBonusStrength(float averageLevel) =>
-            PerTrianglePlanetBonusFraction * averageLevel;
+        public static int CountIncidentLinks(int planetId, in NativeList<Edge> edges)
+        {
+            if (planetId == 0 || !edges.IsCreated)
+                return 0;
+
+            int links = 0;
+            for (int i = 0; i < edges.Length; i++)
+            {
+                var edge = edges[i];
+                if (edge.PlanetIdA == planetId || edge.PlanetIdB == planetId)
+                    links++;
+            }
+
+            return links;
+        }
+
+        /// <summary>
+        /// Troop-cap fraction for a planet with <paramref name="linkCount"/> incident edges.
+        /// <c>4</c> links → <c>0.20</c> (20% of base cap). No per-triangle or per-level multiply.
+        /// </summary>
+        public static float GetLinkBonusFraction(int linkCount) =>
+            math.max(0, linkCount) * PerLinkPlanetBonusFraction;
 
         /// <summary>
         /// True when the undirected edge (a,b) is a side of any triangle in <paramref name="triangles"/>

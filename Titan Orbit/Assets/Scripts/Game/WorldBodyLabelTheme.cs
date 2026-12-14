@@ -30,7 +30,7 @@ namespace TitanOrbit.Game
         public const string CapCaption = "CAP";
 
         /// <summary>
-        /// Suffix on the triangle-bonus amount. LINK = extra cap from connected territory,
+        /// Suffix on the link-bonus amount. LINK = extra cap from connected planets,
         /// not a second current-people number.
         /// </summary>
         public const string LinkCaption = "LINK";

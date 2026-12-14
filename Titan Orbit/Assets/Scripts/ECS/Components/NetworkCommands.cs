@@ -926,7 +926,7 @@ namespace TitanOrbit.ECS
         /// <summary>Crew after the link change (the new cap when the world was already full).</summary>
         public int Population;
 
-        /// <summary>Stacked triangle bonus fraction written to <c>PlanetGrowthState</c>.</summary>
+        /// <summary>Flat per-link bonus fraction written to <c>PlanetGrowthState</c> (0.05 × links).</summary>
         public float BonusFraction;
     }
 

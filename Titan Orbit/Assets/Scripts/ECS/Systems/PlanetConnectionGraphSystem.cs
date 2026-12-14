@@ -17,8 +17,8 @@ namespace TitanOrbit.ECS
     /// Publishes topology to ECS buffers on <see cref="PlanetConnectionGraphTag"/> and to the
     /// <b>server</b> side of <see cref="PlanetConnectionGraphCache"/> (never the client lists —
     /// host would race and wipe TerritoryTeam / flicker triangles).
-    /// Applies stacked corner pop/growth bonuses onto <see cref="PlanetGrowthState"/> from
-    /// <b>triangles only</b> (lone edges are visual-only). A capture repacks every corner,
+    /// Applies a flat +5% troop-cap bonus per incident edge onto <see cref="PlanetGrowthState"/>,
+    /// including lone edges (four links = +20% of base, not scaled by level). A capture repacks every planet,
     /// and a world that was already full moves its crew to the new CAP + LINK total.
     /// World: ServerSimulation.
     /// </summary>
@@ -54,7 +54,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Detects capture/level dirty or soft timer, then rebuilds the sticky non-crossing graph
-        /// and triangle-only planet bonuses. Captures also fire <see cref="PlanetOwnershipChangedRpc"/>
+        /// and per-link troop bonuses. Captures also fire <see cref="PlanetOwnershipChangedRpc"/>
         /// so clients do not wait on rate-limited planet ghosts.
         /// </summary>
         public void OnUpdate(ref SystemState state)
@@ -174,7 +174,7 @@ namespace TitanOrbit.ECS
             PlanetConnectionGraphCache.PublishServer(
                 edges, triangles, homeLevels, nextSequence, planetInputs.AsArray());
 
-            // --- Every planet, from the triangles just built ---
+            // --- Every planet, from the edges just built (lone edges included) ---
             // One pass. A zero-then-fill used to leave corners that were not the
             // captured world on the previous bonus, so crew stayed at the old cap
             // while the label already showed CAP + the new LINK.
@@ -185,7 +185,8 @@ namespace TitanOrbit.ECS
             {
                 ref var planet = ref planetState.ValueRW;
                 ref var growth = ref growthState.ValueRW;
-                float newBonus = SumCornerBonus(planet.PlanetId, triangles);
+                float newBonus = PlanetConnectionGraphLogic.GetLinkBonusFraction(
+                    PlanetConnectionGraphLogic.CountIncidentLinks(planet.PlanetId, edges));
                 float oldBonus = growth.ConnectionBonusFraction;
                 if (math.abs(newBonus - oldBonus) <= 0.0001f)
                     continue;
@@ -313,28 +314,6 @@ namespace TitanOrbit.ECS
             };
         }
 
-        /// <summary>
-        /// Stacked triangle corner bonus for one planet — same sum the world label uses.
-        /// Zero when this planet is not a corner of any filled triangle.
-        /// </summary>
-        static float SumCornerBonus(
-            int planetId,
-            in NativeList<PlanetConnectionGraphLogic.Triangle> triangles)
-        {
-            float bonus = 0f;
-            if (planetId == 0 || !triangles.IsCreated)
-                return bonus;
-
-            for (int i = 0; i < triangles.Length; i++)
-            {
-                var t = triangles[i];
-                if (t.PlanetIdA != planetId && t.PlanetIdB != planetId && t.PlanetIdC != planetId)
-                    continue;
-                bonus += PlanetConnectionGraphLogic.GetCornerBonusStrength(t.AverageLevel);
-            }
-
-            return bonus;
-        }
     }
 
     /// <summary>
@@ -352,7 +331,7 @@ namespace TitanOrbit.ECS
         /// Client: rebuilds the non-crossing topology from Instantiated planet snapshots
         /// and publishes to <see cref="PlanetConnectionGraphCache"/> for predicted territory speed +
         /// Shapes drawing (triangles and lone edges). Capture and level changes repack from
-        /// scratch — same as the server — so every corner's LINK matches the crew cap.
+        /// scratch — same as the server — so every planet's LINK matches the crew cap.
         /// Never uses planet archetype gathers under TransformQuarantine. Ownership flips arrive
         /// via <see cref="PlanetOwnershipChangedRpc"/> so lines/minimap do not wait on rate-limited
         /// planet ghosts. World: ClientSimulation.
