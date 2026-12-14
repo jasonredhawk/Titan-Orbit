@@ -101,13 +101,13 @@ namespace TitanOrbit.Data
         public float ClusterSpinRandomMax = 1.35f;
 
         [Header("Slowdown")]
-        [Tooltip("Linear damping per second (0 = coast). 0.72 is ~20% less than the old 0.9 so chunks travel farther at the same launch speed.")]
+        [Tooltip("Linear damping per second. A small value so chunks coast a long way and still eventually stop (0 = never stops).")]
         [Range(0f, 4f)]
-        public float LinearDrag = 0.72f;
+        public float LinearDrag = 0.02f;
 
-        [Tooltip("Angular damping per second.")]
+        [Tooltip("Angular damping per second. 0 keeps the death tumble spinning at a constant rate.")]
         [Range(0f, 4f)]
-        public float AngularDrag = 0.35f;
+        public float AngularDrag = 0f;
 
         [Header("Client visual collision")]
         [Tooltip("How hard a chunk bounces off a ship or asteroid (0 = slide, 1 = reverse). Client math only — no server / PhysicsCollider.")]
