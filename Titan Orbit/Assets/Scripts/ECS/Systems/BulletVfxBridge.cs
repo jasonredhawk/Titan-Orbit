@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using TitanOrbit.Generation;
 using Unity.Mathematics;
 using UnityEngine;
 
@@ -131,6 +132,27 @@ namespace TitanOrbit.ECS
         const int MaxSeen = 512;
 
         /// <summary>
+        /// Recent planetary-defense muzzle shots for cosmetic barrel facing.
+        /// Lifetime 0 + no weapon mount is the PD spawn contract (AI and player pads).
+        /// </summary>
+        struct DefenseMuzzleShot
+        {
+            public float3 Muzzle;
+            public float3 Direction;
+            public float Time;
+        }
+
+        /// <summary>
+        /// One entry per pad shot over the hold window. A full map of pads at the
+        /// fastest fire rate is a few hundred shots — 32 would drop the early muzzles
+        /// before the mesh reads them.
+        /// </summary>
+        const int DefenseShotCapacity = 512;
+        static readonly DefenseMuzzleShot[] DefenseShots = new DefenseMuzzleShot[DefenseShotCapacity];
+        static int DefenseShotWrite;
+        static int DefenseShotCount;
+
+        /// <summary>
         /// Sequence=0 ram/grind fingerprints already enqueued this Unity frame.
         /// Host in-process + broadcast RPC would otherwise play each pulse twice.
         /// </summary>
@@ -188,8 +210,82 @@ namespace TitanOrbit.ECS
         {
             if (request.Sequence != 0 && !RememberSpawnSequence(request.Sequence))
                 return false;
+            // PD pads are the only Lifetime-0 spawns. Record the muzzle so the mesh
+            // can face the tracer instead of a slower client-side guess.
+            if (request.MountIndex < 0 && request.Homing == 0 && request.Lifetime <= 0f)
+                NoteDefenseMuzzleShot(request.SpawnPosition, request.Velocity);
             SpawnQueue.Enqueue(request);
             return true;
+        }
+
+        /// <summary>
+        /// Newest planetary-defense shot whose muzzle sits on <paramref name="slotWorld"/>.
+        /// Used by the pad mesh so the barrel matches the tracer that just left.
+        /// </summary>
+        /// <param name="slotWorld">Pad world position (Y ignored).</param>
+        /// <param name="mapW">Toroidal map width.</param>
+        /// <param name="mapH">Toroidal map height.</param>
+        /// <param name="maxAgeSeconds">Ignore shots older than this.</param>
+        /// <param name="maxDistance">How far a spawn may sit from this pad and still count.</param>
+        /// <param name="direction">Unit XZ fire direction.</param>
+        /// <returns>True when a fresh shot belongs to this pad.</returns>
+        public static bool TryGetLatestDefenseShotDirection(
+            float3 slotWorld,
+            float mapW,
+            float mapH,
+            float maxAgeSeconds,
+            float maxDistance,
+            out float3 direction)
+        {
+            direction = default;
+            if (DefenseShotCount <= 0)
+                return false;
+
+            float now = Time.time;
+            float maxAge = math.max(0.05f, maxAgeSeconds);
+            float maxDistSq = math.max(0.05f, maxDistance);
+            maxDistSq *= maxDistSq;
+
+            // Newest first. The first spawn still on this pad is the tracer to face.
+            // Ages only increase, so an expired entry ends the scan.
+            for (int n = 0; n < DefenseShotCount; n++)
+            {
+                int index = DefenseShotWrite - 1 - n;
+                if (index < 0)
+                    index += DefenseShotCapacity;
+                DefenseMuzzleShot shot = DefenseShots[index];
+                if (now - shot.Time > maxAge)
+                    break;
+
+                float3 delta = ToroidalMapEcs.ShortestOffsetXZ(slotWorld, shot.Muzzle, mapW, mapH);
+                float distSq = math.lengthsq(new float3(delta.x, 0f, delta.z));
+                if (distSq > maxDistSq)
+                    continue;
+
+                direction = shot.Direction;
+                return true;
+            }
+
+            return false;
+        }
+
+        static void NoteDefenseMuzzleShot(float3 muzzle, float3 velocity)
+        {
+            velocity.y = 0f;
+            if (math.lengthsq(velocity) < 0.0001f)
+                return;
+
+            DefenseShots[DefenseShotWrite] = new DefenseMuzzleShot
+            {
+                Muzzle = new float3(muzzle.x, 0f, muzzle.z),
+                Direction = math.normalize(velocity),
+                Time = Time.time,
+            };
+            DefenseShotWrite++;
+            if (DefenseShotWrite >= DefenseShotCapacity)
+                DefenseShotWrite = 0;
+            if (DefenseShotCount < DefenseShotCapacity)
+                DefenseShotCount++;
         }
 
         /// <summary>Driver: take next pending spawn.</summary>
@@ -232,6 +328,8 @@ namespace TitanOrbit.ECS
             LiveAnticipationCount = 0;
             RamHitsThisFrame.Clear();
             s_RamHitFrame = -1;
+            DefenseShotWrite = 0;
+            DefenseShotCount = 0;
         }
 
         /// <summary>
