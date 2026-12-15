@@ -73,16 +73,95 @@ namespace TitanOrbit.ECS
     /// keep showing the default mask. Player hulls carry the byte too and leave
     /// it at <see cref="TheatricalAiFocusRules.Classic"/>; only a <see cref="BotShipTag"/>
     /// hull is flown from it. A zero byte means every job is off and the hull idles.
-    /// Spawn writes Classic, which is non-zero, so a new bot does not start idle.
+    /// Spawn copies <see cref="TeamBotAiFocusRoster"/> when a commander has set one,
+    /// otherwise Classic, which is non-zero, so a new bot does not start idle.
     /// </para>
     /// </summary>
     public struct BotAiFocus : IComponentData
     {
         /// <summary>
-        /// Bit mask of <see cref="TheatricalAiFocus"/>. 0 is idle. Spawn writes Classic.
-        /// Later writes come from <c>SetBotAiFocusCommand</c>.
+        /// Bit mask of <see cref="TheatricalAiFocus"/>. 0 is idle. Spawn copies the
+        /// team's shared mask, or Classic when a commander has not set one yet.
+        /// Later writes come from <c>SetBotAiFocusCommand</c>, always for the whole team.
         /// </summary>
         [GhostField] public byte Mask;
+    }
+
+    /// <summary>
+    /// One job mask per playable team. Server only — not a ghost. The leaderboard
+    /// reads the same byte off any bot on that team. A new bot copies it at spawn
+    /// so the fleet cannot drift back to per-ship toggles.
+    /// </summary>
+    public struct TeamBotAiFocusRoster : IComponentData
+    {
+        public byte MaskA;
+        public byte MaskB;
+        public byte MaskC;
+        public byte MaskD;
+        public byte MaskE;
+
+        /// <summary>Bit 0 is Team A. Set once a commander has written that team.</summary>
+        public byte Written;
+    }
+
+    /// <summary>Read and write <see cref="TeamBotAiFocusRoster"/> by <see cref="TeamId"/>.</summary>
+    public static class TeamBotAiFocusRosterMath
+    {
+        /// <summary>
+        /// True when a commander has saved a mask for <paramref name="team"/>.
+        /// Otherwise <paramref name="mask"/> is Classic and the caller may copy a live bot.
+        /// </summary>
+        public static bool TryRead(in TeamBotAiFocusRoster roster, TeamId team, out byte mask)
+        {
+            int bit = TeamBit(team);
+            if (bit < 0 || (roster.Written & (1 << bit)) == 0)
+            {
+                mask = (byte)TheatricalAiFocusRules.Classic;
+                return false;
+            }
+
+            mask = Raw(in roster, bit);
+            return true;
+        }
+
+        /// <summary>Stores one mask and marks that team as commander-written.</summary>
+        public static void Write(ref TeamBotAiFocusRoster roster, TeamId team, byte mask)
+        {
+            int bit = TeamBit(team);
+            if (bit < 0)
+                return;
+
+            switch (bit)
+            {
+                case 0: roster.MaskA = mask; break;
+                case 1: roster.MaskB = mask; break;
+                case 2: roster.MaskC = mask; break;
+                case 3: roster.MaskD = mask; break;
+                default: roster.MaskE = mask; break;
+            }
+
+            roster.Written |= (byte)(1 << bit);
+        }
+
+        static int TeamBit(TeamId team)
+        {
+            int index = (int)team - (int)TeamId.TeamA;
+            if (index < 0 || index > 4)
+                return -1;
+            return index;
+        }
+
+        static byte Raw(in TeamBotAiFocusRoster roster, int bit)
+        {
+            switch (bit)
+            {
+                case 0: return roster.MaskA;
+                case 1: return roster.MaskB;
+                case 2: return roster.MaskC;
+                case 3: return roster.MaskD;
+                default: return roster.MaskE;
+            }
+        }
     }
 
     /// <summary>

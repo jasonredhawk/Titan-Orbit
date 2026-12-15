@@ -2013,29 +2013,29 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] A command-seat player turns one AI job on or off. The server writes
-    /// <see cref="BotAiFocus"/> on that team's spawned bots. Clients see the byte
-    /// through ghost replication — this RPC is the click, not the ongoing state.
+    /// [NETCODE] A command-seat player turns one AI job on or off for the whole team.
+    /// The server writes that one mask onto <see cref="BotAiFocus"/> for every spawned
+    /// bot on the speaker's team, and remembers it for the next spawn. Clients see the
+    /// byte through ghost replication — this RPC is the click, not the ongoing state.
     /// Adding fields changes the protocol: client and Linux headless rebuild together.
     /// Handled by <see cref="BotAiFocusServerSystem"/>.
     /// </summary>
     public struct SetBotAiFocusCommand : IRpcCommand
     {
         /// <summary>
-        /// Spawned bot <see cref="GhostOwner.NetworkId"/>. Ignored when
-        /// <see cref="ApplyAll"/> is 1.
+        /// Unused. Per-ship clicks are rejected. Kept so the RPC layout stays put.
         /// </summary>
         public int TargetNetworkId;
 
         /// <summary>One <see cref="TheatricalAiFocus"/> bit. All / None is rejected.</summary>
         public byte Bit;
 
-        /// <summary>1 turns the bit on. 0 turns it off. Clearing the last bit idles the hull.</summary>
+        /// <summary>1 turns the bit on. 0 turns it off. Clearing the last bit idles the fleet.</summary>
         public byte On;
 
         /// <summary>
-        /// 1 applies <see cref="Bit"/> to every spawned bot on the speaker's team.
-        /// 0 applies it to <see cref="TargetNetworkId"/> only.
+        /// Must be 1. The bit applies to every spawned bot on the speaker's team.
+        /// 0 is rejected so one hull cannot keep its own mask.
         /// </summary>
         public byte ApplyAll;
     }

@@ -87,9 +87,10 @@ namespace TitanOrbit.Audio
         [SerializeField] private float musicVolume = 0.7f;
         [SerializeField] private float sfxVolume = 1f;
         [Header("SFX Mix")]
-        [SerializeField] private float shootVolume = 1f;
+        [Tooltip("Gun and cannon zap, and the prefab whoosh that shares this level. Kept near gem and collision mix so a volley does not bury them.")]
+        [SerializeField] private float shootVolume = 0.32f;
         [Tooltip("Extra PlayOneShot multiplier at high fire power (~50, Titan cannons). Everyday guns stay at Shoot Volume.")]
-        [SerializeField] private float heavyShootVolumeMul = 3.25f;
+        [SerializeField] private float heavyShootVolumeMul = 1.6f;
         [SerializeField] private float impactVolume = 1f;
         [SerializeField] private float asteroidCollisionVolume = 1f;
         [SerializeField] private float shipCollisionVolume = 1f;
@@ -191,6 +192,12 @@ namespace TitanOrbit.Audio
         /// by <c>resolved / this</c> so a stock laser stays at the pitch it was mixed for.
         /// </summary>
         public float WeaponPitchRoot => Mathf.Max(0.01f, weaponPitchMax);
+
+        /// <summary>
+        /// Inspector shoot level. Prefab muzzle, tracer, and impact clips use this
+        /// too, so the whoosh stays at the same mix as the zap.
+        /// </summary>
+        public float WeaponShootMix => Mathf.Max(0f, shootVolume);
 
         /// <summary>
         /// Extra PlayOneShot scale for this fire power. Guns stay at 1;

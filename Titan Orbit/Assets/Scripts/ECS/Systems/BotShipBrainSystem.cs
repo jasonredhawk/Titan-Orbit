@@ -13,22 +13,24 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Server brain for AI ships and for a player hull in idle theatrical mode
     /// (<see cref="TheatricalAutopilotTag"/> plus <see cref="BotShipBrain"/>, never
-    /// <see cref="BotShipTag"/>). That player toggles Attack, Mine, Capture, Defend,
-    /// and Upgrade on the theatrical panel. The mask arrives as
+    /// <see cref="BotShipTag"/>). That player toggles Attack, Mine, Capture,
+    /// and Upgrade on the leaderboard. The mask arrives as
     /// <see cref="ShipInput.TheatricalFocus"/>. The brain picks among the jobs that
-    /// are on. All four original jobs on, with Defend off, keeps this program and
+    /// are on. All four jobs on keeps this program and
     /// still obeys a team order. Spawned bots read <see cref="BotAiFocus"/> instead:
-    /// Attack seeks a nearby ship, Defend answers an enemy unloading in a friendly
-    /// orbit ring, and a live comms order still wins while that job's bit is on.
+    /// Attack seeks a nearby ship, and a live comms order still wins while that
+    /// job's bit is on. A comms Defend order can still post; the focus mask cannot.
     /// Decides a task about
     /// twice a second, then writes
     /// <see cref="ShipInput"/> every tick so the existing motor, guns, moon dock,
-    /// deposit, and troop systems do the work. Half the spawned ships, and the player's
+    /// deposit, and troop systems do the work. Every spawned ship, and the player's
     /// autopilot, keep mining for the home world until that world itself is level 6.
     /// Matching the hull to the planet is not the end of the haul: a level-5 ship on a
     /// level-5 world still fills the gem bar so the planet, its population cap, and its
-    /// pads can reach 6. The other ships may capture, then stay on the world they just
-    /// took until it gains a level and a garrison. A haul may sit one beat on an empty
+    /// pads can reach 6. A new capture waits until that haul is done, and until the
+    /// next hull a friendly moon can sell has been bought. A world just taken is then
+    /// raised at least two levels (and at least to level 4) and garrisoned before the
+    /// next one. A haul may sit one beat on an empty
     /// defense pad, then moon-dock the rest. On that landing the ship buys the next hull
     /// the route's moon can sell, then one rank each of gem capacity, firepower, move
     /// speed, and energy regen, leaving one deposit chunk for the planet. Each bot rolls
@@ -576,11 +578,13 @@ namespace TitanOrbit.ECS
                 int networkId = em.GetComponentData<GhostOwner>(shipEntity).NetworkId;
                 bool landed = false;
                 bool docking = false;
+                bool takingOff = false;
                 int dockedPlanetId = 0;
                 if (em.HasComponent<ShipMoonDockState>(shipEntity))
                 {
                     var dock = em.GetComponentData<ShipMoonDockState>(shipEntity);
                     landed = dock.IsFullyLanded;
+                    takingOff = dock.IsTakingOff;
                     docking = dock.MoonPlanetId != 0 && !dock.IsTakingOff;
                     if (landed)
                         dockedPlanetId = dock.MoonPlanetId;
@@ -655,8 +659,7 @@ namespace TitanOrbit.ECS
                                 (oweTitan ||
                                  brain.FundBeforeCapture != 0 ||
                                  (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
-                                  HomeStillNeedsFeeder(
-                                      networkId, spawnedBot, planets.AsArray(), ship.Team)));
+                                  HomeStillNeedsFeeder(planets.AsArray(), ship.Team)));
                 // A funding landing empties the hold. An attack or a capture keeps the
                 // health reserve, and that reserve is not a reason to stay docked.
                 NoteGemBuffer(ref brain, networkId, spawnedBot, planets.AsArray(), ship.Team, focus);
@@ -940,7 +943,14 @@ namespace TitanOrbit.ECS
                 // Teammate aim line, including a player hull this brain is flying in
                 // theatrical mode. Identity only — a chased hull is a network id,
                 // not a position rewritten every tick.
-                BotShipAimLogic.Write(em, shipEntity, brain);
+                // The next job is chosen while gems are still leaving the hold.
+                // Publish that aim after the hull has left the moon, so the comms
+                // line appears with the departure. Dock state is the
+                // ShipMoonDockState read at the top of this ship.
+                if (landed || takingOff)
+                    BotShipAimLogic.Clear(em, shipEntity);
+                else
+                    BotShipAimLogic.Write(em, shipEntity, brain);
 
                 bool wantDeposit = input.WantDepositGems;
                 if (em.HasComponent<ShipDepositIntent>(shipEntity))
@@ -1128,9 +1138,8 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // Narrowed toggles, or Defend left on with the other four. The brain
-            // picks among the jobs that are on. The original program (defend off,
-            // the other four on) falls through to team orders and the hull grind.
+            // Narrowed toggles. The brain picks among the jobs that are on.
+            // All four on falls through to team orders and the hull grind.
             if (!TheatricalAiFocusRules.IsClassicProgram(focus) &&
                 TryApplyTheatricalFocus(
                     ref brain, shipEntity, ship, networkId, pos, inbound, focus, planets, ships, rocks,
@@ -1645,7 +1654,8 @@ namespace TitanOrbit.ECS
         {
             bool funding = brain.FundBeforeCapture != 0 ||
                            brain.InvestPlanetId != 0 ||
-                           HomeStillNeedsFeeder(networkId, spawnedBot, planets, team);
+                           (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
+                            HomeStillNeedsFeeder(planets, team));
             bool captureOuting = TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Capture) && !funding;
             bool attackOuting = TheatricalAiFocusRules.AllowsAttack(focus) &&
                                 brain.Task == BotTaskKind.Attack;
@@ -1679,10 +1689,10 @@ namespace TitanOrbit.ECS
             EntityManager em,
             bool spawnedBot)
         {
-            bool feedHome = HomeStillNeedsFeeder(networkId, spawnedBot, planets, ship.Team);
+            bool feedHome = HomeStillNeedsFeeder(planets, ship.Team);
             if (!feedHome)
                 NoteSecureAfterCapture(ref brain, ship, planets);
-            if (TryFundingPlanet(ref brain, ship, planets, em, feedHome, out PlanetSnap fund))
+            if (TryFundingPlanet(ref brain, ship, planets, em, feedHome, spawnedBot, out PlanetSnap fund))
                 return fund.PlanetId == dockedPlanetId;
             if (ShouldVisitSeller(
                     em, shipEntity, ship, networkId, planets, spawnedBot, out PlanetSnap seller))
@@ -1700,37 +1710,22 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True while this spawned ship is one of the home feeders (even network id),
-        /// or this hull is the player's autopilot. Home feeders raise the home world
-        /// before they capture. The other ships capture, then secure what they took.
+        /// True while home is still below level 6. Every bot and the player's autopilot
+        /// keep depositing there, even after the hull matches the planet, before a new
+        /// capture. Odd and even network ids used to split that job. The capturers
+        /// left home at level 5.
         /// </summary>
-        static bool IsHomeFeeder(int networkId, bool spawnedBot)
+        static bool HomeStillNeedsFeeder(NativeArray<PlanetSnap> planets, TeamId team)
         {
-            if (!spawnedBot)
-                return true;
-            return (networkId & 1) == 0;
-        }
-
-        /// <summary>
-        /// True while a home feeder's home world is still below level 6. That ship
-        /// keeps depositing there even after its hull matches the planet.
-        /// </summary>
-        static bool HomeStillNeedsFeeder(
-            int networkId,
-            bool spawnedBot,
-            NativeArray<PlanetSnap> planets,
-            TeamId team)
-        {
-            if (!IsHomeFeeder(networkId, spawnedBot))
-                return false;
             return TryHome(planets, team, out PlanetSnap home) &&
                    home.Level < PlanetEconomyMath.MaxPlanetLevel;
         }
 
         /// <summary>
-        /// Finish a drop already underway, then fund home or a weak capture, then fly
-        /// to the moon that sells the next hull. A new capture runs only when none of
-        /// those still need this ship. <paramref name="allowInvest"/> is the Upgrade bit.
+        /// Finish a drop already underway. A spawned bot then buys the next hull a
+        /// moon can already sell, then fills home until level 6, then raises a world
+        /// it just took. A new capture runs only when none of those still need this
+        /// ship. <paramref name="allowInvest"/> is the Upgrade bit.
         /// <paramref name="allowMine"/> is the Mine bit. Upgrade alone banks gems already
         /// aboard and does not go find a rock.
         /// </summary>
@@ -1767,18 +1762,12 @@ namespace TitanOrbit.ECS
                 return true;
 
             bool feedHome = allowInvest &&
-                            HomeStillNeedsFeeder(networkId, spawnedBot, planets, ship.Team);
-            if (allowInvest && !feedHome)
+                            HomeStillNeedsFeeder(planets, ship.Team);
+            // Bots remember a world they just flipped even while home is still climbing,
+            // so that world is funded after home reaches 6. The player still skips that
+            // note during the home haul, which is the older order.
+            if (allowInvest && (spawnedBot || !feedHome))
                 NoteSecureAfterCapture(ref brain, ship, planets);
-
-            if (allowInvest &&
-                TryFundingPlanet(ref brain, ship, planets, em, feedHome, out PlanetSnap fund))
-            {
-                brain.FundBeforeCapture = 1;
-                return TryServicePlanet(
-                    ref brain, ship, networkId, pos, in fund, ships, rocks, in gems, nearby, seen,
-                    mapW, mapH, em, claimNow, now, allowMine);
-            }
 
             if (oweTitan && TryHome(planets, ship.Team, out PlanetSnap titanHome))
             {
@@ -1789,7 +1778,40 @@ namespace TitanOrbit.ECS
                     mapW, mapH, em, claimNow);
             }
 
+            // A moon that can already sell the next hull comes before another capture
+            // and before pouring more gems into a world that cannot sell yet. When the
+            // hull has caught every moon, the home haul below is what pushes level 5
+            // worlds to 6 instead of leaving to capture.
+            if (spawnedBot &&
+                allowInvest &&
+                ShouldVisitSeller(
+                    em, shipEntity, ship, networkId, planets, spawnedBot, out PlanetSnap sellerFirst))
+            {
+                brain.FundBeforeCapture = 1;
+                ClearCapture(ref brain);
+                if (!allowMine && !CargoBanks(ship, brain))
+                {
+                    SetPlanet(ref brain, BotTaskKind.Hold, sellerFirst);
+                    return true;
+                }
+
+                return ContinueOriginGrind(
+                    ref brain, ship, networkId, pos, in sellerFirst, rocks, in gems, nearby, seen,
+                    mapW, mapH, em, claimNow);
+            }
+
             if (allowInvest &&
+                TryFundingPlanet(
+                    ref brain, ship, planets, em, feedHome, spawnedBot, out PlanetSnap fund))
+            {
+                brain.FundBeforeCapture = 1;
+                return TryServicePlanet(
+                    ref brain, ship, networkId, pos, in fund, ships, rocks, in gems, nearby, seen,
+                    mapW, mapH, em, claimNow, now, allowMine);
+            }
+
+            if (!spawnedBot &&
+                allowInvest &&
                 ShouldVisitSeller(
                     em, shipEntity, ship, networkId, planets, spawnedBot, out PlanetSnap seller))
             {
@@ -1843,9 +1865,11 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Planet this ship should fill before it captures. A fresh capture comes first
-        /// until it gains a level, is garrisoned, and has had one pad beat if its turrets
-        /// were wiped. Otherwise a home feeder fills home until level 6.
+        /// Planet this ship should fill before it captures. A spawned bot fills home
+        /// until level 6 before it deepens a world it just took. That capture is funded
+        /// until it is two levels above the flip (and at least level 4), garrisoned,
+        /// and has had one pad beat if its turrets were wiped. The player's autopilot
+        /// still secures the capture first, and only asks for one level.
         /// </summary>
         static bool TryFundingPlanet(
             ref BotShipBrain brain,
@@ -1853,8 +1877,14 @@ namespace TitanOrbit.ECS
             NativeArray<PlanetSnap> planets,
             EntityManager em,
             bool feedHome,
+            bool homeFirst,
             out PlanetSnap fund)
         {
+            // Home wins for bots while it is still short of 6. A capture recorded
+            // during that haul waits, instead of pulling the ship off the level-up.
+            if (homeFirst && feedHome && TryHome(planets, ship.Team, out fund))
+                return true;
+
             if (brain.InvestPlanetId != 0)
             {
                 if (!TryPlanet(planets, brain.InvestPlanetId, out PlanetSnap secure) ||
@@ -1865,8 +1895,20 @@ namespace TitanOrbit.ECS
                 }
                 else
                 {
-                    bool raised = secure.Level > brain.InvestBaselineLevel ||
-                                  secure.Level >= PlanetEconomyMath.MaxPlanetLevel;
+                    bool raised;
+                    if (homeFirst)
+                    {
+                        int goal = math.min(
+                            PlanetEconomyMath.MaxPlanetLevel,
+                            math.max((int)brain.InvestBaselineLevel + 2, 4));
+                        raised = secure.Level >= goal;
+                    }
+                    else
+                    {
+                        raised = secure.Level > brain.InvestBaselineLevel ||
+                                 secure.Level >= PlanetEconomyMath.MaxPlanetLevel;
+                    }
+
                     bool garrisoned = !PlanetPopulationMath.NeedsFriendlyGarrison(
                         secure.Population, secure.MaxPopulation);
                     bool owePad = raised &&

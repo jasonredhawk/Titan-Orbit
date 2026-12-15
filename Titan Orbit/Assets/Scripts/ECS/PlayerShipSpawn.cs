@@ -212,14 +212,15 @@ namespace TitanOrbit.ECS
                 em.AddComponentData(ship, AiUpgradeRoutePaths.RollRemoteShip(ref _botRouteRoll));
             }
 
-            // Classic jobs until a commander changes them. The baker already writes
-            // this byte; set it again so a prefab that baked as zero still starts
-            // with Defend off. A runtime add would not replicate, so only set.
+            // The team's shared focus, or Classic until a commander sets one.
+            // The baker already writes this byte; set it again so a prefab that
+            // baked as zero still starts with Defend off. A runtime add would
+            // not replicate, so only set.
             if (em.HasComponent<BotAiFocus>(ship))
             {
                 em.SetComponentData(ship, new BotAiFocus
                 {
-                    Mask = (byte)TheatricalAiFocusRules.Classic,
+                    Mask = ResolveTeamBotFocus(em, team, ship),
                 });
             }
 
@@ -234,6 +235,37 @@ namespace TitanOrbit.ECS
                 $"[BotShipSpawn] Spawned AI ship networkId={networkId} team={team} at {spawnPos} " +
                 $"(collectionPrefab={usedCollection}, ghostId={ghostId}).");
             return true;
+        }
+
+        /// <summary>
+        /// Mask a new bot should fly. A commander click wins. Otherwise copy a bot
+        /// already on this team so a late spawn does not reset the fleet to Classic.
+        /// </summary>
+        static byte ResolveTeamBotFocus(EntityManager em, TeamId team, Entity self)
+        {
+            using EntityQuery rosterQuery = em.CreateEntityQuery(
+                ComponentType.ReadOnly<TeamBotAiFocusRoster>());
+            if (!rosterQuery.IsEmptyIgnoreFilter &&
+                TeamBotAiFocusRosterMath.TryRead(
+                    rosterQuery.GetSingleton<TeamBotAiFocusRoster>(), team, out byte stored))
+                return stored;
+
+            using EntityQuery bots = em.CreateEntityQuery(
+                ComponentType.ReadOnly<BotShipTag>(),
+                ComponentType.ReadOnly<ShipState>(),
+                ComponentType.ReadOnly<BotAiFocus>());
+            using NativeArray<Entity> entities = bots.ToEntityArray(Allocator.Temp);
+            using NativeArray<ShipState> states = bots.ToComponentDataArray<ShipState>(Allocator.Temp);
+            using NativeArray<BotAiFocus> focuses = bots.ToComponentDataArray<BotAiFocus>(Allocator.Temp);
+            for (int i = 0; i < states.Length; i++)
+            {
+                // This hull is already tagged and still wearing the baked Classic byte.
+                if (entities[i] == self || states[i].Team != team)
+                    continue;
+                return focuses[i].Mask;
+            }
+
+            return (byte)TheatricalAiFocusRules.Classic;
         }
 
         /// <summary>True once the registered ship ghost prefab can be instantiated.</summary>

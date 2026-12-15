@@ -17,7 +17,8 @@ namespace TitanOrbit.UI
     /// <summary>
     /// In-game team leaderboard in the top-right corner, the same width as the minimap.
     /// Each row titles the pilot on the first line and the fleet, level, and hull on
-    /// the second, full width. Square job icons sit under that, for spawned AI and the local ship.
+    /// the second, full width. The local ship keeps its own job squares. Spawned AI
+    /// share one bar under the gem track, and only on this player's team.
     /// Height stretches down until it meets the minimap. Opens on the team this player joined.
     /// Press TAB, or click the TAB keycap, to cycle Team A…E panels. Click a colored
     /// planet-share tab to open that team directly. Cycling does not snap back until the next join.
@@ -156,8 +157,16 @@ namespace TitanOrbit.UI
         Image[] _focusHeaderPlates;
         Image[] _focusHeaderIcons;
         TextMeshProUGUI _focusHeaderTitle;
-        /// <summary>Y under the gem track where the all-ships squares start.</summary>
+        /// <summary>Y under the gem track where the team AI Focus squares start.</summary>
         float _focusChromeTop;
+        /// <summary>
+        /// Team mask to paint when this roster has no bots yet. A commander click
+        /// stores it here so the bar does not snap back to Classic before the ghost arrives.
+        /// </summary>
+        byte _armedBotFocus = (byte)TheatricalAiFocusRules.Classic;
+        bool _armedBotFocusSet;
+        /// <summary>Reused each refresh so the team bar does not allocate four ints.</summary>
+        readonly int[] _botFocusOn = new int[FocusColumnCount];
         GameObject _focusTipRoot;
         RectTransform _focusTipRect;
         TextMeshProUGUI _focusTipTitle;
@@ -232,8 +241,8 @@ namespace TitanOrbit.UI
         const float PlayerBadgeSize = 26f;
         /// <summary>Comms mute hit target after the score. Small so the name column stays readable.</summary>
         const float MuteCellSize = 22f;
-        /// <summary>Attack, Mine, Capture, Defend, Upgrade.</summary>
-        const int FocusColumnCount = 5;
+        /// <summary>Attack, Mine, Capture, Upgrade.</summary>
+        const int FocusColumnCount = 4;
         /// <summary>Gap between the square job buttons.</summary>
         const float FocusColGap = 4f;
         /// <summary>Square hit target. The glyph sits in the middle.</summary>
@@ -252,26 +261,24 @@ namespace TitanOrbit.UI
         /// </summary>
         const float FocusHeaderPad = 10f;
 
-        /// <summary>Same order as the column headers. One bit each.</summary>
+        /// <summary>Same order as the column headers. One bit each. Defend is not a column.</summary>
         static readonly TheatricalAiFocus[] FocusBits =
         {
             TheatricalAiFocus.Attack,
             TheatricalAiFocus.Mine,
             TheatricalAiFocus.Capture,
-            TheatricalAiFocus.Defend,
             TheatricalAiFocus.Upgrade,
         };
 
         /// <summary>Hover title, same order as <see cref="FocusBits"/>.</summary>
-        static readonly string[] FocusTipTitles = { "ATTACK", "MINE", "CAPTURE", "DEFEND", "UPGRADE" };
+        static readonly string[] FocusTipTitles = { "ATTACK", "MINE", "CAPTURE", "UPGRADE" };
         /// <summary>One sentence under the title. What that job will look for.</summary>
         static readonly string[] FocusTipBodies =
         {
             "Hunt an enemy ship.",
             "Mine a nearby asteroid for gems.",
             "Carry troops and take a planet.",
-            "Hold a friendly world an enemy is capturing.",
-            "Buy the next hull at the home world.",
+            "Spend gems on the next hull, ship abilities, turrets, and planet levels.",
         };
 
         /// <summary>Lit job. Bright cyan chip so on reads against the dark panel.</summary>
@@ -310,7 +317,7 @@ namespace TitanOrbit.UI
         static readonly Color MuteOpenCaption = new Color(0.62f, 0.78f, 0.95f, 0.95f);
         /// <summary>Dimmer speaker with a slash when that pilot is muted.</summary>
         static readonly Color MuteClosedCaption = new Color(0.42f, 0.52f, 0.62f, 0.88f);
-        /// <summary>Crosshair, gem, flag, shield, up-chevron. White pixels; the square tints them.</summary>
+        /// <summary>Crosshair, gem, flag, up-chevron. White pixels; the square tints them.</summary>
         static Sprite[] s_FocusIcons;
         /// <summary>Shared speaker glyph, waves on. Built once; Image.color tints it.</summary>
         static Sprite s_SpeakerOpen;
@@ -427,8 +434,6 @@ namespace TitanOrbit.UI
             public bool IsCommander;
             /// <summary>1-based place by combined score. Gold chrome uses <see cref="IsCommander"/>, not this.</summary>
             public int ScoreRank;
-            /// <summary>Spawned-bot job mask. 0 is classic. Humans stay 0.</summary>
-            public byte AiFocus;
         }
 
         /// <summary>
@@ -1542,6 +1547,7 @@ namespace TitanOrbit.UI
                     _emptyText.text = "No players on this team.";
                 }
                 LayoutScoreboard(0, 0);
+                PaintFocusHeader(CanEditViewedOrders());
                 return;
             }
 
@@ -1565,7 +1571,6 @@ namespace TitanOrbit.UI
                 {
                     OwnerNetworkId = a.OwnerNetworkId,
                     Name = name,
-                    AiFocus = a.AiFocus,
                     HullCaption = ResolveHullCaption(a),
                     BadgeId = EcsGameBridge.GetCachedPlayerBadgeId(a.OwnerNetworkId),
                     Kills = kills,
@@ -1671,23 +1676,22 @@ namespace TitanOrbit.UI
                 ApplyPlayerBadge(w, r.BadgeId);
                 PaintMuteButton(w);
                 bool own = r.IsLocalPlayer;
-                bool bot = BotShipIds.IsBot(r.OwnerNetworkId);
-                byte focus = own ? (byte)TheatricalAiFocusState.Current : r.AiFocus;
-                PaintFocusRow(w, focus, own || bot, own ? canEditOwn : canEditOrders && bot);
+                byte focus = own ? (byte)TheatricalAiFocusState.Current : (byte)0;
+                PaintFocusRow(w, focus, own, own && canEditOwn);
             }
 
             for (int i = _sorted.Count; i < _rows.Count; i++)
                 _rows[i].Root.SetActive(false);
 
             UpdatePanelLayoutIfNeeded();
-            PaintFocusHeader(canEditOrders, canEditOwn);
+            PaintFocusHeader(canEditOrders);
             LayoutScoreboard(_sorted.Count, commanderCount);
         }
 
         /// <summary>
         /// True when the local player may change AI ships on the team currently open.
         /// That team must be their own, and they must hold a living command seat.
-        /// No seat means the buttons stay visible and dead.
+        /// No seat means the team bar stays visible and does not click.
         /// </summary>
         bool CanEditViewedOrders()
         {
@@ -1718,8 +1722,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Lights the five job squares under the player lines. Shown for spawned bots
-        /// and for the local ship. Other players leave that band hidden.
+        /// Lights the five job squares under the local ship only. Other players and
+        /// spawned bots leave that band hidden. Their jobs are the team bar.
         /// Clicks raycast only while <paramref name="canEdit"/> is true.
         /// </summary>
         static void PaintFocusRow(RowWidgets w, byte rawMask, bool show, bool canEdit)
@@ -1734,11 +1738,8 @@ namespace TitanOrbit.UI
             if (!show || w.FocusPlates == null)
                 return;
 
-            // Zero is idle for both. Sanitize keeps a cleared local mask cleared.
-            // ResolveSpawned does the same for a bot. Spawn writes Classic, not zero.
-            TheatricalAiFocus mask = w.IsLocalPlayer
-                ? TheatricalAiFocusState.Sanitize((TheatricalAiFocus)rawMask)
-                : TheatricalAiFocusRules.ResolveSpawned(rawMask);
+            // Zero is idle. Sanitize keeps a cleared local mask cleared.
+            TheatricalAiFocus mask = TheatricalAiFocusState.Sanitize((TheatricalAiFocus)rawMask);
             for (int i = 0; i < FocusBits.Length && i < w.FocusPlates.Length; i++)
             {
                 bool on = TheatricalAiFocusRules.Has(mask, FocusBits[i]);
@@ -1758,206 +1759,180 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Paints the sticky job squares from the ships this player can change:
-        /// their own hull, and bots when they hold a command seat. All-on is cyan.
-        /// Mixed is dimmer. All-off is quiet.
+        /// Paints the team AI Focus bar. Shown only on this player's team, from the
+        /// bots' shared mask, not from the local hull. A commander can click. Everyone
+        /// else on the team can see the jobs and cannot change them. Other teams hide it.
         /// </summary>
-        void PaintFocusHeader(bool canEditOrders, bool canEditOwn)
+        void PaintFocusHeader(bool canEditOrders)
         {
             if (_focusHeaderPlates == null)
                 return;
 
-            int ships = 0;
-            for (int i = 0; i < _sorted.Count; i++)
-            {
-                if (RowFocusEditable(_sorted[i], canEditOrders, canEditOwn))
-                    ships++;
-            }
-
-            bool allow = ships > 0;
+            bool ownTeam = CanEditOwnFocus();
             if (_focusHeaderRoot != null)
-                _focusHeaderRoot.SetActive(allow);
+                _focusHeaderRoot.SetActive(ownTeam);
             if (_scrollRect != null)
             {
                 var scrollRt = _scrollRect.transform as RectTransform;
                 if (scrollRt != null)
                 {
-                    float top = _focusChromeTop + (allow ? FocusChromeHeight : 0f);
+                    float top = _focusChromeTop + (ownTeam ? FocusChromeHeight : 0f);
                     scrollRt.offsetMax = new Vector2(-PanelSidePad, -top);
                 }
             }
 
+            if (!ownTeam)
+                return;
+
+            int bots = CountTeamBotFocus();
             for (int col = 0; col < FocusBits.Length && col < _focusHeaderPlates.Length; col++)
             {
-                int onCount = 0;
-                for (int i = 0; i < _sorted.Count; i++)
-                {
-                    RowData row = _sorted[i];
-                    if (!RowFocusEditable(row, canEditOrders, canEditOwn))
-                        continue;
-                    if (TheatricalAiFocusRules.Has(FocusMask(row), FocusBits[col]))
-                        onCount++;
-                }
-
+                int on = col < _botFocusOn.Length ? _botFocusOn[col] : 0;
                 Color plate = FocusOff;
                 Color label = FocusLabelOff;
-                if (ships > 0 && onCount == ships)
+                if (bots > 0 && on == bots)
                 {
                     plate = FocusOn;
                     label = FocusLabelOn;
                 }
-                else if (onCount > 0)
+                else if (on > 0)
                 {
                     plate = FocusMixed;
                     label = FocusLabelOn;
                 }
+                else if (bots == 0 &&
+                         TheatricalAiFocusRules.Has(ArmedBotFocus(), FocusBits[col]))
+                {
+                    plate = FocusOn;
+                    label = FocusLabelOn;
+                }
 
                 _focusHeaderPlates[col].color = plate;
-                _focusHeaderPlates[col].raycastTarget = allow;
+                _focusHeaderPlates[col].raycastTarget = true;
                 if (_focusHeaderButtons != null && col < _focusHeaderButtons.Length && _focusHeaderButtons[col] != null)
-                    _focusHeaderButtons[col].interactable = allow;
+                {
+                    Button button = _focusHeaderButtons[col];
+                    // Disabled tint would wash the on/off plate out. Crew still need to read it.
+                    ColorBlock colors = button.colors;
+                    colors.disabledColor = Color.white;
+                    button.colors = colors;
+                    button.interactable = canEditOrders;
+                }
+
                 if (_focusHeaderIcons != null && col < _focusHeaderIcons.Length && _focusHeaderIcons[col] != null)
+                {
+                    if (!canEditOrders)
+                        label.a *= 0.72f;
                     _focusHeaderIcons[col].color = label;
+                }
             }
         }
 
         /// <summary>
-        /// True when this row's jobs can be changed from here. The local ship uses
-        /// the idle-autopilot mask. Bots need a command seat on this team.
+        /// How many bots on the open team have each job lit. Writes <see cref="_botFocusOn"/>.
+        /// The local ship is not counted.
         /// </summary>
-        static bool RowFocusEditable(RowData row, bool canEditOrders, bool canEditOwn)
+        int CountTeamBotFocus()
         {
-            if (row.IsLocalPlayer)
-                return canEditOwn;
-            return canEditOrders && BotShipIds.IsBot(row.OwnerNetworkId);
+            for (int col = 0; col < _botFocusOn.Length; col++)
+                _botFocusOn[col] = 0;
+
+            int bots = 0;
+            for (int i = 0; i < _teamShips.Count; i++)
+            {
+                MinimapBlipAnchor anchor = _teamShips[i];
+                if (anchor == null || !BotShipIds.IsBot(anchor.OwnerNetworkId))
+                    continue;
+
+                bots++;
+                TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(anchor.AiFocus);
+                for (int col = 0; col < FocusBits.Length && col < _botFocusOn.Length; col++)
+                {
+                    if (TheatricalAiFocusRules.Has(mask, FocusBits[col]))
+                        _botFocusOn[col]++;
+                }
+            }
+
+            return bots;
+        }
+
+        /// <summary>Mask shown when this team has no bots yet.</summary>
+        TheatricalAiFocus ArmedBotFocus()
+        {
+            if (!_armedBotFocusSet)
+                return TheatricalAiFocusRules.Classic;
+            return TheatricalAiFocusRules.ResolveSpawned(_armedBotFocus);
         }
 
         /// <summary>
-        /// Mask painted for one row. The local ship reads the saved autopilot bits.
-        /// A bot reads the ghost byte. Zero on a bot is the classic four jobs.
-        /// </summary>
-        static TheatricalAiFocus FocusMask(RowData row)
-        {
-            if (row.IsLocalPlayer)
-                return TheatricalAiFocusState.Current;
-            return TheatricalAiFocusRules.ResolveSpawned(row.AiFocus);
-        }
-
-        /// <summary>
-        /// Flips one job. The local ship writes <see cref="TheatricalAiFocusState"/>,
-        /// which the input bridge copies onto the next command. A bot sends
-        /// <see cref="SetBotAiFocusCommand"/>. Clearing the last bit idles that hull.
+        /// Flips one job on the local ship. Writes <see cref="TheatricalAiFocusState"/>,
+        /// which the input bridge copies onto the next command. Bots are not on this row.
         /// </summary>
         void OnFocusBitClicked(RowWidgets w, int column)
         {
-            if (w == null || column < 0 || column >= FocusBits.Length)
+            if (w == null || column < 0 || column >= FocusBits.Length || !w.IsLocalPlayer)
+                return;
+            if (!CanEditOwnFocus())
                 return;
 
             TheatricalAiFocus bit = FocusBits[column];
-            if (w.IsLocalPlayer)
-            {
-                if (!CanEditOwnFocus())
-                    return;
-
-                TheatricalAiFocus own = TheatricalAiFocusState.Current;
-                bool ownOn = !TheatricalAiFocusRules.Has(own, bit);
-                if (!TheatricalAiFocusRules.TrySetBit(own, bit, ownOn, out TheatricalAiFocus ownNext))
-                    return;
-
-                TheatricalAiFocusState.Current = ownNext;
-                PaintFocusRow(w, (byte)ownNext, true, true);
-                return;
-            }
-
-            if (!CanEditViewedOrders() || !BotShipIds.IsBot(w.OwnerNetworkId))
+            TheatricalAiFocus own = TheatricalAiFocusState.Current;
+            bool ownOn = !TheatricalAiFocusRules.Has(own, bit);
+            if (!TheatricalAiFocusRules.TrySetBit(own, bit, ownOn, out TheatricalAiFocus ownNext))
                 return;
 
-            byte raw = FindAnchorFocus(w.OwnerNetworkId);
-            TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(raw);
-            bool turnOn = !TheatricalAiFocusRules.Has(mask, bit);
-            if (!TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
-                return;
-
-            WriteAnchorFocus(w.OwnerNetworkId, (byte)next);
-            PaintFocusRow(w, (byte)next, true, true);
-            BotAiFocusRpcClient.TrySend(w.OwnerNetworkId, (byte)bit, turnOn, applyAll: false);
+            TheatricalAiFocusState.Current = ownNext;
+            PaintFocusRow(w, (byte)ownNext, true, true);
         }
 
         /// <summary>
-        /// Column header. If any ship this player can order is missing the bit,
-        /// turn it on for all of them. If every one has it, turn it off. A hull
-        /// whose last bit goes dark idles. Bots go through one RPC. The local
-        /// ship updates the saved autopilot mask.
+        /// Team bar. If any bot is missing the bit, turn it on for every bot. If every
+        /// bot has it, turn it off. Does not change the local ship's autopilot mask.
+        /// Only a commander on this team can send it.
         /// </summary>
         void OnFocusColumnClicked(int column)
         {
             if (column < 0 || column >= FocusBits.Length)
                 return;
+            if (!CanEditViewedOrders())
+                return;
 
-            bool canEditOrders = CanEditViewedOrders();
-            bool canEditOwn = CanEditOwnFocus();
             TheatricalAiFocus bit = FocusBits[column];
+            TheatricalAiFocus seed = ArmedBotFocus();
+            bool anyBot = false;
             bool anyOff = false;
-            int ships = 0;
-            for (int i = 0; i < _sorted.Count; i++)
+            for (int i = 0; i < _teamShips.Count; i++)
             {
-                RowData row = _sorted[i];
-                if (!RowFocusEditable(row, canEditOrders, canEditOwn))
+                MinimapBlipAnchor anchor = _teamShips[i];
+                if (anchor == null || !BotShipIds.IsBot(anchor.OwnerNetworkId))
                     continue;
-                ships++;
-                if (!TheatricalAiFocusRules.Has(FocusMask(row), bit))
+                TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(anchor.AiFocus);
+                if (!anyBot)
+                {
+                    seed = mask;
+                    anyBot = true;
+                }
+
+                if (!TheatricalAiFocusRules.Has(mask, bit))
                     anyOff = true;
             }
 
-            if (ships == 0)
-                return;
+            bool turnOn = !anyBot ? !TheatricalAiFocusRules.Has(seed, bit) : anyOff;
+            if (!TheatricalAiFocusRules.TrySetBit(seed, bit, turnOn, out TheatricalAiFocus next))
+                next = seed;
 
-            bool turnOn = anyOff;
-            if (canEditOrders)
+            _armedBotFocus = (byte)next;
+            _armedBotFocusSet = true;
+            for (int i = 0; i < _teamShips.Count; i++)
             {
-                for (int i = 0; i < _teamShips.Count; i++)
-                {
-                    MinimapBlipAnchor anchor = _teamShips[i];
-                    if (anchor == null || !BotShipIds.IsBot(anchor.OwnerNetworkId))
-                        continue;
-                    TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(anchor.AiFocus);
-                    if (TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
-                        anchor.AiFocus = (byte)next;
-                }
-
-                BotAiFocusRpcClient.TrySend(0, (byte)bit, turnOn, applyAll: true);
+                MinimapBlipAnchor anchor = _teamShips[i];
+                if (anchor == null || !BotShipIds.IsBot(anchor.OwnerNetworkId))
+                    continue;
+                anchor.AiFocus = (byte)next;
             }
 
-            if (canEditOwn &&
-                TheatricalAiFocusRules.TrySetBit(
-                    TheatricalAiFocusState.Current, bit, turnOn, out TheatricalAiFocus ownNext))
-                TheatricalAiFocusState.Current = ownNext;
-
+            BotAiFocusRpcClient.TrySend(0, (byte)bit, turnOn, applyAll: true);
             RefreshRows();
-        }
-
-        /// <summary>Job mask currently on the viewed-team anchor, or 0 when the blip is gone.</summary>
-        byte FindAnchorFocus(int networkId)
-        {
-            for (int i = 0; i < _teamShips.Count; i++)
-            {
-                MinimapBlipAnchor anchor = _teamShips[i];
-                if (anchor != null && anchor.OwnerNetworkId == networkId)
-                    return anchor.AiFocus;
-            }
-
-            return 0;
-        }
-
-        /// <summary>Optimistic paint. The ghost overwrites this on the next sync.</summary>
-        void WriteAnchorFocus(int networkId, byte mask)
-        {
-            for (int i = 0; i < _teamShips.Count; i++)
-            {
-                MinimapBlipAnchor anchor = _teamShips[i];
-                if (anchor != null && anchor.OwnerNetworkId == networkId)
-                    anchor.AiFocus = mask;
-            }
         }
 
         /// <summary>
@@ -3241,7 +3216,7 @@ namespace TitanOrbit.UI
 
             muteCell.gameObject.SetActive(false);
 
-            // Square band along the bottom. Hidden until PaintFocusRow sees a bot or the local hull.
+            // Square band along the bottom. Hidden until PaintFocusRow sees the local hull.
             var ordersGo = new GameObject("Orders", typeof(RectTransform), typeof(HorizontalLayoutGroup));
             ordersGo.transform.SetParent(rowGo.transform, false);
             var ordersRt = ordersGo.GetComponent<RectTransform>();
@@ -3302,8 +3277,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// "AI Focus" and the all-ships squares, under the gem track. A square click
-        /// sets that job on every hull this player can order. Hidden when none can.
+        /// "AI Focus" and the team squares, under the gem track. A square click sets
+        /// that job on every AI ship on this team. Hidden on other teams.
         /// </summary>
         void BuildFocusHeader(float top)
         {
@@ -3445,7 +3420,11 @@ namespace TitanOrbit.UI
             _focusTipTitle.text = FocusTipTitles[kind];
             string body = FocusTipBodies[kind];
             if (allShips)
-                body += "\nEvery ship you can order.";
+            {
+                body += "\nEvery AI ship on your team.";
+                if (!CanEditViewedOrders())
+                    body += "\nOnly a commander can change this.";
+            }
             _focusTipBody.text = body;
             _focusTipBody.ForceMeshUpdate();
             var bodyLayout = _focusTipBody.GetComponent<LayoutElement>();
@@ -3484,7 +3463,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// One square job. The plate is the click target. The glyph sits in the center:
-        /// crosshair, gem, flag, shield, or up-chevron.
+        /// crosshair, gem, flag, or up-chevron.
         /// </summary>
         static Button CreateFocusButton(Transform parent, out Image plate, out Image icon, int kind)
         {
@@ -3756,7 +3735,7 @@ namespace TitanOrbit.UI
 
 
         /// <summary>
-        /// Job glyph for one square. 0 crosshair, 1 gem, 2 flag, 3 shield, 4 up-chevron.
+        /// Job glyph for one square. 0 crosshair, 1 gem, 2 flag, 3 up-chevron.
         /// Built once; the cell tints the white pixels.
         /// </summary>
         static Sprite GetFocusIcon(int kind)
@@ -3846,17 +3825,6 @@ namespace TitanOrbit.UI
                     {
                         int reach = 4 + (y <= 5 ? (y - 2) : (8 - y));
                         for (int x = 4; x <= 4 + reach; x++)
-                            Plot(x, y);
-                    }
-                    break;
-                case 3:
-                    for (int y = 1; y <= 8; y++)
-                        for (int x = 3; x <= 12; x++)
-                            Plot(x, y);
-                    for (int y = 9; y <= 14; y++)
-                    {
-                        int inset = y - 8;
-                        for (int x = 3 + inset; x <= 12 - inset; x++)
                             Plot(x, y);
                     }
                     break;

@@ -76,7 +76,7 @@ namespace TitanOrbit.Audio
         /// Default PlayOneShot multiplier at <see cref="HeavyShootVolumeAtFirePower"/>.
         /// Cannons fire slowly; a bit more level keeps the shared clip audible.
         /// </summary>
-        public const float DefaultHeavyShootVolumeMul = 3.25f;
+        public const float DefaultHeavyShootVolumeMul = 1.6f;
 
         /// <summary>
         /// Converts a gem or weapon-piano amount into an <see cref="AudioSource.pitch"/>

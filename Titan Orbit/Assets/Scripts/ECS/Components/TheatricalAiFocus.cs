@@ -3,11 +3,11 @@ using UnityEngine;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Jobs an AI hull may do. Each value is one bit. The cinematic panel toggles
-    /// bits for the local idle hull, and the leaderboard toggles the same bits for
-    /// spawned bots. The brain picks among the ones that are on. <see cref="All"/>
-    /// is every job. <see cref="ShipInput.TheatricalFocus"/> carries the idle-hull
-    /// byte. Spawned bots carry theirs on <see cref="BotAiFocus"/> instead.
+    /// Jobs an AI hull may do. Each value is one bit. The leaderboard toggles
+    /// Attack, Mine, Capture, and Upgrade for the local idle hull and for spawned
+    /// bots. The brain picks among the ones that are on. <see cref="All"/> is those
+    /// four. <see cref="ShipInput.TheatricalFocus"/> carries the idle-hull byte.
+    /// Spawned bots carry theirs on <see cref="BotAiFocus"/> instead.
     /// </summary>
     [System.Flags]
     public enum TheatricalAiFocus : byte
@@ -20,12 +20,18 @@ namespace TitanOrbit.ECS
         Mine = 1 << 1,
         /// <summary>Load and drop troops on a world this team can take.</summary>
         Capture = 1 << 2,
-        /// <summary>Hold a friendly world, and prefer one an enemy is already near.</summary>
+        /// <summary>
+        /// Old focus bit. Kept so a saved mask does not shift Upgrade.
+        /// Not part of <see cref="All"/>, so the leaderboard and the brain ignore it.
+        /// A comms Defend order is a task, not this bit.
+        /// </summary>
         Defend = 1 << 3,
-        /// <summary>Haul gems to the home moon and buy the next hull that moon sells.</summary>
+        /// <summary>
+        /// Spend gems on the next hull, ship abilities, turrets, and planet levels.
+        /// </summary>
         Upgrade = 1 << 4,
-        /// <summary>Every toggle on. The brain chooses among all five.</summary>
-        All = Attack | Mine | Capture | Defend | Upgrade,
+        /// <summary>Every leaderboard toggle on. Defend is not included.</summary>
+        All = Attack | Mine | Capture | Upgrade,
     }
 
     /// <summary>
@@ -60,8 +66,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when the toggles match <see cref="Classic"/>. The brain then keeps
-        /// its original program, including commander orders. Defend on, or any of
-        /// the four classic jobs off, means the panel is narrowing the choice.
+        /// its original program, including commander orders. Any of the four jobs
+        /// off means the panel is narrowing the choice.
         /// Idle is not classic — a cleared mask must not fall through into mining.
         /// </summary>
         public static bool IsClassicProgram(TheatricalAiFocus mask) =>
@@ -100,7 +106,9 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Transport:
                     return Has(mask, TheatricalAiFocus.Capture);
                 case BotTaskKind.Defend:
-                    return Has(mask, TheatricalAiFocus.Defend);
+                    // No leaderboard toggle. A comms Defend order still counts,
+                    // the same way Hold does, while any job bit is on.
+                    return true;
                 default:
                     return true;
             }
@@ -110,7 +118,8 @@ namespace TitanOrbit.ECS
         /// Mask stored on a spawned bot. Zero is idle: every job was turned off.
         /// A missing component is not this path — spawn writes <see cref="Classic"/>,
         /// which is non-zero, so a new bot still starts on the original four jobs.
-        /// Any other value keeps only the five known bits.
+        /// Any other value keeps only the four leaderboard bits. The old Defend
+        /// bit is dropped here.
         /// </summary>
         public static TheatricalAiFocus ResolveSpawned(byte raw) =>
             (TheatricalAiFocus)(raw & (byte)TheatricalAiFocus.All);
@@ -128,8 +137,10 @@ namespace TitanOrbit.ECS
         {
             next = mask;
             byte bitValue = (byte)bit;
-            // One bit only. All / None is not a column on the leaderboard.
+            // One leaderboard bit only. All, None, and the retired Defend bit are not columns.
             if (bitValue == 0 || (bitValue & (bitValue - 1)) != 0)
+                return false;
+            if ((bitValue & (byte)TheatricalAiFocus.All) == 0)
                 return false;
 
             byte bits = (byte)((byte)mask & (byte)TheatricalAiFocus.All);
@@ -144,9 +155,9 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// True when a comms sentence is still one of the jobs left on.
         /// An idle mask refuses every sentence, so a cleared ship stays stopped.
-        /// Hold, Follow, and Advance stay allowed while any job bit is still on.
-        /// Mine and collect require the Mine bit. Upgrade does not keep a rock
-        /// order alive. Defend requires the Defend bit.
+        /// Hold, Follow, Advance, and a comms Defend stay allowed while any job
+        /// bit is still on. Mine and collect require the Mine bit. Upgrade does
+        /// not keep a rock order alive.
         /// </summary>
         public static bool AllowsSpawnedOrder(TheatricalAiFocus mask, BotTaskKind task)
         {
@@ -170,7 +181,7 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Transport:
                     return Has(mask, TheatricalAiFocus.Capture);
                 case BotTaskKind.Defend:
-                    return Has(mask, TheatricalAiFocus.Defend);
+                    return true;
                 default:
                     return true;
             }
@@ -237,7 +248,7 @@ namespace TitanOrbit.ECS
             Current = Current ^ bit;
         }
 
-        /// <summary>Keeps the five known bits. An empty result stays idle.</summary>
+        /// <summary>Keeps the four leaderboard bits. An empty result stays idle. Defend is stripped.</summary>
         public static TheatricalAiFocus Sanitize(TheatricalAiFocus mask) =>
             (TheatricalAiFocus)((byte)mask & (byte)TheatricalAiFocus.All);
 

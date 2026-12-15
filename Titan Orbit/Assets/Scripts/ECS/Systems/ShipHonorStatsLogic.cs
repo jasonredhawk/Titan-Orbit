@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using TitanOrbit.Core;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Mathematics;
 using Unity.NetCode;
 using UnityEngine;
 
@@ -93,15 +94,44 @@ namespace TitanOrbit.ECS
             em.SetComponentData(ship, stats);
         }
 
-        public static void RecordLargestDeposit(EntityManager em, Entity ship, int gems)
+        /// <summary>
+        /// Adds one moon-deposit chunk to the open haul and keeps
+        /// <see cref="ShipHonorStats.LargestDeposit"/> when this sit-down is
+        /// the biggest of the match. A haul is the whole unload, so a 1200-gem
+        /// hold deposited as many small beats still counts as 1200.
+        /// <see cref="CloseDepositHaul"/> must run when that sit-down ends,
+        /// or the next landing would keep adding onto this total.
+        /// </summary>
+        /// <param name="gems">Gems moved on this beat. Zero and negative are ignored.</param>
+        public static void AddDepositHaul(EntityManager em, Entity ship, float gems)
         {
-            if (gems <= 0)
+            if (gems <= 0.0001f)
                 return;
             if (!TryWritable(em, ship, out ShipHonorStats stats))
                 return;
-            if (gems <= stats.LargestDeposit)
+
+            // --- Running total for this sit-down ---
+            // Round once so fractional leftovers become one whole-gem haul,
+            // instead of dropping a fraction on every beat.
+            stats.OpenHaulGems += gems;
+            int haul = (int)math.round(stats.OpenHaulGems);
+            if (haul > stats.LargestDeposit)
+                stats.LargestDeposit = haul;
+            em.SetComponentData(ship, stats);
+        }
+
+        /// <summary>
+        /// Ends the open unload. The best total is already on
+        /// <see cref="ShipHonorStats.LargestDeposit"/>, so this only zeros the
+        /// running sum. No write when the ship is not mid-deposit.
+        /// </summary>
+        public static void CloseDepositHaul(EntityManager em, Entity ship)
+        {
+            if (!TryWritable(em, ship, out ShipHonorStats stats))
                 return;
-            stats.LargestDeposit = gems;
+            if (stats.OpenHaulGems <= 0.0001f)
+                return;
+            stats.OpenHaulGems = 0f;
             em.SetComponentData(ship, stats);
         }
 

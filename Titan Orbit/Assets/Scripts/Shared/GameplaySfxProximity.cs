@@ -132,8 +132,10 @@ namespace TitanOrbit.Audio
         /// Forces 2D: these Sci-Fi sources use log rolloff with a 2u minimum, and the
         /// camera sits ~21u up, which was cutting your own guns to about a tenth.
         /// Hear range still fades a fight across the map.
+        /// <paramref name="shootMix"/> is the inspector Shoot Volume. This type lives in
+        /// Shared, so the caller (which can see <c>AudioManager</c>) passes it in.
         /// </summary>
-        public static void Retune(AudioSource source, float pitchRatio, float hear, bool applyHear)
+        public static void Retune(AudioSource source, float pitchRatio, float hear, bool applyHear, float shootMix = 1f)
         {
             if (source == null)
                 return;
@@ -143,8 +145,13 @@ namespace TitanOrbit.Audio
             source.pitch = Mathf.Clamp(authored.BasePitch * ratio, 0.01f, 3f);
             source.spatialBlend = 0f;
             source.dopplerLevel = 0f;
+            // Authored prefab volume is 1. That sat several times above gems and
+            // collisions once these sources played in 2D.
+            float mix = Mathf.Max(0f, shootMix);
             if (applyHear)
-                Apply(source, hear);
+                Apply(source, hear * mix);
+            else if (mix < 0.999f)
+                source.volume = authored.BaseVolume * mix;
         }
 
         /// <summary>

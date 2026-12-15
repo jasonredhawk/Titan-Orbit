@@ -1114,10 +1114,19 @@ namespace TitanOrbit.ECS
                          .WithEntityAccess())
             {
                 // --- Skip ships that cannot deposit ---
+                // A death, a team clear, or an empty hold also ends an open haul so
+                // the next landing starts from zero instead of inheriting this one.
                 if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
+                {
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
                     continue;
+                }
+
                 if (shipState.ValueRO.Team == TeamId.None || shipState.ValueRO.CurrentGems <= 0f)
+                {
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
                     continue;
+                }
 
                 // --- Deposit intent: prefer ShipDepositIntent (survives prediction rollback) ---
                 bool wantDeposit = shipInput.ValueRO.WantDepositGems;
@@ -1135,6 +1144,11 @@ namespace TitanOrbit.ECS
                 if (state.EntityManager.HasComponent<GhostOwner>(shipEntity))
                     ownerNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
 
+                // True while this ship is still in one continuous moon unload.
+                // Stays true between beats (about one chunk a second) so the haul
+                // is the whole cargo drop, not a single ship-level × planet-level beat.
+                bool holdingHaul = false;
+
                 foreach (var (planetState, planetTransform) in SystemAPI
                              .Query<RefRW<PlanetState>, RefRO<LocalTransform>>()
                              .WithAll<PlanetTag>())
@@ -1148,6 +1162,10 @@ namespace TitanOrbit.ECS
                             moonDock.ValueRO,
                             planetState.ValueRO))
                         continue;
+
+                    // Docked, not thrusting, deposit still on. This sit-down continues
+                    // even on ticks where the metronome does not fire a chunk.
+                    holdingHaul = true;
 
                     // --- Metronome accumulator (first eligible tick deposits immediately) ---
                     // [TITAN-ORBIT] Priming Accum to beatInterval matches the client metronome, which
@@ -1223,9 +1241,13 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: gemsScore,
                                 peopleDelivered: 0);
-                            ShipHonorStatsLogic.RecordLargestDeposit(
-                                state.EntityManager, shipEntity, gemsScore);
                         }
+
+                        // Whole unload, not this beat. 40 beats of 30 gems is a 1200 haul.
+                        ShipHonorStatsLogic.AddDepositHaul(
+                            state.EntityManager, shipEntity, amount);
+                        if (shipState.ValueRO.CurrentGems <= 0.001f)
+                            holdingHaul = false;
 
                         // --- Ghosted presentation beat (clients SFX / Ship↓ / Bank↑ from this) ---
                         // [NETCODE] BeatSequence++ tells every client a real chunk transferred.
@@ -1235,6 +1257,11 @@ namespace TitanOrbit.ECS
                     // Only one friendly docked moon can accept deposits for this ship.
                     break;
                 }
+
+                // Thrust, toggle off, or undock ends the sit-down. An empty hold
+                // does too — holdingHaul was cleared on the beat that finished it.
+                if (!holdingHaul)
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
 
                 // --- Persist beat timer / clear when deposit stopped ---
                 if (hasTimer)

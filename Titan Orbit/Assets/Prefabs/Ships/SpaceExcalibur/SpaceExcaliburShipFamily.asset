@@ -1750,86 +1750,6 @@ MonoBehaviour:
       peopleCap: 36.122955
     componentMass: 16.615372
     lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_03
-    upgradeTreeShipName: Starsteel
-    prefab: {fileID: 1210802384589220, guid: ad0d3ad0931e2f147bfda693898317b0, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 883e4e4efb06e5f4b87f873acaed6c9d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 47d6f93dd86e4434d81a6abd340d482e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c78de8194e4ea4b47b36baf60f5d29d9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: c72839a27fc080a4e9ae716d088b7ba6, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 883e4e4efb06e5f4b87f873acaed6c9d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 47d6f93dd86e4434d81a6abd340d482e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c78de8194e4ea4b47b36baf60f5d29d9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: c72839a27fc080a4e9ae716d088b7ba6, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 281.7776
-    powerScoreAtMaxLevel: 594.62805
-    powerScoreBreakdown:
-      offense: 82.71547
-      defense: 38.48449
-      energy: 83.318535
-      mobility: 81.617195
-      capacity: 54
-      firePower: 10.362536
-      bulletSpeed: 19.56679
-      fireRate: 9.740448
-      sustainedDps: 25.200003
-      rammingPower: 3.5
-      healthCap: 37.372223
-      healthRegen: 1.1122684
-      energyCap: 80.318535
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 65.717964
-      gemCap: 30
-      peopleCap: 24
-    powerScoreBreakdownAtShipLevel:
-      offense: 91.99022
-      defense: 69.183975
-      energy: 114.4778
-      mobility: 105.63305
-      capacity: 68
-      firePower: 12.926323
-      bulletSpeed: 20.853474
-      fireRate: 9.740448
-      sustainedDps: 30.24
-      rammingPower: 4
-      healthCap: 67.18444
-      healthRegen: 1.999537
-      energyCap: 111.4778
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 88.374435
-      gemCap: 40
-      peopleCap: 28
-    componentMass: 10.732004
-    lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_14
     upgradeTreeShipName: Relic
     prefab: {fileID: 1530594147019256, guid: c9a0542071fe46448b6ad8c2e883ff4e, type: 3}
@@ -1909,6 +1829,86 @@ MonoBehaviour:
       gemCap: 152.54022
       peopleCap: 48.047073
     componentMass: 22.08742
+    lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_07
+    upgradeTreeShipName: Shard
+    prefab: {fileID: 1287367741633752, guid: 9f30e70368e8ad840a335252efa96ef0, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ba19444252c64e54e8a46738368fb760, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c3b59d8b732d2014da46cd079d664d09, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 0f104ecba47fe1344b3a8abea6d64b7d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 5a03ef1cc5ca4cf40bfe024d041b99b2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ba19444252c64e54e8a46738368fb760, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c3b59d8b732d2014da46cd079d664d09, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 0f104ecba47fe1344b3a8abea6d64b7d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 5a03ef1cc5ca4cf40bfe024d041b99b2, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 486.04425
+    powerScoreAtMaxLevel: 1202.7999
+    powerScoreBreakdown:
+      offense: 75.93462
+      defense: 193.2015
+      energy: 77.70764
+      mobility: 64.62
+      capacity: 128.00002
+      firePower: 9.010746
+      bulletSpeed: 17.646622
+      fireRate: 9.972151
+      sustainedDps: 25.2
+      rammingPower: 3.5
+      healthCap: 187.61765
+      healthRegen: 5.583856
+      energyCap: 74.70764
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 49.5
+      gemCap: 90.00001
+      peopleCap: 38.000004
+    powerScoreBreakdownAtShipLevel:
+      offense: 83.93653
+      defense: 324.12296
+      energy: 106.06145
+      mobility: 69.39
+      capacity: 198
+      firePower: 11.199437
+      bulletSpeed: 18.658995
+      fireRate: 9.972151
+      sustainedDps: 30.240002
+      rammingPower: 4
+      healthCap: 314.75525
+      healthRegen: 9.367714
+      energyCap: 103.06145
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 54
+      gemCap: 148
+      peopleCap: 50.000004
+    componentMass: 23.473162
     lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_01
     upgradeTreeShipName: Hilt
@@ -1990,6 +1990,246 @@ MonoBehaviour:
       peopleCap: 42.263893
     componentMass: 11.695979
     lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_02
+    upgradeTreeShipName: Circlet
+    prefab: {fileID: 1804943218186170, guid: 6eaf04f116eead84585c0a806ef4e418, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 563bf0dd69d1c5746801b4c9c8f0a2c3, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 56faa7dd12dd9974c909dbb3897af6a0, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: d2e611b39b14bbb4aa82af3774f6bb81, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1ab8a84037c55e247a0589fbc66111e4, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 563bf0dd69d1c5746801b4c9c8f0a2c3, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 56faa7dd12dd9974c909dbb3897af6a0, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: d2e611b39b14bbb4aa82af3774f6bb81, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1ab8a84037c55e247a0589fbc66111e4, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 502.92703
+    powerScoreAtMaxLevel: 1799.5426
+    powerScoreBreakdown:
+      offense: 76.65684
+      defense: 161.9519
+      energy: 78.30515
+      mobility: 70.95
+      capacity: 169.75572
+      firePower: 9.135652
+      bulletSpeed: 17.851099
+      fireRate: 9.966649
+      sustainedDps: 25.2
+      rammingPower: 3.5
+      healthCap: 157.27121
+      healthRegen: 4.6806912
+      energyCap: 75.30515
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 55
+      gemCap: 122.85892
+      peopleCap: 46.896805
+    powerScoreBreakdownAtShipLevel:
+      offense: 92.92413
+      defense: 410.26212
+      energy: 135.61029
+      mobility: 81.55
+      capacity: 362.48428
+      firePower: 13.585303
+      bulletSpeed: 19.934267
+      fireRate: 9.966649
+      sustainedDps: 35.28
+      rammingPower: 4.5
+      healthCap: 398.40482
+      healthRegen: 11.857286
+      energyCap: 132.61029
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 65
+      gemCap: 284.05484
+      peopleCap: 78.42945
+    componentMass: 19.493898
+    lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_02B
+    upgradeTreeShipName: Coronet
+    prefab: {fileID: 1804943218186170, guid: 6eaf04f116eead84585c0a806ef4e418, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 76b3ea2c70459044983fca8c6f792f55, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: df88909d9f4aa65469a5f34ea931f574, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 02ada640e76ebdf4fa0da5560cb3e1c9, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 18bf7646823a2c346ac5882d0eeb88d3, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 76b3ea2c70459044983fca8c6f792f55, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: df88909d9f4aa65469a5f34ea931f574, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 02ada640e76ebdf4fa0da5560cb3e1c9, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 18bf7646823a2c346ac5882d0eeb88d3, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 502.92703
+    powerScoreAtMaxLevel: 1799.5426
+    powerScoreBreakdown:
+      offense: 76.65684
+      defense: 161.9519
+      energy: 78.30515
+      mobility: 70.95
+      capacity: 169.75572
+      firePower: 9.135652
+      bulletSpeed: 17.851099
+      fireRate: 9.966649
+      sustainedDps: 25.2
+      rammingPower: 3.5
+      healthCap: 157.27121
+      healthRegen: 4.6806912
+      energyCap: 75.30515
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 55
+      gemCap: 122.85892
+      peopleCap: 46.896805
+    powerScoreBreakdownAtShipLevel:
+      offense: 92.92413
+      defense: 410.26212
+      energy: 135.61029
+      mobility: 81.55
+      capacity: 362.48428
+      firePower: 13.585303
+      bulletSpeed: 19.934267
+      fireRate: 9.966649
+      sustainedDps: 35.28
+      rammingPower: 4.5
+      healthCap: 398.40482
+      healthRegen: 11.857286
+      energyCap: 132.61029
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 65
+      gemCap: 284.05484
+      peopleCap: 78.42945
+    componentMass: 19.493898
+    lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_03
+    upgradeTreeShipName: Starsteel
+    prefab: {fileID: 1210802384589220, guid: ad0d3ad0931e2f147bfda693898317b0, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 883e4e4efb06e5f4b87f873acaed6c9d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 47d6f93dd86e4434d81a6abd340d482e, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: c78de8194e4ea4b47b36baf60f5d29d9, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c72839a27fc080a4e9ae716d088b7ba6, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: aba882693d8588f47b6d5576e234dfd8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 883e4e4efb06e5f4b87f873acaed6c9d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 47d6f93dd86e4434d81a6abd340d482e, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: c78de8194e4ea4b47b36baf60f5d29d9, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c72839a27fc080a4e9ae716d088b7ba6, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 281.7776
+    powerScoreAtMaxLevel: 1011.17535
+    powerScoreBreakdown:
+      offense: 82.71547
+      defense: 38.48449
+      energy: 83.318535
+      mobility: 81.617195
+      capacity: 54
+      firePower: 10.362536
+      bulletSpeed: 19.56679
+      fireRate: 9.740448
+      sustainedDps: 25.200003
+      rammingPower: 3.5
+      healthCap: 37.372223
+      healthRegen: 1.1122684
+      energyCap: 80.318535
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 65.717964
+      gemCap: 30
+      peopleCap: 24
+    powerScoreBreakdownAtShipLevel:
+      offense: 110.53972
+      defense: 130.58296
+      energy: 176.79633
+      mobility: 153.66476
+      capacity: 96
+      firePower: 18.053894
+      bulletSpeed: 23.426842
+      fireRate: 9.740448
+      sustainedDps: 40.32
+      rammingPower: 5
+      healthCap: 126.80888
+      healthRegen: 3.7740738
+      energyCap: 173.79633
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 133.68738
+      gemCap: 60
+      peopleCap: 36
+    componentMass: 10.732004
+    lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_06
     upgradeTreeShipName: Oath
     prefab: {fileID: 1430591442999010, guid: 12108e32b36bf7b4a9eabd000d00eab7, type: 3}
@@ -2027,9 +2267,9 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: a894e144d2855564487edbee2d3a0c26, type: 3}
-    minHomePlanetLevel: 3
+    minHomePlanetLevel: 4
     powerScore: 434.47913
-    powerScoreAtMaxLevel: 1255.9805
+    powerScoreAtMaxLevel: 1584.405
     powerScoreBreakdown:
       offense: 83.361755
       defense: 120.300835
@@ -2050,105 +2290,25 @@ MonoBehaviour:
       gemCap: 65.60761
       peopleCap: 35.8692
     powerScoreBreakdownAtShipLevel:
-      offense: 102.16493
-      defense: 275.52206
-      energy: 146.70186
-      mobility: 139.87328
-      capacity: 171.01903
-      firePower: 15.732003
-      bulletSpeed: 22.374416
+      offense: 111.56652
+      defense: 353.13266
+      energy: 178.12732
+      mobility: 155.48091
+      capacity: 205.79013
+      firePower: 18.337442
+      bulletSpeed: 23.687128
       fireRate: 9.691008
-      sustainedDps: 35.28
-      rammingPower: 4.5
-      healthCap: 267.559
-      healthRegen: 7.963064
-      energyCap: 143.70186
+      sustainedDps: 40.319996
+      rammingPower: 5
+      healthCap: 342.9265
+      healthRegen: 10.206145
+      energyCap: 175.12732
       energyRegen: 3
       moveSpeed: 7.65
-      turnSpeed: 117.793564
-      gemCap: 121.21522
-      peopleCap: 49.803806
+      turnSpeed: 132.51775
+      gemCap: 149.01903
+      peopleCap: 56.771107
     componentMass: 18.026281
-    lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_07
-    upgradeTreeShipName: Shard
-    prefab: {fileID: 1287367741633752, guid: 9f30e70368e8ad840a335252efa96ef0, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ba19444252c64e54e8a46738368fb760, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c3b59d8b732d2014da46cd079d664d09, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 0f104ecba47fe1344b3a8abea6d64b7d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 5a03ef1cc5ca4cf40bfe024d041b99b2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 7cebc9f8075e52843b9ea5a83a0ce723, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ba19444252c64e54e8a46738368fb760, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c3b59d8b732d2014da46cd079d664d09, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 0f104ecba47fe1344b3a8abea6d64b7d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 5a03ef1cc5ca4cf40bfe024d041b99b2, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 486.04425
-    powerScoreAtMaxLevel: 1680.3434
-    powerScoreBreakdown:
-      offense: 75.93462
-      defense: 193.2015
-      energy: 77.70764
-      mobility: 64.62
-      capacity: 128.00002
-      firePower: 9.010746
-      bulletSpeed: 17.646622
-      fireRate: 9.972151
-      sustainedDps: 25.2
-      rammingPower: 3.5
-      healthCap: 187.61765
-      healthRegen: 5.583856
-      energyCap: 74.70764
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 49.5
-      gemCap: 90.00001
-      peopleCap: 38.000004
-    powerScoreBreakdownAtShipLevel:
-      offense: 91.938446
-      defense: 455.04437
-      energy: 134.41525
-      mobility: 74.16
-      capacity: 268
-      firePower: 13.388127
-      bulletSpeed: 19.671366
-      fireRate: 9.972151
-      sustainedDps: 35.280003
-      rammingPower: 4.5
-      healthCap: 441.8928
-      healthRegen: 13.151571
-      energyCap: 131.41525
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 58.5
-      gemCap: 206
-      peopleCap: 62.000004
-    componentMass: 23.473162
     lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_12
     upgradeTreeShipName: Orbitsteel
@@ -2310,166 +2470,6 @@ MonoBehaviour:
       peopleCap: 76.20526
     componentMass: 23.163277
     lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_02
-    upgradeTreeShipName: Circlet
-    prefab: {fileID: 1804943218186170, guid: 6eaf04f116eead84585c0a806ef4e418, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 563bf0dd69d1c5746801b4c9c8f0a2c3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 56faa7dd12dd9974c909dbb3897af6a0, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: d2e611b39b14bbb4aa82af3774f6bb81, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1ab8a84037c55e247a0589fbc66111e4, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 525d7cd5a98ee594ebf7aea919233096, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 563bf0dd69d1c5746801b4c9c8f0a2c3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 56faa7dd12dd9974c909dbb3897af6a0, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: d2e611b39b14bbb4aa82af3774f6bb81, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1ab8a84037c55e247a0589fbc66111e4, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 502.92703
-    powerScoreAtMaxLevel: 2318.0127
-    powerScoreBreakdown:
-      offense: 76.65684
-      defense: 161.9519
-      energy: 78.30515
-      mobility: 70.95
-      capacity: 169.75572
-      firePower: 9.135652
-      bulletSpeed: 17.851099
-      fireRate: 9.966649
-      sustainedDps: 25.2
-      rammingPower: 3.5
-      healthCap: 157.27121
-      healthRegen: 4.6806912
-      energyCap: 75.30515
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 55
-      gemCap: 122.85892
-      peopleCap: 46.896805
-    powerScoreBreakdownAtShipLevel:
-      offense: 101.05778
-      defense: 534.4172
-      energy: 164.26286
-      mobility: 86.85
-      capacity: 458.8485
-      firePower: 15.810129
-      bulletSpeed: 20.975851
-      fireRate: 9.966649
-      sustainedDps: 40.32
-      rammingPower: 5
-      healthCap: 518.9716
-      healthRegen: 15.445582
-      energyCap: 161.26286
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 70
-      gemCap: 364.65274
-      peopleCap: 94.19578
-    componentMass: 19.493898
-    lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_02B
-    upgradeTreeShipName: Coronet
-    prefab: {fileID: 1804943218186170, guid: 6eaf04f116eead84585c0a806ef4e418, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 76b3ea2c70459044983fca8c6f792f55, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: df88909d9f4aa65469a5f34ea931f574, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 02ada640e76ebdf4fa0da5560cb3e1c9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 18bf7646823a2c346ac5882d0eeb88d3, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c19e996588997a14f9d3d914bfd93392, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 76b3ea2c70459044983fca8c6f792f55, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: df88909d9f4aa65469a5f34ea931f574, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 02ada640e76ebdf4fa0da5560cb3e1c9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 18bf7646823a2c346ac5882d0eeb88d3, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 502.92703
-    powerScoreAtMaxLevel: 2318.0127
-    powerScoreBreakdown:
-      offense: 76.65684
-      defense: 161.9519
-      energy: 78.30515
-      mobility: 70.95
-      capacity: 169.75572
-      firePower: 9.135652
-      bulletSpeed: 17.851099
-      fireRate: 9.966649
-      sustainedDps: 25.2
-      rammingPower: 3.5
-      healthCap: 157.27121
-      healthRegen: 4.6806912
-      energyCap: 75.30515
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 55
-      gemCap: 122.85892
-      peopleCap: 46.896805
-    powerScoreBreakdownAtShipLevel:
-      offense: 101.05778
-      defense: 534.4172
-      energy: 164.26286
-      mobility: 86.85
-      capacity: 458.8485
-      firePower: 15.810129
-      bulletSpeed: 20.975851
-      fireRate: 9.966649
-      sustainedDps: 40.32
-      rammingPower: 5
-      healthCap: 518.9716
-      healthRegen: 15.445582
-      energyCap: 161.26286
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 70
-      gemCap: 364.65274
-      peopleCap: 94.19578
-    componentMass: 19.493898
-    lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_05
     upgradeTreeShipName: Lumenedge
     prefab: {fileID: 1078639209821914, guid: f4fea68ecda22144c9126d1486afce47, type: 3}
@@ -2549,86 +2549,6 @@ MonoBehaviour:
       gemCap: 202
       peopleCap: 66
     componentMass: 25.66592
-    lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_09
-    upgradeTreeShipName: Vow
-    prefab: {fileID: 1599590108392396, guid: f45dc97d170deb04eb753e2d160cdfc0, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 68ebf109351606a48bc8e60a2500e562, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: df12ee0071c05c14f8529ff9c622c9e5, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c660ed4180cab754ea8396857be96d06, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 5eb81ed1d9569dd42beb0221703503e0, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 68ebf109351606a48bc8e60a2500e562, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: df12ee0071c05c14f8529ff9c622c9e5, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c660ed4180cab754ea8396857be96d06, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 5eb81ed1d9569dd42beb0221703503e0, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 477.36484
-    powerScoreAtMaxLevel: 2389.8538
-    powerScoreBreakdown:
-      offense: 80.38417
-      defense: 104.63578
-      energy: 81.39834
-      mobility: 134.78671
-      capacity: 139.53021
-      firePower: 9.884879
-      bulletSpeed: 18.909658
-      fireRate: 9.824067
-      sustainedDps: 25.200003
-      rammingPower: 3.5
-      healthCap: 101.611626
-      healthRegen: 3.0241554
-      energyCap: 78.39834
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 112.44106
-      gemCap: 96.33251
-      peopleCap: 43.1977
-    powerScoreBreakdownAtShipLevel:
-      offense: 115.728745
-      defense: 428.65128
-      energy: 202.19498
-      mobility: 274.49127
-      capacity: 391.09003
-      firePower: 19.614523
-      bulletSpeed: 23.680887
-      fireRate: 9.824067
-      sustainedDps: 45.360004
-      rammingPower: 5.5
-      healthCap: 416.2625
-      healthRegen: 12.388764
-      energyCap: 199.19498
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 244.23782
-      gemCap: 303.9552
-      peopleCap: 87.13481
-    componentMass: 22.888412
     lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_11
     upgradeTreeShipName: Aegis
@@ -2710,6 +2630,86 @@ MonoBehaviour:
       peopleCap: 125.48758
     componentMass: 18.591076
     lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_09
+    upgradeTreeShipName: Vow
+    prefab: {fileID: 1599590108392396, guid: f45dc97d170deb04eb753e2d160cdfc0, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 68ebf109351606a48bc8e60a2500e562, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: df12ee0071c05c14f8529ff9c622c9e5, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: c660ed4180cab754ea8396857be96d06, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 5eb81ed1d9569dd42beb0221703503e0, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: f9cbdc99c84bd7d4ea51f698e96a6181, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 68ebf109351606a48bc8e60a2500e562, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: df12ee0071c05c14f8529ff9c622c9e5, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: c660ed4180cab754ea8396857be96d06, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 5eb81ed1d9569dd42beb0221703503e0, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 477.36484
+    powerScoreAtMaxLevel: 2389.8538
+    powerScoreBreakdown:
+      offense: 80.38417
+      defense: 104.63578
+      energy: 81.39834
+      mobility: 134.78671
+      capacity: 139.53021
+      firePower: 9.884879
+      bulletSpeed: 18.909658
+      fireRate: 9.824067
+      sustainedDps: 25.200003
+      rammingPower: 3.5
+      healthCap: 101.611626
+      healthRegen: 3.0241554
+      energyCap: 78.39834
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 112.44106
+      gemCap: 96.33251
+      peopleCap: 43.1977
+    powerScoreBreakdownAtShipLevel:
+      offense: 115.728745
+      defense: 428.65128
+      energy: 202.19498
+      mobility: 274.49127
+      capacity: 391.09003
+      firePower: 19.614523
+      bulletSpeed: 23.680887
+      fireRate: 9.824067
+      sustainedDps: 45.360004
+      rammingPower: 5.5
+      healthCap: 416.2625
+      healthRegen: 12.388764
+      energyCap: 199.19498
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 244.23782
+      gemCap: 303.9552
+      peopleCap: 87.13481
+    componentMass: 22.888412
+    lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_08
     upgradeTreeShipName: Voidedge
     prefab: {fileID: 1865648301431312, guid: df3e148963f80b5488a6e5106a1c5d94, type: 3}
@@ -2790,6 +2790,86 @@ MonoBehaviour:
       peopleCap: 69.718864
     componentMass: 25.262903
     lockedInUpgradeTree: 0
+  - chassisId: SpaceExcalibur_18
+    upgradeTreeShipName: Honor
+    prefab: {fileID: 1742835346186908, guid: ac52a5690827c454cbc1fd2e57410083, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 11b0e15c78302614d8d76ab41b4a7591, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 926910132a6757a4d9605f8643c3bd4c, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 02a25709a04935545a8a62ad558fee14, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 90e3999a2aa129845ada02e989f7af33, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 11b0e15c78302614d8d76ab41b4a7591, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 926910132a6757a4d9605f8643c3bd4c, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 02a25709a04935545a8a62ad558fee14, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 90e3999a2aa129845ada02e989f7af33, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 652.21326
+    powerScoreAtMaxLevel: 4160.4897
+    powerScoreBreakdown:
+      offense: 94.82
+      defense: 246.51726
+      energy: 93
+      mobility: 86.85
+      capacity: 197.916
+      firePower: 13.440001
+      bulletSpeed: 22.88
+      fireRate: 9
+      sustainedDps: 25.2
+      rammingPower: 3.5
+      healthCap: 239.39249
+      healthRegen: 7.1247725
+      energyCap: 90
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 70
+      gemCap: 140.78514
+      peopleCap: 57.130856
+    powerScoreBreakdownAtShipLevel:
+      offense: 141.3
+      defense: 1059.0917
+      energy: 237
+      mobility: 171.65
+      capacity: 693.57996
+      firePower: 26.880001
+      bulletSpeed: 29.92
+      fireRate: 9
+      sustainedDps: 45.36
+      rammingPower: 5.5
+      healthCap: 1028.482
+      healthRegen: 30.609585
+      energyCap: 234
+      energyRegen: 3
+      moveSpeed: 7.65
+      turnSpeed: 150
+      gemCap: 543.92566
+      peopleCap: 149.65428
+    componentMass: 41.184998
+    lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_17
     upgradeTreeShipName: Pulseedge
     prefab: {fileID: 1073909383232394, guid: 59788f76bfbf44c47a383b9bee66d8db, type: 3}
@@ -2827,9 +2907,9 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: dcbb43caa25210b4196b7d282f2cae38, type: 3}
-    minHomePlanetLevel: 5
+    minHomePlanetLevel: 6
     powerScore: 578.94183
-    powerScoreAtMaxLevel: 3722.8826
+    powerScoreAtMaxLevel: 4421.4375
     powerScoreBreakdown:
       offense: 81.07109
       defense: 176.90315
@@ -2850,24 +2930,24 @@ MonoBehaviour:
       gemCap: 143.05696
       peopleCap: 56.17616
     powerScoreBreakdownAtShipLevel:
-      offense: 117.00589
-      defense: 804.4415
-      energy: 203.9285
-      mobility: 231.01
-      capacity: 700.1656
-      firePower: 20.056538
-      bulletSpeed: 23.991642
+      offense: 125.989586
+      defense: 961.32605
+      energy: 234.41658
+      mobility: 264.082
+      capacity: 825.3987
+      firePower: 22.54405
+      bulletSpeed: 25.2127
       fireRate: 9.706386
-      sustainedDps: 45.36
-      rammingPower: 5.5
-      healthCap: 781.1918
-      healthRegen: 23.249748
-      energyCap: 200.9285
+      sustainedDps: 50.4
+      rammingPower: 6
+      healthCap: 933.54205
+      healthRegen: 27.783989
+      energyCap: 231.41658
       energyRegen: 3
       moveSpeed: 7.65
-      turnSpeed: 206
-      gemCap: 555.2848
-      peopleCap: 144.8808
+      turnSpeed: 237.20001
+      gemCap: 658.34174
+      peopleCap: 167.05696
     componentMass: 32.18712
     lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_13
@@ -3029,86 +3109,6 @@ MonoBehaviour:
       gemCap: 841.74695
       peopleCap: 204.73834
     componentMass: 29.417253
-    lockedInUpgradeTree: 0
-  - chassisId: SpaceExcalibur_18
-    upgradeTreeShipName: Honor
-    prefab: {fileID: 1742835346186908, guid: ac52a5690827c454cbc1fd2e57410083, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 11b0e15c78302614d8d76ab41b4a7591, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 926910132a6757a4d9605f8643c3bd4c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 02a25709a04935545a8a62ad558fee14, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 90e3999a2aa129845ada02e989f7af33, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 2154d070e394c244ea203c437fa02264, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 11b0e15c78302614d8d76ab41b4a7591, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 926910132a6757a4d9605f8643c3bd4c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 02a25709a04935545a8a62ad558fee14, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 90e3999a2aa129845ada02e989f7af33, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 652.21326
-    powerScoreAtMaxLevel: 4940.009
-    powerScoreBreakdown:
-      offense: 94.82
-      defense: 246.51726
-      energy: 93
-      mobility: 86.85
-      capacity: 197.916
-      firePower: 13.440001
-      bulletSpeed: 22.88
-      fireRate: 9
-      sustainedDps: 25.2
-      rammingPower: 3.5
-      healthCap: 239.39249
-      healthRegen: 7.1247725
-      energyCap: 90
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 70
-      gemCap: 140.78514
-      peopleCap: 57.130856
-    powerScoreBreakdownAtShipLevel:
-      offense: 152.92
-      defense: 1262.2351
-      energy: 273
-      mobility: 192.85
-      capacity: 817.496
-      firePower: 30.24
-      bulletSpeed: 31.68
-      fireRate: 9
-      sustainedDps: 50.4
-      rammingPower: 6
-      healthCap: 1225.7543
-      healthRegen: 36.480793
-      energyCap: 270
-      energyRegen: 3
-      moveSpeed: 7.65
-      turnSpeed: 170
-      gemCap: 644.7108
-      peopleCap: 172.78513
-    componentMass: 41.184998
     lockedInUpgradeTree: 0
   - chassisId: SpaceExcalibur_16
     upgradeTreeShipName: Radiance

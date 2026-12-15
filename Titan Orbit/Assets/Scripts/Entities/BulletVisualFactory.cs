@@ -196,6 +196,9 @@ namespace TitanOrbit.Entities
             float life = duration > 0.05f ? duration : DefaultImpactDuration;
 
             float hear = GameplaySfxProximity.BulletVolumeAt(position);
+            AudioManager mixAudio = AudioManager.Instance;
+            if (mixAudio != null)
+                hear *= mixAudio.WeaponShootMix;
             if (Application.isMobilePlatform)
             {
                 VfxUrpCompat.SpawnMobileImpactBurst(position, GetTeamBulletColor(team), impactScale);
@@ -276,9 +279,13 @@ namespace TitanOrbit.Entities
             else if (hear < 0f)
                 hear = GameplaySfxProximity.BulletVolumeAt(worldPosition);
             float rootPitch = 1f;
+            float shootMix = 1f;
             AudioManager audio = AudioManager.Instance;
             if (audio != null)
+            {
                 rootPitch = audio.WeaponPitchRoot;
+                shootMix = audio.WeaponShootMix;
+            }
 
             AudioSource[] sources = root.GetComponentsInChildren<AudioSource>(true);
             for (int i = 0; i < sources.Length; i++)
@@ -287,7 +294,7 @@ namespace TitanOrbit.Entities
                 if (source == null)
                     continue;
 
-                GameplaySfxProximity.Retune(source, pitch / rootPitch, hear, applyHear);
+                GameplaySfxProximity.Retune(source, pitch / rootPitch, hear, applyHear, shootMix);
             }
         }
 

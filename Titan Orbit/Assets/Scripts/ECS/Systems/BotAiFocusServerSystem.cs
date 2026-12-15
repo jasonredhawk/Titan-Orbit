@@ -7,8 +7,10 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Server: accepts <see cref="SetBotAiFocusCommand"/> from a living commander and
-    /// writes <see cref="BotAiFocus"/> on spawned bots. The ghost byte is what the
-    /// leaderboard paints and what <see cref="BotShipBrainSystem"/> flies.
+    /// writes one <see cref="BotAiFocus"/> onto every spawned bot of that team. The
+    /// ghost byte is what the leaderboard paints and what <see cref="BotShipBrainSystem"/>
+    /// flies. The same mask is stored on <see cref="TeamBotAiFocusRoster"/> so a bot
+    /// that spawns later joins the team focus instead of Classic.
     /// <para>
     /// World: ServerSimulation. Group: SimulationSystemGroup. Runs on an RPC, not
     /// every ship every tick. A column click walks that team's bots once.
@@ -27,6 +29,11 @@ namespace TitanOrbit.ECS
         public void OnCreate(ref SystemState state)
         {
             state.RequireForUpdate<TeamStateSingleton>();
+            if (!SystemAPI.HasSingleton<TeamBotAiFocusRoster>())
+            {
+                Entity roster = state.EntityManager.CreateEntity();
+                state.EntityManager.AddComponentData(roster, new TeamBotAiFocusRoster());
+            }
         }
 
         /// <summary>
@@ -38,6 +45,7 @@ namespace TitanOrbit.ECS
             var em = state.EntityManager;
             var ecb = new EntityCommandBuffer(Allocator.Temp);
             bool haveRoles = SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles);
+            bool haveRoster = SystemAPI.TryGetSingletonRW<TeamBotAiFocusRoster>(out RefRW<TeamBotAiFocusRoster> roster);
 
             foreach (var (cmd, req, rpcEntity) in SystemAPI
                          .Query<RefRO<SetBotAiFocusCommand>, RefRO<ReceiveRpcCommandRequest>>()
@@ -48,9 +56,14 @@ namespace TitanOrbit.ECS
                 SetBotAiFocusCommand order = cmd.ValueRO;
                 byte bit = order.Bit;
                 // One flag only. A packed mask or a zero bit is not a column click.
+                // Per-ship clicks are rejected. The bar is one mask for the whole team.
+                if (order.ApplyAll == 0)
+                    continue;
                 if (bit == 0 || (bit & (bit - 1)) != 0)
                     continue;
                 if ((bit & (byte)TheatricalAiFocus.All) == 0)
+                    continue;
+                if (!haveRoster)
                     continue;
 
                 Entity connection = req.ValueRO.SourceConnection;
@@ -68,10 +81,8 @@ namespace TitanOrbit.ECS
                     continue;
 
                 bool turnOn = order.On != 0;
-                if (order.ApplyAll != 0)
-                    ApplyToTeam(em, speakerTeam, (TheatricalAiFocus)bit, turnOn);
-                else
-                    ApplyToOne(em, speakerTeam, order.TargetNetworkId, (TheatricalAiFocus)bit, turnOn);
+                ref TeamBotAiFocusRoster rosterData = ref roster.ValueRW;
+                ApplyToTeam(em, speakerTeam, (TheatricalAiFocus)bit, turnOn, ref rosterData);
             }
 
             ecb.Playback(em);
@@ -79,11 +90,29 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Sets one bit on every spawned bot of <paramref name="team"/>. Ships are
-        /// few — this runs once per click, not once per tick.
+        /// Sets one shared mask on every spawned bot of <paramref name="team"/>.
+        /// The bit flips on the saved team mask, or on the first live bot when a
+        /// commander has not clicked yet. Every hull then stores that same byte.
+        /// Ships are few — this runs once per click, not once per tick.
+        /// A mask that clears the last job stores zero. The fleet then idles.
         /// </summary>
-        static void ApplyToTeam(EntityManager em, TeamId team, TheatricalAiFocus bit, bool turnOn)
+        static void ApplyToTeam(
+            EntityManager em,
+            TeamId team,
+            TheatricalAiFocus bit,
+            bool turnOn,
+            ref TeamBotAiFocusRoster roster)
         {
+            byte current;
+            if (!TeamBotAiFocusRosterMath.TryRead(roster, team, out current))
+                current = FirstBotMask(em, team);
+
+            TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(current);
+            if (!TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
+                next = mask;
+
+            TeamBotAiFocusRosterMath.Write(ref roster, team, (byte)next);
+
             using var query = em.CreateEntityQuery(
                 ComponentType.ReadOnly<BotShipTag>(),
                 ComponentType.ReadOnly<ShipState>(),
@@ -97,55 +126,46 @@ namespace TitanOrbit.ECS
                     continue;
                 if (!BotShipIds.IsBot(owners[i].NetworkId))
                     continue;
-                WriteBit(em, entities[i], bit, turnOn);
-            }
-        }
-
-        /// <summary>Sets one bit on one bot when it belongs to the speaker's team.</summary>
-        static void ApplyToOne(
-            EntityManager em,
-            TeamId team,
-            int targetNetworkId,
-            TheatricalAiFocus bit,
-            bool turnOn)
-        {
-            if (!BotShipIds.IsBot(targetNetworkId))
-                return;
-
-            using var query = em.CreateEntityQuery(
-                ComponentType.ReadOnly<BotShipTag>(),
-                ComponentType.ReadOnly<ShipState>(),
-                ComponentType.ReadOnly<GhostOwner>());
-            using var states = query.ToComponentDataArray<ShipState>(Allocator.Temp);
-            using var owners = query.ToComponentDataArray<GhostOwner>(Allocator.Temp);
-            using var entities = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < entities.Length; i++)
-            {
-                if (owners[i].NetworkId != targetNetworkId)
-                    continue;
-                if (states[i].Team != team)
-                    return;
-                WriteBit(em, entities[i], bit, turnOn);
-                return;
+                Stamp(em, entities[i], (byte)next);
             }
         }
 
         /// <summary>
-        /// Writes the bit onto the baked <see cref="BotAiFocus"/>. Does not add the
-        /// component at runtime — a late add would not replicate to clients.
-        /// A write that clears the last job stores zero. The brain then idles.
+        /// Mask on the first spawned bot of <paramref name="team"/>, or Classic when
+        /// that team has no bot yet. Used once, before the roster has been written.
         /// </summary>
-        static void WriteBit(EntityManager em, Entity ship, TheatricalAiFocus bit, bool turnOn)
+        static byte FirstBotMask(EntityManager em, TeamId team)
+        {
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<BotShipTag>(),
+                ComponentType.ReadOnly<ShipState>(),
+                ComponentType.ReadOnly<BotAiFocus>());
+            using var states = query.ToComponentDataArray<ShipState>(Allocator.Temp);
+            using var focuses = query.ToComponentDataArray<BotAiFocus>(Allocator.Temp);
+            for (int i = 0; i < states.Length; i++)
+            {
+                if (states[i].Team != team)
+                    continue;
+                return focuses[i].Mask;
+            }
+
+            return (byte)TheatricalAiFocusRules.Classic;
+        }
+
+        /// <summary>
+        /// Writes the team mask onto the baked <see cref="BotAiFocus"/>. Does not add
+        /// the component at runtime — a late add would not replicate to clients.
+        /// </summary>
+        static void Stamp(EntityManager em, Entity ship, byte mask)
         {
             if (!em.HasComponent<BotAiFocus>(ship))
                 return;
 
             BotAiFocus focus = em.GetComponentData<BotAiFocus>(ship);
-            TheatricalAiFocus mask = TheatricalAiFocusRules.ResolveSpawned(focus.Mask);
-            if (!TheatricalAiFocusRules.TrySetBit(mask, bit, turnOn, out TheatricalAiFocus next))
+            if (focus.Mask == mask)
                 return;
 
-            focus.Mask = (byte)next;
+            focus.Mask = mask;
             em.SetComponentData(ship, focus);
         }
 

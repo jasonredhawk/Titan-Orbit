@@ -18,8 +18,9 @@ namespace TitanOrbit.Game
     public static class BotAiFocusRpcClient
     {
         /// <summary>
-        /// Sends one bit change. <paramref name="applyAll"/> 1 hits every bot on
-        /// the speaker's team. Returns false when no world can take the message.
+        /// Sends one bit change for the whole team. <paramref name="applyAll"/> must
+        /// be true — the server rejects a single-bot click. Returns false when no
+        /// world can take the message.
         /// </summary>
         public static bool TrySend(int targetNetworkId, byte bit, bool on, bool applyAll)
         {
