@@ -67,9 +67,9 @@ namespace TitanOrbit.ECS
         [GhostField] public float Health;
 
         /// <summary>
-        /// [TITAN-ORBIT] Designer Size rolled at spawn (drives HP, gems, and visual scale).
-        /// Ghosted so client prediction matches the server. Live bounce treats rocks as
-        /// immovable walls — Size does not scale rebound.
+        /// [TITAN-ORBIT] Designer Size rolled at spawn (drives HP, gems, visual scale, and
+        /// rebound mass). Ghosted so client prediction matches the server. Rock mass is
+        /// Size × AsteroidSettings.CollisionMassPerSize. The rock does not move.
         /// </summary>
         [GhostField] public float Size;
 
@@ -306,9 +306,9 @@ namespace TitanOrbit.ECS
         public float LastHostilePopulationImpactServerTime;
 
         /// <summary>
-        /// [TITAN-ORBIT] Stacked connection-triangle bonus fraction for max pop + growth
-        /// (original NGO <c>SetConnectionBonuses</c>). Server-only; written by
-        /// <c>PlanetConnectionGraphSystem</c>. 0 = no triangle corners.
+        /// [TITAN-ORBIT] Flat troop-cap bonus: 10% of base per incident link, including lone edges
+        /// (four links = +40%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
+        /// 0 = no links.
         /// </summary>
         public float ConnectionBonusFraction;
     }

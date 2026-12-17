@@ -2,6 +2,7 @@ using System;
 using TitanOrbit.Generation;
 using Unity.Burst;
 using Unity.Collections.LowLevel.Unsafe;
+using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
 using Unity.Transforms;
@@ -9,13 +10,34 @@ using Unity.Transforms;
 namespace TitanOrbit.ECS
 {
     /// <summary>
+    /// Client-only latch so owner prediction smoothing can tell a respawn from a ram.
+    /// Not a ghost field. Prediction rollback restores serialized ghost fields only,
+    /// so <see cref="WasDead"/> still means "dead on the last full tick" when the
+    /// respawn snapshot is replayed.
+    /// </summary>
+    public struct ShipPredictionSmoothGate : IComponentData
+    {
+        /// <summary>1 when the last full prediction tick had <see cref="ShipState.IsDead"/> set.</summary>
+        public byte WasDead;
+
+        /// <summary>
+        /// 1 on the respawn frame. Pose and velocity smoothing leave the resim result
+        /// in place so the hull cuts to the spawn instead of walking there.
+        /// </summary>
+        public byte SnapRespawn;
+    }
+
+    /// <summary>
     /// Burst smoothing for owner-predicted ship <see cref="LocalTransform"/> reconciliation.
     /// Online clients roll the hull back onto the server snapshot after a bounce, then
     /// resimulate. With no smoother that resim result replaces the pose on screen in one
     /// tick — the ship and the camera snap backward. This keeps the pose the player
     /// already saw and walks toward the server result along the toroidal offset.
     /// A small gap takes a short step. A large gap takes a longer step on that same
-    /// direction. A respawn-sized gap and a map wrap still take the corrected pose in one tick.
+    /// direction. A map wrap, a gap past <see cref="TeleportDistance"/>, and a respawn
+    /// (<see cref="ShipPredictionSmoothGate.SnapRespawn"/>) take the corrected pose in one tick.
+    /// Respawn is any distance. Dying on the orbit ring is closer than
+    /// <see cref="TeleportDistance"/> and must still cut.
     /// Bullets and other predicted ghosts pass a null user pointer and are left alone.
     /// </summary>
     public static class ShipLocalTransformPredictionSmoothing
@@ -57,13 +79,17 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// NetCode reconciliation callback. <paramref name="currentData"/> is the pose after
         /// resim. <paramref name="previousData"/> is the pose that was on screen.
-        /// <paramref name="userData"/> is <see cref="ShipTag"/> for hulls and null otherwise.
+        /// <paramref name="userData"/> is <see cref="ShipPredictionSmoothGate"/> for hulls and null otherwise.
         /// </summary>
         [BurstCompile(DisableDirectCall = true)]
         [AOT.MonoPInvokeCallback(typeof(GhostPredictionSmoothing.SmoothingActionDelegate))]
         static unsafe void SmoothingAction(IntPtr currentData, IntPtr previousData, IntPtr userData)
         {
             if (userData == IntPtr.Zero)
+                return;
+
+            // Death hold to the spawn pose. Any distance, including a same-ring respawn.
+            if (UnsafeUtility.AsRef<ShipPredictionSmoothGate>(userData.ToPointer()).SnapRespawn != 0)
                 return;
 
             ref var current = ref UnsafeUtility.AsRef<LocalTransform>(currentData.ToPointer());
@@ -155,6 +181,10 @@ namespace TitanOrbit.ECS
             if (userData == IntPtr.Zero)
                 return;
 
+            // Same respawn frame as the pose smoother. Keep the stopped resim velocity.
+            if (UnsafeUtility.AsRef<ShipPredictionSmoothGate>(userData.ToPointer()).SnapRespawn != 0)
+                return;
+
             ref var current = ref UnsafeUtility.AsRef<ShipKinematics>(currentData.ToPointer());
             ref var previous = ref UnsafeUtility.AsRef<ShipKinematics>(previousData.ToPointer());
 
@@ -183,6 +213,72 @@ namespace TitanOrbit.ECS
             float span = math.max(1e-4f, FastSpeed - CruiseSpeed);
             float t = math.saturate((speed - CruiseSpeed) / span);
             return math.lerp(MaxSpeedStep, MaxFastSpeedStep, t);
+        }
+    }
+
+    /// <summary>
+    /// Sets <see cref="ShipPredictionSmoothGate.SnapRespawn"/> on the tick a dead hull
+    /// is alive again. Runs before <see cref="GhostPredictionSmoothingSystem"/>, which
+    /// replays the backed-up tick earlier in the same prediction loop than the final tick.
+    /// <see cref="WasDead"/> is updated only by <see cref="ShipRespawnSmoothGateCommitSystem"/>
+    /// so the replay still sees the death latch.
+    /// World: ClientSimulation. Group: PredictedSimulationSystemGroup.
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
+    [UpdateInGroup(typeof(PredictedSimulationSystemGroup))]
+    [UpdateBefore(typeof(GhostPredictionSmoothingSystem))]
+    public partial struct ShipRespawnSmoothGateSystem : ISystem
+    {
+        /// <summary>Host worlds do not reconcile a snapshot. This latch would never be read.</summary>
+        public void OnUpdate(ref SystemState state)
+        {
+            if (state.WorldUnmanaged.IsHost())
+            {
+                state.Enabled = false;
+                return;
+            }
+
+            foreach (var (ship, gate) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRW<ShipPredictionSmoothGate>>()
+                         .WithAll<ShipTag>())
+            {
+                if (gate.ValueRO.WasDead != 0 && !ship.ValueRO.IsDead)
+                    gate.ValueRW.SnapRespawn = 1;
+            }
+        }
+    }
+
+    /// <summary>
+    /// After smoothing has read <see cref="ShipPredictionSmoothGate.SnapRespawn"/>,
+    /// stores this tick's death bit and clears the snap. Clearing before the
+    /// smoother ran would ease the respawn again.
+    /// World: ClientSimulation. Group: PredictedSimulationSystemGroup (last).
+    /// </summary>
+    [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
+    [UpdateInGroup(typeof(PredictedSimulationSystemGroup), OrderLast = true)]
+    [UpdateAfter(typeof(GhostPredictionSmoothingSystem))]
+    [UpdateBefore(typeof(GhostPredictionHistorySystem))]
+    public partial struct ShipRespawnSmoothGateCommitSystem : ISystem
+    {
+        /// <summary>Host worlds do not reconcile a snapshot.</summary>
+        public void OnUpdate(ref SystemState state)
+        {
+            if (state.WorldUnmanaged.IsHost())
+            {
+                state.Enabled = false;
+                return;
+            }
+
+            if (!SystemAPI.TryGetSingleton(out NetworkTime networkTime) || !networkTime.IsFinalFullPredictionTick)
+                return;
+
+            foreach (var (ship, gate) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRW<ShipPredictionSmoothGate>>()
+                         .WithAll<ShipTag>())
+            {
+                gate.ValueRW.WasDead = (byte)(ship.ValueRO.IsDead ? 1 : 0);
+                gate.ValueRW.SnapRespawn = 0;
+            }
         }
     }
 }

@@ -207,6 +207,7 @@ namespace TitanOrbit.ECS
             designerSize = math.max(0.01f, designerSize);
 
             Entity e = em.Instantiate(asteroidPrefab);
+            MatchBodyStamp.Stamp(em, e);
             em.SetComponentData(e, LocalTransform.FromPositionRotationScale(position, quaternion.identity, scale));
 
             // --- Surface friction from AsteroidSettings (Inspector) ---

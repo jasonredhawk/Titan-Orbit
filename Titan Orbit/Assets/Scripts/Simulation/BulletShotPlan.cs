@@ -55,9 +55,11 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// One ship/MEGA shot: bank modifiers, visual scale, Starblast velocity.
-        /// Guns scale as this shot's fire power ÷ the Bullet VFX Bank
+        /// Guns and snipers scale as this shot's fire power ÷ the Bullet VFX Bank
         /// reference (<see cref="BulletVisualScale.ResolveFixedBulletReferenceDamage"/>, default 4).
-        /// <paramref name="sniperVisual"/> divides fire power by 50.
+        /// <paramref name="sniperVisual"/> then multiplies by <paramref name="authoredBulletScale"/>
+        /// (MEGA Weapon Sniper bank scale). A 90-power shot at scale 1 is about 3.6× a
+        /// 25-power Titan gun; the catalog scale pulls that bolt back down.
         /// <paramref name="missileVisual"/> uses the live store-rocket size curve for
         /// this shot's fire power, then multiplies by <paramref name="authoredBulletScale"/>
         /// (MEGA Weapon Missile bank scale 1 = a store rocket of that fire power).
@@ -78,8 +80,8 @@ namespace TitanOrbit.Simulation
             int bankIndex,
             int firePowerExtras,
             float categoryUpgradeScale,
-            bool sniperVisual = false,
-            bool missileVisual = false)
+            bool missileVisual = false,
+            bool sniperVisual = false)
         {
             // Fire power before the bullet-type multiplier. Type changes hit damage, not size.
             float bulletDamage = damage;
@@ -92,22 +94,27 @@ namespace TitanOrbit.Simulation
                 firePowerExtras);
             float fireRateMul = fireRate / math.max(0.1f, hullFireRate);
 
-            // Guns: fire power ÷ the bullet bank asset reference
-            // (Bullet Reference Fire Power, live value 4).
-            // A sniper divides by 50. A missile uses the store-rocket size for this
-            // shot's fire power (catalog 40 → 1, 60 → 1.2, 30 → 0.75, then
-            // RocketShotMath.GlobalMeshScale). The gun divisor is not used.
+            // Guns and snipers: fire power ÷ the bullet bank asset reference
+            // (Bullet Reference Fire Power, live value 4). Titan presentation then
+            // applies the same hull-family shrink to both. A sniper also multiplies
+            // by the catalog Weapon Sniper bank scale so a 90-power bolt is not a
+            // 3.6× gun shell. A missile uses the store-rocket size for this shot's
+            // fire power (catalog 40 → 1, 60 → 1.2, 30 → 0.75, then
+            // RocketShotMath.GlobalMeshScale). The gun divisor is not used for rockets.
             // Lasers never reach this builder.
             _ = categoryUpgradeScale;
             _ = referenceDamage;
             _ = referenceSpeed;
+            float reference = math.max(0.01f, BulletVisualScale.ResolveFixedBulletReferenceDamage());
+            float gunScale = bulletDamage / reference;
+            float authored = authoredBulletScale > 0.01f ? authoredBulletScale : 1f;
             float visualScale = missileVisual
                 ? BulletVisualScale.ComputeMissileShotScale(
                     RocketShotMath.ShotVisualScale(bulletDamage),
                     authoredBulletScale)
                 : sniperVisual
-                    ? BulletVisualScale.ComputeSniperShotScale(bulletDamage)
-                    : bulletDamage / math.max(0.01f, BulletVisualScale.ResolveFixedBulletReferenceDamage());
+                    ? gunScale * authored
+                    : gunScale;
 
             fireForward.y = 0f;
             if (math.lengthsq(fireForward) < 0.0001f)

@@ -164,7 +164,8 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Live motor numbers for drive / HUD. MEGAs pass <paramref name="skipMassTax"/> and
-        /// keep chassis speed / accel / turn with totalMass 0.
+        /// keep chassis speed / accel / turn. Total mass is still gems + people + hull size
+        /// so collision force and gem spray see the Titan's weight.
         /// </summary>
         public static TaxedMotorStats ResolveLiveMotorStats(
             float untaxedMaxSpeed,
@@ -178,12 +179,13 @@ namespace TitanOrbit.Data
         {
             if (skipMassTax)
             {
+                settings ??= ShipCargoMobilitySettingsCache.ResolveOrDefault();
                 return new TaxedMotorStats
                 {
                     MaxSpeed = math.max(0f, untaxedMaxSpeed),
                     EngineThrust = math.max(0f, untaxedAccel),
                     RotationSpeed = math.max(0f, untaxedRotationSpeedDeg),
-                    TotalMass = 0f,
+                    TotalMass = ComputeTotalMass(gems, people, componentSize, settings),
                 };
             }
 

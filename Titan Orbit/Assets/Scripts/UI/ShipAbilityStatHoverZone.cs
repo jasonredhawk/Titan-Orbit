@@ -5,7 +5,8 @@ namespace TitanOrbit.UI
 {
     /// <summary>
     /// Invisible hit target on an ability quick-stat chip. Forwards pointer enter/exit to
-    /// <see cref="ShipAttributeUpgradeHUD"/> so calculation cards appear while hovered.
+    /// <see cref="ShipAttributeUpgradeHUD"/>. The card does not open on enter — the HUD waits
+    /// about a second of continuous hover, then shows that ability's calculation card.
     /// [UNITY] Requires an EventSystem + GraphicRaycaster on the HUD canvas.
     /// </summary>
     public class ShipAbilityStatHoverZone : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
@@ -16,14 +17,14 @@ namespace TitanOrbit.UI
         /// <summary>Owner that owns the floating tip panel.</summary>
         public ShipAttributeUpgradeHUD Owner;
 
-        /// <summary>[UNITY] Pointer entered this chip — show that ability's breakdown.</summary>
+        /// <summary>[UNITY] Pointer entered this chip — start the hover dwell. The card opens later.</summary>
         public void OnPointerEnter(PointerEventData eventData)
         {
             if (Owner != null)
                 Owner.ShowAbilityStatTooltip(AbilityIndex);
         }
 
-        /// <summary>[UNITY] Pointer left this chip — hide if this ability is still the active tip.</summary>
+        /// <summary>[UNITY] Pointer left this chip — cancel a pending card, or hide it if it already opened.</summary>
         public void OnPointerExit(PointerEventData eventData)
         {
             if (Owner != null)

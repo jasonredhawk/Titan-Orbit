@@ -12,9 +12,11 @@ namespace TitanOrbit.Data
     /// <para>
     /// [TITAN-ORBIT] Ship hull regen reads <see cref="healthRegenDelayAfterDamage"/> each tick.
     /// Regen stays off until that many seconds have passed since the last hull hit.
-    /// Gem tractor beams use that same quiet window. Scooping a gem with the hull
-    /// collider does not. Energy regen is not delayed. Docked-hull card regen still
-    /// bypasses the delay.
+    /// Gem tractor beams do not use this delay. They stay off for 3 seconds
+    /// (<see cref="TitanOrbit.Simulation.ShipDamageQuietPeriod.TractorBeamDisableSeconds"/>)
+    /// after the last hull or cargo hit, including asteroid ram and grind.
+    /// Scooping a gem with the hull collider does not wait. Energy regen is not
+    /// delayed. Docked-hull card regen still bypasses the delay.
     /// </para>
     /// </summary>
     [CreateAssetMenu(
@@ -32,8 +34,9 @@ namespace TitanOrbit.Data
         [Header("Hull regen")]
         [Tooltip(
             "Seconds after hull damage before health regen resumes. " +
-            "Tractor beams wait the same time. Hull-collider gem pickup does not. " +
-            "0 = regen never pauses and beams never wait. Energy regen is not affected. " +
+            "Tractor beams use their own 3 second wait and ignore this number. " +
+            "Hull-collider gem pickup does not wait. " +
+            "0 = regen never pauses. Energy regen is not affected. " +
             "Docked-hull card regen still heals during this window.")]
         [Min(0f)]
         public float healthRegenDelayAfterDamage = DefaultHealthRegenDelayAfterDamage;

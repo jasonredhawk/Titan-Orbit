@@ -109,6 +109,7 @@ namespace TitanOrbit.Game
             ApplyTeamMaterialToShipChild(instance, team);
             EnsureThruster(instance);
             PeopleTransportNameplate.Ensure(instance);
+            MatchPresentationRoot.Adopt(instance);
             return instance;
         }
 

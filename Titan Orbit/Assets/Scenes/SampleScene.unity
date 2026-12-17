@@ -2315,7 +2315,7 @@ MonoBehaviour:
   fallbackRightReserve: 400
   minWidthFitScale: 0.55
   barHeight: 75
-  buttonWidth: 136
+  buttonWidth: 112
   buttonSpacing: 10
   chipBandHeight: 34
   mobileHudScale: 1.48
@@ -2323,7 +2323,7 @@ MonoBehaviour:
   tickColumnRightInset: 14
   tickColumnFromRight: -5
   ticksCenterYOffset: -3
-  titleFontSize: 12
+  titleFontSize: 11
   abilityResetHoldSeconds: 3
   statsChipsVisible: 1
   statsToggleWidth: 52
@@ -12321,8 +12321,8 @@ MonoBehaviour:
   gemSoundSources: []
   impactSoundSources: []
   backgroundMusic: {fileID: 8300000, guid: 7ac1670904bb1624b87dc52bc71f00bc, type: 3}
-  shootSound: {fileID: 0}
-  impactSound: {fileID: 0}
+  shootSound: {fileID: 8300000, guid: 4310474905e266640852f43bd609a1a4, type: 3}
+  impactSound: {fileID: 8300000, guid: af66162561d2eed40ad49268cab318bb, type: 3}
   asteroidCollisionSound: {fileID: 8300000, guid: b90e191ec1b51184f99070a4b053621c, type: 3}
   shipCollisionSound: {fileID: 8300000, guid: c56364e54264bce449307e70e6fcde40, type: 3}
   gemCollectSound: {fileID: 8300000, guid: 9c9f51bc443168e49a9eb3d3268a6182, type: 3}
@@ -12336,8 +12336,8 @@ MonoBehaviour:
   upgradeSound: {fileID: 8300000, guid: 78419f98379502c4dbfb2774bc94e7c1, type: 3}
   musicVolume: 0.7
   sfxVolume: 1
-  shootVolume: 1
-  heavyShootVolumeMul: 3.25
+  shootVolume: 0.32
+  heavyShootVolumeMul: 1.6
   impactVolume: 1
   asteroidCollisionVolume: 0.3
   shipCollisionVolume: 0.2
@@ -12870,7 +12870,7 @@ MonoBehaviour:
   minimapRadius: 40
   collapsedZoomOutMultiplier: 1.5
   scaleCollapsedRadiusWithShipLevel: 1
-  displaySize: 150
+  displaySize: 333
   minimapContent: {fileID: 0}
   sizeScaleFactor: 1.2
   asteroidBlipScaleFactor: 1

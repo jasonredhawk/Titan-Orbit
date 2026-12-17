@@ -211,13 +211,7 @@ namespace TitanOrbit.ECS
 
         MapGenerationConfig GetConfig(ref SystemState state)
         {
-            if (MapGenerationSettingsCache.Settings != null)
-                return MapGenerationConfigUtility.FromSettings(MapGenerationSettingsCache.Settings);
-
-            if (SystemAPI.TryGetSingleton<MapGenerationConfig>(out var config))
-                return config;
-
-            return MapGenerationConfigUtility.Default();
+            return MapGenerationConfigUtility.ResolveLiveConfig(state.EntityManager);
         }
 
         static string DescribeConfigSource()
@@ -402,6 +396,9 @@ namespace TitanOrbit.ECS
             }
 
             var asteroidBody = ResolveAsteroidBodyTuning();
+            // Same inputs the recipe RPC will send. Do not let the baked singleton stand in later.
+            MapGenerationConfigUtility.PublishLayoutRecipe(
+                em, _mapEntity, _config, _rolled.Seed, asteroidBody);
             MapGenerationLogic.BuildAsteroids(
                 _config, _rolled, asteroidBody, ref _rng, planetPlacements, asteroidLayouts);
             for (int i = 0; i < asteroidLayouts.Length; i++)
@@ -721,6 +718,7 @@ namespace TitanOrbit.ECS
             // --- PrepareForRegeneration ---
             DisposeNativeCollections();
             var em = state.EntityManager;
+            DestroyInstances<MatchBody>(em);
             DestroyInstances<PlanetGemMoonShieldColliderTag>(em);
             DestroyInstances<PlanetGemMoonColliderTag>(em);
             DestroyInstances<PeopleTransportTag>(em);
@@ -734,6 +732,8 @@ namespace TitanOrbit.ECS
             if (TryGetSingletonEntity(em, typeof(MapStateSingleton), out Entity mapEntity))
             {
                 ClearBuffer<MapLayoutEntryElement>(em, mapEntity);
+                if (em.HasComponent<MapLayoutRecipeSnapshot>(mapEntity))
+                    em.RemoveComponent<MapLayoutRecipeSnapshot>(mapEntity);
                 ClearBuffer<BulletElement>(em, mapEntity);
                 ClearBuffer<BulletSpawnEventElement>(em, mapEntity);
                 ClearBuffer<BulletHitEventElement>(em, mapEntity);
@@ -835,6 +835,7 @@ namespace TitanOrbit.ECS
                 return;
             var em = state.EntityManager;
             var e = em.Instantiate(prefabs.Planet);
+            MatchBodyStamp.Stamp(em, e);
             em.SetComponentData(e, LocalTransform.FromPositionRotationScale(pos, quaternion.identity, scale));
             int planetId = isHome ? (int)team : nextNeutralPlanetId++;
             int maxPopulation = PlanetPopulationMath.GetMaxPopulation(scale, level);

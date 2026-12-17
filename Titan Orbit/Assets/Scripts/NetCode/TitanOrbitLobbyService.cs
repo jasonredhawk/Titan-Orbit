@@ -399,10 +399,25 @@ namespace TitanOrbit.NetCode
             }
             catch (Exception e)
             {
-                // [TITAN-ORBIT] 429 means UGS is busy, not that the lobby was deleted. Treating it as
-                // "not joinable" started the stale-recreate clock and left Join Game empty.
+                if (IsConfirmedLobbyMissing(e))
+                {
+                    Debug.LogWarning("[TitanOrbitLobbyService] TryIsLobbyJoinableByIdAsync: lobby is gone: " +
+                                     e.Message);
+                    return false;
+                }
+
+                // [TITAN-ORBIT] 429, a timeout, or a canceled call means UGS is busy, not that the
+                // lobby was deleted. Treating those as "not joinable" recreated the match and
+                // left the player joining a lobby that no longer existed.
+                if (IsTransientLobbyApiFailure(e))
+                {
+                    Debug.LogWarning("[TitanOrbitLobbyService] TryIsLobbyJoinableByIdAsync failed (" +
+                                     e.Message + "); treating the lobby as still joinable.");
+                    return true;
+                }
+
                 Debug.LogWarning("[TitanOrbitLobbyService] TryIsLobbyJoinableByIdAsync failed: " + e.Message);
-                return !IsLobbyRateLimit(e);
+                return false;
             }
         }
 
@@ -999,6 +1014,37 @@ namespace TitanOrbit.NetCode
             string message = exception?.Message ?? string.Empty;
             return message.Contains("429") ||
                    message.IndexOf("Too Many Requests", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>
+        /// True when this lobby call failed because Unity is busy or the request was canceled.
+        /// The lobby itself may still be the live match. A missing lobby is not transient.
+        /// </summary>
+        public static bool IsTransientLobbyApiFailure(Exception exception)
+        {
+            if (exception == null || IsConfirmedLobbyMissing(exception))
+                return false;
+            if (IsLobbyRateLimit(exception))
+                return true;
+            if (exception is TimeoutException || exception is OperationCanceledException)
+                return true;
+
+            string message = exception.Message ?? string.Empty;
+            return message.IndexOf("timed out", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   message.IndexOf("timeout", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   message.IndexOf("canceled", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                   message.IndexOf("cancelled", StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        /// <summary>True when UGS says this lobby id no longer exists.</summary>
+        public static bool IsConfirmedLobbyMissing(Exception exception)
+        {
+            if (exception is LobbyServiceException lobby &&
+                lobby.Reason == LobbyExceptionReason.LobbyNotFound)
+                return true;
+
+            string message = exception?.Message ?? string.Empty;
+            return message.IndexOf("lobby not found", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
         public static bool TryGetDedicatedLobbyHeartbeatAgeSeconds(Lobby lobby, out long ageSeconds)

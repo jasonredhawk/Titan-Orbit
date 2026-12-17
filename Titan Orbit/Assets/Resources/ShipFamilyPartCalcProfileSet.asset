@@ -126,12 +126,12 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 3.12
-      rammingPowerPerExtraLevel: 0.53
-      healthCap: 8.1
-      healthCapPerExtraLevel: 8.1
-      healthRegen: 0.28928575
-      healthRegenPerExtraLevel: 0.28928572
+      rammingPower: 2.88
+      rammingPowerPerExtraLevel: 0.47
+      healthCap: 4.5
+      healthCapPerExtraLevel: 4.5
+      healthRegen: 0.1607143
+      healthRegenPerExtraLevel: 0.16071427
       energyCap: 0
       energyCapPerExtraLevel: 0
       energyRegen: 0
@@ -146,14 +146,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 26
-      maxGemsPerExtraLevel: 13
+      maxGems: 18
+      maxGemsPerExtraLevel: 9
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 24
-      maxPeoplePerExtraLevel: 5
+      maxPeople: 18
+      maxPeoplePerExtraLevel: 3.5
     hasBaseStats: 1
   - discoveredName: AstroEagle_Engine_1
     partType: Engine
@@ -2413,7 +2413,8 @@ MonoBehaviour:
     hasBaseStats: 0
   - discoveredName: HyperFalcon_Cockpit
     partType: Cockpit
-    additionalPartTypes: []
+    additionalPartTypes:
+    - Weapon Bullet
     contributesAbilityStats: 1
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
@@ -2421,13 +2422,13 @@ MonoBehaviour:
     notes: 
     includeInPopulate: 1
     baseStats:
-      firePower: 0
-      firePowerPerExtraLevel: 0
-      bulletSpeed: 0
-      bulletSpeedPerExtraLevel: 0
-      bulletRange: 0
+      firePower: 10
+      firePowerPerExtraLevel: 2
+      bulletSpeed: 16
+      bulletSpeedPerExtraLevel: 1
+      bulletRange: 25
       bulletRangePerExtraLevel: 0
-      fireRate: 0
+      fireRate: 1
       fireRatePerExtraLevel: 0
       rammingPower: 3
       rammingPowerPerExtraLevel: 0.5
@@ -6787,12 +6788,12 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 0.12
-      rammingPowerPerExtraLevel: 0.03
-      healthCap: 1.8
-      healthCapPerExtraLevel: 1.8
-      healthRegen: 0.06428572
-      healthRegenPerExtraLevel: 0.06428572
+      rammingPower: -0.12
+      rammingPowerPerExtraLevel: -0.03
+      healthCap: -1.8
+      healthCapPerExtraLevel: -1.8
+      healthRegen: -0.06428572
+      healthRegenPerExtraLevel: -0.06428572
       energyCap: 0
       energyCapPerExtraLevel: 0
       energyRegen: 0
@@ -6807,14 +6808,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 6
-      maxGemsPerExtraLevel: 3
+      maxGems: -2
+      maxGemsPerExtraLevel: -1
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 4
-      maxPeoplePerExtraLevel: 1
+      maxPeople: -2
+      maxPeoplePerExtraLevel: -0.5
     perLevelFractionOverride: 0
   - partType: Weapon Bullet
     defaultCategories: 0000000002000000

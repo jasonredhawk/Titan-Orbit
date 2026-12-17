@@ -720,6 +720,19 @@ namespace TitanOrbit.Editor
         }
 
         /// <summary>
+        /// Result of dropping upgrade-tree hulls that are missing a weapon or propulsion.
+        /// </summary>
+        public struct PruneUnplayableShipsResult
+        {
+            public bool success;
+            public string error;
+            public int removed;
+            public int keptWithPrefab;
+            /// <summary>Prefab name plus why it was dropped, for the catalog summary.</summary>
+            public List<string> removedLabels;
+        }
+
+        /// <summary>
         /// Resolves the ProfileSet this family should use for Recalculate:
         /// assigned <see cref="ShipFamilyDefinition.partCalcProfileSet"/>, else the shared Resources asset.
         /// </summary>
@@ -1203,6 +1216,189 @@ namespace TitanOrbit.Editor
                 "Upgrade Tree Built",
                 $"Added {def.upgradeTree.Count} chassis from {relativeFolder}.{skipNote}",
                 "OK");
+        }
+
+        /// <summary>
+        /// Drops upgrade-tree hulls that cannot fight or fly, using one rule for every family.
+        /// A prefab stays when it has a weapon and either an engine or a thruster.
+        /// Thruster-only hulls stay. Tiers with no prefab stay for the resort pass.
+        /// Locked tiers are removed too, so a broken hull cannot remain purchasable.
+        /// </summary>
+        public static PruneUnplayableShipsResult RemoveUpgradeTreeShipsMissingKeyComponents(
+            ShipFamilyDefinition def,
+            ShipFamilyPartCalcProfileSet profileSet,
+            bool saveAssets = false)
+        {
+            var result = new PruneUnplayableShipsResult
+            {
+                removedLabels = new List<string>()
+            };
+
+            if (def == null)
+            {
+                result.error = "Ship family definition is missing.";
+                return result;
+            }
+
+            string familyId = def.familyId != null ? def.familyId.Trim() : string.Empty;
+            if (string.IsNullOrEmpty(familyId))
+            {
+                result.error = "Please set 'familyId' on the ShipFamilyDefinition before pruning the upgrade tree.";
+                return result;
+            }
+
+            if (def.upgradeTree == null || def.upgradeTree.Count == 0)
+            {
+                result.success = true;
+                return result;
+            }
+
+            if (profileSet == null)
+                profileSet = ResolveProfileSet(def);
+
+            var kept = new List<ShipFamilyChassisTierEntry>(def.upgradeTree.Count);
+            int removed = 0;
+
+            for (int i = 0; i < def.upgradeTree.Count; i++)
+            {
+                ShipFamilyChassisTierEntry tier = def.upgradeTree[i];
+                if (tier == null || tier.prefab == null)
+                {
+                    kept.Add(tier);
+                    continue;
+                }
+
+                if (TryGetMissingKeyComponents(tier.prefab, familyId, profileSet, out string reason))
+                {
+                    removed++;
+                    string shipName = !string.IsNullOrWhiteSpace(tier.prefab.name)
+                        ? tier.prefab.name
+                        : tier.chassisId;
+                    result.removedLabels.Add($"{shipName} — {reason}");
+                    continue;
+                }
+
+                kept.Add(tier);
+                result.keptWithPrefab++;
+            }
+
+            result.success = true;
+            result.removed = removed;
+            if (removed == 0)
+                return result;
+
+            Undo.RecordObject(def, "Remove Unplayable Upgrade Tree Ships");
+            def.upgradeTree = kept;
+            def.RecalculateTotalComponentMass();
+            EditorUtility.SetDirty(def);
+            if (saveAssets)
+            {
+                AssetDatabase.SaveAssets();
+                AssetDatabase.Refresh();
+            }
+
+            ShipFamilyPowerBarNorm.InvalidateCache();
+            return result;
+        }
+
+        /// <summary>
+        /// True when <paramref name="prefab"/> is missing a weapon, or missing both an engine and a thruster.
+        /// Profile Set name mappings win; otherwise the part name is used (Weapon, Missile, Engine, Thruster, Exhaust).
+        /// Parts marked Ignore do not count. Hidden original-part stash copies do not count.
+        /// </summary>
+        static bool TryGetMissingKeyComponents(
+            GameObject prefab,
+            string familyId,
+            ShipFamilyPartCalcProfileSet profileSet,
+            out string reason)
+        {
+            reason = null;
+            bool hasWeapon = false;
+            bool hasEngine = false;
+            bool hasThruster = false;
+
+            if (prefab != null)
+            {
+                Transform[] transforms = prefab.GetComponentsInChildren<Transform>(true);
+                for (int i = 0; i < transforms.Length; i++)
+                {
+                    Transform t = transforms[i];
+                    if (t == null || t == prefab.transform)
+                        continue;
+                    if (IsUnderOriginalPartsStash(t))
+                        continue;
+
+                    string componentId = ShipFamilyDefinition.NormalizeComponentId(t.name);
+                    if (string.IsNullOrWhiteSpace(componentId))
+                        continue;
+                    if (!componentId.StartsWith(familyId + "_", StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    // Covers, plates, and holders are not a gun or an engine.
+                    if (ShipFamilyPartCalcProfileSet.IsCosmeticPartName(componentId))
+                        continue;
+                    if (IsIgnoredPart(profileSet, componentId))
+                        continue;
+
+                    string partType = profileSet != null
+                        ? profileSet.ResolvePartType(componentId)
+                        : ShipComponentAbilityStats.ResolvePartTypeForSuggestedStats(componentId);
+                    partType = ShipFamilyPartTypes.Normalize(partType, componentId);
+
+                    if (ShipFamilyPartTypes.IsWeapon(partType)
+                        || ShipComponentAbilityStatsMath.IsWeaponComponent(componentId))
+                        hasWeapon = true;
+                    if (ShipFamilyPartTypes.IsEngineProfile(partType)
+                        || ShipFamilyPartTypes.IsEngineLikeName(componentId))
+                        hasEngine = true;
+                    if (ShipFamilyPartTypes.IsThrusterProfile(partType)
+                        || ShipFamilyPartTypes.IsThrusterLikeName(componentId))
+                        hasThruster = true;
+
+                    if (hasWeapon && (hasEngine || hasThruster))
+                        return false;
+                }
+            }
+
+            bool missingWeapon = !hasWeapon;
+            bool missingPropulsion = !hasEngine && !hasThruster;
+            if (!missingWeapon && !missingPropulsion)
+                return false;
+
+            if (missingWeapon && missingPropulsion)
+                reason = "no weapon, no engine or thruster";
+            else if (missingWeapon)
+                reason = "no weapon";
+            else
+                reason = "no engine or thruster";
+            return true;
+        }
+
+        static bool IsIgnoredPart(ShipFamilyPartCalcProfileSet profileSet, string componentId)
+        {
+            if (profileSet == null
+                || !profileSet.TryGetNameMapping(componentId, out ShipFamilyPartNameMapping mapping)
+                || mapping == null
+                || string.IsNullOrWhiteSpace(mapping.partType))
+                return false;
+
+            return string.Equals(
+                mapping.partType.Trim(),
+                ShipFamilyPartTypes.Ignore,
+                StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool IsUnderOriginalPartsStash(Transform t)
+        {
+            Transform walk = t;
+            while (walk != null)
+            {
+                if (walk.name == ShipFamilyPartMatch.OriginalStashName
+                    || walk.name.StartsWith(ShipFamilyPartMatch.OriginalStashName, StringComparison.Ordinal))
+                    return true;
+                walk = walk.parent;
+            }
+
+            return false;
         }
 
         /// <summary>

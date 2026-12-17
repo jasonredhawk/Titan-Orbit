@@ -88,7 +88,13 @@ namespace TitanOrbit.Game
 
         public void Configure(GameObject menuPanel) => mainMenuPanel = menuPanel;
 
-        public void Show()
+        public void Show() => OpenBrowser(allowNewMatchRequest: true);
+
+        /// <summary>
+        /// Opens Join Game. A failed connect passes false so this visit does not ask the
+        /// dedicated server to publish a replacement match.
+        /// </summary>
+        void OpenBrowser(bool allowNewMatchRequest)
         {
             IsHandedOffToLoading = false;
             // --- Show ---
@@ -142,7 +148,12 @@ namespace TitanOrbit.Game
             if (column != null)
                 LayoutRebuilder.ForceRebuildLayoutImmediate(column);
             _autoRefreshTimer = 0f;
-            _autoRequestMatchSent = false;
+            // Failed connect must not reset this. Show() used to, so every timeout posted
+            // another match request and the server replaced the game the player was rejoining.
+            if (allowNewMatchRequest)
+                _autoRequestMatchSent = false;
+            else
+                _autoRequestMatchSent = true;
             Debug.Log("[JoinGameBrowser] Opening join browser — refreshing lobby list.");
             _ = ShowAndRefreshAsync();
         }
@@ -266,7 +277,13 @@ namespace TitanOrbit.Game
             // over the old action-row button, so the label showed through and clicks never landed.
             _refreshButton = CreateMenuButton("RefreshLobbies", "Refresh", topBar.transform,
                 new Vector2(160f, 40f), false);
-            _refreshButton.onClick.AddListener(() => _ = RefreshAsync(silent: false));
+            _refreshButton.onClick.AddListener(() =>
+            {
+                // An explicit Refresh may ask for a match when the list is really empty.
+                // A failed Join does not — that was publishing a new game on every retry.
+                _autoRequestMatchSent = false;
+                _ = RefreshAsync(silent: false);
+            });
             PinToolbarButtonWidth(_refreshButton);
 
             // --- Body: logo (flush top) → status → list stretched to the bottom ---
@@ -1089,6 +1106,8 @@ namespace TitanOrbit.Game
                 bool ok = await TitanOrbitSessionManager.Instance.JoinDedicatedLobbyAsync(lobbyId);
                 if (!ok)
                 {
+                    // The row they clicked is the match to retry. Do not ask for a new game.
+                    _autoRequestMatchSent = true;
                     string detail = TitanOrbitSessionManager.Instance.LastStatusMessage;
                     SetStatus(string.IsNullOrEmpty(detail) ? "Join failed. Try Refresh or another lobby." : detail);
                     return;
@@ -1105,7 +1124,9 @@ namespace TitanOrbit.Game
                     SetStatus(TitanOrbitSessionManager.Instance.LastStatusMessage ??
                               "Connection timed out. Tap Refresh — the server may be offline.");
                     if (!IsVisible)
-                        Show();
+                        OpenBrowser(allowNewMatchRequest: false);
+                    else
+                        _autoRequestMatchSent = true;
                     return;
                 }
             }

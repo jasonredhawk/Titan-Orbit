@@ -308,8 +308,12 @@ namespace TitanOrbit.Game
             if (!em.HasBuffer<ShipWeaponMountElement>(binding.ShipEntity)
                 || !em.HasBuffer<MegaShipGunnerSlotElement>(binding.ShipEntity))
                 return;
-            // Landed hulls cannot fire. Cut the beam the same frame Fire is still held.
-            if (ShipMoonDockState.IsFullyLandedOnMoon(em, binding.ShipEntity))
+            // Landed hulls and orbit-ring hulls cannot fire. Cut the beam the same
+            // frame Fire is still held. Local auto-lock would otherwise keep a
+            // cosmetic beam (and its hum) after the server weapons lock.
+            bool inOrbitRing = em.HasComponent<ShipOrbitState>(binding.ShipEntity)
+                && em.GetComponentData<ShipOrbitState>(binding.ShipEntity).InOrbitRing;
+            if (inOrbitRing || ShipMoonDockState.IsFullyLandedOnMoon(em, binding.ShipEntity))
             {
                 ResetRampsForShip(binding.ShipEntity.Index);
                 ClearStickyForShip(binding.ShipEntity.Index);
@@ -1367,7 +1371,8 @@ namespace TitanOrbit.Game
                 return false;
             }
 
-            var root = Instantiate(prefab, transform);
+            var root = Instantiate(prefab);
+            MatchPresentationRoot.Adopt(root);
             root.name = "CannonLaser_" + key.ShipIndex + "_" + key.MountIndex;
             var vendor = FindVendorBeam(root);
             ApplyVendorLength(vendor, 1f);

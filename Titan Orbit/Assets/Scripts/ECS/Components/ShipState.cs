@@ -436,12 +436,24 @@ namespace TitanOrbit.ECS
     public struct ShipVitalsState : IComponentData
     {
         /// <summary>
-        /// [UNITY] Server <c>World.ElapsedTime</c> of the last hull loss.
-        /// Health regen and gem tractor beams stay off until this plus the delay
-        /// (1 second) is in the past. Hull-collider gem scoop ignores it.
+        /// [UNITY] Simulation <c>ElapsedTime</c> of the last hull or cargo loss.
+        /// Hull regen stays off for <see cref="ShipVitalsSettings.healthRegenDelayAfterDamage"/>
+        /// (1 second). Gem tractor beams stay off for
+        /// <see cref="TitanOrbit.Simulation.ShipDamageQuietPeriod.TractorBeamDisableSeconds"/>
+        /// (3 seconds). Each new hit restarts both. Hull-collider gem scoop ignores it.
         /// Not ghosted — the client stamps its own copy from replicated Health.
+        /// Asteroid ram/grind must not write this from the fixed step; that clock can
+        /// already be older than the tractor wait. They set <see cref="DamageQuietPending"/>.
         /// </summary>
         public double LastHullDamageTime;
+
+        /// <summary>
+        /// 1 when asteroid or ship ram/grind damaged this hull during the fixed step,
+        /// including a cargo spill after hull points are already 0.
+        /// <see cref="ShipHullRegenSystem"/> folds it into <see cref="LastHullDamageTime"/>
+        /// on the simulation clock and clears it. Not ghosted.
+        /// </summary>
+        public byte DamageQuietPending;
 
         /// <summary>
         /// Hull points at the end of the last <see cref="ShipHullRegenSystem"/> pass.
@@ -455,6 +467,16 @@ namespace TitanOrbit.ECS
         /// Stops a brand-new ship (sample still 0) from looking like it took damage.
         /// </summary>
         public byte HasHealthSample;
+
+        /// <summary>
+        /// Cargo at the last client damage-clock pass. A drop while hull points are
+        /// already empty still counts (asteroid grind spilling gems). The server
+        /// clock uses <see cref="DamageQuietPending"/> instead. Not ghosted.
+        /// </summary>
+        public float GemsAtLastSample;
+
+        /// <summary>0 until the client clock has stored <see cref="GemsAtLastSample"/>.</summary>
+        public byte HasGemSample;
     }
 
     /// <summary>

@@ -277,7 +277,7 @@ namespace TitanOrbit.ECS
                 var planetState = planetStateById[orbitPlanetId];
                 var planetTransform = planetTransformById[orbitPlanetId];
                 float planetSize = math.max(0.5f, planetTransform.Scale);
-                // [TITAN-ORBIT] Same effective cap as growth / world labels (includes triangle bonuses).
+                // [TITAN-ORBIT] Same effective cap as growth / world labels (includes the per-link bonus).
                 // Base-only halfCap made territory-boosted planets look "full" on the HUD while
                 // dispatch still thought they were below 50% (or the reverse).
                 float connectionBonus = 0f;
@@ -809,6 +809,7 @@ namespace TitanOrbit.ECS
             // --- Server-only sim entity (RPC VFX on clients, not GhostSpawn) ---
             // Bullets / delivery read LocalTransform here. Clients share the closed-form hop.
             Entity transport = ecb.CreateEntity();
+            ecb.AddComponent<MatchBody>(transport);
             ecb.AddComponent<PeopleTransportTag>(transport);
             ecb.AddComponent(transport, LocalTransform.FromPositionRotationScale(spawnPos, quaternion.identity, scale));
             ecb.AddComponent(transport, new PeopleTransportState
@@ -1830,7 +1831,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Hold limit including triangle LINK bonus. Base-only caps were clamping a
+        /// Hold limit including the per-link LINK bonus. Base-only caps were clamping a
         /// full linked world back down to CAP and throwing away the extra crew.
         /// </summary>
         static int EffectiveMaxPopulation(ref SystemState state, Entity planetEntity, float planetSize, int planetLevel)

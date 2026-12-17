@@ -8,8 +8,10 @@ namespace TitanOrbit.Game
 {
     /// <summary>
     /// World-upright plate under a troop transport: health bar twice the capsule
-    /// width, owner badge centered on the bar, and a thinner capture timer on
-    /// space drops. Unparented so hull yaw does not spin the chrome.
+    /// width, owner badge centered on the bar, and a thinner timer on space drops.
+    /// The first bar drains until enemies may scoop. A second bar then drains
+    /// across the time left to capture the pod. Unparented so hull yaw does not
+    /// spin the chrome.
     /// Screen-below like regular ship plates — not on top.
     /// After escort presenter (67020) and its onBeforeRender pin — posing earlier
     /// left the bar on last-frame capsule position while the orb snapped to the hull.
@@ -22,7 +24,10 @@ namespace TitanOrbit.Game
         /// <summary>Local bar width; LateUpdate scales the root so this equals the capsule diameter.</summary>
         const float BarWidth = 10f;
         const float BarHeight = 1.7f;
-        /// <summary>Thinner than health. Drains until a space drop is enemy-capturable.</summary>
+        /// <summary>
+        /// Thinner than health. White while the drop is still team-bound, then cyan
+        /// for the capture window.
+        /// </summary>
         const float CaptureBarHeight = 0.62f;
         const float CaptureBarGap = 0.4f;
         const int CaptureQuantizeSteps = 100;
@@ -43,8 +48,10 @@ namespace TitanOrbit.Game
         static readonly Color HealthFillFull = new Color(0.15f, 1f, 0.25f, 0.98f);
         static readonly Color HealthFillMid = new Color(1f, 0.55f, 0.05f, 0.98f);
         static readonly Color HealthFillEmpty = new Color(1f, 0.15f, 0.12f, 0.98f);
-        /// <summary>Neutral fill so the timer does not read as a second health bar.</summary>
+        /// <summary>Neutral fill so the lockout timer does not read as a second health bar.</summary>
         static readonly Color CaptureFillColor = new Color(0.93f, 0.95f, 0.98f, 0.98f);
+        /// <summary>Second timer: time left to capture before the pod expires.</summary>
+        static readonly Color CaptureWindowFillColor = new Color(0.35f, 0.86f, 1f, 0.98f);
 
         static Sprite s_BarSprite;
         static Material s_PlayerBadgeMaterial;
@@ -65,6 +72,8 @@ namespace TitanOrbit.Game
         SpriteRenderer _captureBgRenderer;
         SpriteRenderer _captureFillRenderer;
         float _cachedCaptureRatio = -1f;
+        /// <summary>0 hidden, 1 team-bound lockout, 2 capture window.</summary>
+        int _capturePhase;
         bool _captureShown;
         bool _ready;
 
@@ -100,17 +109,20 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Space-drop rescue timer. <paramref name="remaining01"/> is 1 at the drop
-        /// and 0 when enemies may scoop. Hidden for planet hops and after the window.
+        /// Space-drop timers. <paramref name="remaining01"/> is 1 at the start of the
+        /// active phase. While <paramref name="captureWindow"/> is false, the white
+        /// bar drains until enemies may scoop. When true, the second bar drains
+        /// across the time left to capture the pod. Hidden for planet hops and after expiry.
         /// </summary>
-        public static void SyncCaptureCountdown(GameObject host, float remaining01, bool show)
+        public static void SyncCaptureCountdown(
+            GameObject host, float remaining01, bool show, bool captureWindow = false)
         {
             if (host == null)
                 return;
             var plate = host.GetComponent<PeopleTransportNameplate>();
             if (plate == null)
                 plate = Ensure(host);
-            plate?.SetCaptureCountdown(remaining01, show);
+            plate?.SetCaptureCountdown(remaining01, show, captureWindow);
         }
 
         public void Bind(int networkId, float health, float maxHealth)
@@ -280,7 +292,7 @@ namespace TitanOrbit.Game
             _barFillRenderer.color = fillColor;
         }
 
-        void SetCaptureCountdown(float remaining01, bool show)
+        void SetCaptureCountdown(float remaining01, bool show, bool captureWindow)
         {
             EnsureHierarchy();
             if (_captureRoot == null || _captureFill == null || _captureFillRenderer == null)
@@ -291,6 +303,7 @@ namespace TitanOrbit.Game
                 if (!_captureShown && _cachedCaptureRatio < 0f)
                     return;
                 _captureShown = false;
+                _capturePhase = 0;
                 _cachedCaptureRatio = -1f;
                 if (_captureBgRenderer != null)
                     _captureBgRenderer.enabled = false;
@@ -298,16 +311,19 @@ namespace TitanOrbit.Game
                 return;
             }
 
+            int phase = captureWindow ? 2 : 1;
             float ratio = Mathf.Clamp01(remaining01);
             float qRatio = Mathf.Round(ratio * CaptureQuantizeSteps) / CaptureQuantizeSteps;
-            if (_captureShown && Mathf.Abs(qRatio - _cachedCaptureRatio) < 0.0001f)
+            if (_captureShown && _capturePhase == phase && Mathf.Abs(qRatio - _cachedCaptureRatio) < 0.0001f)
                 return;
 
             _captureShown = true;
+            _capturePhase = phase;
             _cachedCaptureRatio = qRatio;
             if (_captureBgRenderer != null)
                 _captureBgRenderer.enabled = true;
 
+            Color fill = captureWindow ? CaptureWindowFillColor : CaptureFillColor;
             float fillW = BarWidth * qRatio;
             bool showFill = fillW >= BarSliceMinWidth;
             if (!showFill)
@@ -315,13 +331,14 @@ namespace TitanOrbit.Game
                 _captureFillRenderer.enabled = false;
                 _captureFill.localPosition = new Vector3(-BarWidth * 0.5f, 0f, 0f);
                 _captureFillRenderer.size = new Vector2(BarSliceMinWidth, CaptureBarHeight);
+                _captureFillRenderer.color = fill;
                 return;
             }
 
             _captureFillRenderer.enabled = true;
             _captureFill.localPosition = new Vector3((-BarWidth + fillW) * 0.5f, 0f, 0f);
             _captureFillRenderer.size = new Vector2(fillW, CaptureBarHeight);
-            _captureFillRenderer.color = CaptureFillColor;
+            _captureFillRenderer.color = fill;
         }
 
         static Color HealthFillColor(float ratio)

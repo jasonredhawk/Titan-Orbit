@@ -4,9 +4,10 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// [ECS/DOTS] Baked map-generation parameters copied from <see cref="Data.MapGenerationSettings"/>
-    /// ScriptableObject at bake time. Singleton read by map generation systems on server boot to roll
-    /// procedural layout (home planets, neutrals, asteroids). Not ghost-replicated — clients receive
-    /// the finished layout via <see cref="MapLayoutEntryElement"/> buffer on <see cref="MapStateSingleton"/>.
+    /// at SubScene bake. Server map generation prefers the runtime Resources asset over this bake
+    /// (<see cref="MapGenerationConfigUtility.ResolveLiveConfig"/>). Not ghost-replicated — joining
+    /// clients rebuild asteroids from <see cref="MapLayoutRecipeSnapshot"/> on the recipe RPC.
+    /// Planets still arrive as ghosts.
     /// </summary>
     public struct MapGenerationConfig : IComponentData
     {
@@ -106,5 +107,54 @@ namespace TitanOrbit.ECS
 
         /// <summary>Minimum distance between asteroid cluster centers.</summary>
         public float MinAsteroidSpacing;
+    }
+
+    /// <summary>
+    /// [TITAN-ORBIT] Server-only copy of the config and asteroid tuning that actually placed this
+    /// match. The baked <see cref="MapGenerationConfig"/> singleton can lag
+    /// <c>Resources/MapGenerationSettings.asset</c> — generation reads the asset, and the recipe
+    /// used to send the bake, so clients rebuilt a different asteroid field while planet ghosts
+    /// stayed on the server layout.
+    /// </summary>
+    public struct MapLayoutRecipeSnapshot : IComponentData
+    {
+        /// <summary>Config passed to <see cref="MapGenerationLogic"/> for this match. Seed is the rolled match seed.</summary>
+        public MapGenerationConfig Config;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.MinSize"/>.</summary>
+        public float AsteroidMinSize;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.MaxSize"/>.</summary>
+        public float AsteroidMaxSize;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.SizeSmallBias"/>.</summary>
+        public float AsteroidSizeSmallBias;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.HealthPerSize"/>.</summary>
+        public float AsteroidHealthPerSize;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.GemsPerSize"/>.</summary>
+        public float AsteroidGemsPerSize;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.VisualScaleAtMinSize"/>.</summary>
+        public float AsteroidVisualScaleAtMinSize;
+
+        /// <summary>See <see cref="MapGenerationLogic.AsteroidBodyTuning.VisualScaleAtMaxSize"/>.</summary>
+        public float AsteroidVisualScaleAtMaxSize;
+
+        /// <summary>Tuning struct the client must pass to <see cref="MapLayoutBlueprint.Build"/>.</summary>
+        public MapGenerationLogic.AsteroidBodyTuning ToAsteroidBody()
+        {
+            return new MapGenerationLogic.AsteroidBodyTuning
+            {
+                MinSize = AsteroidMinSize,
+                MaxSize = AsteroidMaxSize,
+                SizeSmallBias = AsteroidSizeSmallBias,
+                HealthPerSize = AsteroidHealthPerSize,
+                GemsPerSize = AsteroidGemsPerSize,
+                VisualScaleAtMinSize = AsteroidVisualScaleAtMinSize,
+                VisualScaleAtMaxSize = AsteroidVisualScaleAtMaxSize,
+            };
+        }
     }
 }

@@ -17,6 +17,12 @@ namespace TitanOrbit.ECS
     public static class PlayerShipSpawn
     {
         /// <summary>
+        /// Advances once per spawned AI ship so each hull draws a different ladder.
+        /// Not the player's menu roll. That one lives on the client.
+        /// </summary>
+        static uint _botRouteRoll;
+
+        /// <summary>
         /// Spawns a fresh level-1 hull at the team home rings and points input at it.
         /// Caller overwrites vitals when restoring a saved ship.
         /// </summary>
@@ -50,6 +56,14 @@ namespace TitanOrbit.ECS
 
             // [NETCODE] ECB Instantiates would leave the hull invisible to GhostSend until playback.
             ship = em.Instantiate(shipPrefab);
+            // Owner-predicted ghosts are dropped when NetworkId is still 0. Write the owner
+            // before later structural adds so a failed stamp cannot leave an unowned hull.
+            if (em.HasComponent<GhostOwner>(ship))
+                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
+            else
+                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
+
+            MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
                 Health = 100f,
@@ -67,11 +81,6 @@ namespace TitanOrbit.ECS
                 AwaitingTeamSelection = false,
             });
             em.SetComponentData(ship, LocalTransform.FromPosition(spawnPos));
-
-            if (em.HasComponent<GhostOwner>(ship))
-                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
-            else
-                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
 
             if (!em.HasComponent<ShipAttributeUpgradeState>(ship))
                 em.AddComponentData(ship, new ShipAttributeUpgradeState());
@@ -161,6 +170,12 @@ namespace TitanOrbit.ECS
 
             // Same Instantiates as TrySpawn. No connection — the server brain writes ShipInput.
             ship = em.Instantiate(shipPrefab);
+            if (em.HasComponent<GhostOwner>(ship))
+                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
+            else
+                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
+
+            MatchBodyStamp.Stamp(em, ship);
             em.SetComponentData(ship, new ShipState
             {
                 Health = 100f,
@@ -179,11 +194,6 @@ namespace TitanOrbit.ECS
             });
             em.SetComponentData(ship, LocalTransform.FromPosition(spawnPos));
 
-            if (em.HasComponent<GhostOwner>(ship))
-                em.SetComponentData(ship, new GhostOwner { NetworkId = networkId });
-            else
-                em.AddComponentData(ship, new GhostOwner { NetworkId = networkId });
-
             if (!em.HasComponent<ShipAttributeUpgradeState>(ship))
                 em.AddComponentData(ship, new ShipAttributeUpgradeState());
 
@@ -191,6 +201,28 @@ namespace TitanOrbit.ECS
                 em.AddComponentData(ship, new BotShipTag());
             if (!em.HasComponent<BotShipBrain>(ship))
                 em.AddComponentData(ship, new BotShipBrain());
+
+            // One ladder for this hull's whole life. Death keeps the same ghost, so
+            // the roll happens once at spawn, not again on the way up the tree.
+            // The player's menu path is a different component write and must not land here.
+            if (!em.HasComponent<AiUpgradeRoute>(ship))
+            {
+                if (_botRouteRoll == 0u)
+                    _botRouteRoll = 0xB0715A11u;
+                em.AddComponentData(ship, AiUpgradeRoutePaths.RollRemoteShip(ref _botRouteRoll));
+            }
+
+            // The team's shared focus, or Classic until a commander sets one.
+            // The baker already writes this byte; set it again so a prefab that
+            // baked as zero still starts with Defend off. A runtime add would
+            // not replicate, so only set.
+            if (em.HasComponent<BotAiFocus>(ship))
+            {
+                em.SetComponentData(ship, new BotAiFocus
+                {
+                    Mask = ResolveTeamBotFocus(em, team, ship),
+                });
+            }
 
             TitanOrbitGhostSendGrace.ArmShipSpawnGrace();
             TitanOrbitServerShipGhostVerifySystem.Enqueue(ship, networkId);
@@ -203,6 +235,37 @@ namespace TitanOrbit.ECS
                 $"[BotShipSpawn] Spawned AI ship networkId={networkId} team={team} at {spawnPos} " +
                 $"(collectionPrefab={usedCollection}, ghostId={ghostId}).");
             return true;
+        }
+
+        /// <summary>
+        /// Mask a new bot should fly. A commander click wins. Otherwise copy a bot
+        /// already on this team so a late spawn does not reset the fleet to Classic.
+        /// </summary>
+        static byte ResolveTeamBotFocus(EntityManager em, TeamId team, Entity self)
+        {
+            using EntityQuery rosterQuery = em.CreateEntityQuery(
+                ComponentType.ReadOnly<TeamBotAiFocusRoster>());
+            if (!rosterQuery.IsEmptyIgnoreFilter &&
+                TeamBotAiFocusRosterMath.TryRead(
+                    rosterQuery.GetSingleton<TeamBotAiFocusRoster>(), team, out byte stored))
+                return stored;
+
+            using EntityQuery bots = em.CreateEntityQuery(
+                ComponentType.ReadOnly<BotShipTag>(),
+                ComponentType.ReadOnly<ShipState>(),
+                ComponentType.ReadOnly<BotAiFocus>());
+            using NativeArray<Entity> entities = bots.ToEntityArray(Allocator.Temp);
+            using NativeArray<ShipState> states = bots.ToComponentDataArray<ShipState>(Allocator.Temp);
+            using NativeArray<BotAiFocus> focuses = bots.ToComponentDataArray<BotAiFocus>(Allocator.Temp);
+            for (int i = 0; i < states.Length; i++)
+            {
+                // This hull is already tagged and still wearing the baked Classic byte.
+                if (entities[i] == self || states[i].Team != team)
+                    continue;
+                return focuses[i].Mask;
+            }
+
+            return (byte)TheatricalAiFocusRules.Classic;
         }
 
         /// <summary>True once the registered ship ghost prefab can be instantiated.</summary>

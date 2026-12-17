@@ -141,6 +141,7 @@ namespace TitanOrbit.ECS
                 return Entity.Null;
 
             Entity e = em.Instantiate(planetPrefab);
+            MatchBodyStamp.Stamp(em, e);
             StripGhostNetworking(em, e);
 
             float scale = math.max(0.25f, body.Scale);

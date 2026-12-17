@@ -156,7 +156,7 @@ namespace TitanOrbit.ECS
     /// when chunks break off. Destroys asteroids when RemainingGems reaches zero.
     /// Range is hull + rock radius (map size from <see cref="MapStateSingleton"/>) —
     /// a 6u aura used to pop small-bias rocks as the ship flew past.
-    /// MEGA hulls skip this (they plow). Stowed turret hulls skip it too.
+    /// Titans mine on hull contact the same way other ships do. Stowed turret hulls skip it.
     /// Each ship tests only asteroids in nearby map cells, not the whole field.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -677,7 +677,8 @@ namespace TitanOrbit.ECS
     /// No tractor lock is required — flying a wing tip or the hull over a gem is enough.
     /// Wing radius comes from <see cref="TractorBeamSettings"/>. Hull scoop is the covering
     /// collider (long / oval), not a fixed radius from the ship center.
-    /// While <see cref="ShipDamageQuietPeriod"/> is closed (same wait as hull regen), wing-tip
+    /// While <see cref="ShipDamageQuietPeriod"/> is closed (3 seconds after the last
+    /// hull or cargo hit, including asteroid ram and grind), wing-tip
     /// zones are skipped and only the covering collider collects.
     /// Candidates come from <see cref="GemSpatialHash"/> around the hull, each wing, and gems
     /// already pinned to this ship's tractor (a lock on an outer wing sits outside a hull-only
@@ -1113,10 +1114,19 @@ namespace TitanOrbit.ECS
                          .WithEntityAccess())
             {
                 // --- Skip ships that cannot deposit ---
+                // A death, a team clear, or an empty hold also ends an open haul so
+                // the next landing starts from zero instead of inheriting this one.
                 if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
+                {
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
                     continue;
+                }
+
                 if (shipState.ValueRO.Team == TeamId.None || shipState.ValueRO.CurrentGems <= 0f)
+                {
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
                     continue;
+                }
 
                 // --- Deposit intent: prefer ShipDepositIntent (survives prediction rollback) ---
                 bool wantDeposit = shipInput.ValueRO.WantDepositGems;
@@ -1134,6 +1144,11 @@ namespace TitanOrbit.ECS
                 if (state.EntityManager.HasComponent<GhostOwner>(shipEntity))
                     ownerNetworkId = state.EntityManager.GetComponentData<GhostOwner>(shipEntity).NetworkId;
 
+                // True while this ship is still in one continuous moon unload.
+                // Stays true between beats (about one chunk a second) so the haul
+                // is the whole cargo drop, not a single ship-level × planet-level beat.
+                bool holdingHaul = false;
+
                 foreach (var (planetState, planetTransform) in SystemAPI
                              .Query<RefRW<PlanetState>, RefRO<LocalTransform>>()
                              .WithAll<PlanetTag>())
@@ -1147,6 +1162,10 @@ namespace TitanOrbit.ECS
                             moonDock.ValueRO,
                             planetState.ValueRO))
                         continue;
+
+                    // Docked, not thrusting, deposit still on. This sit-down continues
+                    // even on ticks where the metronome does not fire a chunk.
+                    holdingHaul = true;
 
                     // --- Metronome accumulator (first eligible tick deposits immediately) ---
                     // [TITAN-ORBIT] Priming Accum to beatInterval matches the client metronome, which
@@ -1172,6 +1191,8 @@ namespace TitanOrbit.ECS
                             shipState.ValueRO.ShipLevel,
                             planetState.ValueRO.PlanetLevel,
                             shipState.ValueRO.CurrentGems);
+                        amount = BotGemReserve.ClampSpend(
+                            state.EntityManager, shipEntity, shipState.ValueRO, amount);
                         if (amount <= 0.001f)
                             break;
 
@@ -1220,9 +1241,13 @@ namespace TitanOrbit.ECS
                                 kills: 0,
                                 gemsDeposited: gemsScore,
                                 peopleDelivered: 0);
-                            ShipHonorStatsLogic.RecordLargestDeposit(
-                                state.EntityManager, shipEntity, gemsScore);
                         }
+
+                        // Whole unload, not this beat. 40 beats of 30 gems is a 1200 haul.
+                        ShipHonorStatsLogic.AddDepositHaul(
+                            state.EntityManager, shipEntity, amount);
+                        if (shipState.ValueRO.CurrentGems <= 0.001f)
+                            holdingHaul = false;
 
                         // --- Ghosted presentation beat (clients SFX / Ship↓ / Bank↑ from this) ---
                         // [NETCODE] BeatSequence++ tells every client a real chunk transferred.
@@ -1232,6 +1257,11 @@ namespace TitanOrbit.ECS
                     // Only one friendly docked moon can accept deposits for this ship.
                     break;
                 }
+
+                // Thrust, toggle off, or undock ends the sit-down. An empty hold
+                // does too — holdingHaul was cleared on the beat that finished it.
+                if (!holdingHaul)
+                    ShipHonorStatsLogic.CloseDepositHaul(state.EntityManager, shipEntity);
 
                 // --- Persist beat timer / clear when deposit stopped ---
                 if (hasTimer)
@@ -1659,6 +1689,7 @@ namespace TitanOrbit.ECS
                 return;
 
             Entity gem = ecb.Instantiate(gemPrefab);
+            ecb.AddComponent<MatchBody>(gem);
             ecb.SetComponent(gem, LocalTransform.FromPositionRotationScale(
                 resolved.Position, quaternion.identity, resolved.Scale));
             ecb.SetComponent(gem, new GemState

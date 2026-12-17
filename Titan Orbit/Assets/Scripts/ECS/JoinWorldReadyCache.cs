@@ -59,8 +59,24 @@ namespace TitanOrbit.ECS
         /// <summary>NetCode <see cref="GhostCount.GhostCountInstantiatedOnClient"/>.</summary>
         public static int GhostCountInstantiated { get; private set; }
 
-        /// <summary>Live <c>PlanetGemMoonVisualProxy</c> count (Game registry; presentation moons).</summary>
+        /// <summary>
+        /// Moon visuals built this join (<c>PlanetGemMoonVisualRegistry.BuiltCount</c>).
+        /// Includes planets the camera has turned off. Not the enabled-only lookup.
+        /// </summary>
         public static int ReceivedMoonProxies { get; private set; }
+
+        /// <summary>
+        /// Moon visuals required before <see cref="MoonsReady"/> (92% of expected planets).
+        /// Zero until the server planet count is known.
+        /// </summary>
+        public static int MoonReadyTarget =>
+            ExpectedPlanets > 0 ? Mathf.CeilToInt(ExpectedPlanets * PlanetReadyRatio) : 0;
+
+        /// <summary>
+        /// Highest moon-visual fraction this join (0–1). A proxy unregister cannot pull it down.
+        /// Stays 0 until <see cref="MoonReadyTarget"/> is known, then reaches 1 when moons are ready.
+        /// </summary>
+        public static float MoonLoadBarFraction { get; private set; }
 
         /// <summary>True when moon visuals meet <see cref="PlanetReadyRatio"/> of expected planets.</summary>
         public static bool MoonsReady { get; private set; }
@@ -196,6 +212,7 @@ namespace TitanOrbit.ECS
             GhostCountReceived = 0;
             GhostCountInstantiated = 0;
             ReceivedMoonProxies = 0;
+            MoonLoadBarFraction = 0f;
             PlanetsReady = false;
             ShipsReady = false;
             MoonsReady = false;
@@ -250,6 +267,7 @@ namespace TitanOrbit.ECS
             MoonsReady = expectPlanets <= 0 ||
                          ReceivedMoonProxies >= Mathf.CeilToInt(expectPlanets * PlanetReadyRatio) ||
                          ghostTimeout;
+            NoteMoonLoadFraction();
 
             float receivedRatio = GhostCountOnServer > 0
                 ? (float)GhostCountReceived / GhostCountOnServer
@@ -285,6 +303,23 @@ namespace TitanOrbit.ECS
                          proxyReady;
 
             LogIfChanged(inGame, occupancyReady, proxyReady, instantiatedRatio, ghostTimeout);
+        }
+
+        /// <summary>
+        /// Latches moon-bar progress once a real planet target exists.
+        /// An early <see cref="MoonsReady"/> (planet count still 0) must not fill the slice.
+        /// </summary>
+        static void NoteMoonLoadFraction()
+        {
+            int target = MoonReadyTarget;
+            if (target <= 0)
+                return;
+
+            float live = MoonsReady
+                ? 1f
+                : Mathf.Clamp01((float)ReceivedMoonProxies / target);
+            if (live > MoonLoadBarFraction)
+                MoonLoadBarFraction = live;
         }
 
         static void LogIfChanged(

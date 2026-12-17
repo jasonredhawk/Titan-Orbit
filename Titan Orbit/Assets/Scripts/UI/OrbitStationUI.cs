@@ -320,6 +320,13 @@ namespace TitanOrbit.UI
         private enum MoonDockCenterView { None, Ships, Gear, Cards }
         private MoonDockCenterView _moonDockCenterView = MoonDockCenterView.None;
         private bool _moonDockMenuClosedByUser;
+
+        /// <summary>
+        /// Center panel that was open when M swapped the Orbit Menu for the full map.
+        /// <see cref="TryResumeMoonDockMenuAfterMap"/> puts this same view back
+        /// (SHIPS, GEAR, or CARDS) instead of always landing on SHIPS.
+        /// </summary>
+        MoonDockCenterView _viewBeforeMapSwap = MoonDockCenterView.Ships;
         private GameObject moonDockStoreSection;
         private GameObject _moonDockStoreToCardsDivider;
         private GameObject _moonDockCardsToEquipmentDivider;
@@ -705,6 +712,52 @@ namespace TitanOrbit.UI
             _moonDockLayoutActive && _moonDockCenterView != MoonDockCenterView.None;
 
         /// <summary>
+        /// True while the ship is in the moon-dock layout, including after the player
+        /// dismissed the overlay. The map uses this so M does not try to reopen the
+        /// Orbit Menu after the ship has already left the moon.
+        /// </summary>
+        public bool IsMoonDockSessionActive => _moonDockLayoutActive;
+
+        /// <summary>
+        /// Hides the Orbit Menu so the full map can take the screen, and remembers
+        /// which center panel was open. The ship stays moon-docked. Deposit keeps
+        /// running. <see cref="TryResumeMoonDockMenuAfterMap"/> puts that panel back.
+        /// </summary>
+        public void PauseMoonDockMenuForMap()
+        {
+            if (!IsMoonDockMenuOpen)
+                return;
+
+            // --- Remember the panel, then dismiss ---
+            // CloseMoonDockMenu only clears the view to None. Without this copy,
+            // the next M would always return the player to SHIPS.
+            _viewBeforeMapSwap = _moonDockCenterView;
+            CloseMoonDockMenu();
+        }
+
+        /// <summary>
+        /// Puts the Orbit Menu back after the full map was showing in its place.
+        /// No-op if the ship has left the moon — undock already tore the layout down,
+        /// and forcing the overlay open would show a store with no docked hull.
+        /// </summary>
+        /// <returns>True when the overlay is on screen again.</returns>
+        public bool TryResumeMoonDockMenuAfterMap()
+        {
+            if (!_moonDockLayoutActive || _moonDockCenterView != MoonDockCenterView.None)
+                return false;
+
+            // --- Same panel the player left ---
+            // × sets _moonDockMenuClosedByUser. Clear it so the next land still
+            // auto-opens, and so this resume is not treated as a player dismiss.
+            _moonDockMenuClosedByUser = false;
+            MoonDockCenterView view = _viewBeforeMapSwap;
+            if (view == MoonDockCenterView.None)
+                view = MoonDockCenterView.Ships;
+            SetMoonDockCenterView(view, reuseWarmedTree: true);
+            return true;
+        }
+
+        /// <summary>
         /// Escape while gem-moon docked used to toggle this overlay. That key now opens
         /// <see cref="InGameEscapeMenuController"/> (leave to Main Menu). The × control
         /// still dismisses the dock overlay. This method is a no-op when the command menu
@@ -926,8 +979,20 @@ namespace TitanOrbit.UI
                     if (h != null && h.AssignedTeam == ship.ShipTeam) { currentHomePlanet = h; break; }
                 }
             }
-            contributedGems = lastReceivedGems;
-            MoonOrbitClientState.RememberContributedGems(contributedGems);
+            // AI deposits while this overlay is hidden. The cached total is the number
+            // from the last time the menu was open. On a local host the server ledger
+            // is already current — seed from that, not from the stale cache. A stale
+            // Remember looked like a store spend and snapped GEM DEPOSITS back down.
+            if (EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBankOnShow))
+            {
+                lastReceivedGems = liveBankOnShow;
+                contributedGems = liveBankOnShow;
+                MoonOrbitClientState.RememberContributedGems(contributedGems);
+            }
+            else
+            {
+                contributedGems = lastReceivedGems;
+            }
             // One-shot auto-deposit apply on open (not every sidebar refresh — that raced Windows SFX).
             ApplyAutoDepositPreferenceToShip();
             EnsurePanelExists();
@@ -1736,17 +1801,33 @@ namespace TitanOrbit.UI
                 _moonDockOverlayRaycaster.enabled = render;
         }
 
+        /// <summary>
+        /// Gems on the latest server deposit beat. The menu leaves a gap of this size
+        /// for the sound-effect tick, and treats anything larger as an AI deposit
+        /// that has to be painted immediately.
+        /// </summary>
+        static float ReadInFlightDepositChunk()
+        {
+            if (EcsGameBridge.TryGetLocalShipDepositFeedback(out ShipDepositFeedback feedback))
+                return Mathf.Max(0f, feedback.LastChunkAmount);
+            return 0f;
+        }
+
         public void RefreshFromReceivedGems()
         {
             // --- Authoritative Bank from RPC / live ledger ---
-            // [TITAN-ORBIT] While the deposit metronome is driving Ship+Bank, do not snap the
-            // displayed Bank to the server clock (that made GEM DEPOSITS rise independently of
-            // the audible chunk). Soft-reconcile into optimistic Bank instead.
-            if (MoonOrbitClientState.WantDepositGems)
+            // One in-flight beat stays on the metronome so GEM DEPOSITS stays with the
+            // sound. A bigger gap is gems the metronome missed (AI deposit, or the total
+            // from before this menu opened) and has to be painted now.
+            float inFlightChunk = ReadInFlightDepositChunk();
+            bool metronomeBank = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            if (metronomeBank)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(lastReceivedGems);
-                // RPC path may correct a late/stale seed; per-frame live ledger must not.
-                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems);
+                // RPC path may correct a late/stale seed. A gap bigger than one beat
+                // is an AI deposit the metronome never painted.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     contributedGems = optBank;
                 else
@@ -4109,10 +4190,11 @@ namespace TitanOrbit.UI
             // --- Bank label + sidebar ---
             // Prefer metronome optimistic Bank while depositing so GEM DEPOSITS stays in phase
             // with Ship cargo drops and SFX (not the 0.35s / 1s poll clocks).
-            if (MoonOrbitClientState.WantDepositGems &&
-                MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
+            if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
             {
-                contributedGems = optBank;
+                // Manual ticks and AI moon beats both live here. The RPC cache can
+                // still be ahead when the beat was missed — paint whichever is higher.
+                contributedGems = Mathf.Max(optBank, lastReceivedGems);
             }
             else
             {
@@ -4323,10 +4405,13 @@ namespace TitanOrbit.UI
                 return;
 
             // --- Bank (GEM DEPOSITS) ---
-            // [TITAN-ORBIT] While depositing, Bank ticks from server ShipDepositFeedback beats
-            // (NotifyLocalDepositBeat). Live ledger must not paint independently — soft-reconcile only.
+            // [TITAN-ORBIT] A player deposit ticks from ShipDepositFeedback beats so the
+            // number stays with the sound. AI deposits use those same beats, and a ledger
+            // jump bigger than one beat is copied in so the total does not wait for a reopen.
             float bankBalance = contributedGems;
-            bool depositingSynced = MoonOrbitClientState.WantDepositGems;
+            bool depositingSynced = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            float inFlightChunk = ReadInFlightDepositChunk();
 
             if (EcsGameBridge.TryGetContributedGems(OrbitStationEcsContext.HomePlanetId, out float liveBank))
             {
@@ -4335,8 +4420,10 @@ namespace TitanOrbit.UI
                 if (depositingSynced)
                 {
                     MoonOrbitClientState.EnsureOptimisticDepositBankSeed(contributedGems);
-                    // Per-frame live: epsilon snap only. Late RPC baseline uses ApplyAuthoritativeBankBaseline.
-                    MoonOrbitClientState.ReconcileOptimisticDepositBank(liveBank);
+                    // One in-flight beat stays on the metronome. A larger jump is the
+                    // AI deposit (or a reopen) that used to stay invisible until the
+                    // player left the menu and came back.
+                    MoonOrbitClientState.ApplyAuthoritativeBankBaseline(liveBank, inFlightChunk);
                     if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     {
                         bankBalance = optBank;
@@ -4357,6 +4444,9 @@ namespace TitanOrbit.UI
             else if (depositingSynced)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(contributedGems);
+                // Dedicated client: the ledger arrives as the contributed-gems reply,
+                // already stored in lastReceivedGems. Raise a stale metronome total to it.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(lastReceivedGems, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                 {
                     bankBalance = optBank;
@@ -4596,7 +4686,8 @@ namespace TitanOrbit.UI
                         card.powerBar,
                         card.supportItem,
                         shipLevel,
-                        family != null ? family.familyId : null);
+                        family != null ? family.familyId : null,
+                        family);
                     ApplyGearCardStripes(card.root, StripesForPack(card.supportItem));
                     ApplyDroneBulletTypeCaption(card.roleText, card.supportItem, family);
                     ApplyMoonDockEquipmentTileIcon(
@@ -5281,7 +5372,8 @@ namespace TitanOrbit.UI
                 powerBar,
                 itemType,
                 shipLevel,
-                family != null ? family.familyId : null);
+                family != null ? family.familyId : null,
+                family);
             ApplyGearCardStripes(root, StripesForPack(itemType));
             ApplyDroneBulletTypeCaption(roleTmp, itemType, family);
             HideGearCardBottomText(sublineTmp);
@@ -5693,9 +5785,21 @@ namespace TitanOrbit.UI
             ShipUpgradeTreePowerBarUI powerBar,
             StoreItemType item,
             int shipLevel,
-            string familyId)
+            string familyId,
+            ShipFamilyDefinition family)
         {
-            ShipComponentAbilityStats stats = ReadPackGearStats(item, shipLevel, out ShipComponentStoreData.PlainGearStat[] rows, out int rowCount);
+            // Fire on fighter/mining cards is the live scale-1 gun, not the moon purchase cap
+            // (that cap still sets HP, price, and the Lv badge).
+            int liveShipLevel = currentShip != null ? Mathf.Max(1, currentShip.ShipLevel) : Mathf.Max(1, shipLevel);
+            int weaponLevel = 0;
+            if (EcsGameBridge.TryGetLocalShipState(out ShipState liveShip))
+                liveShipLevel = Mathf.Max(1, liveShip.ShipLevel);
+            if (EcsGameBridge.TryGetLocalShipAttributeUpgrades(out ShipAttributeUpgradeState attrs))
+                weaponLevel = Mathf.Max(0, attrs.FirePower);
+
+            ShipComponentAbilityStats stats = ReadPackGearStats(
+                item, shipLevel, liveShipLevel, weaponLevel, family,
+                out ShipComponentStoreData.PlainGearStat[] rows, out int rowCount);
             if (description != null)
             {
                 description.richText = true;
@@ -5720,17 +5824,25 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Stat rows and the ability struct that feeds the power bar.
-        /// Fighter and mining speed is movement (blue). Rocket speed is bullet speed.
+        /// Fighter and mining Fire is a scale-1 family gun at
+        /// <paramref name="liveShipLevel"/> and <paramref name="weaponLevel"/>.
+        /// Their HP still uses the purchase cap in <paramref name="shipLevel"/>.
+        /// Speed is movement (blue). Rocket speed is bullet speed.
         /// Mine fire and blast stay in the grid. The bar only has lanes components use,
         /// so a mine lights no lane unless one of those fields is set.
         /// </summary>
         static ShipComponentAbilityStats ReadPackGearStats(
             StoreItemType item,
             int shipLevel,
+            int liveShipLevel,
+            int weaponLevel,
+            ShipFamilyDefinition family,
             out ShipComponentStoreData.PlainGearStat[] rows,
             out int count)
         {
+            // Purchase cap for HP. Live ship level + Fire Power for fighter/mining fire.
             int level = Mathf.Max(1, shipLevel);
+            int fireLevel = Mathf.Max(1, liveShipLevel);
             var stats = default(ShipComponentAbilityStats);
             rows = new ShipComponentStoreData.PlainGearStat[4];
             count = 0;
@@ -5741,7 +5853,7 @@ namespace TitanOrbit.UI
                 case StoreItemType.MiningDrone:
                 {
                     bool mining = item == StoreItemType.MiningDrone;
-                    float fire = StoreItemData.GetCombatDroneDamage(level);
+                    float fire = StoreItemData.GetCombatDroneDamage(fireLevel, weaponLevel, family);
                     float rate = mining ? DroneSwarmLogic.MiningFireRate : DroneSwarmLogic.FighterFireRate;
                     float speed = mining ? DroneSwarmLogic.MiningBulletSpeed : DroneSwarmLogic.FighterBulletSpeed;
                     float hp = StoreItemData.GetDroneMaxHp(item, level);
@@ -7635,11 +7747,28 @@ namespace TitanOrbit.UI
                     else
                     {
                         // Drones that shoot append the planet gun; rockets and mines stay planet-only.
+                        // Fighter / mining fire power is the live scale-1 gun, not purchase-level HP.
                         string planetName = ResolveEquippedGearPlanetName(entry, shipFamily);
                         string bullet = ResolveDroneBulletTypeName(entry, shipFamily);
+                        string stats = StoreItemData.GetDescription(itemType);
+                        if (filled && StoreItemData.IsLeveledCombatDrone(itemType))
+                        {
+                            int weaponLevel = 0;
+                            int liveShipLevel = Mathf.Max(1, shipLevel);
+                            if (EcsGameBridge.TryGetLocalShipAttributeUpgrades(out ShipAttributeUpgradeState fireAttrs))
+                                weaponLevel = Mathf.Max(0, fireAttrs.FirePower);
+                            if (EcsGameBridge.TryGetLocalShipState(out ShipState liveHull))
+                                liveShipLevel = Mathf.Max(1, liveHull.ShipLevel);
+                            ShipFamilyDefinition droneFamily = StoreItemData.ResolveDroneShipFamily(
+                                entry.ComponentId, shipFamily);
+                            int purchaseLevel = entry.itemLevel > 0 ? entry.itemLevel : liveShipLevel;
+                            stats = StoreItemData.GetDescription(
+                                itemType, purchaseLevel, weaponLevel, droneFamily, liveShipLevel);
+                        }
+
                         equipmentDescTexts[i].text = JoinOriginAndStats(
                             FormatLoadoutOriginLine(planetName, bullet),
-                            StoreItemData.GetDescription(itemType));
+                            stats);
                     }
                 }
                 if (equipmentChargeTexts != null && i < equipmentChargeTexts.Length && equipmentChargeTexts[i] != null)
@@ -8332,6 +8461,7 @@ namespace TitanOrbit.UI
             if (IsPlanetStoreLocked())
                 return;
             if (currentShip == null || currentPlanet == null || CardShopSystem.Instance == null) return;
+            NotifyServerPlanetStoreOpen();
             // [TITAN-ORBIT] ECS path — skip NGO NetworkObject gates (stubs always fail IsSpawned).
             if (OrbitStationEcsContext.UseEcsStoreRpc)
             {
@@ -8355,6 +8485,7 @@ namespace TitanOrbit.UI
             if (IsPlanetStoreLocked())
                 return;
             if (currentShip == null || currentPlanet == null || CardShopSystem.Instance == null) return;
+            NotifyServerPlanetStoreOpen();
             if (cardEntries == null || index < 0 || index >= cardEntries.Length) return;
             CardData card = cardEntries[index];
             if (card == null) return;
@@ -9074,17 +9205,37 @@ namespace TitanOrbit.UI
                 return false;
             }
 
+            // Orbit Unlocked never shows the ad plate, so this click used to
+            // buy with no unlock RPC. The server then rejected a captured moon
+            // with the ad sentence and there was no button left to press.
+            // The same docked unlock the ad button sends is enough: the handler
+            // runs before purchases in this tick.
+            NotifyServerPlanetStoreOpen();
+            return true;
+        }
+
+        /// <summary>
+        /// Tells the server this docked moon may sell. A free player only does
+        /// this after the video. Orbit Unlocked does it on the buy itself,
+        /// because that account has no video and no plate.
+        /// </summary>
+        void NotifyServerPlanetStoreOpen()
+        {
             int storeId = OrbitStationEcsContext.IsActive
                 ? OrbitStationEcsContext.StorePlanetId
                 : (currentPlanet != null ? currentPlanet.PlanetId : 0);
-            if (storeId > 0 && TitanOrbitAdsGate.ShouldShowAds)
+            if (storeId <= 0)
+                return;
+
+            if (!TitanOrbitAdsGate.ShouldShowAds)
             {
-                PlanetStoreAdUnlocks.SyncMatch();
-                if (PlanetStoreAdUnlocks.Contains(storeId))
-                    MoonOrbitRpcClient.UnlockPlanetStore(storeId);
+                MoonOrbitRpcClient.UnlockPlanetStore(storeId);
+                return;
             }
 
-            return true;
+            PlanetStoreAdUnlocks.SyncMatch();
+            if (PlanetStoreAdUnlocks.Contains(storeId))
+                MoonOrbitRpcClient.UnlockPlanetStore(storeId);
         }
 
         /// <summary>

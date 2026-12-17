@@ -24,6 +24,13 @@ namespace TitanOrbit.UI
         readonly List<HiddenUiState> _hidden = new List<HiddenUiState>();
         bool _isHiding;
 
+        /// <summary>
+        /// The one suppressor created after the scene loads. The map calls
+        /// <see cref="ApplyNow"/> on the M key so the HUD fade happens in that
+        /// same frame, not on the next <see cref="LateUpdate"/>.
+        /// </summary>
+        static OrbitMenuHudSuppressor s_Instance;
+
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void EnsureExists()
         {
@@ -35,7 +42,48 @@ namespace TitanOrbit.UI
             go.AddComponent<OrbitMenuHudSuppressor>();
         }
 
-        void LateUpdate()
+        void OnEnable() => s_Instance = this;
+
+        void LateUpdate() => SyncToMenu(destroyAddedGroupsImmediately: false);
+
+        void OnDisable()
+        {
+            if (s_Instance == this)
+                s_Instance = null;
+            RestoreGameplayHud(destroyAddedGroupsImmediately: false);
+        }
+
+        /// <summary>
+        /// Applies the Orbit Menu hide or restore immediately.
+        /// <see cref="MinimapController"/> calls this when M swaps the menu for the
+        /// full map. Waiting for <see cref="LateUpdate"/> left the map expanded
+        /// under a canvas that was still alpha 0, so the player saw nothing.
+        /// </summary>
+        /// <param name="destroyAddedGroupsImmediately">
+        /// True on the swap-to-map press. <c>Destroy</c> waits until end of frame,
+        /// and the map then finds that doomed <see cref="CanvasGroup"/> and reuses
+        /// it — the group vanishes and the HUD pops back over the map. Immediate
+        /// destroy lets the map add a fresh group in this same press.
+        /// </param>
+        public static void ApplyNow(bool destroyAddedGroupsImmediately)
+        {
+            if (s_Instance == null)
+                s_Instance = FindFirstObjectByType<OrbitMenuHudSuppressor>();
+            if (s_Instance == null)
+                return;
+
+            s_Instance.SyncToMenu(destroyAddedGroupsImmediately);
+        }
+
+        /// <summary>
+        /// Hides gameplay HUD while the Orbit Menu overlay is on screen, and
+        /// restores it the moment that overlay closes. No-op when the flag has
+        /// not changed, so a per-frame call is cheap.
+        /// </summary>
+        /// <param name="destroyAddedGroupsImmediately">
+        /// See <see cref="ApplyNow"/>. False for the normal end-of-frame path.
+        /// </param>
+        void SyncToMenu(bool destroyAddedGroupsImmediately)
         {
             // --- Toggle hide when the Orbit Menu overlay is actually on screen ---
             // [TITAN-ORBIT] Prefer the visual dock flag. Closing × while still on the moon
@@ -50,10 +98,8 @@ namespace TitanOrbit.UI
             if (shouldHide)
                 HideGameplayHud();
             else
-                RestoreGameplayHud();
+                RestoreGameplayHud(destroyAddedGroupsImmediately);
         }
-
-        void OnDisable() => RestoreGameplayHud();
 
         /// <summary>
         /// Alpha-zeros gameplay canvases so the Orbit Menu reads as the only HUD.
@@ -62,7 +108,7 @@ namespace TitanOrbit.UI
         void HideGameplayHud()
         {
             // --- Alpha-zero all gameplay canvases except orbit station ---
-            RestoreGameplayHud();
+            RestoreGameplayHud(destroyAddedGroupsImmediately: false);
 
             Transform keepA = OrbitStationUI.Instance != null
                 ? OrbitStationUI.Instance.transform
@@ -162,7 +208,16 @@ namespace TitanOrbit.UI
             group.blocksRaycasts = false;
         }
 
-        void RestoreGameplayHud()
+        /// <summary>
+        /// Puts every faded canvas back to the alpha it had before the Orbit Menu
+        /// opened, then forgets the list. Groups this script added are removed so
+        /// we do not leave invisible raycast blockers on HUD objects.
+        /// </summary>
+        /// <param name="destroyAddedGroupsImmediately">
+        /// True when the map is about to expand in this same frame and must not
+        /// inherit a <see cref="CanvasGroup"/> that <c>Destroy</c> will delete later.
+        /// </param>
+        void RestoreGameplayHud(bool destroyAddedGroupsImmediately)
         {
             // --- Restore saved CanvasGroup state ---
             for (int i = 0; i < _hidden.Count; i++)
@@ -174,7 +229,14 @@ namespace TitanOrbit.UI
                 state.Group.alpha = state.Alpha;
                 state.Group.interactable = state.Interactable;
                 state.Group.blocksRaycasts = state.BlocksRaycasts;
-                if (state.AddedGroup)
+                if (!state.AddedGroup)
+                    continue;
+
+                // Destroy waits until end of frame. The map swap needs the
+                // component gone before it calls GetComponent on this object.
+                if (destroyAddedGroupsImmediately)
+                    DestroyImmediate(state.Group);
+                else
                     Destroy(state.Group);
             }
 

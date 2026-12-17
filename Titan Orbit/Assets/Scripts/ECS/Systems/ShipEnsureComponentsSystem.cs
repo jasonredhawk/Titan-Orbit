@@ -38,6 +38,13 @@ namespace TitanOrbit.ECS
                          .WithEntityAccess())
                 ecb.AddComponent(entity, new ShipKinematics());
 
+            // Respawn snap latch for owner prediction smoothing. Not ghosted.
+            // Baked on current ship ghosts; this covers older subscenes.
+            foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                         .WithNone<ShipPredictionSmoothGate>()
+                         .WithEntityAccess())
+                ecb.AddComponent(entity, new ShipPredictionSmoothGate());
+
             foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
                          .WithNone<PhysicsDamping>()
                          .WithEntityAccess())
@@ -185,6 +192,12 @@ namespace TitanOrbit.ECS
                              .WithNone<ShipTroopDropTimer>()
                              .WithEntityAccess())
                     ecb.AddComponent(entity, new ShipTroopDropTimer());
+
+                // Server-only quiet-period clock for escort HP. Not a ghost field.
+                foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                             .WithNone<PeopleEscortRegenSample>()
+                             .WithEntityAccess())
+                    ecb.AddBuffer<PeopleEscortRegenSample>(entity);
 
                 foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
                              .WithNone<MegaShipAutoAimSlotElement>()

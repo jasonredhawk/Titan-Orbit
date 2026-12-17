@@ -60,13 +60,14 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Effective population cap after stacking triangle connection bonuses.
+        /// Effective population cap after the flat per-link bonus.
         /// Matches server growth: <c>round(baseMax × (1 + bonusFraction))</c>, at least 1.
+        /// <paramref name="connectionBonusFraction"/> is <c>0.10 × link count</c> (four links = +40%).
         /// </summary>
         /// <param name="planetSize">World/visual scale of the planet (minimum 0.25).</param>
         /// <param name="planetLevel">Planet level (minimum 1).</param>
         /// <param name="connectionBonusFraction">
-        /// Stacked corner bonus from territory triangles (0 = no bonus). Same value as
+        /// Flat link bonus (0 = no links). Same value as
         /// <c>PlanetGrowthState.ConnectionBonusFraction</c> on the server.
         /// </param>
         /// <returns>Gameplay max population the planet can hold right now.</returns>
@@ -75,7 +76,7 @@ namespace TitanOrbit.Simulation
             int planetLevel,
             float connectionBonusFraction)
         {
-            // --- Base cap × (1 + triangle bonus) ---
+            // --- Base cap × (1 + 10% per link) ---
             // [TITAN-ORBIT] Same formula as PlanetPopulationGrowthSystem — keep label + sim in sync.
             int baseMax = GetMaxPopulation(planetSize, planetLevel);
             float bonus = math.max(0f, connectionBonusFraction);
@@ -83,12 +84,12 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Splits effective max into base size/level cap and the additive bonus people from triangles.
+        /// Splits effective max into base size/level cap and the additive bonus people from links.
         /// Used by world planet labels: current on top, then <c>base + bonus</c> underneath.
         /// </summary>
         /// <param name="planetSize">World/visual scale of the planet.</param>
         /// <param name="planetLevel">Planet level.</param>
-        /// <param name="connectionBonusFraction">Stacked triangle bonus fraction (0 = none).</param>
+        /// <param name="connectionBonusFraction">Flat per-link bonus fraction (0 = none).</param>
         /// <param name="baseMax">Size × level cap with no territory bonus.</param>
         /// <param name="bonusAmount">Extra people from connections (<c>effective − base</c>, ≥ 0).</param>
         public static void GetMaxPopulationBreakdown(

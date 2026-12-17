@@ -1,4 +1,6 @@
+using TitanOrbit.Core;
 using TitanOrbit.Data;
+using TitanOrbit.Game;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -11,11 +13,15 @@ namespace TitanOrbit.UI
     /// The player hovers a planet disc (or the off-screen arrow) and sees the same proper world
     /// name that floats above the planet in the world (<see cref="Game.PlanetWorldStatsLabel"/>),
     /// then family + weapon type. Home worlds also stamp <c>HOME PLANET</c> under the name.
+    /// Under that stack, a reservoir bar shows this world's gems against its level cap —
+    /// the same dark track and left-to-right fill the leaderboard and dock header use.
     /// <para>
-    /// Client presentation only — reads <see cref="MinimapBlipAnchor"/> plus
-    /// <see cref="PlanetShipFamilyConfig"/>. No ECS gathers, no sim writes.
+    /// Client presentation only — reads <see cref="MinimapBlipAnchor"/> (including
+    /// <c>CurrentGems</c> and <c>PlanetLevel</c>) plus <see cref="PlanetShipFamilyConfig"/>.
+    /// The cap comes from <see cref="EcsGameBridge.GetPlanetLevelGemCap"/>, the same helper
+    /// the leaderboard gem bar calls. No ECS gathers, no sim writes.
     /// Paired with <see cref="MinimapController"/> (creates the hover hit pad) and
-    /// <see cref="MinimapEcsEntitySync"/> (fills PlanetId / home / family index).
+    /// <see cref="MinimapEcsEntitySync"/> (fills PlanetId / home / family / gems).
     /// </para>
     /// [TITAN-ORBIT] One shared tip instance for the whole minimap so we do not spawn a
     /// GameObject per planet. Dark void glass matches <see cref="ShipStatTooltipChrome"/>.
@@ -53,6 +59,27 @@ namespace TitanOrbit.UI
         const float WeaponNameFontSize = 7.5f;
 
         /// <summary>
+        /// Caption above the reservoir track. Same size as the weapon line so the bar
+        /// reads as telemetry, not a second title.
+        /// </summary>
+        const float GemCaptionFontSize = 7.5f;
+
+        /// <summary>Digits inside the track. Slightly larger than the caption so the count is the readable part.</summary>
+        const float GemValueFontSize = 9f;
+
+        /// <summary>
+        /// Track height in canvas pixels. Shorter than the dock header bar (18) because this
+        /// card already sits on a small radar disc, but the same filled-image construction.
+        /// </summary>
+        const float GemBarHeight = 12f;
+
+        /// <summary>Gap between the last identity line and the GEMS caption, and between that caption and the track.</summary>
+        const float GemBarGap = 2f;
+
+        /// <summary>Uppercase caption. Matches the leaderboard / dock reservoir, which is gem count, not population.</summary>
+        const string GemCaptionText = "GEMS";
+
+        /// <summary>
         /// Home-capital stamp on the hover card. Smaller than the place name, larger and heavier
         /// than the family line so it reads as a rank.
         /// </summary>
@@ -85,8 +112,34 @@ namespace TitanOrbit.UI
             public TextMeshProUGUI HomeRoleLabel;
             public TextMeshProUGUI FamilyLabel;
             public TextMeshProUGUI WeaponLabel;
+            /// <summary>"GEMS" caption above the reservoir track.</summary>
+            public TextMeshProUGUI GemCaption;
+            /// <summary>Dark plate the fill clips inside. Top-anchored so <see cref="FitToText"/> can park it under the caption.</summary>
+            public RectTransform GemBarRect;
+            /// <summary>Owner-tinted horizontal fill. <c>fillAmount</c> is current gems divided by this world's cap.</summary>
+            public Image GemFill;
+            /// <summary>Current / cap drawn on top of the track so the numbers stay readable at any fill.</summary>
+            public TextMeshProUGUI GemValue;
             public Canvas HostCanvas;
         }
+
+        /// <summary>Last integers written into the gem value. MinValue forces the first paint after the tip hides.</summary>
+        static int s_GemShownCurrent = int.MinValue;
+
+        /// <summary>Last cap written into the gem value.</summary>
+        static int s_GemShownCap = int.MinValue;
+
+        /// <summary>Planet the last fill tint belonged to. A new hover must recolor even when the count matches.</summary>
+        static int s_GemShownPlanetId = int.MinValue;
+
+        /// <summary>Owner used for the last fill tint.</summary>
+        static TeamId s_GemShownOwner;
+
+        /// <summary>False until a hover has painted a tint, so the first planet is never skipped.</summary>
+        static bool s_GemHaveOwner;
+
+        /// <summary>1×1 white sprite shared by the track and the fill. A sliced UI sprite would not clip as a horizontal fill.</summary>
+        static Sprite s_WhiteSprite;
 
         /// <summary>
         /// Adds (or reuses) a transparent circular hit pad on <paramref name="blipRoot"/>
@@ -182,7 +235,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// [UNITY] EventSystem hover enter. Builds the shared tip if needed, writes the world name
-        /// plus home stamp / family / weapon subtitles, and shows the card.
+        /// plus home stamp / family / weapon subtitles, paints the gem reservoir bar, and shows the card.
         /// </summary>
         public void OnPointerEnter(PointerEventData eventData)
         {
@@ -200,6 +253,8 @@ namespace TitanOrbit.UI
             s_Active = this;
             s_Chrome.NameLabel.text = planetName;
             ApplyIdentityLines(_anchor);
+            // Paint before layout so FitToText can measure the "current / cap" digits.
+            ApplyGemBar(_anchor);
             s_Chrome.Root.SetActive(true);
             FitToText();
             PlaceBesideHoveredPlanet();
@@ -227,12 +282,17 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Keeps the tip glued to the hovered planet blip while this pad owns it.
         /// LateUpdate runs after <see cref="MinimapController"/> moves blips so the card tracks the disc.
+        /// Also refreshes the gem bar, because deposits can change the reservoir while the pointer stays put.
         /// </summary>
         void LateUpdate()
         {
             if (s_Active != this || s_Chrome.Root == null || !s_Chrome.Root.activeSelf)
                 return;
 
+            // Deposits can change the reservoir while the card is open. Refit only when
+            // the digit string changes so we do not rebuild TMP meshes every frame.
+            if (ApplyGemBar(_anchor))
+                FitToText();
             PlaceBesideHoveredPlanet();
         }
 
@@ -240,6 +300,11 @@ namespace TitanOrbit.UI
         static void HideSharedTip()
         {
             s_Active = null;
+            // Next hover must rewrite the count even if it matches the planet we just left.
+            s_GemShownCurrent = int.MinValue;
+            s_GemShownCap = int.MinValue;
+            s_GemShownPlanetId = int.MinValue;
+            s_GemHaveOwner = false;
             if (s_Chrome.Root != null)
                 s_Chrome.Root.SetActive(false);
         }
@@ -384,7 +449,7 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Builds the shared card under the minimap root (outside the circular Mask) so the
         /// name is not clipped and is not faded when the expanded map hides sibling HUD.
-        /// Rebuilds if this session still has the older name-only card from a domain reload.
+        /// Rebuilds if this session still has an older card that is missing the gem bar.
         /// </summary>
         void EnsureChrome()
         {
@@ -393,7 +458,9 @@ namespace TitanOrbit.UI
                 // --- Reuse current identity card ---
                 if (s_Chrome.FamilyLabel != null &&
                     s_Chrome.HomeRoleLabel != null &&
-                    s_Chrome.WeaponLabel != null)
+                    s_Chrome.WeaponLabel != null &&
+                    s_Chrome.GemFill != null &&
+                    s_Chrome.GemCaption != null)
                 {
                     // Hot-reload: keep the sit-on-top pivot even if this card was built with the old (0,0) pivot.
                     if (s_Chrome.RootRect != null)
@@ -401,7 +468,7 @@ namespace TitanOrbit.UI
                     return;
                 }
 
-                // --- Stale name-only chrome ---
+                // --- Stale chrome (name-only, or identity lines without the gem bar) ---
                 // [UNITY] Destroy the leftover GameObject so we do not leak a second tooltip.
                 Destroy(s_Chrome.Root);
                 s_Chrome = default;
@@ -441,7 +508,7 @@ namespace TitanOrbit.UI
             accent.color = new Color(0.35f, 0.72f, 0.95f, 0.95f);
             accent.raycastTarget = false;
 
-            // --- Identity stack: place name, optional HOME PLANET, family, weapon ---
+            // --- Identity stack: place name, optional HOME PLANET, family, weapon, then the gem bar ---
             // Labels hang from the top so FitToText can grow the card downward.
             TextMeshProUGUI nameLabel = CreateLineLabel(
                 "Name",
@@ -467,6 +534,14 @@ namespace TitanOrbit.UI
                 WeaponNameFontSize,
                 FontStyles.Bold,
                 new Color(0.62f, 0.78f, 0.95f, 0.82f));
+            TextMeshProUGUI gemCaption = CreateLineLabel(
+                "GemCaption",
+                root.transform,
+                GemCaptionFontSize,
+                FontStyles.Bold,
+                new Color(0.62f, 0.78f, 0.95f, 0.82f));
+            gemCaption.text = GemCaptionText;
+            CreateGemBar(root.transform, out RectTransform gemBarRect, out Image gemFill, out TextMeshProUGUI gemValue);
 
             root.transform.SetAsLastSibling();
             root.SetActive(false);
@@ -479,8 +554,16 @@ namespace TitanOrbit.UI
                 HomeRoleLabel = homeRoleLabel,
                 FamilyLabel = familyLabel,
                 WeaponLabel = weaponLabel,
+                GemCaption = gemCaption,
+                GemBarRect = gemBarRect,
+                GemFill = gemFill,
+                GemValue = gemValue,
                 HostCanvas = canvas
             };
+            s_GemShownCurrent = int.MinValue;
+            s_GemShownCap = int.MinValue;
+            s_GemShownPlanetId = int.MinValue;
+            s_GemHaveOwner = false;
         }
 
         /// <summary>
@@ -534,8 +617,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Shrinks or grows the card to the world name plus any visible identity lines.
-        /// Parks each line from the top: name, HOME PLANET, family, weapon.
+        /// Shrinks or grows the card to the world name, any visible identity lines, and the gem bar.
+        /// Parks each line from the top: name, HOME PLANET, family, weapon, then GEMS and the track.
         /// </summary>
         static void FitToText()
         {
@@ -547,9 +630,14 @@ namespace TitanOrbit.UI
             bool showHome = IsShown(s_Chrome.HomeRoleLabel);
             bool showFamily = IsShown(s_Chrome.FamilyLabel);
             bool showWeapon = IsShown(s_Chrome.WeaponLabel);
+            bool showGems = s_Chrome.GemBarRect != null && s_Chrome.GemCaption != null;
             Vector2 homePref = showHome ? MeasureLine(s_Chrome.HomeRoleLabel) : Vector2.zero;
             Vector2 familyPref = showFamily ? MeasureLine(s_Chrome.FamilyLabel) : Vector2.zero;
             Vector2 weaponPref = showWeapon ? MeasureLine(s_Chrome.WeaponLabel) : Vector2.zero;
+            Vector2 gemCaptionPref = showGems ? MeasureLine(s_Chrome.GemCaption) : Vector2.zero;
+            Vector2 gemValuePref = showGems && s_Chrome.GemValue != null
+                ? MeasureLine(s_Chrome.GemValue)
+                : Vector2.zero;
 
             float textWidth = namePref.x;
             if (showHome)
@@ -558,12 +646,16 @@ namespace TitanOrbit.UI
                 textWidth = Mathf.Max(textWidth, familyPref.x);
             if (showWeapon)
                 textWidth = Mathf.Max(textWidth, weaponPref.x);
+            if (showGems)
+                textWidth = Mathf.Max(textWidth, gemCaptionPref.x, gemValuePref.x);
 
             int extraLines = (showHome ? 1 : 0) + (showFamily ? 1 : 0) + (showWeapon ? 1 : 0);
             float gaps = extraLines * LineGap;
             float extraHeight = homePref.y + familyPref.y + weaponPref.y;
-            float width = Mathf.Clamp(textWidth + (CardPadX * 2f), 48f, 220f);
-            float height = Mathf.Max(20f, CardPadTop + namePref.y + gaps + extraHeight + CardPadBottom);
+            // Caption, a small gap, and the track sit under the identity stack.
+            float gemBlock = showGems ? GemBarGap + gemCaptionPref.y + GemBarGap + GemBarHeight : 0f;
+            float width = Mathf.Clamp(textWidth + (CardPadX * 2f), 72f, 220f);
+            float height = Mathf.Max(20f, CardPadTop + namePref.y + gaps + extraHeight + gemBlock + CardPadBottom);
             s_Chrome.RootRect.sizeDelta = new Vector2(width, height);
 
             // --- Park lines from the top ---
@@ -589,7 +681,17 @@ namespace TitanOrbit.UI
             {
                 y -= LineGap;
                 PlaceLine(s_Chrome.WeaponLabel.rectTransform, y, weaponPref.y, lineWidth);
+                y -= weaponPref.y;
             }
+
+            if (!showGems)
+                return;
+
+            // GEMS caption, then the track. The count lives inside the track, so it adds no extra height.
+            y -= GemBarGap;
+            PlaceLine(s_Chrome.GemCaption.rectTransform, y, gemCaptionPref.y, lineWidth);
+            y -= gemCaptionPref.y + GemBarGap;
+            PlaceLine(s_Chrome.GemBarRect, y, GemBarHeight, lineWidth);
         }
 
         /// <summary>True when this hover-card line exists and is currently shown.</summary>
@@ -617,6 +719,163 @@ namespace TitanOrbit.UI
 
             rt.anchoredPosition = new Vector2(0f, anchoredY);
             rt.sizeDelta = new Vector2(widthDelta, Mathf.Max(8f, height));
+        }
+
+        /// <summary>
+        /// Builds the reservoir track under the tooltip root: dark plate, left-to-right fill,
+        /// and a centered current / cap. Same construction as the leaderboard gem bar and the
+        /// dock header bar, sized down for this card.
+        /// </summary>
+        /// <param name="parent">Tooltip root. The bar is top-anchored so <see cref="FitToText"/> can place it.</param>
+        /// <param name="barRt">Track rect. Height is set later by <see cref="FitToText"/>.</param>
+        /// <param name="fill">Clipped fill image. Starts empty.</param>
+        /// <param name="value">Count label stretched over the track.</param>
+        static void CreateGemBar(Transform parent, out RectTransform barRt, out Image fill, out TextMeshProUGUI value)
+        {
+            // --- Track ---
+            // [UNITY] A plain Image is the empty plate. The child fill clips across it.
+            var barGo = new GameObject("GemBar", typeof(RectTransform));
+            barGo.transform.SetParent(parent, false);
+            barRt = barGo.GetComponent<RectTransform>();
+            barRt.anchorMin = new Vector2(0f, 1f);
+            barRt.anchorMax = new Vector2(1f, 1f);
+            barRt.pivot = new Vector2(0.5f, 1f);
+            barRt.anchoredPosition = Vector2.zero;
+            barRt.sizeDelta = new Vector2(-(CardPadX * 2f), GemBarHeight);
+            var track = barGo.AddComponent<Image>();
+            track.sprite = GetWhiteSprite();
+            track.color = new Color(0.04f, 0.055f, 0.09f, 0.95f);
+            track.raycastTarget = false;
+
+            // --- Fill ---
+            // [UNITY] Filled horizontal clips the owner tint from the left as the reservoir fills.
+            var fillGo = new GameObject("Fill", typeof(RectTransform));
+            fillGo.transform.SetParent(barGo.transform, false);
+            StretchFull(fillGo.GetComponent<RectTransform>());
+            fill = fillGo.AddComponent<Image>();
+            fill.sprite = GetWhiteSprite();
+            fill.type = Image.Type.Filled;
+            fill.fillMethod = Image.FillMethod.Horizontal;
+            fill.fillOrigin = (int)Image.OriginHorizontal.Left;
+            fill.fillAmount = 0f;
+            fill.color = new Color(0.45f, 0.62f, 0.82f, 0.92f);
+            fill.raycastTarget = false;
+
+            // --- Count ---
+            // Dark outline so the digits stay readable on both the empty plate and a bright team fill.
+            var valueGo = new GameObject("Value", typeof(RectTransform));
+            valueGo.transform.SetParent(barGo.transform, false);
+            StretchFull(valueGo.GetComponent<RectTransform>());
+            value = valueGo.AddComponent<TextMeshProUGUI>();
+            value.text = "0 / 0";
+            value.fontSize = GemValueFontSize;
+            value.fontStyle = FontStyles.Bold;
+            value.alignment = TextAlignmentOptions.Center;
+            value.color = new Color(0.94f, 0.96f, 1f, 1f);
+            value.outlineWidth = 0.18f;
+            value.outlineColor = new Color32(0, 0, 0, 220);
+            value.raycastTarget = false;
+            value.enableWordWrapping = false;
+            value.overflowMode = TextOverflowModes.Overflow;
+            ApplyHudFont(value);
+        }
+
+        /// <summary>
+        /// Writes this planet's reservoir into the shared bar.
+        /// Current gems come from the blip (<see cref="MinimapBlipAnchor.CurrentGems"/>).
+        /// The cap is <see cref="EcsGameBridge.GetPlanetLevelGemCap"/> — home worlds start
+        /// at 200 and double each level; smaller worlds scale by body size. The fill uses
+        /// the owner's team color, or ice when the world is unowned.
+        /// </summary>
+        /// <param name="anchor">Hovered planet. Null paints an empty track.</param>
+        /// <returns>True when the digit string changed, so the card should refit.</returns>
+        static bool ApplyGemBar(MinimapBlipAnchor anchor)
+        {
+            if (s_Chrome.GemFill == null)
+                return false;
+
+            // --- Count and cap ---
+            // [TITAN-ORBIT] Same rounding the leaderboard uses: whole gems, clamped to the cap.
+            int level = anchor != null ? Mathf.Max(1, anchor.PlanetLevel) : 1;
+            int planetId = anchor != null ? anchor.PlanetId : 0;
+            // One hovered world. The cap helper reads the per-frame planet cache labels
+            // already fill, so this is not a second planet gather.
+            int cap = 0;
+            if (planetId > 0)
+                cap = Mathf.Max(0, Mathf.RoundToInt(EcsGameBridge.GetPlanetLevelGemCap(planetId, level)));
+
+            int shown = 0;
+            if (anchor != null)
+                shown = Mathf.Clamp(Mathf.RoundToInt(anchor.CurrentGems), 0, cap);
+
+            s_Chrome.GemFill.fillAmount = cap > 0 ? shown / (float)cap : 0f;
+
+            // --- Owner tint ---
+            // Skip the color write when this is still the same world and the same owner.
+            TeamId owner = anchor != null ? anchor.Team : TeamId.None;
+            if (!s_GemHaveOwner || owner != s_GemShownOwner || planetId != s_GemShownPlanetId)
+            {
+                s_GemHaveOwner = true;
+                s_GemShownOwner = owner;
+                s_GemShownPlanetId = planetId;
+                s_Chrome.GemFill.color = GemFillForOwner(owner);
+            }
+
+            if (s_Chrome.GemValue == null || (shown == s_GemShownCurrent && cap == s_GemShownCap))
+                return false;
+
+            // Assigning .text allocates, so this only runs when the integers actually change.
+            s_GemShownCurrent = shown;
+            s_GemShownCap = cap;
+            s_Chrome.GemValue.text = shown + " / " + cap;
+            return true;
+        }
+
+        /// <summary>
+        /// Fill tint for the world that owns this reservoir. Unowned worlds use ice so the
+        /// track still shows a fill. Same colors as the leaderboard gem bar.
+        /// </summary>
+        /// <param name="owner">Planet team. <see cref="TeamId.None"/> is uncaptured.</param>
+        static Color GemFillForOwner(TeamId owner)
+        {
+            if (owner == TeamId.None)
+                return new Color(0.45f, 0.62f, 0.82f, 0.92f);
+
+            Color color = owner.ToColor();
+            color.a = 0.92f;
+            return color;
+        }
+
+        /// <summary>
+        /// 1×1 white sprite for the reservoir track and fill. Created once.
+        /// A sliced panel sprite would not clip as a horizontal fill.
+        /// </summary>
+        static Sprite GetWhiteSprite()
+        {
+            if (s_WhiteSprite != null)
+                return s_WhiteSprite;
+
+            Texture2D texture = Texture2D.whiteTexture;
+            s_WhiteSprite = Sprite.Create(
+                texture,
+                new Rect(0f, 0f, texture.width, texture.height),
+                new Vector2(0.5f, 0.5f),
+                100f);
+            s_WhiteSprite.name = "MinimapPlanetHoverWhite";
+            return s_WhiteSprite;
+        }
+
+        /// <summary>Stretches a widget to its parent. Used by the gem track's fill and count.</summary>
+        static void StretchFull(RectTransform rt)
+        {
+            if (rt == null)
+                return;
+
+            rt.anchorMin = Vector2.zero;
+            rt.anchorMax = Vector2.one;
+            rt.offsetMin = Vector2.zero;
+            rt.offsetMax = Vector2.zero;
+            rt.pivot = new Vector2(0.5f, 0.5f);
         }
 
         /// <summary>

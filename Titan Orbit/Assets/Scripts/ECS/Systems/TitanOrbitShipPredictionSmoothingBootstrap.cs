@@ -9,8 +9,10 @@ namespace TitanOrbit.ECS
     /// Host worlds never roll a predicted hull back, so they skip registration.
     /// A remote client does: after each snapshot the resim pose is stepped toward
     /// from the pose already on screen, instead of replacing it.
-    /// Bullets share <see cref="LocalTransform"/> but have no <see cref="ShipTag"/>,
-    /// and the callbacks leave those ghosts on the resim result.
+    /// Bullets share <see cref="LocalTransform"/> but have no
+    /// <see cref="ShipPredictionSmoothGate"/>, and the callbacks leave those ghosts
+    /// on the resim result. A set <see cref="ShipPredictionSmoothGate.SnapRespawn"/>
+    /// leaves the hull on the resim result too — that is a respawn.
     /// World: ClientSimulation. Group: InitializationSystemGroup (last).
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
@@ -33,9 +35,9 @@ namespace TitanOrbit.ECS
                 return;
 
             var em = state.EntityManager;
-            smoothing.ValueRW.RegisterSmoothingAction<LocalTransform, ShipTag>(
+            smoothing.ValueRW.RegisterSmoothingAction<LocalTransform, ShipPredictionSmoothGate>(
                 em, ShipLocalTransformPredictionSmoothing.Action);
-            smoothing.ValueRW.RegisterSmoothingAction<ShipKinematics, ShipTag>(
+            smoothing.ValueRW.RegisterSmoothingAction<ShipKinematics, ShipPredictionSmoothGate>(
                 em, ShipKinematicsPredictionSmoothing.Action);
             state.Enabled = false;
         }

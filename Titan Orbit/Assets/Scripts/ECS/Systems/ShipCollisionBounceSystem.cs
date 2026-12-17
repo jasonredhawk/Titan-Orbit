@@ -24,7 +24,9 @@ namespace TitanOrbit.ECS
     /// and the pre-collision pose is restored so depenetration cannot pop the hull back.
     /// A rock that survives the hit still uses the wall reflect. Planets and moons
     /// use the same wall bounce as regular ships — undoing PhysX depenetration there
-    /// let Titans tunnel through the body. Friendly shields are off via
+    /// let Titans tunnel through the body. A friendly moon rock with thrust already
+    /// off absorbs instead of reflecting, so a long nose clipping a small moon is
+    /// not launched back out of the dock shell. Friendly shields are off via
     /// <see cref="TitanOrbitPhysicsLayers.ShipForTeam"/>. Flying ships that PhysX
     /// exports from the moon rock onto the concentric shield rim get snapshot pose
     /// restore. Dock / takeoff skip bounce and restore pose so PhysX cannot add a
@@ -154,17 +156,14 @@ namespace TitanOrbit.ECS
 
             // --- Lookups for impulse resolve ---
             var snapshotLookup = SystemAPI.GetComponentLookup<ShipPreCollisionVelocity>(true);
-            var motorLookup = SystemAPI.GetComponentLookup<ShipMotorConfig>(true);
             var shipStateLookup = SystemAPI.GetComponentLookup<ShipState>(true);
             var moonDockLookup = SystemAPI.GetComponentLookup<ShipMoonDockState>(true);
             var shieldPlanetLookup = SystemAPI.GetComponentLookup<PlanetGemMoonColliderPlanetRef>(true);
             var planetStateLookup = SystemAPI.GetComponentLookup<PlanetState>(true);
             var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
+            var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
             var asteroidStateLookup = SystemAPI.GetComponentLookup<AsteroidState>(true);
             var culledLookup = SystemAPI.GetComponentLookup<AsteroidClientCulledTag>(true);
-            var loadoutLookup = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
-            var territoryLookup = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
-            var contactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             var velocityLookup = SystemAPI.GetComponentLookup<PhysicsVelocity>(false);
             var kinematicsLookup = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false);
@@ -238,7 +237,10 @@ namespace TitanOrbit.ECS
                     // Takeoff/landed: restore pose so attach cannot fight a second shove.
                     // Friendly shield: pass-through includes pose (not just bounce skip).
                     // Moon rock (Titan or regular) bounces — restoring pose here tunneled
-                    // Titans through the body.
+                    // Titans through the body. Thrust already off on a friendly rock:
+                    // drop the rebound and keep the solver separation. A reflect kicks
+                    // a long nose out of a small moon's shell, and the next thrust
+                    // tick hits the tip again.
                     if (dockOwnsPose
                         || (pair.Kind == ShipPhysicsContactKind.Shield && friendlyMoonWorld))
                     {
@@ -247,7 +249,14 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, restitution);
+                    float wallRestitution = restitution;
+                    if (pair.Kind == ShipPhysicsContactKind.Moon &&
+                        friendlyMoonWorld &&
+                        inputLookup.HasComponent(pair.Ship) &&
+                        !inputLookup[pair.Ship].Thrust)
+                        wallRestitution = 0f;
+
+                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, wallRestitution);
                 }
             }
 
@@ -349,8 +358,8 @@ namespace TitanOrbit.ECS
 
             ReleaseStaleSlideLatches(latchLookup);
 
-            // Client predicts the rock vanishing so the next physics step cannot pin the MEGA
-            // while HitRpc is still in flight. Server authority + self-damage stay in ramming.
+            // Client predicts a Titan kill on the same moving overlap the server destroys.
+            // A stopped touch leaves the rock. Server authority + self-damage stay in ramming.
             // SoftDestroy strips PhysicsCollider (structural) and invalidates ComponentLookup —
             // collect rocks first, then teardown after megaLookup is no longer used.
             if (state.World.IsClient())
@@ -362,7 +371,20 @@ namespace TitanOrbit.ECS
                     ShipPhysicsContactElement pair = pairs[i];
                     if (pair.Kind != ShipPhysicsContactKind.Asteroid)
                         continue;
-                    if (!megaLookup.HasComponent(pair.Ship) || !megaLookup[pair.Ship].IsMega)
+                    if (!MegaShipCatalog.PlowsAsteroids
+                        || !megaLookup.HasComponent(pair.Ship)
+                        || !megaLookup[pair.Ship].IsMega)
+                        continue;
+                    if (culledLookup.HasComponent(pair.Other) ||
+                        !asteroidStateLookup.HasComponent(pair.Other))
+                        continue;
+                    AsteroidState rock = asteroidStateLookup[pair.Other];
+                    if (rock.IsDestroyed || !(rock.Health > 0.01f))
+                        continue;
+                    // Same speed the server uses to arm a Titan pass-through kill.
+                    float speed = ReadSnapshotPlanarSpeed(pair.Ship, snapshotLookup);
+                    if (speed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed
+                        && pair.ClosingSpeed < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
                         continue;
                     _seenPlowRocks.Add(pair.Other);
                 }

@@ -182,6 +182,12 @@ namespace TitanOrbit.Game
             // Cache Camera.main — looking it up every frame was part of a ~4ms Update (Profiler 41220).
             if (_cachedCamera == null)
                 _cachedCamera = UnityEngine.Camera.main;
+            // A new match drops the previous auto-upgrade ladder before the tree paints it.
+            if (AiUpgradeRouteState.SyncMatch())
+            {
+                AiUpgradeRouteRpcClient.Invalidate();
+                AiUpgradeRouteRpcClient.EnsureSent();
+            }
             var cam = _cachedCamera;
             float2 aimDir = float2.zero;
             float aimDistance = 0f;
@@ -197,12 +203,14 @@ namespace TitanOrbit.Game
             // with the stick. Death theatrical is not this path.
             if (WantsIdleTheatricalAutopilot())
             {
+                // The purchase marks ride with the hull that is flying itself.
+                AiUpgradeRouteRpcClient.EnsureSent();
                 return new ShipInput
                 {
                     TheatricalAutopilot = true,
                     DisableSpaceBrakes = !_input.SpaceBrakesEnabled,
-                    // The panel's pin. The server brain reads this before it
-                    // replaces the command with its own stick. Auto is 0.
+                    // Job bits. Zero is idle. The brain copies this back onto the
+                    // command it writes, so the next tick does not read a cleared byte.
                     TheatricalFocus = (byte)TheatricalAiFocusState.Current,
                 };
             }

@@ -17,7 +17,9 @@ namespace TitanOrbit.Simulation
     /// <item><see cref="ComputeMovementMass"/> — orbit / recoil scalar (hull bulk + current cargo).
     /// Cargo uses <see cref="ShipCargoMobilitySettings.massPerGem"/> /
     /// <see cref="ShipCargoMobilitySettings.massPerPerson"/>.</item>
-    /// <item><see cref="ComputeRammingMass"/> — bounce / energy transfer via ShipCollisionImpulseLogic.</item>
+    /// <item><see cref="ComputeRammingMass"/> — heavier ram figure (linear HP bulk + scaled cargo).
+    /// The deterministic tick bounce uses mobility totalMass instead, so gems weigh the same
+    /// in a collision as they do in the speed tax.</item>
     /// </list>
     /// Flight acceleration no longer divides by this mass — subtractive mass tax sets accel directly.
     /// </summary>

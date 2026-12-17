@@ -308,10 +308,17 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] While depositing, soft-reconcile into metronome Bank — never snap the
             // GEM DEPOSITS column to the RPC poll clock (that desynced it from Ship ↓ / SFX).
             MoonOrbitClientState.RememberContributedGems(amount);
-            if (MoonOrbitClientState.WantDepositGems)
+            float inFlightChunk = 0f;
+            if (EcsGameBridge.TryGetLocalShipDepositFeedback(out ShipDepositFeedback feedback))
+                inFlightChunk = Mathf.Max(0f, feedback.LastChunkAmount);
+            bool metronomeBank = MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _);
+            if (metronomeBank)
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(amount);
-                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(amount);
+                // Same catch-up as OrbitStationUI: AI deposits jump the ledger by
+                // more than one beat, and that gap has to show without a reopen.
+                MoonOrbitClientState.ApplyAuthoritativeBankBaseline(amount, inFlightChunk);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
                     _contributedGems = optBank;
                 else
@@ -348,9 +355,10 @@ namespace TitanOrbit.UI
                     MoonOrbitClientState.EnsureOptimisticDepositCargoSeed(ghostGems);
             }
 
-            // --- Bank (prefer metronome estimate while depositing) ---
+            // --- Bank (player toggle or AI moon beats) ---
             float bankGems = _contributedGems;
-            if (MoonOrbitClientState.WantDepositGems)
+            if (MoonOrbitClientState.WantDepositGems
+                || MoonOrbitClientState.TryGetOptimisticDepositBank(out _))
             {
                 MoonOrbitClientState.EnsureOptimisticDepositBankSeed(_contributedGems);
                 if (MoonOrbitClientState.TryGetOptimisticDepositBank(out float optBank))
@@ -604,8 +612,9 @@ namespace TitanOrbit.UI
             for (int i = 0; i < items.Length; i++)
             {
                 var item = items[i];
-                // Initial label uses level 1; RefreshStore rewrites with min(ship, planet).
-                string label = FormatStoreRowLabel(item, 1);
+                // Initial label uses level 1; RefreshStore rewrites with min(ship, planet)
+                // and the live scale-1 gun fire power.
+                string label = FormatStoreRowLabel(item, 1, 1, 0, null);
                 var btn = CreateButton(parent, label, Vector2.zero);
                 var le = btn.gameObject.AddComponent<LayoutElement>();
                 le.preferredHeight = 52f;
@@ -627,14 +636,21 @@ namespace TitanOrbit.UI
         /// Builds the store button caption for the store purchase level (min of ship and planet).
         /// When <see cref="GameManager.DebugFreeGear"/> is on, the gem price reads as Free.
         /// </summary>
-        static string FormatStoreRowLabel(StoreItemType item, int shipLevel)
+        static string FormatStoreRowLabel(
+            StoreItemType item,
+            int shipLevel,
+            int liveShipLevel,
+            int weaponLevel,
+            ShipFamilyDefinition family)
         {
             int level = Mathf.Max(1, shipLevel);
             float price = StoreItemData.GetPrice(item, level);
             string name = StoreItemData.IsLeveledStoreGood(item)
                 ? StoreItemData.GetDisplayName(item, level)
                 : StoreItemData.GetDisplayName(item);
-            string desc = StoreItemData.GetDescription(item, level);
+            // Fighter / mining FP follows the live scale-1 gun. Price and Lv stay on the purchase cap.
+            string desc = StoreItemData.GetDescription(
+                item, level, weaponLevel, family, Mathf.Max(1, liveShipLevel));
             // [TITAN-ORBIT] Same GameManager Gear toggle the moon-dock GEAR tab uses.
             string priceText = GameManager.IsDebugFreeGearActive ? "Free" : $"{price:0}g";
             return string.IsNullOrEmpty(desc)
@@ -683,14 +699,22 @@ namespace TitanOrbit.UI
         void RefreshStore()
         {
             // --- Rewrite drone rows at min(ship, this moon's planet) ---
-            // [TITAN-ORBIT] A level-6 ship on a level-3 moon sees level-3 prices and damage text.
+            // [TITAN-ORBIT] A level-6 ship on a level-3 moon sees level-3 prices and HP.
+            // Fighter / mining fire power still shows the live scale-1 gun (ship level + Fire Power).
             int level = StoreItemData.GetStorePurchaseLevel(ShipLevel, StorePlanetLevel);
+            int liveShipLevel = Mathf.Max(1, ShipLevel);
+            int weaponLevel = 0;
+            if (EcsGameBridge.TryGetLocalShipState(out ShipState liveHull))
+                liveShipLevel = Mathf.Max(1, liveHull.ShipLevel);
+            if (EcsGameBridge.TryGetLocalShipAttributeUpgrades(out ShipAttributeUpgradeState fireAttrs))
+                weaponLevel = Mathf.Max(0, fireAttrs.FirePower);
+            ShipFamilyDefinition storeFamily = ResolveUpgradeTreeFamily();
             for (int i = 0; i < _storeRows.Count; i++)
             {
                 var row = _storeRows[i];
                 if (row?.Label == null)
                     continue;
-                string label = FormatStoreRowLabel(row.ItemType, level);
+                string label = FormatStoreRowLabel(row.ItemType, level, liveShipLevel, weaponLevel, storeFamily);
                 if (row.Label.text != label)
                     row.Label.text = label;
             }
@@ -939,6 +963,7 @@ namespace TitanOrbit.UI
             // Card body is not a buy button. Only the price chip purchases.
             view.SetClickHandler(null);
             view.SetPriceClickHandler(clickable ? click : null);
+            AiUpgradeRoutePins.Bind(view, ShipLevel, BranchIndex, _storePlanetId);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }
@@ -1014,6 +1039,7 @@ namespace TitanOrbit.UI
             // Card body is not a buy button. Only the price chip purchases.
             view.SetClickHandler(null);
             view.SetPriceClickHandler(clickable ? click : null);
+            AiUpgradeRoutePins.Bind(view, ShipLevel, BranchIndex, _storePlanetId);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
         }

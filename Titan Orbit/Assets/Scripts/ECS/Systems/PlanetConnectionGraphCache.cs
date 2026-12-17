@@ -169,53 +169,53 @@ namespace TitanOrbit.ECS
         public static IReadOnlyList<PlanetConnectionGraphLogic.Triangle> ServerTriangles => Server.Triangles;
 
         /// <summary>
-        /// Stacked triangle corner bonus fraction for one planet — same math the server writes into
-        /// <c>PlanetGrowthState.ConnectionBonusFraction</c>. Presentation reads the client graph;
-        /// listen-server falls back to the server list when the client side is still empty.
+        /// Flat per-link troop bonus for one planet — same math the server writes into
+        /// <c>PlanetGrowthState.ConnectionBonusFraction</c> (<c>0.10 × incident edges</c>,
+        /// lone edges included). Presentation reads the client graph; listen-server falls
+        /// back to the server list when the client side is still empty.
         /// </summary>
-        /// <param name="planetId">Stable <see cref="PlanetState.PlanetId"/> to sum corners for.</param>
+        /// <param name="planetId">Stable <see cref="PlanetState.PlanetId"/> to count links for.</param>
         /// <returns>
-        /// Sum of <see cref="PlanetConnectionGraphLogic.GetCornerBonusStrength"/> over every triangle
-        /// that includes this planet. 0 when the planet is not a triangle corner (or graph is empty).
+        /// <see cref="PlanetConnectionGraphLogic.PerLinkPlanetBonusFraction"/> times how many
+        /// published edges touch this planet. 0 when it has no links (or the graph is empty).
         /// </returns>
         public static float GetStackedConnectionBonusFraction(int planetId)
         {
-            // --- Prefer client triangles (HUD / world labels) ---
+            // --- Prefer client edges (HUD / world labels) ---
             // [TITAN-ORBIT] ConnectionBonusFraction is server-only on PlanetGrowthState — clients
             // recompute from the published graph so planet labels can show base + bonus max.
             if (planetId == 0)
                 return 0f;
 
-            float bonus = SumCornerBonusFraction(Client.Triangles, planetId);
+            float bonus = LinkBonusFromEdges(Client.Edges, planetId);
 
             // --- Host fallback: client publish can lag one frame behind server ---
-            if (bonus <= 0f && Client.Triangles.Count == 0 && Server.Triangles.Count > 0)
-                bonus = SumCornerBonusFraction(Server.Triangles, planetId);
+            if (bonus <= 0f && Client.Edges.Count == 0 && Server.Edges.Count > 0)
+                bonus = LinkBonusFromEdges(Server.Edges, planetId);
 
             return bonus;
         }
 
         /// <summary>
-        /// Sums <see cref="PlanetConnectionGraphLogic.GetCornerBonusStrength"/> for every triangle
-        /// that lists <paramref name="planetId"/> as a corner.
+        /// Counts edges that touch <paramref name="planetId"/> and converts that to the flat
+        /// troop-cap fraction. A lone edge counts the same as a triangle side.
         /// </summary>
-        static float SumCornerBonusFraction(
-            IReadOnlyList<PlanetConnectionGraphLogic.Triangle> triangles,
+        static float LinkBonusFromEdges(
+            IReadOnlyList<PlanetConnectionGraphLogic.Edge> edges,
             int planetId)
         {
-            if (triangles == null || triangles.Count == 0)
+            if (edges == null || edges.Count == 0)
                 return 0f;
 
-            float bonus = 0f;
-            for (int i = 0; i < triangles.Count; i++)
+            int links = 0;
+            for (int i = 0; i < edges.Count; i++)
             {
-                var t = triangles[i];
-                if (t.PlanetIdA != planetId && t.PlanetIdB != planetId && t.PlanetIdC != planetId)
-                    continue;
-                bonus += PlanetConnectionGraphLogic.GetCornerBonusStrength(t.AverageLevel);
+                var edge = edges[i];
+                if (edge.PlanetIdA == planetId || edge.PlanetIdB == planetId)
+                    links++;
             }
 
-            return bonus;
+            return PlanetConnectionGraphLogic.GetLinkBonusFraction(links);
         }
 
         /// <summary>

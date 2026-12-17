@@ -1428,6 +1428,11 @@ namespace TitanOrbit.Game
             // hit nearby geometry dropped the flash on a lot of barrels.
             // Same presented size as the shell. Camera height does not grow it.
             float pianoLive = req.FirePowerLive > 0.01f ? req.FirePowerLive : req.Damage;
+            // Own barrels stay full. Remote guns taper across the inner view and
+            // go silent off screen — the shared 48u hear range was still audible there.
+            float bulletHear = BulletMuzzlePresentation.IsLocalOwner(req.OwnerNetworkId)
+                ? 1f
+                : GameplaySfxProximity.BulletVolumeAt(spawnDisplay);
             BulletVisualFactory.PlayMuzzleVfx(
                 spawnDisplay,
                 req.Velocity,
@@ -1437,7 +1442,8 @@ namespace TitanOrbit.Game
                 presentedScale,
                 pianoLive,
                 req.FirePowerBase,
-                req.FirePowerPerExtra);
+                req.FirePowerPerExtra,
+                bulletHear);
 
             // --- Fire start one-shot ---
             // [TITAN-ORBIT] Shared AudioManager clip. Not the Sci-Fi muzzle prefab —
@@ -1448,7 +1454,7 @@ namespace TitanOrbit.Game
                 BulletVisualFactory.GetFirePowerSoundPitch(
                     pianoLive, req.FirePowerBase, req.FirePowerPerExtra),
                 BulletVisualFactory.GetFirePowerShootVolume(req.Damage)
-                    * GameplaySfxProximity.VolumeAt(spawnDisplay));
+                    * bulletHear);
 
             // --- Pooled tracer shell (destroy-probe: spawnMs ~14 ms was Instantiates here) ---
             GameObject projectilePrefab = null;
@@ -1470,6 +1476,7 @@ namespace TitanOrbit.Game
                 VfxUrpCompat.EnsureAuthoredProjectileVisual(go, projectilePrefab);
             }
 
+            MatchPresentationRoot.Adopt(go);
             go.transform.SetPositionAndRotation(spawnDisplay, rot);
 
             // Scale the tracer ROOT (same as muzzle/impact). Scaling only the visual child
@@ -1553,11 +1560,14 @@ namespace TitanOrbit.Game
             SetShellAudioEnabled(go, true);
             MarkTracerShell(go);
             VfxUrpCompat.BindTracerParticlesToShell(go);
-            VfxUrpCompat.PrepareVfxInstance(go);
+            // Before enable so PlayOnAwake starts 2D at the fire-power pitch.
+            // Setting it after Prepare left the first samples on the prefab's 3D rolloff.
             BulletVisualFactory.SetAudioPitchInHierarchy(
                 go, BulletVisualFactory.GetFirePowerSoundPitch(
                     pianoLive, req.FirePowerBase, req.FirePowerPerExtra),
-                spawnDisplay);
+                spawnDisplay,
+                bulletHear);
+            VfxUrpCompat.PrepareVfxInstance(go);
             if (splitExtras != null)
             {
                 for (int s = 0; s < splitExtras.Length; s++)
@@ -1855,6 +1865,7 @@ namespace TitanOrbit.Game
                 VfxUrpCompat.EnsureAuthoredProjectileVisual(go, projectilePrefab);
             }
 
+            MatchPresentationRoot.Adopt(go);
             MarkTracerShell(go);
             VfxUrpCompat.BindTracerParticlesToShell(go);
             SetShellAudioEnabled(go, false);
@@ -2720,7 +2731,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Titan gun shell shrink. 1 for a regular ship, a missile, a sniper, or a cannon laser.
+        /// Titan gun and sniper shell shrink. 1 for a regular ship, a missile, or a cannon laser.
         /// </summary>
         /// <remarks>
         /// A Titan hull's <c>LocalTransform.Scale</c> is tier 7 times the catalog family
@@ -2758,8 +2769,7 @@ namespace TitanOrbit.Game
                 {
                     byte kind = gunners[index].WeaponKind;
                     if (kind == ShipWeaponKind.Cannon
-                        || kind == ShipWeaponKind.Missile
-                        || kind == ShipWeaponKind.Sniper)
+                        || kind == ShipWeaponKind.Missile)
                         return 1f;
                 }
             }
@@ -2819,6 +2829,7 @@ namespace TitanOrbit.Game
                     VfxUrpCompat.EnsureAuthoredProjectileVisual(shell, projectilePrefab);
                 }
 
+                MatchPresentationRoot.Adopt(shell);
                 VfxUrpCompat.ApplyImpactVisualScale(shell, visualScale, lockUniformParticleSize: true);
                 MarkTracerShell(shell);
                 VfxUrpCompat.BindTracerParticlesToShell(shell);

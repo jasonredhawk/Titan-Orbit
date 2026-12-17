@@ -34,8 +34,19 @@ namespace TitanOrbit.ECS
         /// <summary>Gem value mined out of rocks. Separate from gems deposited.</summary>
         public float GemsMined;
 
-        /// <summary>Largest single deposit beat this match.</summary>
+        /// <summary>
+        /// Most gems unloaded in one continuous moon deposit this match.
+        /// The metronome still moves one chunk per beat; this is the sum of
+        /// those beats for a single sit-down (emptying the hold is one haul).
+        /// </summary>
         public int LargestDeposit;
+
+        /// <summary>
+        /// Gems moved so far in the deposit that has not ended yet.
+        /// Server only — not copied onto the honor roster. Reset to 0 when the
+        /// ship thrusts, toggles deposit off, leaves the moon, dies, or runs dry.
+        /// </summary>
+        public float OpenHaulGems;
 
         /// <summary>Enemy troops drained on unloads that did not capture the planet.</summary>
         public int TroopsStolen;

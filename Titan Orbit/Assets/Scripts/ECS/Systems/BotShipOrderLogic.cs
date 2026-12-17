@@ -80,6 +80,8 @@ namespace TitanOrbit.ECS
         {
             order = default;
             BotTaskKind task = BotTaskKind.None;
+            // Bare "Upgrade" buys the next hull. Turret / Pad and Planet / Moon override that.
+            byte upgradeNoun = BotUpgradeNoun.Ship;
             bool hasYou = false;
             bool namesYouOrUs = false;
             int count = math.clamp((int)sentence.Count, 0, 5);
@@ -91,6 +93,12 @@ namespace TitanOrbit.ECS
                     hasYou = true;
                 if (Eq(label, "You") || Eq(label, "Us"))
                     namesYouOrUs = true;
+                if (Eq(label, "Turret") || Eq(label, "Pad"))
+                    upgradeNoun = BotUpgradeNoun.Turret;
+                else if (upgradeNoun != BotUpgradeNoun.Turret &&
+                         (Eq(label, "Planet") || Eq(label, "Moon") ||
+                          Eq(label, "Home") || Eq(label, "Base")))
+                    upgradeNoun = BotUpgradeNoun.Planet;
                 if (task != BotTaskKind.None)
                     continue;
                 task = TaskForLabel(label);
@@ -152,6 +160,7 @@ namespace TitanOrbit.ECS
             order = new BotTeamOrder
             {
                 Task = task,
+                UpgradeTarget = task == BotTaskKind.Upgrade ? upgradeNoun : (byte)0,
                 AudienceNetworkId = limitAudience != 0 ? audience : 0,
                 AudienceA = limitAudience != 0 ? extraA : 0,
                 AudienceB = limitAudience != 0 ? extraB : 0,
@@ -177,7 +186,11 @@ namespace TitanOrbit.ECS
                 return BotTaskKind.Deposit;
             if (Eq(label, "Transport") || Eq(label, "Troops") || Eq(label, "Capture"))
                 return BotTaskKind.Transport;
-            if (Eq(label, "Attack") || Eq(label, "Kill") || Eq(label, "Push") || Eq(label, "Incoming"))
+            // "Push" kept its wire byte and now reads Upgrade. A stale catalog label
+            // still takes this path instead of Attack.
+            if (Eq(label, "Upgrade") || Eq(label, "Push"))
+                return BotTaskKind.Upgrade;
+            if (Eq(label, "Attack") || Eq(label, "Kill") || Eq(label, "Incoming"))
                 return BotTaskKind.Attack;
             if (Eq(label, "Defend") || Eq(label, "Cover") || Eq(label, "Help"))
                 return BotTaskKind.Defend;

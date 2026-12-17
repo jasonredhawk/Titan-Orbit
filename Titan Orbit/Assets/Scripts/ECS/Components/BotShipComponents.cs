@@ -64,6 +64,107 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// Which jobs a spawned AI hull is allowed to pick. One byte, five bits, the
+    /// same flags as <see cref="TheatricalAiFocus"/>. The leaderboard paints this
+    /// ghost, and <see cref="BotShipBrainSystem"/> reads it on the server.
+    /// <para>
+    /// [NETCODE] Baked on the ship ghost next to <see cref="BotShipLook"/>. A
+    /// component added only at runtime does not replicate, so every client would
+    /// keep showing the default mask. Player hulls carry the byte too and leave
+    /// it at <see cref="TheatricalAiFocusRules.Classic"/>; only a <see cref="BotShipTag"/>
+    /// hull is flown from it. A zero byte means every job is off and the hull idles.
+    /// Spawn copies <see cref="TeamBotAiFocusRoster"/> when a commander has set one,
+    /// otherwise Classic, which is non-zero, so a new bot does not start idle.
+    /// </para>
+    /// </summary>
+    public struct BotAiFocus : IComponentData
+    {
+        /// <summary>
+        /// Bit mask of <see cref="TheatricalAiFocus"/>. 0 is idle. Spawn copies the
+        /// team's shared mask, or Classic when a commander has not set one yet.
+        /// Later writes come from <c>SetBotAiFocusCommand</c>, always for the whole team.
+        /// </summary>
+        [GhostField] public byte Mask;
+    }
+
+    /// <summary>
+    /// One job mask per playable team. Server only — not a ghost. The leaderboard
+    /// reads the same byte off any bot on that team. A new bot copies it at spawn
+    /// so the fleet cannot drift back to per-ship toggles.
+    /// </summary>
+    public struct TeamBotAiFocusRoster : IComponentData
+    {
+        public byte MaskA;
+        public byte MaskB;
+        public byte MaskC;
+        public byte MaskD;
+        public byte MaskE;
+
+        /// <summary>Bit 0 is Team A. Set once a commander has written that team.</summary>
+        public byte Written;
+    }
+
+    /// <summary>Read and write <see cref="TeamBotAiFocusRoster"/> by <see cref="TeamId"/>.</summary>
+    public static class TeamBotAiFocusRosterMath
+    {
+        /// <summary>
+        /// True when a commander has saved a mask for <paramref name="team"/>.
+        /// Otherwise <paramref name="mask"/> is Classic and the caller may copy a live bot.
+        /// </summary>
+        public static bool TryRead(in TeamBotAiFocusRoster roster, TeamId team, out byte mask)
+        {
+            int bit = TeamBit(team);
+            if (bit < 0 || (roster.Written & (1 << bit)) == 0)
+            {
+                mask = (byte)TheatricalAiFocusRules.Classic;
+                return false;
+            }
+
+            mask = Raw(in roster, bit);
+            return true;
+        }
+
+        /// <summary>Stores one mask and marks that team as commander-written.</summary>
+        public static void Write(ref TeamBotAiFocusRoster roster, TeamId team, byte mask)
+        {
+            int bit = TeamBit(team);
+            if (bit < 0)
+                return;
+
+            switch (bit)
+            {
+                case 0: roster.MaskA = mask; break;
+                case 1: roster.MaskB = mask; break;
+                case 2: roster.MaskC = mask; break;
+                case 3: roster.MaskD = mask; break;
+                default: roster.MaskE = mask; break;
+            }
+
+            roster.Written |= (byte)(1 << bit);
+        }
+
+        static int TeamBit(TeamId team)
+        {
+            int index = (int)team - (int)TeamId.TeamA;
+            if (index < 0 || index > 4)
+                return -1;
+            return index;
+        }
+
+        static byte Raw(in TeamBotAiFocusRoster roster, int bit)
+        {
+            switch (bit)
+            {
+                case 0: return roster.MaskA;
+                case 1: return roster.MaskB;
+                case 2: return roster.MaskC;
+                case 3: return roster.MaskD;
+                default: return roster.MaskE;
+            }
+        }
+    }
+
+    /// <summary>
     /// What the brain is doing this decision. Server-only — not a ghost field.
     /// </summary>
     public enum BotTaskKind : byte
@@ -71,6 +172,11 @@ namespace TitanOrbit.ECS
         None = 0,
         Mine = 1,
         Deposit = 2,
+        /// <summary>
+        /// Dock a friendly moon. <see cref="BotShipBrain.UpgradeNoun"/> says whether
+        /// that landing buys the next hull or raises the planet level. A turret
+        /// upgrade uses <see cref="FundTurret"/> instead.
+        /// </summary>
         Upgrade = 3,
         LoadTroops = 4,
         UnloadTroops = 5,
@@ -84,6 +190,10 @@ namespace TitanOrbit.ECS
         Advance = 11,
         /// <summary>Scoop loose gems from a rock this ship just destroyed.</summary>
         Collect = 12,
+        /// <summary>
+        /// Sit still on a defense pad so cargo funds that turret, then moon-dock the rest.
+        /// </summary>
+        FundTurret = 13,
     }
 
     /// <summary>
@@ -110,6 +220,12 @@ namespace TitanOrbit.ECS
     public struct BotShipBrain : IComponentData
     {
         public BotTaskKind Task;
+        /// <summary>
+        /// Ship or planet while <see cref="Task"/> is <see cref="BotTaskKind.Upgrade"/>.
+        /// <see cref="BotUpgradeNoun"/>. The aim end copies this so self-comms can say
+        /// Ship vs Planet the way Mining says Asteroid. Server-only.
+        /// </summary>
+        public byte UpgradeNoun;
         /// <summary>World time when the next asteroid / planet scan may run.</summary>
         public float NextDecisionTime;
         public float3 Goal;
@@ -127,11 +243,29 @@ namespace TitanOrbit.ECS
         /// </summary>
         public int GoalNetworkId;
         /// <summary>
-        /// 1 after this landing already bought one helpful ability (gem capacity,
-        /// firepower, move speed, or energy regen). Cleared on takeoff so the next
-        /// haul can skim a different stat. The rest of the hold still deposits.
+        /// Ranks bought on this mining outing. Cleared on landing so the deposit
+        /// itself does not buy. Before hull level 6 this stays at 1 after the one
+        /// rank that helps the next haul. At level 6 it counts toward a full pass
+        /// of all ten abilities.
         /// </summary>
         public byte AttributeBoughtWhileLanded;
+        /// <summary>1 after this hull died. The next mining outing may buy one health rank, then this clears.</summary>
+        public byte WantsHealthRank;
+        /// <summary>1 after the guns ran the energy bar dry. The next outing may buy energy regen, then this clears.</summary>
+        public byte WantsEnergyRegen;
+        /// <summary>1 after the guns fired with energy to spare. Used once gem capacity is already caught up.</summary>
+        public byte WantsOffenseRank;
+        /// <summary>
+        /// 1 while this hull is attacking or on the way to a capture. Deposits then
+        /// leave <see cref="BotGemReserve"/> aboard. 0 on a funding landing, and the
+        /// whole hold goes into the moon.
+        /// </summary>
+        public byte KeepGemBuffer;
+        /// <summary>
+        /// World time before this hull may buy or replace gear again. 0 while it is
+        /// not docked, so the next landing checks the store immediately.
+        /// </summary>
+        public float GearNextTry;
         /// <summary>
         /// 1 after a hull purchase at the home moon failed because the bank could not pay
         /// and the cargo hold was already empty. Cleared when another deposit starts, so a
@@ -159,6 +293,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// 1 while the last tick was thrusting toward the hold. Stays 0 until the hull
         /// drifts out again, so thrust does not flip every tick at the stop radius.
+        /// 2 is a dock-brake latch: thrust stays off until the moon is reached or it
+        /// drifts out of brake range, so a long nose does not pulse into the rock.
         /// </summary>
         public byte ThrustHeld;
         /// <summary>Attack intercept phase. <see cref="BotEngagePhase.None"/> when not fighting a ship.</summary>
@@ -200,6 +336,49 @@ namespace TitanOrbit.ECS
         /// A dead, landed, or out-of-leash ship does not wait this out. 0 when unused.
         /// </summary>
         public float CombatStickUntil;
+        /// <summary>
+        /// Friendly world this ship is still raising after a capture. 0 when it is not
+        /// securing one. Kept across death so the haul resumes on the same planet.
+        /// </summary>
+        public int InvestPlanetId;
+        /// <summary>
+        /// <see cref="InvestPlanetId"/>'s level when the secure started. The ship stays
+        /// until the world is above this (or already 6), garrisoned, and has a turret.
+        /// </summary>
+        public byte InvestBaselineLevel;
+        /// <summary>
+        /// 1 while this ship must not start a new capture. Home is still below this
+        /// ship's comfort level, a captured world is not settled yet, or the hull is
+        /// two levels behind a moon that can sell the next one. An unload already in
+        /// the ring still finishes. A single heavy haul does not set this.
+        /// </summary>
+        public byte FundBeforeCapture;
+        /// <summary>
+        /// 1 after this haul already finished its pad visit. Cleared when the hold is
+        /// empty so the next haul can raise a turret again.
+        /// </summary>
+        public byte TurretBeatPaid;
+        /// <summary>Cargo aboard when this haul started sitting on the pad. 0 while still closing.</summary>
+        public float TurretGemsAtSit;
+        /// <summary>World time the hull first sat inside the pad. 0 while still closing.</summary>
+        public float TurretSitSince;
+        /// <summary>Pad index this haul is funding. Kept so a later scan does not switch pads mid-sit.</summary>
+        public byte TurretSlot;
+        /// <summary>Turret level on <see cref="TurretSlot"/> when the sit began. A higher level ends the sit.</summary>
+        public byte TurretLevelAtSit;
+        /// <summary>
+        /// 1 when bots on this team may buy a titan. Every human on the team already
+        /// flies one, or the team has no human. Recomputed each tick from the ship
+        /// list. Not ghosted. Cleared when Upgrade is off.
+        /// </summary>
+        public byte TeamTitansOpen;
+        /// <summary>
+        /// Owned world this bot is raising or buying so it can take that world's titan.
+        /// 0 when it is not on that errand. Recomputed when the brain chooses. Not ghosted.
+        /// </summary>
+        public int TitanErrandPlanetId;
+        /// <summary>1 when <see cref="TitanErrandPlanetId"/> can sell the titan right now.</summary>
+        public byte TitanErrandReady;
         /// <summary>
         /// 1 once <see cref="GoalLevel6Branch"/> has been rolled. Kept across death and
         /// idle park so a half-built ladder is not abandoned for a new target.
@@ -250,9 +429,10 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte AppliedTheatricalFocus;
         /// <summary>
-        /// 1 while this theatrical hull is hunting a ship past gun range because
-        /// Attack is on and the other toggled jobs had nothing to do. Cleared when
-        /// the task leaves Attack, or when the fight is already inside gun range.
+        /// How far an Attack task may chase past gun range. 0 is a normal intercept.
+        /// 1 is the theatrical pin: keep the quarry anywhere on the torus. 2 is a
+        /// spawned bot seeking nearby: drop the quarry past AttackNearbyRange.
+        /// Cleared when the task leaves Attack, or when the fight is already in gun range.
         /// Not ghosted.
         /// </summary>
         public byte TheatricalHunt;
@@ -268,8 +448,28 @@ namespace TitanOrbit.ECS
                 GoalLevel6Chosen = GoalLevel6Chosen,
                 GoalLevel6Branch = GoalLevel6Branch,
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
+                InvestPlanetId = InvestPlanetId,
+                InvestBaselineLevel = InvestBaselineLevel,
+                WantsHealthRank = WantsHealthRank,
+                WantsEnergyRegen = WantsEnergyRegen,
+                WantsOffenseRank = WantsOffenseRank,
+                KeepGemBuffer = KeepGemBuffer,
             };
         }
+    }
+
+    /// <summary>
+    /// What an Upgrade sentence is improving. Ship buys the next hull. Planet raises
+    /// that world's level. Turret sits on a defense pad. Not ghosted.
+    /// </summary>
+    public static class BotUpgradeNoun
+    {
+        /// <summary>Buy the next hull at the moon that can sell it. Bare "Upgrade" means this.</summary>
+        public const byte Ship = 0;
+        /// <summary>Deposit gems to raise a friendly planet.</summary>
+        public const byte Planet = 1;
+        /// <summary>Fund the weakest turret pad on a friendly planet.</summary>
+        public const byte Turret = 2;
     }
 
     /// <summary>
@@ -279,6 +479,11 @@ namespace TitanOrbit.ECS
     public struct BotTeamOrder
     {
         public BotTaskKind Task;
+        /// <summary>
+        /// <see cref="BotUpgradeNoun"/> when <see cref="Task"/> is <see cref="BotTaskKind.Upgrade"/>.
+        /// 0 on every other order, which is also the ship noun.
+        /// </summary>
+        public byte UpgradeTarget;
         /// <summary>First circled bot, or 0 when <see cref="LimitAudience"/> is 0 (every bot).</summary>
         public int AudienceNetworkId;
         /// <summary>Other circled bots. 0 when that slot is empty.</summary>
@@ -465,13 +670,28 @@ namespace TitanOrbit.ECS
                 return aim;
             }
 
+            // The pad is a point on the ring, not the planet center.
+            if (brain.Task == BotTaskKind.FundTurret)
+            {
+                aim.End = EndPoint;
+                aim.PointX = brain.Goal.x;
+                aim.PointZ = brain.Goal.z;
+                aim.PointRadius = 0.6f;
+                aim.PlanetId = brain.GoalPlanetId;
+                return aim;
+            }
+
             bool place = brain.GoalPlanetId != 0
                          && brain.Task != BotTaskKind.Attack
                          && brain.Task != BotTaskKind.Mine
                          && brain.Task != BotTaskKind.Collect;
             if (place)
             {
-                bool moon = brain.Task == BotTaskKind.Deposit || brain.Task == BotTaskKind.Upgrade;
+                // A planet upgrade still docks the moon, but the line names the world.
+                // A hull buy keeps the moon end so the sentence can say Ship.
+                bool moon = brain.Task == BotTaskKind.Deposit ||
+                            (brain.Task == BotTaskKind.Upgrade &&
+                             brain.UpgradeNoun != BotUpgradeNoun.Planet);
                 aim.End = moon ? EndMoon : EndPlanet;
                 aim.PlanetId = brain.GoalPlanetId;
                 return aim;
@@ -624,6 +844,62 @@ namespace TitanOrbit.ECS
         {
             for (int i = 0; i < Max; i++)
                 Slots[i] = default;
+        }
+    }
+
+    /// <summary>
+    /// Cargo an AI hull keeps aboard while it is attacking or flying out to capture.
+    /// Death needs both hull and gems empty, so that reserve is extra health after
+    /// the hull breaks. A funding landing deposits the whole hold. The reserve is
+    /// kept only while <see cref="BotShipBrain.KeepGemBuffer"/> is set.
+    /// </summary>
+    public static class BotGemReserve
+    {
+        /// <summary>
+        /// About a third of the hold, and at least four gems per hull level.
+        /// Never more than half the hold. A tiny hold keeps nothing.
+        /// </summary>
+        public static float HealthFloor(in ShipState ship)
+        {
+            float cap = ship.GemCapacity;
+            if (cap <= 1f)
+                return 0f;
+            float floor = math.max(4f * math.max(1, ship.ShipLevel), cap * 0.35f);
+            float half = cap * 0.5f;
+            if (floor > half)
+                floor = half;
+            return floor;
+        }
+
+        /// <summary>True when cargo is still above the health floor.</summary>
+        public static bool HasSpendable(in ShipState ship) =>
+            ship.CurrentGems > HealthFloor(in ship) + 0.05f;
+
+        /// <summary>
+        /// Spawned bots and a player hull on theatrical autopilot keep the floor.
+        /// A player depositing by hand can still empty the hold.
+        /// </summary>
+        public static bool KeepsFloor(EntityManager em, Entity ship) =>
+            em.HasComponent<BotShipTag>(ship) || em.HasComponent<TheatricalAutopilotTag>(ship);
+
+        /// <summary>
+        /// Shrinks a deposit or pad chunk so an attack or capture haul cannot spend
+        /// its health reserve. A funding landing, and any hull that is not an AI
+        /// ship, gets the chunk unchanged.
+        /// </summary>
+        public static float ClampSpend(EntityManager em, Entity ship, in ShipState state, float chunk)
+        {
+            if (!KeepsFloor(em, ship))
+                return chunk;
+            if (!em.HasComponent<BotShipBrain>(ship) ||
+                em.GetComponentData<BotShipBrain>(ship).KeepGemBuffer == 0)
+                return chunk;
+            float spare = state.CurrentGems - HealthFloor(in state);
+            if (chunk > spare)
+                chunk = spare;
+            if (chunk < 0f)
+                chunk = 0f;
+            return chunk;
         }
     }
 }

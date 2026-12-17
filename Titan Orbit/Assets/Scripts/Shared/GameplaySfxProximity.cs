@@ -48,6 +48,67 @@ namespace TitanOrbit.Audio
         }
 
         /// <summary>
+        /// Bullet muzzle, tracer, and impact loudness. Your own guns are passed in as 1
+        /// by the shooter. Remote shots are full only beside the local ship, then drop
+        /// off across the inner half of the view and are silent at the outer view and
+        /// anywhere off screen. The shared <see cref="HearRange"/> (48) was still loud
+        /// for AI that the camera cannot see.
+        /// </summary>
+        public static float BulletVolumeAt(Vector3 worldPosition)
+        {
+            Camera cam = Camera.main;
+            if (cam == null || !TryGetListener(out float3 listener))
+                return CloseWorldFallback(worldPosition);
+
+            Vector3 shotVp = cam.WorldToViewportPoint(worldPosition);
+            if (shotVp.z <= 0.01f || shotVp.x < 0f || shotVp.x > 1f || shotVp.y < 0f || shotVp.y > 1f)
+                return 0f;
+
+            Vector3 shipVp = cam.WorldToViewportPoint(new Vector3(listener.x, worldPosition.y, listener.z));
+            float dx = shotVp.x - shipVp.x;
+            float dy = shotVp.y - shipVp.y;
+            // 0 on the local ship, 1 at half a screen away (the view edge when the ship is centered).
+            float fromShip = Mathf.Sqrt(dx * dx + dy * dy) / 0.5f;
+
+            const float fullUntil = 0.22f;
+            const float silentAt = 0.58f;
+            if (fromShip <= fullUntil)
+                return 1f;
+            if (fromShip >= silentAt)
+                return 0f;
+
+            float t = (fromShip - fullUntil) / (silentAt - fullUntil);
+            float remain = 1f - t;
+            return remain * remain;
+        }
+
+        /// <summary>
+        /// Used before the gameplay camera exists. A short bubble, not the 48u map hear range.
+        /// </summary>
+        static float CloseWorldFallback(Vector3 worldPosition)
+        {
+            if (!TryGetListener(out float3 listener))
+                return 1f;
+            if (!ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH))
+                return 1f;
+
+            float dist = ToroidalMapEcs.ToroidalDistance(
+                listener,
+                new float3(worldPosition.x, 0f, worldPosition.z),
+                mapW,
+                mapH);
+            const float full = 5f;
+            const float silent = 12f;
+            if (dist <= full)
+                return 1f;
+            if (dist >= silent)
+                return 0f;
+            float t = (dist - full) / (silent - full);
+            float remain = 1f - t;
+            return remain * remain;
+        }
+
+        /// <summary>
         /// Scales every <see cref="AudioSource"/> on a pooled muzzle, tracer, or
         /// impact. Authored volume is captured once so a far mute does not stick
         /// when the shell is reused next to the player.
@@ -64,6 +125,36 @@ namespace TitanOrbit.Audio
         }
 
         /// <summary>
+        /// Retunes a muzzle, tracer, or impact source for this shot.
+        /// Stock pitch stays the prefab's authored value (laser bolts are 1.35).
+        /// <paramref name="pitchRatio"/> is fire-power piano ÷ the weapon root, so a
+        /// fully upgraded gun drops a fifth instead of replacing that mix.
+        /// Forces 2D: these Sci-Fi sources use log rolloff with a 2u minimum, and the
+        /// camera sits ~21u up, which was cutting your own guns to about a tenth.
+        /// Hear range still fades a fight across the map.
+        /// <paramref name="shootMix"/> is the inspector Shoot Volume. This type lives in
+        /// Shared, so the caller (which can see <c>AudioManager</c>) passes it in.
+        /// </summary>
+        public static void Retune(AudioSource source, float pitchRatio, float hear, bool applyHear, float shootMix = 1f)
+        {
+            if (source == null)
+                return;
+
+            SfxAuthoredVolume authored = EnsureAuthored(source);
+            float ratio = pitchRatio > 0f ? pitchRatio : 1f;
+            source.pitch = Mathf.Clamp(authored.BasePitch * ratio, 0.01f, 3f);
+            source.spatialBlend = 0f;
+            source.dopplerLevel = 0f;
+            // Authored prefab volume is 1. That sat several times above gems and
+            // collisions once these sources played in 2D.
+            float mix = Mathf.Max(0f, shootMix);
+            if (applyHear)
+                Apply(source, hear * mix);
+            else if (mix < 0.999f)
+                source.volume = authored.BaseVolume * mix;
+        }
+
+        /// <summary>
         /// Sets <paramref name="source"/> to its authored volume times <paramref name="hear"/>.
         /// A hear of 0 mutes and stops so PlayOnAwake on a distant rent does not leak.
         /// </summary>
@@ -72,12 +163,7 @@ namespace TitanOrbit.Audio
             if (source == null)
                 return;
 
-            SfxAuthoredVolume authored = source.GetComponent<SfxAuthoredVolume>();
-            if (authored == null)
-            {
-                authored = source.gameObject.AddComponent<SfxAuthoredVolume>();
-                authored.BaseVolume = source.volume;
-            }
+            SfxAuthoredVolume authored = EnsureAuthored(source);
 
             if (hear <= 0.001f)
             {
@@ -116,6 +202,26 @@ namespace TitanOrbit.Audio
             listener = default;
             return false;
         }
+
+        /// <summary>
+        /// Remembers prefab volume and pitch the first time a pooled source is heard.
+        /// Later shots must not recapture — pitch and volume have already been scaled.
+        /// </summary>
+        static SfxAuthoredVolume EnsureAuthored(AudioSource source)
+        {
+            SfxAuthoredVolume authored = source.GetComponent<SfxAuthoredVolume>();
+            if (authored == null)
+            {
+                authored = source.gameObject.AddComponent<SfxAuthoredVolume>();
+                authored.BaseVolume = source.volume;
+                authored.BasePitch = source.pitch > 0.01f ? source.pitch : 1f;
+                return authored;
+            }
+
+            if (authored.BasePitch <= 0.01f)
+                authored.BasePitch = source.pitch > 0.01f ? source.pitch : 1f;
+            return authored;
+        }
     }
 
     /// <summary>Remembers a pooled source's prefab volume across hear-range mutes.</summary>
@@ -123,5 +229,8 @@ namespace TitanOrbit.Audio
     sealed class SfxAuthoredVolume : MonoBehaviour
     {
         public float BaseVolume = 1f;
+
+        /// <summary>Prefab <see cref="AudioSource.pitch"/> before fire-power scaling.</summary>
+        public float BasePitch;
     }
 }

@@ -9,6 +9,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.NetCode;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TitanOrbit.Game
@@ -26,7 +27,8 @@ namespace TitanOrbit.Game
     /// Stats are the ghosted <see cref="ShipMatchStats"/> already on each ship
     /// (kills, gems deposited, troops delivered) plus a one-shot honor roster
     /// (damage, rocks, captures, and the rest). We copy them once when the win
-    /// arrives — this overlay does not tick a scoreboard every frame.
+    /// arrives — this overlay does not tick a scoreboard every frame. Hovering
+    /// an honor opens a short void-glass tip that says what that line measures.
     /// </para>
     /// Paired with <see cref="NceGameFlowController"/> (hides the gameplay HUD while
     /// the match is won) and <see cref="GameplayCursorController"/> (OS arrow while
@@ -162,6 +164,35 @@ namespace TitanOrbit.Game
         /// <summary>Fourteen honor cells, row-major. Unused cells stay inactive.</summary>
         readonly HonorCell[] _honorCells = new HonorCell[14];
 
+        /// <summary>
+        /// Shared hover card for the honor grid. Built once under the overlay canvas.
+        /// The UI assembly owns <c>ShipStatTooltipChrome</c>; this Game assembly cannot
+        /// reference it, so the tip copies that same void-glass palette locally
+        /// (same split as the death plaque).
+        /// </summary>
+        GameObject _honorTipRoot;
+
+        /// <summary>Thin top rail. Recolored to the hovered pilot's team.</summary>
+        Image _honorTipAccent;
+
+        /// <summary>Honor title in the tip header.</summary>
+        TextMeshProUGUI _honorTipCaption;
+
+        /// <summary>One- or two-sentence meaning of the hovered honor.</summary>
+        TextMeshProUGUI _honorTipBody;
+
+        /// <summary>
+        /// Cell currently under the pointer. An exit from a different cell must not
+        /// hide a tip that a newer enter just opened.
+        /// </summary>
+        HonorHover _honorTipSource;
+
+        /// <summary>Tip width in canvas units. Wide enough for two wrapped sentences.</summary>
+        const float HonorTipWidth = 360f;
+
+        /// <summary>Floor so a one-line blurb still looks like a card, not a sliver.</summary>
+        const float HonorTipMinHeight = 78f;
+
         /// <summary>Planet ids borrowed from <see cref="EcsGameBridge.CopyKnownPlanetIds"/>.</summary>
         readonly List<int> _planetIds = new List<int>(32);
 
@@ -217,12 +248,13 @@ namespace TitanOrbit.Game
             public TextMeshProUGUI Stat;
         }
 
-        /// <summary>One painted honor: title, pilot, and the winning total.</summary>
+        /// <summary>One painted honor: title, pilot, winning total, and the hover blurb.</summary>
         struct HonorLine
         {
             public string Title;
             public string Name;
             public string Value;
+            public string Description;
             public TeamId Team;
             public bool IsLocal;
         }
@@ -235,6 +267,7 @@ namespace TitanOrbit.Game
             public TextMeshProUGUI Title;
             public TextMeshProUGUI Name;
             public TextMeshProUGUI Value;
+            public HonorHover Hover;
         }
 
         /// <summary>Build the card once and keep it hidden until a team wins.</summary>
@@ -592,6 +625,7 @@ namespace TitanOrbit.Game
         /// <summary>Hides the honors block while the roster is still in flight.</summary>
         void HideHonors()
         {
+            HideHonorTip(null);
             if (_honorsLabel != null)
                 _honorsLabel.SetActive(false);
             if (_honorsRoot != null)
@@ -717,9 +751,51 @@ namespace TitanOrbit.Game
                 Title = title,
                 Name = name,
                 Value = value,
+                Description = DescribeHonor(title),
                 Team = team,
                 IsLocal = isLocal,
             });
+        }
+
+        /// <summary>
+        /// Player-facing meaning of one honor title. Kept next to the paint path so the
+        /// hover tip and the roster use the same words. Biggest Haul is the most gems
+        /// unloaded in one continuous moon deposit, summed across every beat of that sit-down.
+        /// </summary>
+        /// <param name="title">Exact title string passed to <see cref="AddLine"/>.</param>
+        static string DescribeHonor(string title)
+        {
+            switch (title)
+            {
+                case "ASTEROIDS DESTROYED":
+                    return "Rocks this pilot broke. Credit goes to whoever removed the most health, or the miner who emptied the rock.";
+                case "PLANETS CAPTURED":
+                    return "Worlds this pilot led the troop siege on when ownership flipped.";
+                case "GEMS GIFTED":
+                    return "Gem value teammates picked up after this ship dumped cargo on purpose.";
+                case "DAMAGE TAKEN":
+                    return "Hull health this ship actually lost.";
+                case "MOST DEATHS":
+                    return "Times this hull was destroyed, including rocks and rams.";
+                case "DAMAGE DEALT":
+                    return "Hull health this pilot removed from enemy ships.";
+                case "BEST HEALER":
+                    return "Health restored on a teammate's hull. Self-heals do not count.";
+                case "GEMS MINED":
+                    return "Gem value pulled out of rocks. Separate from gems deposited at a moon.";
+                case "TROOPS STOLEN":
+                    return "Enemy troops drained by unloads that did not capture the world.";
+                case "RAM DAMAGE":
+                    return "Hull health removed from enemy ships by ramming.";
+                case "BIGGEST HAUL":
+                    return "Most gems unloaded in one continuous deposit. The whole cargo drop counts, not each beat.";
+                case "FIRST BLOOD":
+                    return "First pilot to destroy an enemy ship this match.";
+                case "WINNING CAPTURE":
+                    return "Top troop contributor on the last world this match captured.";
+                default:
+                    return string.Empty;
+            }
         }
 
         void ApplyHonorLines()
@@ -758,10 +834,21 @@ namespace TitanOrbit.Game
                 bool on = i < count;
                 cell.Root.SetActive(on);
                 if (!on)
+                {
+                    // A hidden cell can still be the one the pointer was on.
+                    if (cell.Hover != null && cell.Hover == _honorTipSource)
+                        HideHonorTip(null);
                     continue;
+                }
 
                 HonorLine line = _honorLines[i];
                 Color teamColor = line.Team != TeamId.None ? line.Team.ToColor() : BodyText;
+                if (cell.Hover != null)
+                {
+                    cell.Hover.Title = line.Title;
+                    cell.Hover.Body = line.Description;
+                    cell.Hover.Accent = teamColor;
+                }
                 if (cell.Background != null)
                 {
                     cell.Background.color = line.IsLocal
@@ -1087,6 +1174,7 @@ namespace TitanOrbit.Game
         /// <summary>Hides the canvas and clears <see cref="IsShowing"/> so combat cursors can return.</summary>
         void Hide()
         {
+            HideHonorTip(null);
             if (overlayRoot != null)
                 overlayRoot.SetActive(false);
             IsShowing = false;
@@ -1321,8 +1409,14 @@ namespace TitanOrbit.Game
                 rowGo.transform.SetParent(root.transform, false);
                 SetPreferredHeight(rowGo, 22f);
                 _honorRows[row] = rowGo;
-                _honorCells[row * 2] = BuildHonorCell(rowGo.transform, leftColumn: true);
-                _honorCells[row * 2 + 1] = BuildHonorCell(rowGo.transform, leftColumn: false);
+                HonorCell left = BuildHonorCell(rowGo.transform, leftColumn: true);
+                HonorCell right = BuildHonorCell(rowGo.transform, leftColumn: false);
+                if (left.Hover != null)
+                    left.Hover.Owner = this;
+                if (right.Hover != null)
+                    right.Hover.Owner = this;
+                _honorCells[row * 2] = left;
+                _honorCells[row * 2 + 1] = right;
             }
 
             HideHonors();
@@ -1337,6 +1431,9 @@ namespace TitanOrbit.Game
         static HonorCell BuildHonorCell(Transform parent, bool leftColumn)
         {
             var bg = CreateImage(parent, "Honor", new Color(0.03f, 0.04f, 0.07f, 0.9f));
+            // The rest of this card ignores rays. This fill is the hover target.
+            bg.raycastTarget = true;
+            var hover = bg.gameObject.AddComponent<HonorHover>();
             var rt = bg.rectTransform;
             rt.anchorMin = new Vector2(leftColumn ? 0f : 0.5f, 0f);
             rt.anchorMax = new Vector2(leftColumn ? 0.5f : 1f, 1f);
@@ -1387,7 +1484,153 @@ namespace TitanOrbit.Game
                 Title = title,
                 Name = name,
                 Value = value,
+                Hover = hover,
             };
+        }
+
+        /// <summary>
+        /// Opens the shared honor tip above <paramref name="source"/>. Called from the
+        /// cell's pointer-enter. Empty blurbs stay quiet so a title we forgot to
+        /// describe does not pop a blank card.
+        /// </summary>
+        /// <param name="source">Cell under the pointer.</param>
+        void ShowHonorTip(HonorHover source)
+        {
+            if (source == null || string.IsNullOrEmpty(source.Body))
+                return;
+
+            EnsureHonorTip();
+            if (_honorTipRoot == null || overlayRoot == null)
+                return;
+
+            _honorTipSource = source;
+            if (_honorTipCaption != null)
+                _honorTipCaption.text = string.IsNullOrEmpty(source.Title) ? "HONOR" : source.Title;
+            if (_honorTipBody != null)
+                _honorTipBody.text = source.Body;
+            if (_honorTipAccent != null)
+            {
+                Color accent = source.Accent.a > 0.01f ? source.Accent : IceCaption;
+                accent.a = 0.95f;
+                _honorTipAccent.color = accent;
+            }
+
+            // Active before the measure. An inactive TMP rect can report 0 height.
+            _honorTipRoot.SetActive(true);
+            _honorTipRoot.transform.SetAsLastSibling();
+
+            RectTransform tip = _honorTipRoot.GetComponent<RectTransform>();
+            tip.sizeDelta = new Vector2(HonorTipWidth, tip.sizeDelta.y);
+            if (_honorTipBody != null)
+                _honorTipBody.ForceMeshUpdate(true);
+            float bodyH = _honorTipBody != null ? _honorTipBody.preferredHeight : 0f;
+            // Accent + caption band sit above the body inset (see EnsureHonorTip).
+            float tipH = Mathf.Max(HonorTipMinHeight, bodyH + 46f);
+            tip.sizeDelta = new Vector2(HonorTipWidth, tipH);
+
+            var canvasRt = overlayRoot.transform as RectTransform;
+            var self = source.transform as RectTransform;
+            if (canvasRt == null || self == null)
+                return;
+
+            // Overlay canvas has no camera. Screen point → canvas local, then clamp.
+            Vector3[] corners = new Vector3[4];
+            self.GetWorldCorners(corners);
+            Vector2 screen = RectTransformUtility.WorldToScreenPoint(null, corners[1]);
+            RectTransformUtility.ScreenPointToLocalPointInRectangle(
+                canvasRt, screen, null, out Vector2 local);
+            tip.pivot = new Vector2(0f, 0f);
+            tip.anchoredPosition = ClampHonorTip(canvasRt, local + new Vector2(0f, 8f), tip.sizeDelta);
+        }
+
+        /// <summary>
+        /// Hides the honor tip. A null <paramref name="source"/> always hides (card
+        /// closing, honors cleared). An exit only hides when that cell still owns the tip,
+        /// so sliding onto the next honor does not flash it closed.
+        /// </summary>
+        /// <param name="source">Cell that left, or null to force-close.</param>
+        void HideHonorTip(HonorHover source)
+        {
+            if (source != null && _honorTipSource != source)
+                return;
+            _honorTipSource = null;
+            if (_honorTipRoot != null)
+                _honorTipRoot.SetActive(false);
+        }
+
+        /// <summary>
+        /// Builds the honor hover card once. Dark fill, thin team rail, ice caption,
+        /// near-white body — the same void-glass language as the ship-stat tips.
+        /// Rays stay off so the card never steals the pointer from the cell under it.
+        /// </summary>
+        void EnsureHonorTip()
+        {
+            if (_honorTipRoot != null || overlayRoot == null)
+                return;
+
+            var root = new GameObject("HonorTip", typeof(RectTransform));
+            root.transform.SetParent(overlayRoot.transform, false);
+            var rt = root.GetComponent<RectTransform>();
+            rt.pivot = new Vector2(0f, 0f);
+            rt.sizeDelta = new Vector2(HonorTipWidth, HonorTipMinHeight);
+
+            Image fill = CreateImage(root.transform, "Fill", new Color(0.012f, 0.016f, 0.028f, 1f));
+            Stretch(fill.rectTransform);
+            // [UNITY] Outline needs a Graphic on the same object. The root is only a rect.
+            var outline = fill.gameObject.AddComponent<Outline>();
+            outline.effectColor = new Color(0.22f, 0.32f, 0.45f, 0.55f);
+            outline.effectDistance = new Vector2(1.25f, -1.25f);
+
+            _honorTipAccent = CreateImage(root.transform, "Accent", IceCaption);
+            RectTransform accentRt = _honorTipAccent.rectTransform;
+            accentRt.anchorMin = new Vector2(0f, 1f);
+            accentRt.anchorMax = new Vector2(1f, 1f);
+            accentRt.pivot = new Vector2(0.5f, 1f);
+            accentRt.anchoredPosition = new Vector2(0f, -4f);
+            accentRt.sizeDelta = new Vector2(-16f, 3f);
+
+            _honorTipCaption = CreateText(root.transform, "Caption", 11f, FontStyles.Bold, TextAlignmentOptions.MidlineLeft);
+            _honorTipCaption.color = IceCaption;
+            _honorTipCaption.characterSpacing = 2.2f;
+            _honorTipCaption.text = "HONOR";
+            RectTransform captionRt = _honorTipCaption.rectTransform;
+            captionRt.anchorMin = new Vector2(0f, 1f);
+            captionRt.anchorMax = new Vector2(1f, 1f);
+            captionRt.pivot = new Vector2(0.5f, 1f);
+            captionRt.anchoredPosition = new Vector2(0f, -8f);
+            captionRt.sizeDelta = new Vector2(-24f, 18f);
+
+            _honorTipBody = CreateText(root.transform, "Body", 14f, FontStyles.Normal, TextAlignmentOptions.TopLeft);
+            _honorTipBody.color = BodyText;
+            _honorTipBody.enableWordWrapping = true;
+            _honorTipBody.overflowMode = TextOverflowModes.Overflow;
+            _honorTipBody.text = string.Empty;
+            RectTransform bodyRt = _honorTipBody.rectTransform;
+            bodyRt.anchorMin = Vector2.zero;
+            bodyRt.anchorMax = Vector2.one;
+            bodyRt.offsetMin = new Vector2(12f, 8f);
+            bodyRt.offsetMax = new Vector2(-12f, -32f);
+
+            root.SetActive(false);
+            _honorTipRoot = root;
+        }
+
+        /// <summary>
+        /// Keeps the hover card inside the overlay. Pivot is bottom-left, so the
+        /// card grows up and to the right from <paramref name="bottomLeft"/>.
+        /// </summary>
+        static Vector2 ClampHonorTip(RectTransform canvasRt, Vector2 bottomLeft, Vector2 size)
+        {
+            if (canvasRt == null)
+                return bottomLeft;
+
+            Rect area = canvasRt.rect;
+            const float margin = 8f;
+            float maxX = area.xMax - size.x - margin;
+            float maxY = area.yMax - size.y - margin;
+            bottomLeft.x = Mathf.Clamp(bottomLeft.x, area.xMin + margin, Mathf.Max(area.xMin + margin, maxX));
+            bottomLeft.y = Mathf.Clamp(bottomLeft.y, area.yMin + margin, Mathf.Max(area.yMin + margin, maxY));
+            return bottomLeft;
         }
 
         /// <summary>Column captions above the scroll so they stay put while the roster moves.</summary>
@@ -1602,6 +1845,40 @@ namespace TitanOrbit.Game
             if (minutes <= 0)
                 return secs + "s";
             return minutes + ":" + secs.ToString("00");
+        }
+
+        /// <summary>
+        /// Pointer target on one honor cell. The end-screen controller owns the
+        /// shared tip; this only forwards enter and exit. Lives on the cell fill,
+        /// which is the only raycast target in that row.
+        /// </summary>
+        sealed class HonorHover : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+        {
+            /// <summary>Card that paints and positions the shared tip.</summary>
+            public MatchEndScreenController Owner;
+
+            /// <summary>Honor title copied onto the tip caption.</summary>
+            public string Title;
+
+            /// <summary>Short meaning. Empty means no tip.</summary>
+            public string Body;
+
+            /// <summary>Team color for the tip's thin top rail.</summary>
+            public Color Accent;
+
+            /// <summary>[UNITY] Pointer entered this honor row.</summary>
+            public void OnPointerEnter(PointerEventData eventData)
+            {
+                if (Owner != null)
+                    Owner.ShowHonorTip(this);
+            }
+
+            /// <summary>[UNITY] Pointer left this honor row.</summary>
+            public void OnPointerExit(PointerEventData eventData)
+            {
+                if (Owner != null)
+                    Owner.HideHonorTip(this);
+            }
         }
     }
 }

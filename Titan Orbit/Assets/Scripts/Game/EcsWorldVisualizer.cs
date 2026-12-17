@@ -58,6 +58,13 @@ namespace TitanOrbit.Game
         /// Still drains every frame so the loading screen absorbs map-build cost.
         /// </summary>
         const int MaxNewWorldBodyProxiesWhileSettling = 8;
+
+        /// <summary>
+        /// Planet prefabs (each one builds its moon visual) while the loading bar is on moons.
+        /// Two per frame so "Loading moons N / target" can tick; asteroids keep the rest of the budget.
+        /// A full post-settle budget of 48 would hitch one frame and freeze the bar.
+        /// </summary>
+        const int MaxPlanetProxiesWhileMoonsPending = 2;
         const string DefaultShipFamilyAssetPath = "Assets/Prefabs/Ships/AstroEagle/AstroEagleShipFamily.asset";
         const string DefaultHomePlanetPath = "Assets/Prefabs/HomePlanet.prefab";
         const string DefaultNeutralPlanetPath = "Assets/Prefabs/Planet.prefab";
@@ -241,6 +248,21 @@ namespace TitanOrbit.Game
         /// <summary>Asteroid proxy keys only — DetectAsteroidGemBursts must not walk ships/planets/gems.</summary>
         readonly HashSet<Entity> _asteroidProxyEntities = new HashSet<Entity>();
 
+        /// <summary>
+        /// Bumps when an asteroid mesh is created, parked, or handed to a new entity.
+        /// A respawn keeps the rock count the same (one mesh leaves, one mesh returns),
+        /// so the minimap cannot watch the count — it watches this counter.
+        /// </summary>
+        int _asteroidProxyGeneration;
+
+        /// <summary>
+        /// Generation of the live asteroid-mesh set. <see cref="MinimapEcsEntitySync"/>
+        /// copies asteroid blips when this changes, instead of waiting out the 6 second
+        /// full anchor rebuild. A mined rock's faded diamond then becomes a solid one
+        /// the frame the respawned mesh exists.
+        /// </summary>
+        public int AsteroidProxyGeneration => _asteroidProxyGeneration;
+
         /// <summary>Layout slot for each live asteroid proxy so a kill can park that same GameObject.</summary>
         readonly Dictionary<Entity, int> _asteroidLayoutSlots = new Dictionary<Entity, int>();
 
@@ -421,6 +443,7 @@ namespace TitanOrbit.Game
             Active = null;
             s_GlobalVisualSyncFrame = -1;
             ClientJoinSettleCache.SetMapProxyBuildReady(false);
+            PlanetGemMoonVisualRegistry.Clear();
         }
 
         /// <summary>
@@ -438,7 +461,12 @@ namespace TitanOrbit.Game
 
             _proxies.Clear();
             _proxyKinds.Clear();
-            _asteroidProxyEntities.Clear();
+            // DestroyProxy already dropped each rock. This catches any key that survived.
+            if (_asteroidProxyEntities.Count > 0)
+            {
+                _asteroidProxyEntities.Clear();
+                _asteroidProxyGeneration++;
+            }
             _gemProxyEntities.Clear();
             _asteroidBurstFired.Clear();
             _asteroidLastKnown.Clear();
@@ -639,6 +667,27 @@ namespace TitanOrbit.Game
             dst.Clear();
             foreach (Entity e in _asteroidProxyEntities)
                 dst.Add(e);
+        }
+
+        /// <summary>
+        /// Drops one asteroid mesh key and publishes <see cref="AsteroidProxyGeneration"/>
+        /// when the set actually changed. Safe to call for ships and gems — a miss does
+        /// not bump the counter.
+        /// </summary>
+        void ForgetAsteroidProxy(Entity entity)
+        {
+            if (_asteroidProxyEntities.Remove(entity))
+                _asteroidProxyGeneration++;
+        }
+
+        /// <summary>
+        /// Records one asteroid mesh key. The generation bumps only when the entity
+        /// was not already in the set (a second register of the same rock is not a respawn).
+        /// </summary>
+        void RememberAsteroidProxy(Entity entity)
+        {
+            if (_asteroidProxyEntities.Add(entity))
+                _asteroidProxyGeneration++;
         }
 
         /// <summary>
@@ -1920,18 +1969,50 @@ namespace TitanOrbit.Game
                     created++;
             }
 
+            // Leave room for the planet cap so a gem burst cannot postpone moon visuals.
+            bool moonsPending = !JoinWorldReadyCache.MoonsReady &&
+                                JoinWorldReadyCache.MoonReadyTarget > 0;
+            int reservedForPlanets = moonsPending
+                ? math.min(MaxPlanetProxiesWhileMoonsPending, frameBudget)
+                : 0;
+
             // Pass 1: gems only
-            for (int i = 0; i < entities.Length && batch.Count < frameBudget; i++)
+            int gemLimit = frameBudget - reservedForPlanets;
+            for (int i = 0; i < entities.Length && batch.Count < gemLimit; i++)
             {
                 if (em.HasComponent<GemTag>(entities[i]))
                     batch.Add(entities[i]);
             }
 
-            // Pass 2: remaining world bodies (skip grow-in — already handled)
+            // Pass 1b: planets ahead of leftover asteroids while moon visuals are the
+            // loading-bar step. Each planet Instantiates the prefab plus its moon.
+            // Cap so the next Update can paint "Loading moons N / target".
+            int planetsQueued = 0;
+            if (moonsPending)
+            {
+                for (int i = 0; i < entities.Length &&
+                     batch.Count < frameBudget &&
+                     planetsQueued < MaxPlanetProxiesWhileMoonsPending; i++)
+                {
+                    Entity entity = entities[i];
+                    if (!em.HasComponent<PlanetTag>(entity) ||
+                        !em.HasComponent<PlanetState>(entity))
+                        continue;
+                    if (em.HasComponent<AsteroidRespawnGrowIn>(entity))
+                        continue;
+                    batch.Add(entity);
+                    planetsQueued++;
+                }
+            }
+
+            // Pass 2: remaining world bodies (skip grow-in — already handled).
+            // Extra planets wait for a later frame while the moon bar is still climbing.
             for (int i = 0; i < entities.Length && batch.Count < frameBudget; i++)
             {
                 if (em.HasComponent<GemTag>(entities[i]) ||
                     em.HasComponent<AsteroidRespawnGrowIn>(entities[i]))
+                    continue;
+                if (moonsPending && em.HasComponent<PlanetTag>(entities[i]))
                     continue;
                 batch.Add(entities[i]);
             }
@@ -2044,6 +2125,7 @@ namespace TitanOrbit.Game
                     go = CreatePrimitivePlanetProxy(state.Ownership);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Planet);
                 _proxyPlanetVisuals[entity] = key;
@@ -2072,6 +2154,7 @@ namespace TitanOrbit.Game
                     WorldBodyVisualApplier.EnsureAsteroidSpin(go, lt.Position);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Asteroid);
                 // [TITAN-ORBIT] Backup Instantiates tracking for loading-bar registry repair.
@@ -2109,6 +2192,7 @@ namespace TitanOrbit.Game
                     go.name = "GemTagProxy";
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Gem);
                 go.transform.localScale = Vector3.one * scale;
@@ -2138,7 +2222,7 @@ namespace TitanOrbit.Game
                     return;
                 UnregisterProxyKindCounts(prev);
                 if (prev == ProxyVisualKind.Asteroid)
-                    _asteroidProxyEntities.Remove(entity);
+                    ForgetAsteroidProxy(entity);
                 else if (prev == ProxyVisualKind.Gem)
                     _gemProxyEntities.Remove(entity);
                 else if (prev == ProxyVisualKind.Ship)
@@ -2147,7 +2231,7 @@ namespace TitanOrbit.Game
 
             _proxyKinds[entity] = kind;
             if (kind == ProxyVisualKind.Asteroid)
-                _asteroidProxyEntities.Add(entity);
+                RememberAsteroidProxy(entity);
             else if (kind == ProxyVisualKind.Gem)
                 _gemProxyEntities.Add(entity);
             else if (kind == ProxyVisualKind.Ship)
@@ -2892,6 +2976,7 @@ namespace TitanOrbit.Game
             _proxyBranchIndices[entity] = branchIndex;
             _proxyChassisIds[entity] = chassisId ?? string.Empty;
             _proxyTeams[entity] = team;
+            MatchPresentationRoot.Adopt(go);
             _proxies[entity] = go;
             RegisterProxyKind(entity, ProxyVisualKind.Ship);
 
@@ -3352,7 +3437,10 @@ namespace TitanOrbit.Game
 
             _proxies.Remove(owner);
             _asteroidLayoutSlots.Remove(owner);
-            _asteroidProxyEntities.Remove(owner);
+            // The parked mesh is about to be registered on the respawned entity.
+            // Forgetting it here lets the minimap drop the dead blip even when the
+            // live rock count does not change.
+            ForgetAsteroidProxy(owner);
             _proxyAsteroidTerritory.Remove(owner);
             if (_proxyKinds.TryGetValue(owner, out ProxyVisualKind kind))
             {
@@ -3396,7 +3484,7 @@ namespace TitanOrbit.Game
             _proxies.Remove(entity);
             _proxyNetworkIds.Remove(entity);
             _asteroidLayoutSlots.Remove(entity);
-            _asteroidProxyEntities.Remove(entity);
+            ForgetAsteroidProxy(entity);
             _proxyAsteroidTerritory.Remove(entity);
             // Mesh is parked — strip ECS collision now or the ship rams empty space.
             ClientAsteroidCollisionCull.TryDisablePhysicsCollider(entity);
@@ -3519,7 +3607,7 @@ namespace TitanOrbit.Game
                     _proxyKinds.Remove(entity);
                 }
 
-                _asteroidProxyEntities.Remove(entity);
+                ForgetAsteroidProxy(entity);
                 _asteroidLayoutSlots.Remove(entity);
                 _gemProxyEntities.Remove(entity);
                 _shipProxyEntities.Remove(entity);
@@ -3603,6 +3691,7 @@ namespace TitanOrbit.Game
                 if (!_proxies.TryGetValue(entity, out var go) || go == null)
                 {
                     go = PeopleTransportVisualApplier.CreateVisual(peopleTransportVisualPrefab, state.Amount, team);
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                     RegisterProxyKind(entity, ProxyVisualKind.PeopleTransport);
                 }
@@ -3667,6 +3756,7 @@ namespace TitanOrbit.Game
                 if (!_proxies.TryGetValue(entity, out var go) || go == null)
                 {
                     go = new GameObject("BulletTracer");
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
 
                     Vector3 spawnPos = GetBulletVisualPosition(entity, em, tracer.SpawnPosition);
@@ -3779,10 +3869,12 @@ namespace TitanOrbit.Game
                         state.ShipFamilyConfigIndex))
                 {
                     go = CreatePrimitivePlanetProxy(state.Ownership);
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
                 else
                 {
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
 
@@ -3839,6 +3931,7 @@ namespace TitanOrbit.Game
                     WorldBodyVisualApplier.EnsureAsteroidSpin(go, lt.Position);
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Asteroid);
                 alive.Add(entity);
@@ -3907,6 +4000,7 @@ namespace TitanOrbit.Game
                             GemVisualTintColors.FallbackLit(state.Tint));
                 }
 
+                MatchPresentationRoot.Adopt(go);
                 _proxies[entity] = go;
                 RegisterProxyKind(entity, ProxyVisualKind.Gem);
                 alive.Add(entity);
@@ -3997,6 +4091,7 @@ namespace TitanOrbit.Game
                         renderer.material = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
                         renderer.material.color = color;
                     }
+                    MatchPresentationRoot.Adopt(go);
                     _proxies[entity] = go;
                 }
 

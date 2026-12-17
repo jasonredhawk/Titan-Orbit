@@ -1287,6 +1287,7 @@ namespace TitanOrbit.Game
             DroneSwarmVisualDriver.ClearForSessionLeave();
             PlanetaryDefenseVisualDriver.ClearForSessionLeave();
             ShipDeathDebrisDriver.ClearForSessionLeave();
+            MatchPresentationRoot.Clear();
         }
 
         /// <summary>NetCode <see cref="NetworkId"/> for this client's connection entity.</summary>
@@ -1369,7 +1370,7 @@ namespace TitanOrbit.Game
         {
             ClientJoinSettleCache.SetMapProxyBuildReady(
                 IsMapProxyCountReady(out _, out _, out _));
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             // --- Seed-hydrate live-join contract ---
             // [TITAN-ORBIT] JoinWorldReadyCache is the only dismiss gate: hydrate, occupancy,
@@ -1420,7 +1421,7 @@ namespace TitanOrbit.Game
             // dismissed Join Team before rocks had GameObjects.
             ClientJoinSettleCache.SetMapProxyBuildReady(
                 IsMapProxyCountReady(out _, out _, out _));
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             if (IsMapLoadingComplete())
             {
@@ -2512,7 +2513,7 @@ namespace TitanOrbit.Game
             bool proxyReady = IsMapProxyCountReady(out int proxies, out int total, out int readyAt);
             // --- Mirror for ECS join gate (cannot reference this Game assembly) ---
             ClientJoinSettleCache.SetMapProxyBuildReady(proxyReady);
-            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.Count);
+            JoinWorldReadyCache.SetMoonProxyCount(PlanetGemMoonVisualRegistry.BuiltCount);
 
             if (proxyReady)
             {
@@ -2606,7 +2607,13 @@ namespace TitanOrbit.Game
             }
 
             if (!JoinWorldReadyCache.MoonsReady)
+            {
+                int moonTarget = JoinWorldReadyCache.MoonReadyTarget;
+                if (moonTarget > 0)
+                    return "Loading moons  " + JoinWorldReadyCache.ReceivedMoonProxies +
+                           " / " + moonTarget;
                 return "Loading moons";
+            }
 
             // ShipsReady stays true: off-screen AI hulls are not in the join snapshot.
             if (!JoinWorldReadyCache.ShipsReady)

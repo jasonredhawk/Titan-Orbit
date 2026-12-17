@@ -258,6 +258,7 @@ namespace TitanOrbit.Game
                     return;
 
                 GameObject go = Instantiate(_prefab);
+                MatchPresentationRoot.Adopt(go);
                 go.name = $"Mine_{mine.OwnerNetworkId}_{mine.Sequence}";
                 ApplyTeamMaterial(go, (TeamId)mine.OwnerTeam);
                 MineNameplate.Ensure(go);

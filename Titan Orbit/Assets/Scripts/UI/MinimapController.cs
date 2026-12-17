@@ -1,3 +1,4 @@
+using Unity.Mathematics;
 using UnityEngine;
 using UnityEngine.UI;
 using UnityEngine.EventSystems;
@@ -21,9 +22,12 @@ namespace TitanOrbit.UI
     /// (<see cref="ShipBlipSizePx"/>). A purchased MEGA swaps that mark for a solid
     /// team-colored triangle of the same size
     /// (<see cref="MinimapBlipAnchor.IsMega"/>).
-    /// Troops do not paint the icon. A hairline under the X or triangle fills left to
+    /// Troops aboard do not paint the ship icon. A hairline under the X or triangle fills left to
     /// right in Troop Cap purple (<c>CurrentPeople / PeopleCapacity</c>), the same idea
-    /// as a nameplate bar. Small colored
+    /// as a nameplate bar. Spheres in the air between a ship and a planet get their own
+    /// small team-colored dot. Nearby meshes come from <see cref="PeopleTransportVfxDriver"/>.
+    /// Every other team's hops, and the whole torus while this map is expanded, come from
+    /// <see cref="TroopHopBlipClientCache"/> (a position packet, not a world mesh). Small colored
     /// circles mark a team's top killer (blue) / gem miner (red) / transporter (yellow).
     /// Also planets, home planets, gem moons, and asteroids. Each team has its own color.
     /// Planet blips also draw a thin orbit ring at the gem-moon / ship orbit radius
@@ -117,6 +121,30 @@ namespace TitanOrbit.UI
         private TextMeshProUGUI expandButtonLabel;
         private static Sprite _whiteUiSprite;
         private bool isExpanded = false;
+
+        /// <summary>
+        /// True after M dismissed the Orbit Menu so this full map could show.
+        /// The next M (or the map's ×) puts that same menu back and shrinks the map
+        /// to the corner. Cleared if the ship leaves the moon first — undock must
+        /// not pop the store on the following key press.
+        /// </summary>
+        bool _orbitMenuHiddenForMap;
+
+        /// <summary>
+        /// Set only for the collapse that is handing the screen back to the Orbit Menu.
+        /// Every other collapse (death picker, comms dock) clears
+        /// <see cref="_orbitMenuHiddenForMap"/> so a later M does not reopen a menu
+        /// the player already left.
+        /// </summary>
+        bool _keepOrbitMenuSwap;
+
+        /// <summary>
+        /// True only while that handoff collapse restores HUD canvas groups.
+        /// <c>Destroy</c> waits until end of frame; the Orbit Menu suppressor would
+        /// then reuse a group that is about to be deleted and the HUD would flash
+        /// back on top of the menu. Immediate destroy avoids that.
+        /// </summary>
+        bool _destroyCanvasGroupsImmediately;
 
         /// <summary>
         /// Scene instance so death UI can force-expand the picker without a Find.
@@ -272,6 +300,22 @@ namespace TitanOrbit.UI
         const float ShipTroopBarSideInsetPx = 1f;
         /// <summary>Child Image on each ship icon; <c>fillAmount</c> tracks people aboard.</summary>
         readonly Dictionary<Transform, Image> _shipTroopFillImages = new Dictionary<Transform, Image>();
+        /// <summary>
+        /// Pixel size of a troop sphere that is loading or unloading. Smaller than the
+        /// ship X (<see cref="ShipBlipSizePx"/>) so a hop reads as cargo, not a hull.
+        /// </summary>
+        const float TroopHopDotSizePx = 4f;
+        /// <summary>Reused sample buffer. Filled each blip pass; never allocated per sphere.</summary>
+        readonly List<PeopleTransportVfxDriver.MinimapTroopSample> _troopHopSamples =
+            new List<PeopleTransportVfxDriver.MinimapTroopSample>(64);
+        /// <summary>Sequences already drawn from a world mesh, so the position packet does not add a twin.</summary>
+        readonly HashSet<uint> _troopHopSeen = new HashSet<uint>(64);
+        /// <summary>Pooled dot rects. Index matches <see cref="_troopHopDotImages"/>.</summary>
+        readonly List<RectTransform> _troopHopDots = new List<RectTransform>(32);
+        /// <summary>Pooled dot images. Color is written only when the team byte changes.</summary>
+        readonly List<Image> _troopHopDotImages = new List<Image>(32);
+        /// <summary>Last team painted on each pooled dot. 255 means "never tinted".</summary>
+        readonly List<byte> _troopHopDotTeams = new List<byte>(32);
         /// <summary>X on the regular-ship blip. Team tint; troops live on the hairline under it.</summary>
         readonly Dictionary<Transform, Image> _shipCrossImages = new Dictionary<Transform, Image>();
         /// <summary>
@@ -324,9 +368,12 @@ namespace TitanOrbit.UI
         int _lastCircularSpriteRebuildFrame = -999;
         // Refresh minimap entity cache less frequently to avoid repeated FindObjectsByType spikes (seen growing to 8–15 ms in logs).
         private const float EntityCacheRefreshInterval = 6f;
-        /// <summary>While dead asteroid ghosts exist, only rescan asteroids on this interval (full RefreshEntityCache(true) every blip tick was very expensive).</summary>
-        private float nextGhostAsteroidRescanTime = -999f;
-        private const float GhostAsteroidRescanInterval = 0.25f;
+        /// <summary>
+        /// Last <see cref="MinimapEcsEntitySync.AsteroidListGeneration"/> copied into
+        /// <see cref="cachedAsteroids"/>. A respawn bumps that generation; the diamond
+        /// list is not waiting on the 6 second full cache refresh anymore.
+        /// </summary>
+        int _copiedAsteroidListGeneration = -1;
         private MinimapBlipAnchor[] cachedShips = System.Array.Empty<MinimapBlipAnchor>();
         private MinimapBlipAnchor[] cachedPlanets = System.Array.Empty<MinimapBlipAnchor>();
         private MinimapBlipAnchor[] cachedHomePlanets = System.Array.Empty<MinimapBlipAnchor>();
@@ -1759,8 +1806,30 @@ namespace TitanOrbit.UI
         private void ToggleExpand()
         {
             // Death picker stays full-map so every friendly world is clickable.
+            // Comms dock owns the rect; M must not fight that reparent.
             if (_respawnSelectLocked || _commsDocked)
                 return;
+
+            OrbitStationUI orbit = OrbitStationUI.Instance;
+
+            // --- Orbit Menu ↔ full map ---
+            // While the moon Orbit Menu is up, OrbitMenuHudSuppressor zeros every
+            // gameplay canvas, including this map. M used to expand underneath that
+            // veil, so the map never appeared. M now swaps the two overlays: the
+            // menu hides and the full map shows; the next M puts the same menu back.
+            // The × chip on the expanded map uses this same method, so it returns
+            // to the menu too.
+            if (orbit != null && orbit.IsMoonDockMenuOpen)
+            {
+                ShowMapInsteadOfOrbitMenu(orbit);
+                return;
+            }
+
+            if (_orbitMenuHiddenForMap && isExpanded)
+            {
+                ShowOrbitMenuInsteadOfMap(orbit);
+                return;
+            }
 
             isExpanded = !isExpanded;
 
@@ -1768,6 +1837,58 @@ namespace TitanOrbit.UI
                 ExpandMinimap();
             else
                 CollapseMinimap();
+        }
+
+        /// <summary>
+        /// M while the Orbit Menu is open: close that overlay, restore the HUD
+        /// canvases it had faded, then expand this map to the full torus.
+        /// The ship stays docked. The next M calls <see cref="ShowOrbitMenuInsteadOfMap"/>.
+        /// </summary>
+        /// <param name="orbit">Live moon-dock UI. Caller already checked the menu is open.</param>
+        void ShowMapInsteadOfOrbitMenu(OrbitStationUI orbit)
+        {
+            // --- Dismiss first, then expand ---
+            // Pause remembers SHIPS vs GEAR. ApplyNow restores canvas alphas in
+            // this frame. Expanding before that restore snapshots alpha 0, and
+            // the following LateUpdate paints the HUD back over the map.
+            orbit.PauseMoonDockMenuForMap();
+            OrbitMenuHudSuppressor.ApplyNow(destroyAddedGroupsImmediately: true);
+
+            _orbitMenuHiddenForMap = true;
+            if (!isExpanded)
+            {
+                SetExpanded(true);
+                return;
+            }
+
+            // Already full-map (expanded, then the player docked). SetExpanded
+            // would no-op. Re-hide the HUD only if that fade list is empty —
+            // the dock suppressor may have restored corner panels to full alpha.
+            if (_nonMinimapUiRestore.Count == 0)
+                ApplyHideNonMinimapUi();
+        }
+
+        /// <summary>
+        /// M while the full map is standing in for the Orbit Menu: shrink the map
+        /// and open the same SHIPS / GEAR panel the player left.
+        /// </summary>
+        /// <param name="orbit">Live moon-dock UI, or null if the dock object is gone.</param>
+        void ShowOrbitMenuInsteadOfMap(OrbitStationUI orbit)
+        {
+            // --- Collapse, then reopen ---
+            // _keepOrbitMenuSwap stops CollapseMinimap from forgetting this swap.
+            // Immediate destroy lets the suppressor add a fresh CanvasGroup after
+            // the map releases the ones it added.
+            _keepOrbitMenuSwap = true;
+            _destroyCanvasGroupsImmediately = true;
+            if (isExpanded)
+                SetExpanded(false);
+            _destroyCanvasGroupsImmediately = false;
+            _keepOrbitMenuSwap = false;
+            _orbitMenuHiddenForMap = false;
+
+            if (orbit != null && orbit.TryResumeMoonDockMenuAfterMap())
+                OrbitMenuHudSuppressor.ApplyNow(destroyAddedGroupsImmediately: false);
         }
         
         private void ExpandMinimap()
@@ -1993,7 +2114,15 @@ namespace TitanOrbit.UI
                 s.Group.alpha = s.Alpha;
                 s.Group.interactable = s.Interactable;
                 s.Group.blocksRaycasts = s.BlocksRaycasts;
-                if (s.AddedByMinimap)
+                if (!s.AddedByMinimap)
+                    continue;
+
+                // The Orbit Menu handoff adds a new group on this same object
+                // before the frame ends. A deferred Destroy would delete that
+                // new hide and the HUD would draw on top of the menu.
+                if (_destroyCanvasGroupsImmediately)
+                    DestroyImmediate(s.Group);
+                else
                     Destroy(s.Group);
             }
 
@@ -2050,6 +2179,11 @@ namespace TitanOrbit.UI
         private void CollapseMinimap()
         {
             if (minimapRect == null) return;
+
+            // Death, comms, and a normal M collapse are not "return to the Orbit Menu".
+            // Drop the swap flag so the next M only resizes the map.
+            if (!_keepOrbitMenuSwap)
+                _orbitMenuHiddenForMap = false;
 
             HUDController.SetMinimapExpandedObscuresHud(false);
             RestoreNonMinimapUi();
@@ -2655,7 +2789,18 @@ namespace TitanOrbit.UI
                 return;
             }
 
+            // Leaving the moon while the full map stands in for the Orbit Menu
+            // ends the swap. The next M only collapses the map — it must not
+            // reopen a store for a ship that is no longer docked.
+            if (_orbitMenuHiddenForMap)
+            {
+                OrbitStationUI dock = OrbitStationUI.Instance;
+                if (dock == null || !dock.IsMoonDockSessionActive)
+                    _orbitMenuHiddenForMap = false;
+            }
+
             // Toggle minimap expanded/minimized with M key. Not while typing a note.
+            // While the Orbit Menu is up, ToggleExpand swaps that menu and the full map.
             if (Keyboard.current != null && Keyboard.current.mKey.wasPressedThisFrame
                 && !PlayerInputHandler.IsTextEntryFocused())
                 ToggleExpand();
@@ -3273,9 +3418,29 @@ namespace TitanOrbit.UI
         private void UpdateBlips()
         {
             if (playerTransform == null || playerAnchor == null)
+            {
+                HideTroopHopDotsFrom(0);
                 return;
-            // Normal 6s full refresh. Do NOT force full FindObjects every tick while ghosts exist — that was a major hitch.
+            }
+            // Normal 6s full refresh. Asteroid respawns do not wait on this — a mesh
+            // create/park bumps MinimapEcsEntitySync.AsteroidListGeneration and we copy
+            // just that list. Copying every blip list every frame was a hitch.
             RefreshEntityCache(false);
+            bool asteroidAnchorsChanged = false;
+            var asteroidSync = MinimapEcsEntitySync.Instance;
+            if (asteroidSync != null)
+            {
+                // Same-frame draw: the new mesh landed last LateUpdate, so the diamond
+                // can appear on this pass and grow with the pebble instead of popping in
+                // full size several seconds later.
+                asteroidSync.TryRefreshAsteroidsFromProxyGeneration();
+                if (asteroidSync.AsteroidListGeneration != _copiedAsteroidListGeneration)
+                {
+                    _copiedAsteroidListGeneration = asteroidSync.AsteroidListGeneration;
+                    cachedAsteroids = ToArray(asteroidSync.Asteroids);
+                    asteroidAnchorsChanged = true;
+                }
+            }
             // Player + entity proxies share logical/display space; toroidal delta handles the seam.
             Vector3 playerPos = playerTransform.position;
             if (IsFullMapView)
@@ -3283,13 +3448,6 @@ namespace TitanOrbit.UI
             else
                 ApplyCollapsedShipLevelZoom();
 
-            if (deadAsteroidGhosts.Count > 0 && Time.time >= nextGhostAsteroidRescanTime)
-            {
-                nextGhostAsteroidRescanTime = Time.time + GhostAsteroidRescanInterval;
-                var sync = MinimapEcsEntitySync.Instance;
-                if (sync != null)
-                    cachedAsteroids = ToArray(sync.Asteroids);
-            }
             // 1 world unit → minimap pixels (used for blip sizing and asteroid scale updates every frame)
             float worldToMinimapScale = displaySize / (minimapRadius * 2f);
             blipsToRemove.Clear();
@@ -3443,10 +3601,12 @@ namespace TitanOrbit.UI
                 }
             }
 
-            // Asteroid blip creation scans cached asteroids; throttle so huge asteroid counts don't cost every frame.
-            if ((Time.frameCount & 7) == 0)
+            // Asteroid blip creation scans cached asteroids. Most frames the set is unchanged.
+            // A respawn must not wait for the 8-frame throttle or the faded diamond stays
+            // on top of a rock that is already growing back in.
+            if (asteroidAnchorsChanged || (Time.frameCount & 7) == 0)
                 EnsureAsteroidBlips(worldToMinimapScale);
-            if (deadAsteroidGhosts.Count == 0 || (Time.frameCount & 3) == 0)
+            if (asteroidAnchorsChanged || deadAsteroidGhosts.Count == 0 || (Time.frameCount & 3) == 0)
                 RemoveDeadAsteroidGhostsOverlappingLiveAsteroids();
             
             // Rebuild which off-center planets still owe a visible orbit arc this tick.
@@ -3478,6 +3638,7 @@ namespace TitanOrbit.UI
 
             // Position after all EnsureBlip calls so new blips never flash at center (0,0) for a frame.
             UpdateBlipPositions(playerPos, worldToMinimapScale);
+            UpdateTroopHopDots(playerPos);
             UpdateCommsPingMarker(playerPos);
             UpdateCommsPathLines(playerPos);
 
@@ -3497,6 +3658,136 @@ namespace TitanOrbit.UI
             }
 
             UpdateDeadAsteroidGhosts(playerPos);
+        }
+
+        /// <summary>
+        /// Places one small team dot for each troop sphere that is loading or unloading
+        /// at a planet. Nearby spheres use the world-mesh list. Every team the camera
+        /// did not spawn a mesh for comes from <see cref="TroopHopBlipClientCache"/>.
+        /// While the map is expanded that cache is the whole torus, and
+        /// <see cref="minimapRadius"/> is the full-map fit, so nothing is left outside
+        /// the circle. Parked escorts stay off this pass — the ship hairline covers
+        /// people aboard. Color is written only when the team changes. Every team uses
+        /// its full color: a 4px dot at the dimmer enemy tint disappeared into the disc.
+        /// </summary>
+        void UpdateTroopHopDots(Vector3 playerPos)
+        {
+            if (minimapContent == null || minimapRadius < 0.01f)
+            {
+                HideTroopHopDotsFrom(0);
+                return;
+            }
+
+            // --- Meshes first, then the position packet for everyone else ---
+            // [HYBRID] The mesh list is one frame behind LateUpdate. The packet is a
+            // few times a second. The mesh wins when both know the same sequence.
+            PeopleTransportVfxDriver.CopyMinimapTroops(_troopHopSamples);
+            _troopHopSeen.Clear();
+            for (int i = 0; i < _troopHopSamples.Count; i++)
+            {
+                uint sequence = _troopHopSamples[i].Sequence;
+                if (sequence != 0)
+                    _troopHopSeen.Add(sequence);
+            }
+
+            int packetCount = TroopHopBlipClientCache.Count;
+            for (int i = 0; i < packetCount; i++)
+            {
+                TroopHopWire row = TroopHopBlipClientCache.At(i);
+                if (row.Sequence == 0 || !_troopHopSeen.Add(row.Sequence))
+                    continue;
+                _troopHopSamples.Add(new PeopleTransportVfxDriver.MinimapTroopSample
+                {
+                    LogicalPos = new float3(row.X, 0f, row.Z),
+                    Team = row.Team,
+                    Sequence = row.Sequence,
+                });
+            }
+
+            float half = displaySize * 0.5f;
+            float radiusSq = minimapRadius * minimapRadius;
+            int shown = 0;
+
+            for (int i = 0; i < _troopHopSamples.Count; i++)
+            {
+                PeopleTransportVfxDriver.MinimapTroopSample sample = _troopHopSamples[i];
+                var world = new Vector3(sample.LogicalPos.x, 0f, sample.LogicalPos.z);
+                GetToroidalDelta(playerPos, world, out float dx, out float dz);
+                float distSq = dx * dx + dz * dz;
+                if (distSq > radiusSq)
+                    continue;
+
+                RectTransform rt = EnsureTroopHopDot(shown);
+                Image img = _troopHopDotImages[shown];
+                byte teamByte = sample.Team;
+                if (_troopHopDotTeams[shown] != teamByte)
+                {
+                    _troopHopDotTeams[shown] = teamByte;
+                    var team = (TeamId)teamByte;
+                    img.color = team == TeamId.None ? Color.white : GetTeamColor(team);
+                }
+
+                float invRadius = 1f / minimapRadius;
+                rt.anchoredPosition = new Vector2(dx * invRadius * half, dz * invRadius * half);
+                if (!rt.gameObject.activeSelf)
+                {
+                    rt.gameObject.SetActive(true);
+                    // Newly visible hops should sit above a planet disc they are leaving.
+                    rt.SetAsLastSibling();
+                }
+
+                shown++;
+            }
+
+            HideTroopHopDotsFrom(shown);
+        }
+
+        /// <summary>
+        /// Returns the pooled dot at <paramref name="index"/>, creating one the first
+        /// time that many hops are visible at once. Size and sprite are set once.
+        /// </summary>
+        RectTransform EnsureTroopHopDot(int index)
+        {
+            while (_troopHopDots.Count <= index)
+            {
+                var go = new GameObject("TroopHopDot");
+                go.transform.SetParent(minimapContent, false);
+                go.SetActive(false);
+
+                var img = go.AddComponent<Image>();
+                img.raycastTarget = false;
+                img.sprite = GetMinimapLevelDotFilledSprite();
+                img.color = Color.white;
+
+                var rt = go.GetComponent<RectTransform>();
+                rt.anchorMin = new Vector2(0.5f, 0.5f);
+                rt.anchorMax = new Vector2(0.5f, 0.5f);
+                rt.pivot = new Vector2(0.5f, 0.5f);
+                rt.sizeDelta = new Vector2(TroopHopDotSizePx, TroopHopDotSizePx);
+
+                _troopHopDots.Add(rt);
+                _troopHopDotImages.Add(img);
+                _troopHopDotTeams.Add(255);
+            }
+
+            return _troopHopDots[index];
+        }
+
+        /// <summary>
+        /// Hides pooled dots from <paramref name="start"/> onward. The objects stay
+        /// so the next hop does not allocate a new Image.
+        /// </summary>
+        void HideTroopHopDotsFrom(int start)
+        {
+            for (int i = start; i < _troopHopDots.Count; i++)
+            {
+                RectTransform rt = _troopHopDots[i];
+                if (rt != null && rt.gameObject.activeSelf)
+                    rt.gameObject.SetActive(false);
+                // Next occupant may be another team. Force one color write then.
+                if (i < _troopHopDotTeams.Count)
+                    _troopHopDotTeams[i] = 255;
+            }
         }
 
         /// <summary>
@@ -3676,6 +3967,12 @@ namespace TitanOrbit.UI
             cachedHomePlanets = System.Array.Empty<MinimapBlipAnchor>();
             cachedAsteroids = System.Array.Empty<MinimapBlipAnchor>();
             cachedGemMoons = System.Array.Empty<MinimapBlipAnchor>();
+            HideTroopHopDotsFrom(0);
+            // The sync publishes a new generation when it actually drops this match's rocks.
+            // Matching it here keeps the empty cache from being refilled with the old list
+            // in the same blip pass.
+            var sync = MinimapEcsEntitySync.Instance;
+            _copiedAsteroidListGeneration = sync != null ? sync.AsteroidListGeneration : -1;
         }
 
         /// <summary>Destroys faded mined-asteroid diamonds and forgets their world positions.</summary>

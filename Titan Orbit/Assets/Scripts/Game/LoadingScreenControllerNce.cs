@@ -234,17 +234,44 @@ namespace TitanOrbit.Game
             bool menuDone = OrbitMenuJoinWarmupGate.IsCompleteOrNotNeeded;
             bool gfxDone = PresentationJoinWarmupGate.IsCompleteOrNotNeeded;
 
+            // Hydrate + asteroid proxies can finish before moon GameObjects exist.
+            // 82% of the map weight is that earlier work; 18% is moon visuals
+            // (ReceivedMoonProxies / 92% planet target). With menu and graphics
+            // already done, the bar sits near 86% on "Loading moons" and climbs
+            // toward 99% as each moon registers. Map-done fills the slice so a
+            // zero-planet match does not stop short of the end.
+            const float mapBodyShare = 0.82f;
+            const float moonShare = 0.18f;
+            float moonFrac = mapDone ? 1f : JoinWorldReadyCache.MoonLoadBarFraction;
+            float mapVisual = Mathf.Clamp01(mapBodyShare * mapCombined + moonShare * moonFrac);
+
             // Map stays the bulk of the bar. Menus and graphics are honest tails so the
             // fill does not sit at 100% while those widgets / shaders are still warming.
             float combined = Mathf.Clamp01(
-                0.80f * mapCombined + 0.12f * menuProgress + 0.08f * gfxProgress);
+                0.80f * mapVisual + 0.12f * menuProgress + 0.08f * gfxProgress);
+
+            // Moon phase owns the overlay until those visuals catch up. Graphics warmup
+            // runs in parallel, and its tail used to replace this fill once asteroid
+            // proxies looked done (mapCombined >= 0.98) — the bar then sat at 99%
+            // for the whole moon drain.
+            bool moonPhase = !mapDone &&
+                             JoinWorldReadyCache.PlanetsReady &&
+                             !JoinWorldReadyCache.MoonsReady &&
+                             JoinWorldReadyCache.MoonReadyTarget > 0;
 
             // Graphics runs in parallel with the map, so its 8% slice is often already
             // high when the map latch flips — RoundToInt then prints 100% for the whole
             // planet-mesh / shader tail. Hold that tail between 92% and 99%.
-            bool graphicsTail = !gfxDone && menuDone && (mapDone || mapCombined >= 0.98f);
+            bool graphicsTail = !moonPhase && !gfxDone && menuDone && (mapDone || mapCombined >= 0.98f);
             if (graphicsTail)
-                combined = Mathf.Lerp(0.92f, 0.99f, gfxProgress);
+            {
+                // Keep the moon climb if it is already past this tail. Clamp so the
+                // overlay cannot print 100% while shaders are still warming.
+                combined = Mathf.Clamp(
+                    Mathf.Max(combined, Mathf.Lerp(0.92f, 0.99f, gfxProgress)),
+                    0f,
+                    0.99f);
+            }
             else if (!(mapDone && menuDone && gfxDone))
                 combined = Mathf.Min(combined, 0.99f);
 

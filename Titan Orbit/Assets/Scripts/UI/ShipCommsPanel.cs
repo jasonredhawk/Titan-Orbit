@@ -383,7 +383,7 @@ namespace TitanOrbit.UI
         static readonly string[][] ClusterThemeLabels =
         {
             Array.Empty<string>(),
-            new[] { "Attack", "Kill", "Capture", "Push", "Incoming" },
+            new[] { "Attack", "Kill", "Capture", "Upgrade", "Incoming" },
             new[] { "Defend", "Hold", "Retreat", "Help", "Heal" },
             new[] { "Mining", "Transport", "Deposit", "Follow", "Wait" },
             new[] { "You", "Me", "Us", "Ally", "Enemy" },

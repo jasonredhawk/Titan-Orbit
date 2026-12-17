@@ -38,8 +38,10 @@ namespace TitanOrbit.Game
     /// <see cref="PlanetaryDefenseConfig.GetCombatLevelStats"/>, and
     /// <see cref="PlanetaryDefenseAimMath.ShipVelocityLeadScale"/>) so barrels point where
     /// bullets go (ships via <see cref="ShipKinematics"/>, planet-bound troop landings via
-    /// <see cref="PeopleTransportVfxDriver.CopyAimFlights"/>). Seated transports and drones
-    /// are not aim locks.
+    /// <see cref="PeopleTransportVfxDriver.CopyAimFlights"/>). While a pad is actually firing,
+    /// the mesh snaps to that shot's velocity (<see cref="BulletVfxBridge"/>) so a landing
+    /// transport cannot leave the barrel on the outward rest while tracers already fly.
+    /// Seated transports and drones are not aim locks.
     /// </para>
     /// <para>
     /// [HYBRID] Turret meshes use the same GenericSpaceships team materials as people transports
@@ -65,8 +67,22 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Cosmetic facing turn speed when tracking a hostile.
         /// Half of the original 8 — turrets track slower so aim reads less snappy.
+        /// Live shots skip this and snap onto the tracer direction.
         /// </summary>
         const float AimTurnSpeed = 4f;
+
+        /// <summary>
+        /// How long a pad keeps the direction of its last tracer. Covers the slowest
+        /// bank fire interval (about 1.5 shots/s) so the mesh does not ease back to the
+        /// outward rest between bullets.
+        /// </summary>
+        const float ShotAimHoldSeconds = 0.9f;
+
+        /// <summary>
+        /// A spawn this close to the pad (world XZ) belongs to this turret.
+        /// Neighbor pads sit farther apart than this on a real planet.
+        /// </summary>
+        const float ShotAimMatchRadius = 1.5f;
 
         /// <summary>
         /// Yaw-rate deadband (°/s): below this, bank eases flat so idle turrets do not jitter.
@@ -1149,12 +1165,22 @@ namespace TitanOrbit.Game
                 0f,
                 slotWorld.z - planetDisplay.z);
             Vector3 aimFlat = outwardFlat;
-            if (occupiedByNetworkId != 0)
+            // A live tracer wins over the eased guess. Client lead can miss a planet-bound
+            // transport, or still be turning off the outward rest, while the shot is already
+            // in the air. A player stick aim still tracks the cursor between those shots.
+            bool snapToShot = false;
+            if (occupiedByNetworkId != 0 &&
+                TryGetOccupantAimFlat(em, occupiedByNetworkId, out Vector3 occupiedAim))
             {
-                // Manual control still uses a cached ship query — skip that gather while
-                // GhostSpawn is busy. Auto-aim below does not.
-                if (TryGetOccupantAimFlat(em, occupiedByNetworkId, out Vector3 occupiedAim))
-                    aimFlat = occupiedAim;
+                aimFlat = occupiedAim;
+            }
+            else if (hasMap &&
+                     BulletVfxBridge.TryGetLatestDefenseShotDirection(
+                         slotWorld, mapW, mapH, ShotAimHoldSeconds, ShotAimMatchRadius,
+                         out float3 shotDir))
+            {
+                aimFlat = new Vector3(shotDir.x, 0f, shotDir.z);
+                snapToShot = true;
             }
             else if (hasMap &&
                      TryFindNearestHostileDisplay(
@@ -1173,7 +1199,7 @@ namespace TitanOrbit.Game
                 }
             }
 
-            ApplyTurretAimAndBank(ref vis, aimFlat, Time.deltaTime);
+            ApplyTurretAimAndBank(ref vis, aimFlat, Time.deltaTime, snapToShot);
         }
 
         /// <summary>
@@ -1185,7 +1211,11 @@ namespace TitanOrbit.Game
         /// <param name="vis">Slot visual (yaw/bank state mutated in place).</param>
         /// <param name="aimFlat">Desired flat facing (XZ); ignored when near-zero length.</param>
         /// <param name="dt">Frame delta for slerp / bank smoothing.</param>
-        static void ApplyTurretAimAndBank(ref SlotVisual vis, Vector3 aimFlat, float dt)
+        /// <param name="snapYaw">
+        /// True when <paramref name="aimFlat"/> is the tracer that just left this pad.
+        /// Yaw matches that shot immediately. Bank does not treat the snap as a turn rate.
+        /// </param>
+        static void ApplyTurretAimAndBank(ref SlotVisual vis, Vector3 aimFlat, float dt, bool snapYaw = false)
         {
             if (vis.TurretInstance == null)
                 return;
@@ -1199,16 +1229,28 @@ namespace TitanOrbit.Game
             if (aimFlat.sqrMagnitude > 0.0001f)
                 wantYaw = Quaternion.LookRotation(aimFlat.normalized, Vector3.up);
 
-            // Seed on first active frame so we do not inherit an identity→want snap spike.
-            if (!vis.TurretYawInitialized)
+            // Seed on first active frame, or lock onto a live tracer, so the nose is not
+            // still easing off the outward rest while bullets are already in flight.
+            if (!vis.TurretYawInitialized || snapYaw)
             {
                 vis.TurretYawRotation = wantYaw;
                 vis.TurretYawInitialized = true;
                 vis.BankPrevYawDeg = GetPlanarYawDegrees(wantYaw);
                 vis.BankYawInitialized = true;
                 vis.BankYawRateDegPerSec = 0f;
-                vis.BankCurrentAngle = 0f;
-                vis.TurretInstance.transform.rotation = wantYaw;
+                if (snapYaw)
+                {
+                    float snapBankT = 1f - math.exp(-ShipBankVisualSettingsCache.BankSmoothing * dt);
+                    vis.BankCurrentAngle = math.lerp(vis.BankCurrentAngle, 0f, snapBankT);
+                    vis.TurretInstance.transform.rotation =
+                        vis.TurretYawRotation * Quaternion.Euler(0f, 0f, -vis.BankCurrentAngle);
+                }
+                else
+                {
+                    vis.BankCurrentAngle = 0f;
+                    vis.TurretInstance.transform.rotation = wantYaw;
+                }
+
                 return;
             }
 

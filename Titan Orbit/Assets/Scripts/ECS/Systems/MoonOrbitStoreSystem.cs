@@ -494,6 +494,9 @@ namespace TitanOrbit.ECS
         /// at a level-4 moon. The ten ability ranks saved for that card come back, capped
         /// at the destination hull's level. A card they have never owned is still the next
         /// level along a tree edge, still costs gems, and still starts with a zero bar.
+        /// A first Titan still waits until this planet's gem bank is full. A player who
+        /// already flies a Titan pays the new hull's price on any owned planet, even
+        /// when that bank is not full, and the old bay is released.
         /// A Titan purchase parks the bar first so death can put it back.
         /// Also called directly from <see cref="UI.MoonOrbitRpcClient"/> on Local Host.
         /// </summary>
@@ -551,7 +554,16 @@ namespace TitanOrbit.ECS
             // is still ShipLevel + 1 along a tree edge and still costs gems.
             bool sameLadderSlot = targetLevel == ship.ShipLevel
                 && targetBranchIndex == ship.BranchIndex;
-            bool sameSlotFamilySwap = !debugFree && sameLadderSlot;
+            // --- Paid Titan replacement ---
+            // [TITAN-ORBIT] Already flying a Titan. Another planet's Titan (any of
+            // its three slots) is a purchase, not the free family-card move below.
+            // The moon does not need a full gem bank. The hull's part total is
+            // still charged. A first Titan leaves this false and keeps the bank gate.
+            bool alreadyFlyingTitan = em.HasComponent<MegaShipState>(shipEntity)
+                && em.GetComponentData<MegaShipState>(shipEntity).IsMega;
+            bool paidTitanSwap = !debugFree
+                && MegaShipPlanetLogic.IsPaidTitanSwap(alreadyFlyingTitan, targetLevel);
+            bool sameSlotFamilySwap = !debugFree && sameLadderSlot && !paidTitanSwap;
 
             int rememberedLevel = ship.ShipLevel;
             int rememberedBranch = ship.BranchIndex;
@@ -574,7 +586,9 @@ namespace TitanOrbit.ECS
 
             if (!debugFree)
             {
-                if (!ownedHullMove)
+                // A paid Titan swap is already level 7 buying level 7. It is not
+                // "next level" and it is not a free owned-card move.
+                if (!ownedHullMove && !paidTitanSwap)
                 {
                     int nextLevel = ship.ShipLevel + 1;
                     if (targetLevel != nextLevel)
@@ -643,14 +657,19 @@ namespace TitanOrbit.ECS
                     // --- Titan gem-bank gate ---
                     // [TITAN-ORBIT] The moon combat reservoir stays full after spawn, so it
                     // cannot tell us the planet is loaded. Moon hits pull gems out of
-                    // PlanetState.CurrentGems. Titans stay locked until that bank is full,
-                    // and lock again the moment damage drops it under the level-6 cap.
+                    // PlanetState.CurrentGems. A first Titan stays locked until that bank
+                    // is full, and locks again the moment damage drops it under the
+                    // level-6 cap. A player who already flies a Titan skips the bank
+                    // (paidTitanSwap) and still pays the new hull's price.
                     // Same size-scaled bar deposits fill. A small moon unlocks below the home 6400.
                     float planetScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
                     if (em.HasComponent<LocalTransform>(storePlanetEntity))
                         planetScale = math.max(0.25f, em.GetComponentData<LocalTransform>(storePlanetEntity).Scale);
                     float referenceHomeScale = ResolveHomePlanetBodyScale(em);
-                    if (!MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
+                    // First Titan: the level-6 bank must be full. A player who
+                    // already flies one skips this — they are paying to swap.
+                    if (!paidTitanSwap
+                        && !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
                             storePlanet.PlanetLevel, storePlanet.CurrentGems, planetScale, referenceHomeScale))
                     {
                         message = "Titan locked — level 6 planet must be full of gems.";
@@ -712,7 +731,9 @@ namespace TitanOrbit.ECS
             // slot at this level is the free swap, and that path keeps every purchased
             // ability level. Titans compare catalog rows: another planet's L7 branch
             // can be a different hull even when the previous family index still matches.
-            if (sameSlotFamilySwap)
+            // A paid Titan replacement uses the same catalog check so re-buying the
+            // hull you already fly does not spend gems.
+            if (sameSlotFamilySwap || (paidTitanSwap && buyingMega))
             {
                 if (buyingMega)
                 {
@@ -735,6 +756,7 @@ namespace TitanOrbit.ECS
 
             // Owned cards are free, including a lower hull and another family's copy.
             // Debug-free also skips the debit. A hull they have never owned still spends gems.
+            // A paid Titan replacement is not an owned-card move, so it spends gems too.
             if (!debugFree && !ownedHullMove)
             {
                 // --- Same number the card shows ---
@@ -917,6 +939,7 @@ namespace TitanOrbit.ECS
 
             message = debugFree
                 ? "Debug ship selected."
+                : paidTitanSwap ? "Titan purchased."
                 : sameSlotFamilySwap ? "Hull swapped." : "Ship upgraded.";
             return true;
         }

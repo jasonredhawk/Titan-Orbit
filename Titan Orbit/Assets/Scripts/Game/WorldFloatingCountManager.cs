@@ -293,6 +293,40 @@ namespace TitanOrbit.Game
                 Instance = null;
         }
 
+        /// <summary>
+        /// Drops live and pooled popups before <see cref="MatchPresentationRoot"/> destroys them.
+        /// A destroyed popup is not a C# null, so <c>?.</c> on the slot would still call into it.
+        /// </summary>
+        public static void ClearForSessionLeave()
+        {
+            if (Instance == null)
+                return;
+            Instance.DropAllPopups();
+        }
+
+        void DropAllPopups()
+        {
+            foreach (var kv in _slots)
+            {
+                LiveSlot slot = kv.Value;
+                if (slot == null)
+                    continue;
+                if (slot.Popup != null)
+                    Destroy(slot.Popup.gameObject);
+                slot.Reset();
+                _slotPool.Push(slot);
+            }
+
+            _slots.Clear();
+            _keyByPopup.Clear();
+            while (_popupPool.Count > 0)
+            {
+                FloatingCountPopup popup = _popupPool.Pop();
+                if (popup != null)
+                    Destroy(popup.gameObject);
+            }
+        }
+
         void Update()
         {
             EnsureFrameCache();
@@ -1024,6 +1058,7 @@ namespace TitanOrbit.Game
             }
 
             popup.OnFinished = ReturnPopup;
+            MatchPresentationRoot.Adopt(popup.gameObject);
             return popup;
         }
 

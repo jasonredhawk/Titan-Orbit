@@ -335,9 +335,6 @@ namespace TitanOrbit.Game
                 _grindAsteroid = Entity.Null;
                 return;
             }
-            if (em.HasComponent<MegaShipState>(localShip) &&
-                em.GetComponentData<MegaShipState>(localShip).IsMega)
-                return;
             bool thrust = em.HasComponent<ShipInput>(localShip) &&
                           em.GetComponentData<ShipInput>(localShip).Thrust;
             float speed = 0f;
@@ -435,7 +432,8 @@ namespace TitanOrbit.Game
             _nextSfx[key] = now + math.max(0.05f, cooldown);
 
         /// <summary>
-        /// Same grind gate as the server: in contact, not a MEGA plow, thrusting or moving.
+        /// Same grind gate as the server: in contact, thrusting or moving.
+        /// Titans grind asteroids with the same ram chip as other ships.
         /// </summary>
         static bool TryIsLocalGrind(
             EntityManager em,
@@ -443,8 +441,6 @@ namespace TitanOrbit.Game
             in ShipPhysicsContactElement pair)
         {
             if (!em.Exists(ship))
-                return false;
-            if (em.HasComponent<MegaShipState>(ship) && em.GetComponentData<MegaShipState>(ship).IsMega)
                 return false;
 
             bool thrust = em.HasComponent<ShipInput>(ship) &&

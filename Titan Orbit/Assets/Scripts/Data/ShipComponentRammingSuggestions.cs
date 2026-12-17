@@ -319,9 +319,9 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Hull chip a regular ship takes from a rock: the ram or grind self formula,
-        /// capped by the asteroid's current Health. A small rock cannot deal a full
-        /// cruise ram back into the hull. MEGA plow uses its own remaining-HP slider.
+        /// Hull chip any ship, including a Titan, takes from a rock: the ram or grind
+        /// self formula, capped by the asteroid's current Health. A small rock cannot
+        /// deal a full cruise ram back into the hull.
         /// </summary>
         /// <param name="rammingSelfDamage">
         /// Uncapped self-chip from <see cref="ComputeImpactSelfDamage"/> or

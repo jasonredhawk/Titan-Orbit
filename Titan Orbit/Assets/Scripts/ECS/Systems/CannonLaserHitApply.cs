@@ -312,7 +312,7 @@ namespace TitanOrbit.ECS
                 ApplyPlanet(
                     em, ecb, target, attackerTeam, attackerNetworkId, muzzle, damage, range, mapW, mapH,
                     moonElapsed, serverElapsed, gemPrefab, gemSpawnServerTime, ref result,
-                    bankIndex, firePowerExtraLevels, planetFocus);
+                    bankIndex, firePowerExtraLevels, planetFocus, attackerEntity);
                 return result;
             }
 
@@ -424,7 +424,9 @@ namespace TitanOrbit.ECS
             result.AppliedHullDamage = applied.AppliedHullDamage;
             result.GemsToExpel = applied.GemsToExpel;
 
-            if (applied.AppliedHullDamage && em.HasComponent<ShipVitalsState>(target))
+            // Cargo spilled after the hull is already empty is still a hit.
+            if ((applied.AppliedHullDamage || applied.GemsToExpel > 0.0001f) &&
+                em.HasComponent<ShipVitalsState>(target))
             {
                 var vitals = em.GetComponentData<ShipVitalsState>(target);
                 vitals.LastHullDamageTime = serverElapsed;
@@ -477,7 +479,8 @@ namespace TitanOrbit.ECS
             ref Result result,
             int bankIndex,
             int firePowerExtraLevels,
-            int focus)
+            int focus,
+            Entity attackerEntity = default)
         {
             var planetState = em.GetComponentData<PlanetState>(planet);
             if (planetState.Ownership == attackerTeam)
@@ -525,7 +528,18 @@ namespace TitanOrbit.ECS
             // Pads share the ship row (same bucket as a bullet's planetary-defense hit).
             float padDamage = ScaleFor(
                 bankIndex, BulletBankDamageTarget.ShipOrDrone, damage, firePowerExtraLevels);
-            PlanetaryDefenseHitScan.ApplyDamage(em, planet, pad, padDamage, serverElapsed);
+            PlanetaryDefenseHitScan.ApplyDamage(
+                em, planet, pad, padDamage, serverElapsed, ecb,
+                new PlanetaryDefenseHitCredit
+                {
+                    AttackerTeam = attackerTeam,
+                    AttackerNetworkId = attackerNetworkId,
+                    GemPrefab = gemPrefab,
+                    GemSpawnServerTime = gemSpawnServerTime,
+                    ImpulsePower = padDamage,
+                    SourceKind = (byte)DeathVfxSourceKind.Ship,
+                    SourceEntity = attackerEntity,
+                });
         }
 
         static void ApplyAsteroid(

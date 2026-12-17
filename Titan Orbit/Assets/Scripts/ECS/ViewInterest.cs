@@ -68,6 +68,12 @@ namespace TitanOrbit.ECS
 
         /// <summary>Generation byte stamped on the last roster flush.</summary>
         public byte RosterGeneration;
+
+        /// <summary>Server elapsed seconds of the last troop-hop minimap flush.</summary>
+        public double LastTroopHopSendTime;
+
+        /// <summary>Generation byte stamped on the last troop-hop flush.</summary>
+        public byte TroopHopGeneration;
     }
 
     /// <summary>
@@ -104,6 +110,16 @@ namespace TitanOrbit.ECS
 
         /// <summary>Ships packed into one <see cref="ShipBlipSnapshotRpc"/>.</summary>
         public const int BlipsPerPacket = 8;
+
+        /// <summary>Troop hops packed into one <see cref="TroopHopBlipRpc"/>.</summary>
+        public const int TroopHopsPerPacket = 8;
+
+        /// <summary>
+        /// Extra world units around the camera when the full map is closed.
+        /// The corner radar is wider than the gameplay view, so a hop inside
+        /// that circle still gets a dot when the world-mesh spawn was culled.
+        /// </summary>
+        public const float TroopHopRadarMargin = 72f;
 
         /// <summary>Rows packed into one <see cref="ShipRosterSnapshotRpc"/>.</summary>
         public const int RosterPerPacket = 4;

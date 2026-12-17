@@ -690,7 +690,7 @@ namespace TitanOrbit.ECS
             var hullFootprint = ShipHullColliderLogic.ResolveCollectFootprint(
                 em, shipEntity, shipTransform.Scale);
 
-            // Match the server: during the regen delay, only the hull collider counts.
+            // Match the server: for 3 seconds after the last hit, only the hull collider counts.
             // The stamp is this world's clock (ShipClientHullDamageClockSystem), not the server's.
             bool wingZones = hasWings;
             if (wingZones && em.HasComponent<ShipVitalsState>(shipEntity))

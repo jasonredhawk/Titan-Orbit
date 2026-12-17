@@ -11,10 +11,13 @@ namespace TitanOrbit.Data
     /// <para>
     /// [TITAN-ORBIT] Drones (fighter, mining, shield) and other leveled store goods are sold at
     /// <see cref="GetStorePurchaseLevel"/> — <c>min(ship, docked planet)</c>. A level-6 ship on a
-    /// level-3 moon can only buy level-3 gear. Cost, visual size, HP, and (for combat drones)
-    /// fire power scale with that purchase level — they do <b>not</b> copy the ship's live
-    /// <c>BulletDamage</c>. Combat fire power and fighter/mining HP lerp Level 1 → Level 6
-    /// (same style as planetary-defense turrets). Level 6 is 4× Level 1 on both ladders.
+    /// level-3 moon can only buy level-3 gear. Cost, visual size, and HP scale with that
+    /// purchase level. Fighter and mining <b>fire power</b> does not use that cap and does not
+    /// copy the hull's live <c>BulletDamage</c> (that average includes oversized barrels).
+    /// Each shot matches a scale-1 gun of the drone's ship family:
+    /// catalog Base + Per Extra × (ship level + Fire Power purchases).
+    /// HP still lerps Level 1 → Level 6 (4×). Gem price stays on that same 4× ladder
+    /// even though live shots now follow the weapon formula.
     /// Visual size is a separate ladder: 0.25 of prefab scale at level 1, 0.75 at level 6 (3×).
     /// </para>
     /// </summary>
@@ -30,14 +33,15 @@ namespace TitanOrbit.Data
         public const int DroneReferenceMaxLevel = 6;
 
         /// <summary>
-        /// Fighter / mining damage per shot at purchase Level 1 (before family-bank muls).
-        /// [TITAN-ORBIT] Still about one-sixth of a Level-1 ship gun (~3 fire power).
+        /// Gem-price anchor at purchase Level 1. Not live shot damage.
+        /// Live fighter / mining shots use <see cref="GetCombatDroneDamage"/>.
+        /// Level 6 of this ladder is 4× this value so prices stay on the old curve.
         /// </summary>
         public const float CombatDroneDamageAtLevel1 = 0.6f;
 
         /// <summary>
-        /// Fighter / mining damage per shot at purchase Level 6. 4× Level 1 so a late
-        /// drone is clearly stronger than an early one (0.6 → 2.4).
+        /// Gem-price anchor at purchase Level 6. 4× <see cref="CombatDroneDamageAtLevel1"/>.
+        /// Not live shot damage.
         /// </summary>
         public const float CombatDroneDamageAtLevel6 = 2.4f;
 
@@ -127,52 +131,126 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Per-shot damage for a fighter or mining drone bought at <paramref name="itemLevel"/>.
-        /// Same curve for both types — fire rate / target filter differ in combat systems.
+        /// Catalog fire power of the family's regular Weapon row, before prefab scale.
+        /// A barrel at local scale 1 keeps these numbers. Bigger barrels raise them with
+        /// (average |X| and |Y|) ^ that average — drones do not take that raise.
+        /// Missing family or missing Weapon row falls back to the project gun seed (3 and 0.75).
         /// </summary>
-        /// <param name="itemLevel">Ship level at purchase time (clamped to ≥ 1).</param>
+        /// <param name="family">Ship family the drone was bought from, or the hull family.</param>
+        /// <param name="baseFirePower">Damage at zero Extra Levels (the Weapon row's Base).</param>
+        /// <param name="perExtraLevel">Added once per ship level and once per Fire Power purchase.</param>
+        public static void GetScale1WeaponCatalog(
+            ShipFamilyDefinition family,
+            out float baseFirePower,
+            out float perExtraLevel)
+        {
+            // --- Project seed, then the family's Weapon row ---
+            // [TITAN-ORBIT] Every current family authors Weapon at 3 / 0.75. The seed
+            // covers a drone whose family asset failed to load.
+            baseFirePower = ShipComponentWeaponSuggestions.FirePowerV1;
+            perExtraLevel = ShipComponentWeaponSuggestions.GetSuggestedFirePowerPerLevel(1);
+            if (family == null)
+                return;
+
+            string weaponId = ShipFamilyDefinition.ComposeFamilyPrefixedComponentId(family.familyId, "Weapon");
+            if (!family.TryGetStatsForComponent(weaponId, out ShipComponentAbilityStats stats)
+                && !family.TryGetStatsForComponent("Weapon", out stats))
+                return;
+
+            // A real row wins even when Per Extra is 0 (that gun does not grow).
+            if (stats.firePower > 0.01f)
+            {
+                baseFirePower = stats.firePower;
+                perExtraLevel = Mathf.Max(0f, stats.firePowerPerExtraLevel);
+            }
+        }
+
+        /// <summary>
+        /// Per-shot damage for a fighter or mining drone. Same number a scale-1 gun of
+        /// <paramref name="family"/> would deal at this ship level and Fire Power purchase count.
+        /// Fighter and mining share the curve. Fire rate and who the bolt can hit stay in combat.
+        /// </summary>
+        /// <param name="shipLevel">Live chassis tier (1-based). Not the moon purchase cap.</param>
+        /// <param name="weaponLevel">Ship's Fire Power ability purchases. 0 = no buys.</param>
+        /// <param name="family">Drone's purchase family. Null uses the project gun seed.</param>
         /// <returns>
-        /// Level 1 = <see cref="CombatDroneDamageAtLevel1"/> (0.6);
-        /// Level 6 = <see cref="CombatDroneDamageAtLevel6"/> (2.4). 4× from first to last rung.
+        /// <c>Base + PerExtra × (shipLevel + weaponLevel)</c> from
+        /// <see cref="GetScale1WeaponCatalog"/>. At least 0.05.
         /// </returns>
-        public static float GetCombatDroneDamage(int itemLevel)
+        public static float GetCombatDroneDamage(
+            int shipLevel,
+            int weaponLevel = 0,
+            ShipFamilyDefinition family = null)
         {
-            // --- Level curve ---
-            // [TITAN-ORBIT] Linear lerp, not the old 0.5 + (1/6)×level (that only grew 2.25×).
-            // Cost still anchors on GetCombatDroneDamage(1) so level-1 catalog prices stay original.
-            float t = GetDroneLevelT(itemLevel);
-            return Mathf.Max(0.05f, Mathf.LerpUnclamped(
-                CombatDroneDamageAtLevel1, CombatDroneDamageAtLevel6, t));
+            // --- Same Extra Level a scale-1 barrel uses ---
+            // [TITAN-ORBIT] ShipWeaponMountCombatLogic multiplies these catalog numbers by
+            // prefab XY^avg. Scale 1 is ×1, so the drone keeps the catalog pair.
+            // Gem prices do not call this — they stay on the 0.6 → 2.4 ladder.
+            GetScale1WeaponCatalog(family, out float baseFirePower, out float perExtraLevel);
+            float leveled = ShipComponentExtraLevelMath.Evaluate(
+                baseFirePower,
+                perExtraLevel,
+                Mathf.Max(1, shipLevel),
+                Mathf.Max(0, weaponLevel),
+                componentCount: 1,
+                includeExtraComponentLevels: false);
+            return Mathf.Max(0.05f, leveled);
         }
 
         /// <summary>
-        /// Unique-ability Extra Levels for a drone bought at <paramref name="itemLevel"/>.
-        /// Level 1 = 0 (authored bank numbers); Level 6 = 5 extra rungs so burn / heal /
-        /// damage multipliers grow with the same purchase rung as fire power and HP.
-        /// Does <b>not</b> include the ship's live Fire Power attribute purchases.
+        /// Extra Level steps for a fighter or mining bolt's bullet-type abilities
+        /// (burn, heal, damage multipliers). Matches a ship gun:
+        /// <c>shipLevel + Fire Power purchases</c>.
         /// </summary>
-        /// <param name="itemLevel">Stamped purchase level (clamped to ≥ 1).</param>
-        public static int GetDroneFirePowerExtraLevels(int itemLevel)
+        /// <param name="shipLevel">Live chassis tier.</param>
+        /// <param name="weaponLevel">Fire Power ability purchases.</param>
+        public static int GetDroneFirePowerExtraLevels(int shipLevel, int weaponLevel)
         {
-            // --- Purchase extras ---
-            // [TITAN-ORBIT] Same (level − 1) ships use for chassis Extra Levels, but locked
-            // to the drone's ItemLevel so a Level-3 drone stays Level-3 after the ship ranks up.
-            return Mathf.Max(0, Mathf.Max(1, itemLevel) - 1);
+            // --- Same steps as BulletBankCombatLogic.CountFirePowerExtraLevels ---
+            // [TITAN-ORBIT] Purchase ItemLevel used to freeze this at (level − 1).
+            // Live shots now climb with the hull the same way a scale-1 gun does.
+            return ShipComponentExtraLevelMath.CountWeaponExtraLevels(shipLevel, weaponLevel);
         }
 
         /// <summary>
-        /// Shared level power used for cost. 1.0 at level 1; grows with the
-        /// combat damage curve so all drone kinds stay on one price ladder.
+        /// Ship family stamped on a drone (<c>DroneFam:{index}</c>), else <paramref name="hullFallback"/>.
+        /// Used so a drone bought on another world keeps that world's Weapon catalog.
+        /// </summary>
+        /// <param name="componentId">Equipment <c>ComponentId</c> (may be empty on older drones).</param>
+        /// <param name="hullFallback">Owner hull family when the stamp is missing.</param>
+        public static ShipFamilyDefinition ResolveDroneShipFamily(
+            string componentId,
+            ShipFamilyDefinition hullFallback = null)
+        {
+            // --- Purchase-planet family ---
+            if (BulletBankProfileUtility.TryParseDroneSource(componentId, out int familyIndex, out _))
+            {
+                PlanetShipFamilyConfig config = PlanetShipFamilyConfig.LoadDefault();
+                PlanetShipFamilyConfig.ShipFamilyEntry entry = config != null
+                    ? config.GetFamilyByConfigIndex(familyIndex)
+                    : null;
+                if (entry != null && entry.shipFamilyDefinition != null)
+                    return entry.shipFamilyDefinition;
+            }
+
+            return hullFallback;
+        }
+
+        /// <summary>
+        /// Shared level power used for gem cost. 1.0 at level 1; 4.0 at level 6.
+        /// This ladder is the old fire-power price curve. Live shots no longer use it.
         /// Visual size uses <see cref="GetDroneVisualScale"/> (3× from level 1 to 6).
         /// HP uses <see cref="GetDroneMaxHp(StoreItemType, int)"/> (its own 4× lerp).
         /// </summary>
         public static float GetDroneLevelPowerMul(int itemLevel)
         {
-            // --- Cost / size vs Level 1 ---
+            // --- Price vs Level 1 (not live shot damage) ---
             // [TITAN-ORBIT] Level 1 keeps the original catalog gem price; Level 6 costs 4×.
-            float power = GetCombatDroneDamage(itemLevel);
-            float powerL1 = GetCombatDroneDamage(1);
-            return power / Mathf.Max(0.01f, powerL1);
+            // Do not route this through GetCombatDroneDamage — that now follows the gun.
+            float t = GetDroneLevelT(itemLevel);
+            float power = Mathf.LerpUnclamped(
+                CombatDroneDamageAtLevel1, CombatDroneDamageAtLevel6, t);
+            return power / Mathf.Max(0.01f, CombatDroneDamageAtLevel1);
         }
 
         /// <summary>
@@ -423,19 +501,32 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Short description for equipment / store UI. Leveled drones include level so
-        /// players see they are buying store-capped gear (<c>min(ship, planet)</c>).
+        /// Short description for equipment / store UI. The printed level and HP are the
+        /// purchase cap (<c>min(ship, planet)</c>). Fighter and mining fire power is the
+        /// scale-1 family gun at <paramref name="shipLevelForFire"/> and
+        /// <paramref name="weaponLevel"/> (live hull, not the moon cap).
         /// </summary>
-        public static string GetDescription(StoreItemType item, int itemLevel)
+        /// <param name="itemLevel">Purchase level printed as Lv and used for HP / rocket / mine stats.</param>
+        /// <param name="weaponLevel">Fire Power ability purchases. Ignored for shields, rockets, and mines.</param>
+        /// <param name="family">Family whose Weapon row supplies drone fire power. Null uses the gun seed.</param>
+        /// <param name="shipLevelForFire">Live ship level for drone fire. Values below 1 fall back to <paramref name="itemLevel"/>.</param>
+        public static string GetDescription(
+            StoreItemType item,
+            int itemLevel,
+            int weaponLevel = 0,
+            ShipFamilyDefinition family = null,
+            int shipLevelForFire = -1)
         {
-            // --- Compute value ---
+            // --- Purchase cap vs live fire ---
             int level = Mathf.Max(1, itemLevel);
+            int fireShipLevel = shipLevelForFire > 0 ? shipLevelForFire : level;
             switch (item)
             {
                 case StoreItemType.FighterDrone:
                 {
                     // [TITAN-ORBIT] Asteroid-immune: fighter bolts only hurt ships (Starblast-style).
-                    float dmg = GetCombatDroneDamage(level);
+                    // Fire uses the live ship + Fire Power purchases. HP stays on the purchase cap.
+                    float dmg = GetCombatDroneDamage(fireShipLevel, weaponLevel, family);
                     int hp = GetDroneMaxHp(item, level);
                     return $"Lv.{level} · {dmg:0.##} FP · {hp} HP · vs ships.";
                 }
@@ -447,7 +538,8 @@ namespace TitanOrbit.Data
                 case StoreItemType.MiningDrone:
                 {
                     // [TITAN-ORBIT] Ship-immune: mining bolts only hurt asteroids (Starblast-style).
-                    float dmg = GetCombatDroneDamage(level);
+                    // Fire uses the live ship + Fire Power purchases. HP stays on the purchase cap.
+                    float dmg = GetCombatDroneDamage(fireShipLevel, weaponLevel, family);
                     int hp = GetDroneMaxHp(item, level);
                     return $"Lv.{level} · {dmg:0.##} FP · {hp} HP · vs rocks.";
                 }

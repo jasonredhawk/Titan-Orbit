@@ -199,12 +199,11 @@ namespace TitanOrbit.ECS
                 : velocity.ValueRO.Linear;
             linear.y = 0f;
 
-            // --- Thrust cruise cap (after the solver) ---
-            // [TITAN-ORBIT] The motor already clamps thrust to MaxSpeed, then Unity Physics can
-            // still write a separation speed (up to MaxDynamicDepenetrationVelocity, 25). The
-            // next drive tick used to keep that magnitude, so a cruise of 3 climbed to 7–9 and
-            // stuck at the 3× safety ceiling. Holding thrust pulls the hull back to the same
-            // cap the speedometer tick shows. Takeoff / landed moon co-orbit own velocity
+            // --- Thrust cruise cap (after the shove) ---
+            // [TITAN-ORBIT] Cap only the along-nose component. A side shove lives in the
+            // cross-track speed; the next drive tick bleeds that with recoil decay.
+            // Scaling the whole vector erased the shove, or kept a reversed cruise when
+            // the contact normal pointed aft. Takeoff / landed moon co-orbit own velocity
             // themselves (latch cap is cleared). Releasing thrust still allows a ram bleed.
             bool thrusting = inputLookup.HasComponent(entity) && inputLookup[entity].Thrust;
             bool takeoffOrLanded = moonLookup.HasComponent(entity) &&
@@ -215,7 +214,7 @@ namespace TitanOrbit.ECS
             {
                 float cap = latchLookup[entity].LastAppliedMaxSpeed;
                 if (cap > 0.1f)
-                    ShipPhysicsDriveLogic.ClampPlanarSpeed(ref linear, cap);
+                    ShipPhysicsDriveLogic.ClampPlanarForwardSpeed(ref linear, forward, cap);
             }
 
             if (kinematicsLookup.HasComponent(entity))

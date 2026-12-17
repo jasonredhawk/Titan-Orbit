@@ -145,9 +145,9 @@ namespace TitanOrbit.Entities
 
         // --- Combat tuning (legacy DroneSwarmController defaults) ---
         // [TITAN-ORBIT] Per-shot damage is NOT here — fighter/mining use
-        // StoreItemData.GetCombatDroneDamage(purchaseLevel) (L1 = 0.6, L6 = 2.4).
-        // Fire rate / range stay constant. HP lives on RemainingCharges from
-        // StoreItemData.GetDroneMaxHp (L1 = 10, L6 = 40; shields ×3).
+        // StoreItemData.GetCombatDroneDamage (scale-1 family gun at ship level +
+        // Fire Power purchases). Fire rate / range stay constant. HP lives on
+        // RemainingCharges from StoreItemData.GetDroneMaxHp (L1 = 10, L6 = 40; shields ×3).
 
         /// <summary>Fighter shots per second.</summary>
         public const float FighterFireRate = 1.2f;
@@ -215,13 +215,13 @@ namespace TitanOrbit.Entities
         /// <summary>
         /// Gameplay strength of drone shots vs the same authored bullet type on a ship.
         /// Applies to burn DPS, heal amount, pull/push force, pull radius, and blast
-        /// radius. Per-shot <c>Damage</c> already comes from
-        /// <see cref="StoreItemData.GetCombatDroneDamage"/> (grows 4× L1→L6).
-        /// Unique-ability Extra Levels use <c>droneLevel − 1</c> in combat.
+        /// radius. 1 matches a scale-1 gun: per-shot damage already uses that gun's
+        /// Extra Level formula, so unique effects are not shrunk a second time.
         /// Does <b>not</b> scale bank multipliers (e.g. 1.25 fire power stays 1.25) or
         /// time fields (burn duration, tick interval, shock / gravity lifetime).
+        /// The tracer mesh stays smaller (<see cref="DroneBulletVisualScale"/>).
         /// </summary>
-        public const float DroneFirePowerScale = 1f / 6f;
+        public const float DroneFirePowerScale = 1f;
 
         /// <summary>
         /// Legacy fighter bank name. Live combat uses the drone's purchase-planet family bank.
