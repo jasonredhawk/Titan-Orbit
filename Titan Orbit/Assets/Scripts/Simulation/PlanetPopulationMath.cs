@@ -62,7 +62,7 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Effective population cap after the flat per-link bonus.
         /// Matches server growth: <c>round(baseMax × (1 + bonusFraction))</c>, at least 1.
-        /// <paramref name="connectionBonusFraction"/> is <c>0.05 × link count</c> (four links = +20%).
+        /// <paramref name="connectionBonusFraction"/> is <c>0.10 × link count</c> (four links = +40%).
         /// </summary>
         /// <param name="planetSize">World/visual scale of the planet (minimum 0.25).</param>
         /// <param name="planetLevel">Planet level (minimum 1).</param>
@@ -76,7 +76,7 @@ namespace TitanOrbit.Simulation
             int planetLevel,
             float connectionBonusFraction)
         {
-            // --- Base cap × (1 + 5% per link) ---
+            // --- Base cap × (1 + 10% per link) ---
             // [TITAN-ORBIT] Same formula as PlanetPopulationGrowthSystem — keep label + sim in sync.
             int baseMax = GetMaxPopulation(planetSize, planetLevel);
             float bonus = math.max(0f, connectionBonusFraction);

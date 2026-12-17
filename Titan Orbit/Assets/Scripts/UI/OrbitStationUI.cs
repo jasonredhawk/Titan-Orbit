@@ -4686,7 +4686,8 @@ namespace TitanOrbit.UI
                         card.powerBar,
                         card.supportItem,
                         shipLevel,
-                        family != null ? family.familyId : null);
+                        family != null ? family.familyId : null,
+                        family);
                     ApplyGearCardStripes(card.root, StripesForPack(card.supportItem));
                     ApplyDroneBulletTypeCaption(card.roleText, card.supportItem, family);
                     ApplyMoonDockEquipmentTileIcon(
@@ -5371,7 +5372,8 @@ namespace TitanOrbit.UI
                 powerBar,
                 itemType,
                 shipLevel,
-                family != null ? family.familyId : null);
+                family != null ? family.familyId : null,
+                family);
             ApplyGearCardStripes(root, StripesForPack(itemType));
             ApplyDroneBulletTypeCaption(roleTmp, itemType, family);
             HideGearCardBottomText(sublineTmp);
@@ -5783,9 +5785,21 @@ namespace TitanOrbit.UI
             ShipUpgradeTreePowerBarUI powerBar,
             StoreItemType item,
             int shipLevel,
-            string familyId)
+            string familyId,
+            ShipFamilyDefinition family)
         {
-            ShipComponentAbilityStats stats = ReadPackGearStats(item, shipLevel, out ShipComponentStoreData.PlainGearStat[] rows, out int rowCount);
+            // Fire on fighter/mining cards is the live scale-1 gun, not the moon purchase cap
+            // (that cap still sets HP, price, and the Lv badge).
+            int liveShipLevel = currentShip != null ? Mathf.Max(1, currentShip.ShipLevel) : Mathf.Max(1, shipLevel);
+            int weaponLevel = 0;
+            if (EcsGameBridge.TryGetLocalShipState(out ShipState liveShip))
+                liveShipLevel = Mathf.Max(1, liveShip.ShipLevel);
+            if (EcsGameBridge.TryGetLocalShipAttributeUpgrades(out ShipAttributeUpgradeState attrs))
+                weaponLevel = Mathf.Max(0, attrs.FirePower);
+
+            ShipComponentAbilityStats stats = ReadPackGearStats(
+                item, shipLevel, liveShipLevel, weaponLevel, family,
+                out ShipComponentStoreData.PlainGearStat[] rows, out int rowCount);
             if (description != null)
             {
                 description.richText = true;
@@ -5810,17 +5824,25 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Stat rows and the ability struct that feeds the power bar.
-        /// Fighter and mining speed is movement (blue). Rocket speed is bullet speed.
+        /// Fighter and mining Fire is a scale-1 family gun at
+        /// <paramref name="liveShipLevel"/> and <paramref name="weaponLevel"/>.
+        /// Their HP still uses the purchase cap in <paramref name="shipLevel"/>.
+        /// Speed is movement (blue). Rocket speed is bullet speed.
         /// Mine fire and blast stay in the grid. The bar only has lanes components use,
         /// so a mine lights no lane unless one of those fields is set.
         /// </summary>
         static ShipComponentAbilityStats ReadPackGearStats(
             StoreItemType item,
             int shipLevel,
+            int liveShipLevel,
+            int weaponLevel,
+            ShipFamilyDefinition family,
             out ShipComponentStoreData.PlainGearStat[] rows,
             out int count)
         {
+            // Purchase cap for HP. Live ship level + Fire Power for fighter/mining fire.
             int level = Mathf.Max(1, shipLevel);
+            int fireLevel = Mathf.Max(1, liveShipLevel);
             var stats = default(ShipComponentAbilityStats);
             rows = new ShipComponentStoreData.PlainGearStat[4];
             count = 0;
@@ -5831,7 +5853,7 @@ namespace TitanOrbit.UI
                 case StoreItemType.MiningDrone:
                 {
                     bool mining = item == StoreItemType.MiningDrone;
-                    float fire = StoreItemData.GetCombatDroneDamage(level);
+                    float fire = StoreItemData.GetCombatDroneDamage(fireLevel, weaponLevel, family);
                     float rate = mining ? DroneSwarmLogic.MiningFireRate : DroneSwarmLogic.FighterFireRate;
                     float speed = mining ? DroneSwarmLogic.MiningBulletSpeed : DroneSwarmLogic.FighterBulletSpeed;
                     float hp = StoreItemData.GetDroneMaxHp(item, level);
@@ -7725,11 +7747,28 @@ namespace TitanOrbit.UI
                     else
                     {
                         // Drones that shoot append the planet gun; rockets and mines stay planet-only.
+                        // Fighter / mining fire power is the live scale-1 gun, not purchase-level HP.
                         string planetName = ResolveEquippedGearPlanetName(entry, shipFamily);
                         string bullet = ResolveDroneBulletTypeName(entry, shipFamily);
+                        string stats = StoreItemData.GetDescription(itemType);
+                        if (filled && StoreItemData.IsLeveledCombatDrone(itemType))
+                        {
+                            int weaponLevel = 0;
+                            int liveShipLevel = Mathf.Max(1, shipLevel);
+                            if (EcsGameBridge.TryGetLocalShipAttributeUpgrades(out ShipAttributeUpgradeState fireAttrs))
+                                weaponLevel = Mathf.Max(0, fireAttrs.FirePower);
+                            if (EcsGameBridge.TryGetLocalShipState(out ShipState liveHull))
+                                liveShipLevel = Mathf.Max(1, liveHull.ShipLevel);
+                            ShipFamilyDefinition droneFamily = StoreItemData.ResolveDroneShipFamily(
+                                entry.ComponentId, shipFamily);
+                            int purchaseLevel = entry.itemLevel > 0 ? entry.itemLevel : liveShipLevel;
+                            stats = StoreItemData.GetDescription(
+                                itemType, purchaseLevel, weaponLevel, droneFamily, liveShipLevel);
+                        }
+
                         equipmentDescTexts[i].text = JoinOriginAndStats(
                             FormatLoadoutOriginLine(planetName, bullet),
-                            StoreItemData.GetDescription(itemType));
+                            stats);
                     }
                 }
                 if (equipmentChargeTexts != null && i < equipmentChargeTexts.Length && equipmentChargeTexts[i] != null)

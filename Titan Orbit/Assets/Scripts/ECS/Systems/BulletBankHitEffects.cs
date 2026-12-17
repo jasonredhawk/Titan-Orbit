@@ -934,8 +934,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Gameplay strength vs the authored bullet type. Ship / PD leave this unset (0 → 1).
-        /// Drones stamp <c>DroneSwarmLogic.DroneFirePowerScale</c> (1/6) for force, radius,
-        /// burn DPS, and heal. Durations, tick intervals, and bank multipliers are not scaled here.
+        /// Fighter and mining drones stamp <c>DroneSwarmLogic.DroneFirePowerScale</c> (1)
+        /// so force, radius, burn DPS, and heal match a scale-1 gun. Durations, tick
+        /// intervals, and bank multipliers are not scaled here.
         /// </summary>
         public static float ResolveStrengthScale(float strengthScale)
         {

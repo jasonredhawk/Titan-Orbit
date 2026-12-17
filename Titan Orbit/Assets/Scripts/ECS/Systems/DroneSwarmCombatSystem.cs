@@ -24,16 +24,16 @@ namespace TitanOrbit.ECS
     /// (<c>TitanOrbit.Entities</c>).
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Combat drones fire at purchase-level damage from
-    /// <see cref="StoreItemData.GetCombatDroneDamage"/> (not ship <c>BulletDamage</c>) —
-    /// Level 1 = 0.6, Level 6 = 2.4 (4×). Each drone uses the bullet bank of the
-    /// planet family it was bought from (stamped on
-    /// <see cref="EquippedEquipmentElement.ComponentId"/>). Bank multipliers stay as
-    /// authored (1.25 fire power stays 1.25). Unique-ability Extra Levels use
-    /// <c>droneLevel − 1</c> so a Level-6 drone's burn / heal / multipliers are
-    /// stronger than a Level-1's. Strength stats (pull/push force, radii, burn DPS)
-    /// still use <see cref="DroneSwarmLogic.DroneFirePowerScale"/> (1/6); durations
-    /// and tick intervals stay at the bullet type's authored times.
+    /// [TITAN-ORBIT] Fighter and mining drones fire like a scale-1 gun of the ship
+    /// family they were bought from: catalog Weapon Base + Per Extra × (live ship
+    /// level + Fire Power purchases). Prefab barrel scale is not applied, and the
+    /// hull's averaged <c>BulletDamage</c> is not copied (that includes oversized
+    /// guns). Each drone uses the bullet bank stamped on
+    /// <see cref="EquippedEquipmentElement.ComponentId"/>. Bank multipliers stay as
+    /// authored (1.25 fire power stays 1.25). Unique-ability Extra Levels use the
+    /// same ship level + Fire Power count as that gun. Strength (pull, blast, burn
+    /// DPS, heal) matches the gun too (<see cref="DroneSwarmLogic.DroneFirePowerScale"/>
+    /// is 1). Durations and tick intervals stay at the bullet type's authored times.
     /// Mining bolts use <see cref="BulletDamageFilter.AsteroidsOnly"/>; fighters use
     /// <see cref="BulletDamageFilter.ShipsOnly"/> — Starblast-style pass-through.
     /// Each fighter / miner picks the closest in-range target from its own idle pose and
@@ -258,8 +258,14 @@ namespace TitanOrbit.ECS
                 shipVel.y = 0f;
                 int ownerNetId = ghostOwner.NetworkId;
                 byte ownerTeam = (byte)shipState.Team;
-                // [TITAN-ORBIT] Combat drones use purchase ItemLevel damage — NOT ship BulletDamage.
+                // --- Scale-1 gun levels (shared by every drone on this hull) ---
+                // [TITAN-ORBIT] Ship level and Fire Power purchases are the two Extra Level
+                // inputs a barrel uses. Each drone still picks its own family's Weapon catalog.
                 // Range / lifetime still borrow the hull weapon config so bolts travel a sensible distance.
+                int shipLevel = math.max(1, shipState.ShipLevel);
+                int weaponLevel = 0;
+                if (EntityManager.HasComponent<ShipAttributeUpgradeState>(entity))
+                    weaponLevel = math.max(0, EntityManager.GetComponentData<ShipAttributeUpgradeState>(entity).FirePower);
                 float maxDist = math.max(10f, weaponCfg.BulletMaxDistance);
                 float lifetime = math.max(0.1f, weaponCfg.BulletLifetime);
                 int rearCount = math.max(1, _rearSlots.Count);
@@ -382,19 +388,17 @@ namespace TitanOrbit.ECS
                     float bulletSpeed = isFighter ? DroneSwarmLogic.FighterBulletSpeed : DroneSwarmLogic.MiningBulletSpeed;
                     int bankIndex = ResolveDroneBankIndex(buf[slot], shipState.ShipFamilyConfigIndex);
 
-                    // --- Per-drone leveled damage (purchase ItemLevel, not live ship guns) ---
-                    // ItemLevel 0 = legacy drone (pre-leveling) — treat as reference max for damage.
-                    int droneLevel = buf[slot].ItemLevel > 0
-                        ? buf[slot].ItemLevel
-                        : StoreItemData.DroneReferenceMaxLevel;
-                    // L1 = 0.6, L6 = 2.4 (4×). Bank multipliers (e.g. 1.25 fire power)
-                    // then apply unchanged — never the hull's live guns.
-                    float damage = math.max(0.05f, StoreItemData.GetCombatDroneDamage(droneLevel)
+                    // --- Scale-1 family gun (not the hull average, not the purchase-level lerp) ---
+                    // Catalog Base + Per Extra × (ship level + Fire Power). Bank multipliers
+                    // (e.g. 1.25) still apply below. DroneDamageMul cards stack on top.
+                    ShipFamilyDefinition droneFamily = ResolveDroneFamily(buf[slot], shipState.ShipFamilyConfigIndex);
+                    StoreItemData.GetScale1WeaponCatalog(droneFamily, out float catalogBase, out float catalogPer);
+                    // Pre-bank number (pitch bookend). Cards and the bullet type multiply the hit.
+                    float firePower = StoreItemData.GetCombatDroneDamage(shipLevel, weaponLevel, droneFamily);
+                    float damage = math.max(0.05f, firePower
                         * CardEffectQuery.GetMul(EntityManager, entity, CardEffectKind.DroneDamageMul));
-                    // Extra Levels = droneLevel − 1 so unique bank abilities (burn DPS,
-                    // heal, damage muls) climb with the same purchase rung as HP / FP.
-                    // StrengthScale (1/6) still shrinks force/radius/DPS vs a ship shot.
-                    int firePowerExtras = StoreItemData.GetDroneFirePowerExtraLevels(droneLevel);
+                    // Same Extra Level count a ship gun stamps, so burn / heal climb together.
+                    int firePowerExtras = StoreItemData.GetDroneFirePowerExtraLevels(shipLevel, weaponLevel);
                     // [TITAN-ORBIT] Starblast-style target filters — mining ignores ships; fighters ignore rocks.
                     var damageFilter = isFighter
                         ? BulletDamageFilter.ShipsOnly
@@ -431,8 +435,8 @@ namespace TitanOrbit.ECS
                         OwnerTeam = ownerTeam,
                         Sequence = sequence,
                         BankIndex = math.max(0, bankIndex),
-                        // Mini tracer (0.58) is visual only. StrengthScale (1/6) shrinks
-                        // unique effects; Damage already used the leveled FP curve.
+                        // Mini tracer (0.58) is visual only. StrengthScale is 1 so burn,
+                        // pull, and blast match the scale-1 gun this shot copied.
                         ScaleMultiplier = DroneSwarmLogic.DroneBulletVisualScale,
                         DamageFilter = damageFilter,
                         FirePowerExtraLevels = firePowerExtras,
@@ -452,7 +456,15 @@ namespace TitanOrbit.ECS
                         ScaleMultiplier = spawn.ScaleMultiplier,
                     });
 
-                    BulletNetNotify.SendSpawn(ref ecb, spawn, mountIndex: DroneSwarmLogic.NoWeaponMountReproject);
+                    // Pre-bank fire power plus catalog bookends so the shot's pitch
+                    // sits on the same piano as a scale-1 gun of this family.
+                    BulletNetNotify.SendSpawn(
+                        ref ecb,
+                        spawn,
+                        DroneSwarmLogic.NoWeaponMountReproject,
+                        firePower,
+                        catalogBase,
+                        catalogPer);
                     bullets.Add(spawn);
                     _nextFireTime[cooldownKey] = now + (1f / math.max(0.05f, fireRateForMods));
                 }
@@ -478,6 +490,23 @@ namespace TitanOrbit.ECS
                 return;
             _familyConfig = Resources.Load<PlanetShipFamilyConfig>("PlanetShipFamilyConfig");
             _familyConfigWarmed = true;
+        }
+
+        /// <summary>
+        /// Ship family whose scale-1 Weapon row this drone copies.
+        /// The purchase stamp wins. Older drones with no stamp use the hull family.
+        /// </summary>
+        ShipFamilyDefinition ResolveDroneFamily(in EquippedEquipmentElement equipment, byte hullFamilyIndex)
+        {
+            // --- Hull fallback, then the DroneFam stamp ---
+            ShipFamilyDefinition hullFamily = null;
+            if (_familyConfig != null)
+            {
+                PlanetShipFamilyConfig.ShipFamilyEntry entry = _familyConfig.GetFamilyByConfigIndex(hullFamilyIndex);
+                hullFamily = entry != null ? entry.shipFamilyDefinition : null;
+            }
+
+            return StoreItemData.ResolveDroneShipFamily(equipment.ComponentId.ToString(), hullFamily);
         }
 
         /// <summary>Purchase-planet family bank, else the hull family's default damage bank.</summary>

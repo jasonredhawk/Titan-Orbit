@@ -170,7 +170,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Flat per-link troop bonus for one planet — same math the server writes into
-        /// <c>PlanetGrowthState.ConnectionBonusFraction</c> (<c>0.05 × incident edges</c>,
+        /// <c>PlanetGrowthState.ConnectionBonusFraction</c> (<c>0.10 × incident edges</c>,
         /// lone edges included). Presentation reads the client graph; listen-server falls
         /// back to the server list when the client side is still empty.
         /// </summary>

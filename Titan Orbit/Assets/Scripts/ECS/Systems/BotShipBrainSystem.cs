@@ -85,6 +85,9 @@ namespace TitanOrbit.ECS
     /// Each tick is a distance and deadline compare. A missed window thrusts off the
     /// orbit ring, then resumes the same side and the same target. Guns stay locked while
     /// <see cref="ShipOrbitState.InOrbitRing"/> is set, so commit does not fire there.
+    /// A fight that already reached gun range drops that hull once it leaves the band,
+    /// and the next choose can take another job. A hunt that has not reached gun range
+    /// yet may still close.
     /// <para>
     /// Runs inside the predicted fixed step, after NetCode copies the command buffer
     /// into <see cref="ShipInput"/> and before <see cref="ShipPhysicsDriveSystem"/>.
@@ -131,10 +134,12 @@ namespace TitanOrbit.ECS
         /// </summary>
         const float CombatSwitchMargin = 24f;
         /// <summary>
-        /// Distance past gun range an attack may follow a moving hull before the lock drops.
-        /// A jink or a boost does not end the fight.
+        /// Distance past gun range a fight may keep its target. Covers a dodge and a
+        /// one-tick range flicker. Farther than this, the hull breaks off and the next
+        /// choose can mine, capture, or pick someone else. Map width and height for the
+        /// distance come from <see cref="MapStateSingleton"/>.
         /// </summary>
-        const float CombatLeashPad = 26f;
+        const float CombatDisengagePad = 4f;
         /// <summary>
         /// Radians per second the fight aim may swing. The motor still yaws toward
         /// the command; this stops the command itself snapping between a slide, a
@@ -671,6 +676,11 @@ namespace TitanOrbit.ECS
                 ReadGuns(
                     em, shipEntity, out float gunRange, out float bulletSpeed,
                     out float rockDps, out float shotCost);
+                // The quarry flew past gun range. Drop it before this tick's choose,
+                // so the same hull is not turned back into a chase. A hunt that has
+                // not reached the band yet is left alone and may still close.
+                bool brokeOff = TryBreakOffOutOfRange(
+                    ref brain, ships.AsArray(), pos, gunRange, mapW, mapH, now);
                 // Assigned before the call. The && can skip TryCombatTarget, and the
                 // compiler then treats the out variable as unassigned inside if (combat).
                 ShipSnap combatTarget = default;
@@ -703,7 +713,7 @@ namespace TitanOrbit.ECS
                 // job is turned back on. Waiting for the half-second scan looks stuck.
                 bool parkedWithWork = brain.Task == BotTaskKind.None &&
                                       !TheatricalAiFocusRules.IsIdle(focus);
-                bool decide = combat || lostAttack || quarryGone || focusChanged || taskBlocked ||
+                bool decide = combat || lostAttack || brokeOff || quarryGone || focusChanged || taskBlocked ||
                               parkedWithWork ||
                               brain.NextDecisionTime <= now || orderNow ||
                               pullLoad;
@@ -714,8 +724,8 @@ namespace TitanOrbit.ECS
                 {
                     int taskBefore = (int)brain.Task;
                     float3 goalBefore = brain.Goal;
-                    // Already in range. The normal leash applies, so a juke can end
-                    // the fight and the next scan can mine or capture again.
+                    // Inside the gun band. Clearing the hunt flag means leaving that
+                    // band breaks the fight off, and the next choose can mine or capture.
                     brain.TheatricalHunt = 0;
                     SetAttack(ref brain, combatTarget, now);
                     if ((int)brain.Task != taskBefore ||
@@ -897,7 +907,9 @@ namespace TitanOrbit.ECS
                 // job this tick drops it, so the next scan is not stuck chasing.
                 if (brain.Task != BotTaskKind.Attack)
                     brain.TheatricalHunt = 0;
-                // 1 and 2 both keep a quarry past gun range. TickEngage picks the leash.
+                // A hunt that has not committed yet still closes past gun range.
+                // TickEngage picks that leash. A fight that already had the band
+                // ended in TryBreakOffOutOfRange.
                 bool chaseAcrossMap = brain.TheatricalHunt != 0;
                 var input = BuildInput(
                     ref brain, ship, networkId, pos, rotation, velocity, landed, docking, inOrbit,
@@ -5090,13 +5102,84 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// True while this hull is still closing on a hunt and has not had the
+        /// target inside gun range. That chase may cross the leash. A commit
+        /// that then loses the band is a break-off, not a chase.
+        /// </summary>
+        static bool IsClosingHunt(in BotShipBrain brain)
+        {
+            if (brain.TheatricalHunt == 0 || brain.GoalNetworkId == 0)
+                return false;
+            return brain.EngagePhase != BotEngagePhase.Commit;
+        }
+
+        /// <summary>
+        /// Drops the current attack target and ignores it for
+        /// <see cref="EngageAvoidSeconds"/>, so the next choose can mine, capture,
+        /// or pick a different hull. <paramref name="now"/> is
+        /// <see cref="SystemAPI.Time.ElapsedTime"/>.
+        /// </summary>
+        static void DisengageAttack(ref BotShipBrain brain, float now)
+        {
+            if (brain.GoalNetworkId != 0)
+            {
+                brain.AvoidNetworkId = brain.GoalNetworkId;
+                brain.AvoidUntil = now + EngageAvoidSeconds;
+            }
+
+            brain.GoalNetworkId = 0;
+            brain.TheatricalHunt = 0;
+            brain.EngagePhase = BotEngagePhase.Acquire;
+            brain.EngageTries = 0;
+            brain.ApproachSide = 0;
+            brain.EngageDeadline = 0f;
+            brain.EvadeUntil = 0f;
+            brain.EvadeSide = 0;
+            brain.CombatStickUntil = 0f;
+            brain.NextDecisionTime = now;
+        }
+
+        /// <summary>
+        /// True when an attack whose target left gun range was cleared this tick.
+        /// A hunt that is still closing is kept. Death and landing stay on the
+        /// lost-attack path. Distance is toroidal; <paramref name="mapW"/> and
+        /// <paramref name="mapH"/> come from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static bool TryBreakOffOutOfRange(
+            ref BotShipBrain brain,
+            NativeArray<ShipSnap> ships,
+            float3 from,
+            float gunRange,
+            float mapW,
+            float mapH,
+            float now)
+        {
+            if (brain.Task != BotTaskKind.Attack || brain.GoalNetworkId == 0)
+                return false;
+            if (IsClosingHunt(brain))
+                return false;
+            if (!TryShip(ships, brain.GoalNetworkId, out ShipSnap engaged) ||
+                engaged.Dead != 0 ||
+                engaged.Landed != 0)
+                return false;
+
+            float dist = ToroidalMapEcs.ToroidalDistance(from, engaged.Position, mapW, mapH);
+            if (dist <= gunRange + CombatDisengagePad)
+                return false;
+
+            DisengageAttack(ref brain, now);
+            return true;
+        }
+
+        /// <summary>
         /// One compare pass for an attack intercept. No scans. Acquire starts a
         /// close, approach becomes commit once the range closes, and a missed
         /// window becomes re-evaluate: leave the ring, then the same side and
         /// the same target. The nose does not swap.
-        /// <paramref name="chaseAcrossMap"/> keeps a living quarry past gun range.
-        /// Theatrical hunt (1) may cross the torus. Spawned nearby hunt (2) drops
-        /// the quarry past <see cref="AttackNearbyRange"/>.
+        /// <paramref name="chaseAcrossMap"/> keeps a living quarry past gun range
+        /// until the hunt leash. A fight that is not a closing hunt drops past
+        /// <see cref="CombatDisengagePad"/>. Theatrical hunt (1) may cross the torus.
+        /// Spawned nearby hunt (2) drops the quarry past <see cref="AttackNearbyRange"/>.
         /// </summary>
         static void TickEngage(
             ref BotShipBrain brain, float now, float dist, bool inOrbit, float gunRange, bool chaseAcrossMap)
@@ -5107,28 +5190,18 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // Leash. An intercept may step this far past gun range while the other
-            // hull boosts or dodges, then has to close again. Farther than this is
-            // a chase across the map, so the hull drops the target and the next
-            // decision resumes the old job. Theatrical Attack keeps the quarry
-            // anywhere. A spawned bot's nearby seek stops at AttackNearbyRange.
-            float leash = gunRange + CombatLeashPad;
+            // Past the gun band the fight is over, except a hunt that has not
+            // committed yet. That hunt may cross the torus (1) or stop at
+            // AttackNearbyRange (2). Map width and height were already applied
+            // to <paramref name="dist"/> by the caller.
+            float leash = gunRange + CombatDisengagePad;
             if (chaseAcrossMap && brain.TheatricalHunt == 2)
                 leash = AttackNearbyRange;
             else if (chaseAcrossMap)
                 leash = float.MaxValue;
             if (dist > leash && !inOrbit)
             {
-                brain.AvoidNetworkId = brain.GoalNetworkId;
-                brain.AvoidUntil = now + OrbitBreakWindow + 0.5f;
-                brain.GoalNetworkId = 0;
-                brain.EngagePhase = BotEngagePhase.Acquire;
-                brain.EngageTries = 0;
-                brain.ApproachSide = 0;
-                brain.EngageDeadline = 0f;
-                brain.EvadeUntil = 0f;
-                brain.EvadeSide = 0;
-                brain.NextDecisionTime = now;
+                DisengageAttack(ref brain, now);
                 return;
             }
 
@@ -5195,8 +5268,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// A missed window resumes the same side and the same hull. Leaving the
-        /// leash is what drops a target, not a timer.
+        /// A missed window resumes the same side and the same hull. Leaving gun
+        /// range, or the hunt leash, is what drops a target, not a timer.
         /// </summary>
         static void FinishReevaluate(ref BotShipBrain brain, float now)
         {
@@ -5383,7 +5456,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Enemy to fight. Keeps the hull already being shot through
-        /// <see cref="CombatStickSeconds"/>, and for <see cref="CombatLeashPad"/> past
+        /// <see cref="CombatStickSeconds"/>, and for <see cref="CombatDisengagePad"/> past
         /// gun range after that, unless a different hull is
         /// <see cref="CombatSwitchMargin"/> closer.
         /// Death, landing, and leaving that pad do not wait the clock out.
@@ -5403,7 +5476,7 @@ namespace TitanOrbit.ECS
             out ShipSnap best)
         {
             int skip = brain.AvoidUntil > now ? brain.AvoidNetworkId : 0;
-            float stickRange = gunRange + CombatLeashPad;
+            float stickRange = gunRange + CombatDisengagePad;
             if (brain.GoalNetworkId != 0 &&
                 brain.GoalNetworkId != skip &&
                 TryShip(ships, brain.GoalNetworkId, out ShipSnap current) &&
@@ -5430,7 +5503,9 @@ namespace TitanOrbit.ECS
                 return true;
             }
 
-            return TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out best, skip);
+            // A hull that just flew off is skipped by the long hunt, not by this
+            // gun-range check. If they come back into range, the fight can start again.
+            return TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out best);
         }
 
         /// <summary>

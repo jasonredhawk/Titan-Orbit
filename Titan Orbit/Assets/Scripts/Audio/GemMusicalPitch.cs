@@ -174,8 +174,9 @@ namespace TitanOrbit.Audio
             float firePowerPerExtraLevel)
         {
             // --- Unknown bookends → top C ---
-            // [TITAN-ORBIT] Planetary defense / drones do not carry Extra Level
-            // bookends. Using live as base keeps them on the high root.
+            // [TITAN-ORBIT] Planetary defense does not carry Extra Level bookends.
+            // Using live as base keeps those shots on the high root. Fighter and
+            // mining drones pass the scale-1 gun's Base and Per Extra when they have them.
             float live = Mathf.Max(0.25f, liveFirePower);
             float bas = baseFirePower > 0.01f ? baseFirePower : live;
             float per = Mathf.Max(0f, firePowerPerExtraLevel);
