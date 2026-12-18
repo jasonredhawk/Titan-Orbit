@@ -819,7 +819,7 @@ namespace TitanOrbit.ECS
                 pos += linear * dt;
             pos.y = 0f;
             motor.Position = ToroidalMapEcs.Wrap(pos, mapW, mapH);
-            ApplyCruiseCorrection(ref motor, dt, mapW, mapH);
+            ApplyCruiseCorrection(ref motor, dt, mapW, mapH, asteroidContact);
         }
 
         /// <summary>
@@ -834,7 +834,12 @@ namespace TitanOrbit.ECS
         /// <see cref="ShipRemoteMotorState.Velocity"/> — that stays the flight model so the
         /// next velocity sample is not fighting a correction we baked in.
         /// </summary>
-        static void ApplyCruiseCorrection(ref ShipRemoteMotorState motor, float dt, float mapW, float mapH)
+        static void ApplyCruiseCorrection(
+            ref ShipRemoteMotorState motor,
+            float dt,
+            float mapW,
+            float mapH,
+            in ShipAsteroidContactState hullContact)
         {
             motor.StepPosX = 0f;
             motor.StepPosZ = 0f;
@@ -867,6 +872,22 @@ namespace TitanOrbit.ECS
                 float stepLen = math.length(posStep);
                 if (stepLen > errLen && stepLen > 1e-8f)
                     posStep *= errLen / stepLen;
+
+                // The server sample can still sit inside the other hull for a tick.
+                // Sliding along the contact is fine. Stepping through it is what
+                // glued the two ships back together after the bounce.
+                if (hullContact.InContactHull != 0)
+                {
+                    float3 n = hullContact.HullOutwardNormal;
+                    n.y = 0f;
+                    if (math.lengthsq(n) > 1e-8f)
+                    {
+                        n = math.normalize(n);
+                        float into = math.dot(posStep, n);
+                        if (into < 0f)
+                            posStep -= n * into;
+                    }
+                }
 
                 motor.Position = ToroidalMapEcs.Wrap(motor.Position + posStep, mapW, mapH);
                 float3 remain = ToroidalMapEcs.ShortestOffsetXZ(motor.Position, target, mapW, mapH);

@@ -19,7 +19,8 @@ namespace TitanOrbit.ECS
     /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
     /// Ship-vs-ship uses that circle only when the covering box is not baked yet.
     /// A baked pair is a rounded-hull rigid contact: surface normal, friction, and a
-    /// capped yaw, solved in four velocity passes and then one small separation.
+    /// capped yaw, solved in four velocity passes and then a full exit from the overlap.
+    /// The next motor step cannot thrust back through that contact.
     /// Asteroids stay put. The ship bounces with the same mass the speed tax uses
     /// (hull size + gems + people) against the rock's Size × CollisionMassPerSize.
     /// The rock does not take the momentum, so a heavier hull still leaves the surface,
@@ -434,6 +435,13 @@ namespace TitanOrbit.ECS
                 float separationCap = math.length(traveled)
                     + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
                     + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
+                // Ship overlap exit is larger than the planet cap. Clipping it back to
+                // 0.75 left the hulls inside each other, so the next tick collided again.
+                if (_shipContactCount[i] > 0)
+                {
+                    separationCap = math.max(
+                        separationCap, ShipCollisionImpulseLogic.ShipShipHullExitCap);
+                }
                 if (dpLen > separationCap)
                     dp *= separationCap / dpLen;
 
@@ -545,12 +553,72 @@ namespace TitanOrbit.ECS
                 }
             }
 
+            // Forward tick only. A rollback must not wipe the live contact the next
+            // drive will read. Remotes are included so their motor stops thrusting
+            // back through the hull it just left.
+            if (!isClient || forwardTick)
+                CacheShipHullContacts(ref state, asteroidContactLookup);
+
             // Solver body stays at rest for every simulated ship, including docked hulls
             // the integrate loop skipped. Flight speed is already on ShipKinematics.
             foreach (var velocity in SystemAPI.Query<RefRW<PhysicsVelocity>>().WithAll<ShipTag, Simulate>())
                 velocity.ValueRW = PhysicsVelocity.Zero;
 
             FlushScratch(ref state);
+        }
+
+        /// <summary>
+        /// Stores the ship contact normal for the next motor step. Both worlds write
+        /// their own copy (the component is not ghosted). A hull with no contact this
+        /// tick is cleared so thrust works again once the ships are apart.
+        /// </summary>
+        void CacheShipHullContacts(ref SystemState state, ComponentLookup<ShipAsteroidContactState> contacts)
+        {
+            foreach (var hullContact in SystemAPI.Query<RefRW<ShipAsteroidContactState>>().WithAll<ShipTag>())
+            {
+                hullContact.ValueRW.InContactHull = 0;
+                hullContact.ValueRW.HullOutwardNormal = float3.zero;
+            }
+
+            for (int c = 0; c < _shipContacts.Length; c++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                float3 n = contact.NormalAFromB;
+                n.y = 0f;
+                if (math.lengthsq(n) < 1e-8f)
+                    continue;
+                AddHullNormal(contacts, _bodies[contact.IndexA].Entity, n);
+                AddHullNormal(contacts, _bodies[contact.IndexB].Entity, -n);
+            }
+
+            foreach (var hullContact in SystemAPI.Query<RefRW<ShipAsteroidContactState>>().WithAll<ShipTag>())
+            {
+                if (hullContact.ValueRO.InContactHull == 0)
+                    continue;
+                float3 n = hullContact.ValueRO.HullOutwardNormal;
+                float lenSq = math.lengthsq(n);
+                if (lenSq < 1e-8f)
+                {
+                    hullContact.ValueRW.InContactHull = 0;
+                    hullContact.ValueRW.HullOutwardNormal = float3.zero;
+                    continue;
+                }
+
+                hullContact.ValueRW.HullOutwardNormal = n * math.rsqrt(lenSq);
+            }
+        }
+
+        static void AddHullNormal(
+            ComponentLookup<ShipAsteroidContactState> contacts,
+            Entity ship,
+            float3 outward)
+        {
+            if (!contacts.HasComponent(ship))
+                return;
+            ShipAsteroidContactState hull = contacts[ship];
+            hull.InContactHull = 1;
+            hull.HullOutwardNormal += outward;
+            contacts[ship] = hull;
         }
 
         void FlushScratch(ref SystemState state)

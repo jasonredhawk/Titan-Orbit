@@ -22,8 +22,9 @@ namespace TitanOrbit.Simulation
     /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
     /// Ship↔ship uses that mass on the rounded covering box. The normal is the rounded
     /// surface, not one box face. Friction scrubs the slide. An off-center hit yaws.
-    /// A fresh hit leaves on the solved velocity for the rest of the step. A resting
-    /// overlap eases out a short step along that normal.
+        /// A fresh hit leaves on the solved velocity for the rest of the step. A resting
+        /// overlap is pushed clear along that normal in the same tick. The next motor
+        /// step cannot accelerate back through the contact.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -63,10 +64,18 @@ namespace TitanOrbit.Simulation
         public const float ShipShipOverlapSeparationFraction = 1f;
 
         /// <summary>
-        /// Cap on that overlap slide, in world units. One tick clears a normal
-        /// overlap so the pair does not stay coupled and keep braking.
+        /// Furthest a stuck pair is pushed apart in one tick, in world units.
+        /// The planet cap (0.75) is shorter than a head-on cruise step, so hulls
+        /// that started inside kept sinking and registered a new collision every tick.
+        /// This clears a real overlap in one step and still cannot throw a hull across the map.
         /// </summary>
-        public const float ShipShipOverlapSeparationCap = ShipShipTickMaxSeparation;
+        public const float ShipShipHullExitCap = 12f;
+
+        /// <summary>
+        /// Cap on that overlap slide, in world units. One tick clears the overlap
+        /// so the pair does not stay inside each other.
+        /// </summary>
+        public const float ShipShipOverlapSeparationCap = ShipShipHullExitCap;
 
         /// <summary>
         /// Approach slower than this (world units/sec along the normal) does not change
@@ -438,8 +447,10 @@ namespace TitanOrbit.Simulation
                 return;
             }
 
+            // Skin sits them just outside the surface. Without it the next tick
+            // still counts as inside and the motor drives straight back in.
             float distance = math.min(
-                math.max(0f, contact.Penetration) * ShipShipOverlapSeparationFraction,
+                (math.max(0f, contact.Penetration) + ShipShipDepenetrationSkin) * ShipShipOverlapSeparationFraction,
                 ShipShipOverlapSeparationCap);
             deltaPositionA = n * (distance * mB * share);
             deltaPositionB = -n * (distance * mA * share);

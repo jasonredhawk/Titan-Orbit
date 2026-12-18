@@ -478,8 +478,26 @@ namespace TitanOrbit.ECS
                 // enough flight speed to cross the shell before the 1s landing cinematic
                 // could play, and the client kept showing a flying hull. Fully-landed
                 // attach (above) still pins the pose once progress completes.
+                // The first touch is the outer pad. Moon velocity alone lets that
+                // pad drift out of the zone. Settle inside the shell, clear of the
+                // rock, so PhysX does not throw the hull back out and restart landing.
                 vel = moonApproachVel;
                 vel.y = 0f;
+                // Sit inside the dock shell, outside the moon rock. Pulling all the
+                // way to the surface makes PhysX depenetrate the hull out to the
+                // shield rim; the landing then resets and the ship tries again.
+                SettleInsideMoonDock(
+                    ref transform,
+                    ref vel,
+                    shipState.Team,
+                    moonDock.MoonPlanetId,
+                    in planets,
+                    mapW,
+                    mapH,
+                    elapsedSeconds,
+                    dt,
+                    ResolveMoonAttachHullRadius(shipPhysicsRadius, transform),
+                    megaDockPad);
             }
             else
             {
@@ -509,12 +527,13 @@ namespace TitanOrbit.ECS
             // Moon shield is a kinematic PhysX sphere (PlanetGemMoonShieldColliderTag).
             // Friendly ships omit that layer + GroupIndex; enemy bounce is AfterPhysics.
 
-            // --- Asteroid contact: reject inward motor velocity (no position shove) ---
-            // [TITAN-ORBIT] Continuous thrust into a rock used to fight PhysX and slowly dig the
-            // hull in. Contact normal is from last physics step's collision events. We only remove
-            // the into-rock component so slide / bounce remnant / orbit still work. Do NOT push
-            // LocalTransform with AABB sphere radii — compound hulls over-estimate and shove.
+            // --- Contact: reject inward motor velocity (no position shove) ---
+            // [TITAN-ORBIT] Thrust into a rock or another hull used to fight the contact
+            // solve and sink the ships back together every tick. The normal is from the
+            // previous step. Only the into-surface component is removed, so a bounce,
+            // a slide, and orbit speed stay. Do NOT push LocalTransform here.
             RejectInwardAsteroidVelocity(ref vel, in asteroidContact);
+            RejectInwardHullVelocity(ref vel, in asteroidContact);
 
             vel.y = 0f;
             // Keep the bounced linear; only the motor delta above changed it.
@@ -623,6 +642,31 @@ namespace TitanOrbit.ECS
             n = math.normalize(n);
 
             // Negative vn = moving into the rock (opposite the outward normal).
+            float vn = math.dot(vel, n);
+            if (vn >= 0f)
+                return;
+
+            vel -= n * vn;
+            vel.y = 0f;
+        }
+
+        /// <summary>
+        /// Removes velocity into another ship's hull so the next integration cannot
+        /// re-enter a contact the tick just separated. Outward bounce and slide stay.
+        /// </summary>
+        public static void RejectInwardHullVelocity(
+            ref float3 vel,
+            in ShipAsteroidContactState hullContact)
+        {
+            if (hullContact.InContactHull == 0)
+                return;
+
+            float3 n = hullContact.HullOutwardNormal;
+            n.y = 0f;
+            if (math.lengthsq(n) < 1e-8f)
+                return;
+            n = math.normalize(n);
+
             float vn = math.dot(vel, n);
             if (vn >= 0f)
                 return;
@@ -787,6 +831,168 @@ namespace TitanOrbit.ECS
             }
 
             return found;
+        }
+
+        /// <summary>
+        /// Gap past the moon body so a landing hull never overlaps the rock collider.
+        /// PhysX answers that overlap by throwing the ship out to the shield rim.
+        /// Larger than the bounce system's rock-to-rim slack (1.3).
+        /// </summary>
+        const float LandingRockClearance = 1.8f;
+
+        /// <summary>
+        /// Eases the hull to a radius inside the dock shell and outside the moon rock,
+        /// and matches moon orbital velocity. The mesh cinematic still plays onto the
+        /// surface. Fully-landed attach is what finally pins the collider there, after
+        /// bounce ignores the hull.
+        /// </summary>
+        static void SettleInsideMoonDock(
+            ref LocalTransform transform,
+            ref float3 vel,
+            TeamId team,
+            int latchedPlanetId,
+            in NativeArray<PlanetMotorSnapshot> planets,
+            float mapW,
+            float mapH,
+            double elapsedSeconds,
+            float dt,
+            float shipRadius,
+            float extraZoneRadius)
+        {
+            if (!TryResolveLandingMoon(
+                    transform.Position,
+                    team,
+                    latchedPlanetId,
+                    in planets,
+                    mapW,
+                    mapH,
+                    elapsedSeconds,
+                    extraZoneRadius,
+                    out float3 moonPos,
+                    out float3 moonVel,
+                    out float bodyRadius,
+                    out float zoneRadius))
+                return;
+
+            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(moonPos, transform.Position, mapW, mapH);
+            offset.y = 0f;
+            float dist = math.length(offset);
+            float3 outward = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
+            float hull = math.max(0.05f, shipRadius);
+            float rockClear = bodyRadius + hull + LandingRockClearance;
+            float zone = math.max(rockClear + 0.35f, zoneRadius);
+            // Inside the shell, clear of the rock. A rim kiss is what used to fall
+            // back out before the cinematic finished.
+            float hold = math.max(rockClear, math.min(zone * 0.78f, zone - 0.5f));
+            if (hold < rockClear)
+                hold = rockClear;
+
+            float radius = dist > 1e-4f ? dist : hold;
+            // A shield-rim throw is a full correction. The approach from the shell
+            // eases in so the hull does not pop.
+            if (radius > hold + 1.25f || radius < rockClear)
+                radius = hold;
+            else if (math.abs(radius - hold) > 0.04f)
+            {
+                float t = math.saturate(dt / 0.35f);
+                radius = math.lerp(radius, hold, t);
+            }
+
+            float3 pos = moonPos + outward * radius;
+            pos.y = 0f;
+            transform.Position = pos;
+            vel = moonVel;
+            vel.y = 0f;
+        }
+
+        /// <summary>
+        /// Moon the hull is landing on. A latched planet id wins, including when the pivot
+        /// has already slipped outside the shell. Otherwise the friendly dock zone that
+        /// contains <paramref name="shipPos"/>.
+        /// </summary>
+        static bool TryResolveLandingMoon(
+            float3 shipPos,
+            TeamId team,
+            int latchedPlanetId,
+            in NativeArray<PlanetMotorSnapshot> planets,
+            float mapW,
+            float mapH,
+            double elapsedSeconds,
+            float extraZoneRadius,
+            out float3 moonPos,
+            out float3 moonVel,
+            out float bodyRadius,
+            out float zoneRadius)
+        {
+            moonPos = default;
+            moonVel = default;
+            bodyRadius = 0f;
+            zoneRadius = 0f;
+
+            if (latchedPlanetId != 0 &&
+                TryFindPlanetById(latchedPlanetId, in planets, out PlanetMotorSnapshot latched))
+            {
+                WriteLandingMoon(
+                    shipPos, in latched, mapW, mapH, elapsedSeconds,
+                    out moonPos, out moonVel, out bodyRadius, out zoneRadius);
+                return true;
+            }
+
+            if (team == TeamId.None)
+                return false;
+
+            float pad = math.max(0f, extraZoneRadius);
+            for (int i = 0; i < planets.Length; i++)
+            {
+                PlanetMotorSnapshot snapshot = planets[i];
+                if (!PlanetGemMoonCombatLogic.IsTeamFriendlyToMoon(snapshot.Planet.Ownership, team))
+                    continue;
+
+                float zone = snapshot.MoonDockZoneRadiusWorld + pad;
+                if (zone <= 0.0001f)
+                    continue;
+
+                WriteLandingMoon(
+                    shipPos, in snapshot, mapW, mapH, elapsedSeconds,
+                    out moonPos, out moonVel, out bodyRadius, out zoneRadius);
+                if (ToroidalMapEcs.ToroidalDistance(shipPos, moonPos, mapW, mapH) > zone)
+                    continue;
+
+                return true;
+            }
+
+            return false;
+        }
+
+        static void WriteLandingMoon(
+            float3 shipPos,
+            in PlanetMotorSnapshot snapshot,
+            float mapW,
+            float mapH,
+            double elapsedSeconds,
+            out float3 moonPos,
+            out float3 moonVel,
+            out float bodyRadius,
+            out float zoneRadius)
+        {
+            float planetSize = math.max(0.25f, snapshot.Transform.Scale);
+            zoneRadius = snapshot.MoonDockZoneRadiusWorld;
+            moonPos = PlanetOrbitMath.GetMoonWorldPositionNear(
+                shipPos,
+                snapshot.Transform.Position,
+                planetSize,
+                snapshot.Planet.PlanetLevel,
+                snapshot.Planet.PlanetId,
+                elapsedSeconds,
+                mapW,
+                mapH);
+            moonVel = PlanetOrbitMath.GetMoonOrbitalVelocity(
+                planetSize,
+                snapshot.Planet.PlanetLevel,
+                snapshot.Planet.PlanetId,
+                elapsedSeconds);
+            moonVel.y = 0f;
+            bodyRadius = snapshot.MoonBodyRadiusWorld;
         }
 
         /// <summary>

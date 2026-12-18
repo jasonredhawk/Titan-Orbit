@@ -606,15 +606,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Landed pad and takeoff own the hull. Bounce must not fight attach or the
-        /// outward takeoff that exits the moon orbit zone.
+        /// Landed pad, the landing cinematic, and takeoff own the hull. Bounce must
+        /// not fight attach or the outward takeoff that exits the moon orbit zone.
         /// </summary>
         static bool ShouldSkipMoonWorldBounce(Entity ship, ComponentLookup<ShipMoonDockState> moonDock)
         {
             if (!moonDock.HasComponent(ship))
                 return false;
             var dock = moonDock[ship];
-            return dock.IsTakingOff || dock.IsFullyLanded;
+            return dock.IsTakingOff || dock.IsFullyLanded || dock.LandingProgress > 0.001f;
         }
 
         /// <summary>
