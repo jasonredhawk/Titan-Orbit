@@ -593,6 +593,7 @@ namespace TitanOrbit.ECS
                 bool landed = false;
                 bool docking = false;
                 bool takingOff = false;
+                byte moonThrustCut = 0;
                 int dockedPlanetId = 0;
                 if (em.HasComponent<ShipMoonDockState>(shipEntity))
                 {
@@ -600,6 +601,7 @@ namespace TitanOrbit.ECS
                     landed = dock.IsFullyLanded;
                     takingOff = dock.IsTakingOff;
                     docking = dock.MoonPlanetId != 0 && !dock.IsTakingOff;
+                    moonThrustCut = dock.ThrustCut;
                     if (landed)
                         dockedPlanetId = dock.MoonPlanetId;
                 }
@@ -929,7 +931,7 @@ namespace TitanOrbit.ECS
                 // ended in TryBreakOffOutOfRange.
                 bool chaseAcrossMap = brain.TheatricalHunt != 0;
                 var input = BuildInput(
-                    ref brain, ship, networkId, pos, rotation, velocity, landed, docking, inOrbit,
+                    ref brain, ship, networkId, pos, rotation, velocity, landed, docking, moonThrustCut, inOrbit,
                     orbitPlanetId, inbound,
                     planets.AsArray(), ships.AsArray(),
                     mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, hasBullets, liveBullets,
@@ -3196,6 +3198,7 @@ namespace TitanOrbit.ECS
             float3 velocity,
             bool landed,
             bool docking,
+            byte moonThrustCut,
             bool inOrbit,
             int orbitPlanetId,
             int inbound,
@@ -3471,9 +3474,12 @@ namespace TitanOrbit.ECS
             }
             else if (landed && brain.Task != BotTaskKind.Deposit && brain.Task != BotTaskKind.Upgrade)
             {
-                // Zone entry cuts a held thrust until it releases. One coast tick clears
-                // that cut, then thrust leaves. Deposit and upgrade stay down instead.
-                if (brain.ThrustHeld != 0)
+                // Zone entry cuts a held thrust until it releases. CruiseToward latches
+                // ThrustHeld every tick because the next goal is far, so that latch cannot
+                // be the release. ThrustCut is the dock flag: one tick with thrust off
+                // clears it, then a press leaves. A finished deposit already released,
+                // so ThrustCut is 0 and this press takes off on the same tick.
+                if (moonThrustCut != 0)
                 {
                     thrust = false;
                     releaseThrust = true;

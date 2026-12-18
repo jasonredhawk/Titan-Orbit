@@ -18,6 +18,8 @@ namespace TitanOrbit.ECS
     /// then resolves ship-vs-ship and ship-vs-asteroid overlap against the
     /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
     /// Ship-vs-ship uses that circle only when the covering box is not baked yet.
+    /// A baked pair is a rounded-hull rigid contact: surface normal, friction, and a
+    /// capped yaw, solved in four velocity passes and then one small separation.
     /// Asteroids stay put. The ship bounces with the same mass the speed tax uses
     /// (hull size + gems + people) against the rock's Size × CollisionMassPerSize.
     /// The rock does not take the momentum, so a heavier hull still leaves the surface,
@@ -45,6 +47,10 @@ namespace TitanOrbit.ECS
         NativeList<ShipTickBody> _bodies;
         NativeList<float3> _deltaV;
         NativeList<float3> _deltaP;
+        NativeList<float3> _solveV;
+        NativeList<float> _solveYaw;
+        NativeList<int> _shipContactCount;
+        NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact> _shipContacts;
         NativeList<ShipTickHoldElement> _holds;
         NativeList<ShipTickOverlapElement> _overlaps;
         NativeList<AsteroidTickBody> _rocks;
@@ -86,6 +92,10 @@ namespace TitanOrbit.ECS
             _bodies = new NativeList<ShipTickBody>(32, Allocator.Persistent);
             _deltaV = new NativeList<float3>(32, Allocator.Persistent);
             _deltaP = new NativeList<float3>(32, Allocator.Persistent);
+            _solveV = new NativeList<float3>(32, Allocator.Persistent);
+            _solveYaw = new NativeList<float>(32, Allocator.Persistent);
+            _shipContactCount = new NativeList<int>(32, Allocator.Persistent);
+            _shipContacts = new NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact>(32, Allocator.Persistent);
             _holds = new NativeList<ShipTickHoldElement>(32, Allocator.Persistent);
             _overlaps = new NativeList<ShipTickOverlapElement>(32, Allocator.Persistent);
             _rocks = new NativeList<AsteroidTickBody>(256, Allocator.Persistent);
@@ -123,6 +133,14 @@ namespace TitanOrbit.ECS
                 _deltaV.Dispose();
             if (_deltaP.IsCreated)
                 _deltaP.Dispose();
+            if (_solveV.IsCreated)
+                _solveV.Dispose();
+            if (_solveYaw.IsCreated)
+                _solveYaw.Dispose();
+            if (_shipContactCount.IsCreated)
+                _shipContactCount.Dispose();
+            if (_shipContacts.IsCreated)
+                _shipContacts.Dispose();
             if (_holds.IsCreated)
                 _holds.Dispose();
             if (_overlaps.IsCreated)
@@ -339,12 +357,18 @@ namespace TitanOrbit.ECS
             {
                 _deltaV.Add(float3.zero);
                 _deltaP.Add(float3.zero);
+                _solveV.Add(float3.zero);
+                _solveYaw.Add(0f);
+                _shipContactCount.Add(0);
             }
 
             for (int i = 0; i < count; i++)
             {
                 _deltaV[i] = float3.zero;
                 _deltaP[i] = float3.zero;
+                _solveV[i] = _bodies[i].Velocity;
+                _solveYaw[i] = 0f;
+                _shipContactCount[i] = 0;
             }
 
             SolveNearbyPairs(mapW, mapH, dt);
@@ -420,8 +444,20 @@ namespace TitanOrbit.ECS
                 float3 vel = body.Velocity + _deltaV[i];
                 vel.y = 0f;
 
+                // The yaw rate was clamped per contact during the solve. Apply it once
+                // here. The next drive slews the nose back toward the cursor.
+                float yaw = 0f;
+                if (_shipContactCount[i] > 0)
+                {
+                    float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees)
+                                   * _shipContactCount[i];
+                    yaw = math.clamp(_solveYaw[i] * dt, -yawCap, yawCap);
+                }
+
                 // Free-flight remotes keep the motor pose. Only a real hit overwrites it.
-                bool separated = math.lengthsq(dp) > 1e-8f || math.lengthsq(_deltaV[i]) > 1e-6f;
+                bool separated = math.lengthsq(dp) > 1e-8f
+                                 || math.lengthsq(_deltaV[i]) > 1e-6f
+                                 || math.abs(yaw) > 1e-5f;
                 if (body.Remote != 0 && !separated)
                 {
                     PublishRemoteAsteroidContact(i, body.Entity, asteroidContactLookup);
@@ -430,6 +466,8 @@ namespace TitanOrbit.ECS
 
                 var lt = transformLookup[body.Entity];
                 lt.Position = pos;
+                if (math.abs(yaw) > 1e-5f)
+                    lt.Rotation = math.mul(quaternion.RotateY(yaw), lt.Rotation);
                 transformLookup[body.Entity] = lt;
 
                 var kin = kinematicsLookup[body.Entity];
@@ -553,6 +591,7 @@ namespace TitanOrbit.ECS
         /// </summary>
         void SolveNearbyPairs(float mapW, float mapH, float dt)
         {
+            _shipContacts.Clear();
             int count = _bodies.Length;
             if (count < 2)
                 return;
@@ -592,15 +631,22 @@ namespace TitanOrbit.ECS
                         do
                         {
                             if (j > i)
-                                TryShovePair(i, j, mapW, mapH, dt);
+                                TryCollectShipContact(i, j, mapW, mapH);
                         }
                         while (_bins.TryGetNextValue(out j, ref it));
                     }
                 }
             }
+
+            SolveShipContacts(dt);
         }
 
-        void TryShovePair(int i, int j, float mapW, float mapH, float dt)
+        /// <summary>
+        /// Record the contact. Velocity is solved afterwards so every pair sees the
+        /// same approach speed, then four passes share the result. Index order is
+        /// fixed after the gather so hash-bucket walk order cannot change the bounce.
+        /// </summary>
+        void TryCollectShipContact(int i, int j, float mapW, float mapH)
         {
             ShipTickBody a = _bodies[i];
             ShipTickBody b = _bodies[j];
@@ -611,50 +657,210 @@ namespace TitanOrbit.ECS
             float3 endB = b.Position + _deltaP[j];
             endA.y = 0f;
             endB.y = 0f;
-            // Face of the covering box, swept across this step. A circle of the long
+            // Rounded covering box, swept across this step. A circle of the long
             // axis put the normal through the centers, so a flank hit shoved the
             // other hull aft. The circle remains only when a box is not baked.
-            // The sweep still stops at the first contact, so a center that crosses
-            // cannot flip the face and shove both hulls back the way they came.
             if (!ShipCollisionImpulseLogic.TryShipShipTimeOfImpact(
                     a.PrePosition, endA, a.Rotation, a.HasHullFootprint != 0, FootprintOf(a), a.Radius,
                     b.PrePosition, endB, b.Rotation, b.HasHullFootprint != 0, FootprintOf(b), b.Radius,
                     mapW, mapH,
-                    out float hitTime, out float3 normal, out bool startedInside, out float endPenetration))
+                    out float hitTime, out float3 normal, out bool startedInside, out float endPenetration,
+                    out float3 contactPoint, out float3 centerA, out float3 centerB))
                 return;
 
             float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(a.PrePosition, endA, mapW, mapH);
             float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(b.PrePosition, endB, mapW, mapH);
-            float3 velA = a.Velocity + _deltaV[i];
-            float3 velB = b.Velocity + _deltaV[j];
-            ShipCollisionImpulseLogic.ComputeDeterministicShipShip(
-                velA, velB, normal, a.Mass, b.Mass,
-                motionA, motionB, hitTime, startedInside, endPenetration, dt,
-                out float3 dVa, out float3 dVb, out float3 dPa, out float3 dPb,
-                out float closing);
+            float3 velA = _solveV[i];
+            float3 velB = _solveV[j];
+            velA.y = 0f;
+            velB.y = 0f;
+            normal.y = 0f;
+            float vn = math.lengthsq(normal) > 1e-8f
+                ? math.dot(velA - velB, math.normalize(normal))
+                : 0f;
 
-            // Same split on the server and the predicting client. The local motor
-            // owns its half, so the hull bounces here. A remote that is not writable
-            // this tick (rollback) still supplies pose and velocity for that split.
-            if (a.Write != 0)
+            _shipContacts.Add(new ShipCollisionImpulseLogic.ShipShipRigidContact
             {
-                _deltaV[i] += dVa;
-                _deltaP[i] += dPa;
-            }
-
-            if (b.Write != 0)
-            {
-                _deltaV[j] += dVb;
-                _deltaP[j] += dPb;
-            }
+                IndexA = i,
+                IndexB = j,
+                NormalAFromB = normal,
+                ContactPoint = contactPoint,
+                CenterA = centerA,
+                CenterB = centerB,
+                MotionA = motionA,
+                MotionB = motionB,
+                HitTime = hitTime,
+                Penetration = endPenetration,
+                InitialNormalSpeed = vn,
+                AccumulatedNormal = 0f,
+                AccumulatedTangent = 0f,
+                StartedInside = startedInside ? (byte)1 : (byte)0,
+            });
+            _shipContactCount[i] += 1;
+            _shipContactCount[j] += 1;
 
             _overlaps.Add(new ShipTickOverlapElement
             {
                 Ship = a.Entity,
                 Other = b.Entity,
                 NormalShipFromOther = normal,
-                ClosingSpeed = closing,
+                ClosingSpeed = math.max(0f, -vn),
             });
+        }
+
+        /// <summary>
+        /// Four velocity passes, then one position pass. Scratch velocity and yaw
+        /// update for both hulls so a non-writable remote still takes its half of
+        /// the split. Only a writable hull is published later.
+        /// </summary>
+        void SolveShipContacts(float dt)
+        {
+            int contacts = _shipContacts.Length;
+            if (contacts == 0)
+                return;
+
+            SortShipContacts();
+            int passes = ShipCollisionImpulseLogic.ShipShipVelocityIterations;
+            for (int pass = 0; pass < passes; pass++)
+            {
+                for (int c = 0; c < contacts; c++)
+                {
+                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                    int ia = contact.IndexA;
+                    int ib = contact.IndexB;
+                    float3 vA = _solveV[ia];
+                    float3 vB = _solveV[ib];
+                    ShipTickBody a = _bodies[ia];
+                    ShipTickBody b = _bodies[ib];
+                    ShipCollisionImpulseLogic.ApplyShipShipRigidImpulse(
+                        ref vA, ref vB, ref contact,
+                        a.Mass, b.Mass);
+                    _solveV[ia] = vA;
+                    _solveV[ib] = vB;
+                    _shipContacts[c] = contact;
+                }
+            }
+
+            for (int i = 0; i < _bodies.Length; i++)
+                _solveYaw[i] = 0f;
+
+            for (int c = 0; c < contacts; c++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                ShipTickBody a = _bodies[contact.IndexA];
+                ShipTickBody b = _bodies[contact.IndexB];
+                float yawA = _solveYaw[contact.IndexA];
+                float yawB = _solveYaw[contact.IndexB];
+                ShipCollisionImpulseLogic.AccumulateYawKick(
+                    contact,
+                    ShipCollisionImpulseLogic.PlanarHullInertia(a.Mass, HalfExtentX(a), HalfExtentZ(a)),
+                    ShipCollisionImpulseLogic.PlanarHullInertia(b.Mass, HalfExtentX(b), HalfExtentZ(b)),
+                    ref yawA, ref yawB);
+                _solveYaw[contact.IndexA] = yawA;
+                _solveYaw[contact.IndexB] = yawB;
+            }
+
+            for (int i = 0; i < _bodies.Length; i++)
+                ClampSolveYaw(i, dt);
+
+            for (int c = 0; c < contacts; c++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                ShipTickBody a = _bodies[contact.IndexA];
+                ShipTickBody b = _bodies[contact.IndexB];
+                ShipCollisionImpulseLogic.ComputeShipShipPosition(
+                    _solveV[contact.IndexA], _solveV[contact.IndexB], contact,
+                    a.Mass, b.Mass, dt,
+                    out float3 dPa, out float3 dPb);
+                _deltaP[contact.IndexA] += dPa;
+                _deltaP[contact.IndexB] += dPb;
+            }
+
+            int count = _bodies.Length;
+            for (int i = 0; i < count; i++)
+            {
+                float3 delta = _solveV[i] - _bodies[i].Velocity;
+                delta.y = 0f;
+                _deltaV[i] = delta;
+            }
+
+            // An overlap was already integrated on the pre-bounce velocity. Add the
+            // rebound for this step or the hull keeps driving through and the next
+            // tick treats it as a resting shove. A fresh hit already coasted on the
+            // bounced velocity inside the time-of-impact handoff.
+            for (int i = 0; i < count; i++)
+            {
+                bool inside = false;
+                bool fresh = false;
+                for (int c = 0; c < contacts; c++)
+                {
+                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                    if (contact.IndexA != i && contact.IndexB != i)
+                        continue;
+                    if (contact.StartedInside == 0)
+                        fresh = true;
+                    else
+                        inside = true;
+                }
+
+                if (!inside || fresh)
+                    continue;
+
+                float3 push = _deltaV[i] * dt;
+                push.y = 0f;
+                _deltaP[i] += push;
+            }
+        }
+
+        void ClampSolveYaw(int index, float dt)
+        {
+            int hits = _shipContactCount[index];
+            if (hits <= 0)
+            {
+                _solveYaw[index] = 0f;
+                return;
+            }
+
+            float maxRate = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees) * hits
+                            / math.max(dt, 1e-5f);
+            _solveYaw[index] = math.clamp(_solveYaw[index], -maxRate, maxRate);
+        }
+
+        void SortShipContacts()
+        {
+            for (int i = 1; i < _shipContacts.Length; i++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact key = _shipContacts[i];
+                int j = i - 1;
+                while (j >= 0 && CompareShipContact(_shipContacts[j], key) > 0)
+                {
+                    _shipContacts[j + 1] = _shipContacts[j];
+                    j--;
+                }
+
+                _shipContacts[j + 1] = key;
+            }
+        }
+
+        static int CompareShipContact(
+            in ShipCollisionImpulseLogic.ShipShipRigidContact a,
+            in ShipCollisionImpulseLogic.ShipShipRigidContact b)
+        {
+            if (a.IndexA != b.IndexA)
+                return a.IndexA < b.IndexA ? -1 : 1;
+            if (a.IndexB != b.IndexB)
+                return a.IndexB < b.IndexB ? -1 : 1;
+            return 0;
+        }
+
+        static float HalfExtentX(in ShipTickBody body)
+        {
+            return body.HasHullFootprint != 0 ? body.HullHalfExtents.x : body.Radius;
+        }
+
+        static float HalfExtentZ(in ShipTickBody body)
+        {
+            return body.HasHullFootprint != 0 ? body.HullHalfExtents.y : body.Radius;
         }
 
         /// <summary>

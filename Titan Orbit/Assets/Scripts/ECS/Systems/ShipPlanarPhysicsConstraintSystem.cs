@@ -12,10 +12,9 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Top-down constraint after Unity Physics, bounce, and canonical wrap. Hull impacts
     /// can impart pitch/roll; this re-locks yaw-only rotation, clamps <c>Position.y</c> to the play
-    /// plane, and zeros vertical velocity. While thrust is held, planar speed is pulled back to
-    /// the motor cap (<see cref="ShipTerritoryBoostLatch.LastAppliedMaxSpeed"/>) so solver
-    /// separation cannot leave the speedometer above cruise / overdrive. Released-thrust bounce
-    /// still reaches <see cref="ShipKinematicsSyncSystem"/>. Pipeline:
+    /// plane, and zeros vertical velocity. A ram's extra speed stays on
+    /// <see cref="ShipKinematics"/> so recoil decay can bleed it. The drive already
+    /// refuses to add thrust once speed is above cruise. Pipeline:
     /// Drive → Physics → Bounce → Friction → Wrap → Planar (this) → KinematicsSync.
     /// </summary>
     // OrderLast: after default-slot PhysicsSystemGroup. Avoid UpdateAfter(PhysicsSystemGroup) —
@@ -33,8 +32,6 @@ namespace TitanOrbit.ECS
             if (state.World.IsClient() && ClientJoinSettleCache.ShouldSkipShipSimulation)
                 return;
 
-            var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
-            var latchLookup = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
             var moonLookup = SystemAPI.GetComponentLookup<ShipMoonDockState>(true);
             var kinematicsLookup = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var orbitLookup = SystemAPI.GetComponentLookup<ShipOrbitState>(true);
@@ -66,7 +63,7 @@ namespace TitanOrbit.ECS
                              .WithAll<ShipTag, Simulate, PredictedGhost>()
                              .WithEntityAccess())
                 {
-                    ApplyPlanar(transform, velocity, shipState, entity, inputLookup, latchLookup, moonLookup, kinematicsLookup);
+                    ApplyPlanar(transform, velocity, shipState, entity, kinematicsLookup);
                     if (hasMap)
                         HoldOrbitRail(transform, velocity, entity, orbitLookup, moonLookup, kinematicsLookup, anchors, mapW, mapH, dt);
                 }
@@ -78,7 +75,7 @@ namespace TitanOrbit.ECS
                              .WithAll<ShipTag, Simulate>()
                              .WithEntityAccess())
                 {
-                    ApplyPlanar(transform, velocity, shipState, entity, inputLookup, latchLookup, moonLookup, kinematicsLookup);
+                    ApplyPlanar(transform, velocity, shipState, entity, kinematicsLookup);
                     if (hasMap)
                         HoldOrbitRail(transform, velocity, entity, orbitLookup, moonLookup, kinematicsLookup, anchors, mapW, mapH, dt);
                 }
@@ -157,15 +154,12 @@ namespace TitanOrbit.ECS
             }
         }
 
-        /// <summary>Yaw-only lock, Y = 0, planar linear / yaw angular, thrust cruise cap.</summary>
+        /// <summary>Yaw-only lock, Y = 0, planar linear velocity. Ram speed is left for recoil decay.</summary>
         static void ApplyPlanar(
             RefRW<LocalTransform> transform,
             RefRW<PhysicsVelocity> velocity,
             RefRO<ShipState> shipState,
             Entity entity,
-            ComponentLookup<ShipInput> inputLookup,
-            ComponentLookup<ShipTerritoryBoostLatch> latchLookup,
-            ComponentLookup<ShipMoonDockState> moonLookup,
             ComponentLookup<ShipKinematics> kinematicsLookup)
         {
             if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
@@ -198,24 +192,6 @@ namespace TitanOrbit.ECS
                 ? kinematicsLookup[entity].Velocity
                 : velocity.ValueRO.Linear;
             linear.y = 0f;
-
-            // --- Thrust cruise cap (after the shove) ---
-            // [TITAN-ORBIT] Cap only the along-nose component. A side shove lives in the
-            // cross-track speed; the next drive tick bleeds that with recoil decay.
-            // Scaling the whole vector erased the shove, or kept a reversed cruise when
-            // the contact normal pointed aft. Takeoff / landed moon co-orbit own velocity
-            // themselves (latch cap is cleared). Releasing thrust still allows a ram bleed.
-            bool thrusting = inputLookup.HasComponent(entity) && inputLookup[entity].Thrust;
-            bool takeoffOrLanded = moonLookup.HasComponent(entity) &&
-                                   (moonLookup[entity].IsTakingOff || moonLookup[entity].IsFullyLanded);
-            if (thrusting &&
-                !takeoffOrLanded &&
-                latchLookup.HasComponent(entity))
-            {
-                float cap = latchLookup[entity].LastAppliedMaxSpeed;
-                if (cap > 0.1f)
-                    ShipPhysicsDriveLogic.ClampPlanarForwardSpeed(ref linear, forward, cap);
-            }
 
             if (kinematicsLookup.HasComponent(entity))
             {
