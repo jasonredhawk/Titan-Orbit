@@ -53,7 +53,11 @@ namespace TitanOrbit.ECS
         /// <summary>Landing progress threshold — 1.0 means fully docked on the gem moon.</summary>
         public const float MoonLandingCompleteThreshold = 0.999f;
 
-        /// <summary>Stillness time required before moon landing progress begins or resumes.</summary>
+        /// <summary>
+        /// Ghost latch written when a moon landing cinematic starts. Clients treat a delay
+        /// at this value as approach-finished so the shrink-to-surface animation can play.
+        /// Entering a friendly moon orbit zone sets this immediately — it is not a wait.
+        /// </summary>
         public const float MoonLandingApproachDelaySeconds = 0.5f;
 
         /// <summary>

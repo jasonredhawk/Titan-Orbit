@@ -140,6 +140,73 @@ namespace TitanOrbit.ECS
             state.EntityManager.DestroyEntity(transportEntity);
         }
 
+        /// <summary>
+        /// One targeted <see cref="PeopleTransportSpawnRpc"/> for a hop this connection
+        /// can see now but was not given at launch. Spawn XZ is the live position so the
+        /// mesh appears on the sphere, not back at the ship. Seat stays in Y
+        /// (<c>seatId + 1</c>). Health stays in target Y. Hop-clock seconds are restored
+        /// into velocity Y from <see cref="PeopleTransportState.SpawnTime"/> because
+        /// flight integration overwrites <see cref="PeopleTransportState.Velocity"/>.y.
+        /// Returns false when this connection was already notified for the sequence.
+        /// </summary>
+        public static bool SendSpawnCatchUp(
+            ref EntityCommandBuffer ecb,
+            EntityManager em,
+            Entity connection,
+            in PeopleTransportState transport,
+            float3 worldPosition)
+        {
+            if (transport.Sequence == 0 || connection == Entity.Null || !em.Exists(connection))
+                return false;
+
+            DynamicBuffer<PeopleTransportNotifiedSequence> notified = em.HasBuffer<PeopleTransportNotifiedSequence>(connection)
+                ? em.GetBuffer<PeopleTransportNotifiedSequence>(connection)
+                : em.AddBuffer<PeopleTransportNotifiedSequence>(connection);
+
+            for (int i = 0; i < notified.Length; i++)
+            {
+                if (notified[i].Sequence == transport.Sequence)
+                    return false;
+            }
+
+            float3 pos = worldPosition;
+            pos.y = transport.SeatId + 1f;
+
+            float3 planar = transport.Velocity;
+            planar.y = 0f;
+            float3 target = transport.TargetPlanetId < 0
+                ? transport.AdriftAnchor
+                : worldPosition + planar;
+            target.y = transport.Health;
+
+            float3 velocity = planar;
+            velocity.y = transport.SpawnTime;
+
+            var rpc = new PeopleTransportSpawnRpc
+            {
+                Sequence = transport.Sequence,
+                SpawnPosition = pos,
+                TargetPosition = target,
+                Velocity = velocity,
+                CruiseSpeed = transport.CruiseSpeed,
+                Amount = transport.Amount,
+                TargetShipNetworkId = transport.TargetShipNetworkId != 0
+                    ? transport.TargetShipNetworkId
+                    : transport.SourceShipNetworkId,
+                SourcePlanetId = transport.SourcePlanetId,
+                // Returning unloads hide the dest planet so the client flies to the ship.
+                TargetPlanetId = transport.Returning != 0 && transport.IsLoad == 0 ? 0 : transport.TargetPlanetId,
+                IsLoad = transport.IsLoad,
+                Team = transport.Team,
+            };
+
+            Entity rpcEntity = ecb.CreateEntity();
+            ecb.AddComponent(rpcEntity, rpc);
+            ecb.AddComponent(rpcEntity, new SendRpcCommandRequest { TargetConnection = connection });
+            notified.Add(new PeopleTransportNotifiedSequence { Sequence = transport.Sequence });
+            return true;
+        }
+
         /// <summary>Reads current transform position for end notify (Y forced to 0).</summary>
         public static float3 ReadPosition(EntityManager em, Entity transportEntity)
         {

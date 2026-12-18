@@ -864,6 +864,7 @@ namespace TitanOrbit.ECS
                 PeopleTransportVfxBridge.TryEnqueue(vfxReq);
 
             // --- Spawn RPC only for cameras the flight crosses (seat stays in SpawnPosition.y) ---
+            // Players who fly in after this launch get the mesh from PeopleTransportViewCatchUpSystem.
             var spawnRpc = new PeopleTransportSpawnRpc
             {
                 Sequence = sequence,
@@ -880,7 +881,8 @@ namespace TitanOrbit.ECS
             };
             float3 pathFrom = spawnPos;
             pathFrom.y = 0f;
-            ViewInterestFanout.EmitSegment(ref ecb, spawnRpc, pathFrom, bakedTarget, 4f, 0);
+            ViewInterestFanout.EmitSegment(
+                ref ecb, spawnRpc, pathFrom, bakedTarget, ViewInterestTuning.TroopSpawnMargin, 0);
         }
     }
 

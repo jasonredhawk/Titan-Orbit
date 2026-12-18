@@ -24,18 +24,20 @@ namespace TitanOrbit.ECS
     /// twice a second, then writes
     /// <see cref="ShipInput"/> every tick so the existing motor, guns, moon dock,
     /// deposit, and troop systems do the work. Every spawned ship, and the player's
-    /// autopilot, keep mining for the home world until that world itself is level 6.
-    /// Matching the hull to the planet is not the end of the haul: a level-5 ship on a
-    /// level-5 world still fills the gem bar so the planet, its population cap, and its
-    /// pads can reach 6. A new capture waits until that haul is done, and until the
-    /// next hull a friendly moon can sell has been bought. A world just taken is then
-    /// raised at least two levels (and at least to level 4) and garrisoned before the
-    /// next one. A haul may sit one beat on an empty
-    /// defense pad, then moon-dock the rest. On that landing the ship buys the next hull
-    /// the route's moon can sell, then one rank each of gem capacity, firepower, move
+    /// autopilot, keep mining for the home world until that world is level 6, its gem
+    /// bar is full, and every defense turret is at the cap that bar allows — crown
+    /// level 7 once the bar is full. That full bar is also what unlocks a titan.
+    /// Other worlds wait. While the bar is still filling, cargo goes to the home moon
+    /// so the planet levels and each hull's bank can buy the next ship. A level-6 hull
+    /// buys the titan its ladder unlocks from that home moon before it sits on a pad.
+    /// A ship that already flies a titan, or that cannot take a free titan slot, then
+    /// drains its holds into the short pads. A world just taken is funded only after
+    /// home is finished: raised at least two levels (and at least to level 4) and
+    /// garrisoned before the next one. On a home landing the ship buys the next hull
+    /// the home moon can sell, then one rank each of gem capacity, firepower, move
     /// speed, and energy regen, leaving one deposit chunk for the planet. Each bot rolls
-    /// one level-6 branch once and buys it on an owned moon, including a captured world's
-    /// family. Ready teammates add their troop
+    /// one level-6 branch and the titan that branch unlocks, and buys them at home.
+    /// Ready teammates add their troop
     /// holds together, so a planet one ship
     /// cannot zero is still taken when the fleet can carry the garrison in one wave.
     /// A load already in a friendly ring stays there until the hold is full or that
@@ -318,6 +320,13 @@ namespace TitanOrbit.ECS
             public int HalfPopulation;
             public int MaxPopulation;
             public byte IsHome;
+            /// <summary>Surface gem bank (<see cref="PlanetState.CurrentGems"/>), not the moon reservoir.</summary>
+            public float CurrentGems;
+            /// <summary>
+            /// Home-planet body scale for this match. Gem caps and crown turrets divide by this.
+            /// A home snap uses its own scale, so the bar stays on the 200 / 400 / 800 curve.
+            /// </summary>
+            public float ReferenceHomeScale;
             /// <summary>Gem-moon shield points. 0 when the moon component is missing or the shell is down.</summary>
             public float CurrentShield;
         }
@@ -653,10 +662,10 @@ namespace TitanOrbit.ECS
                 bool orderNow = orderOpen &&
                                 (OrderNeedsRetask(liveOrder, brain) ||
                                  CommanderTaskDone(liveOrder, brain, ship, planets.AsArray()));
-                // A player hull at level 6 still owes its titan. A home feeder, or a ship
-                // that just took a weak world, must not start another capture. An unload
-                // already in the ring still finishes. Transport orders are the exception.
-                bool oweTitan = PlayerOwesTitan(em, shipEntity, ship, spawnedBot);
+                // A level-6 hull still owes its titan while home has a free slot.
+                // Home — level, gem bar, and turrets — must finish before another capture.
+                // An unload already in the ring still finishes. Transport orders are the exception.
+                bool oweTitan = ShipOwesTitan(em, shipEntity, ship, planets.AsArray());
                 bool transportOrder = liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
                                       liveOrder.Task == BotTaskKind.Transport;
                 bool pullLoad = !transportOrder &&
@@ -664,10 +673,10 @@ namespace TitanOrbit.ECS
                                 (oweTitan ||
                                  brain.FundBeforeCapture != 0 ||
                                  (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
-                                  HomeStillNeedsFeeder(planets.AsArray(), ship.Team)));
+                                  HomeStillNeedsWork(em, planets.AsArray(), ship.Team)));
                 // A funding landing empties the hold. An attack or a capture keeps the
                 // health reserve, and that reserve is not a reason to stay docked.
-                NoteGemBuffer(ref brain, networkId, spawnedBot, planets.AsArray(), ship.Team, focus);
+                NoteGemBuffer(ref brain, em, planets.AsArray(), ship.Team, focus);
                 // A moon that is already taking gems must finish. Thrust here undocks and
                 // resets the deposit metronome.
                 bool finishingDeposit = landed && CargoBanks(ship, brain) && dockedPlanetId != 0 &&
@@ -771,7 +780,15 @@ namespace TitanOrbit.ECS
                                                 em, shipEntity, planets.AsArray(), ship.Team, networkId,
                                                 ship.ShipLevel, spawnedBot, out PlanetSnap buyMoon) &&
                                             buyMoon.PlanetId == dockedPlanetId;
-                        TryBuy(em, shipEntity, ref ship, ref brain, moonCanSell || assignedHere, spawnedBot);
+                        // A titan is bought at home, and only after that world's gem bar is full.
+                        bool titanReady = dockedPlanetId != 0 &&
+                                          ship.ShipLevel >= MaxShipLevel &&
+                                          !IsAlreadyTitan(em, shipEntity) &&
+                                          TryPlanet(planets.AsArray(), dockedPlanetId, out PlanetSnap titanStore) &&
+                                          titanStore.Ownership == ship.Team &&
+                                          titanStore.IsHome != 0 &&
+                                          GemBankFull(titanStore);
+                        TryBuy(em, shipEntity, ref ship, ref brain, moonCanSell || assignedHere || titanReady);
                     }
                     if (!orderNow)
                         brain.NextDecisionTime = now + DecisionInterval;
@@ -864,7 +881,7 @@ namespace TitanOrbit.ECS
 
                 // The task may have changed this tick. Refresh before the deposit intent
                 // is written, so a new capture or attack keeps its reserve.
-                NoteGemBuffer(ref brain, networkId, spawnedBot, planets.AsArray(), ship.Team, focus);
+                NoteGemBuffer(ref brain, em, planets.AsArray(), ship.Team, focus);
                 // Abilities are bought out at the rocks, never on the landing. The gems
                 // flown home stay in the planet bank that pays for the next hull.
                 // Before level 6 that is one helpful rank per outing. At level 6 the
@@ -1143,9 +1160,9 @@ namespace TitanOrbit.ECS
                     return;
                 }
 
-                TryApplyTheatricalFocus(
+                    TryApplyTheatricalFocus(
                     ref brain, shipEntity, ship, networkId, pos, inbound, focus, planets, ships, rocks,
-                    gems, nearby, seen, mapW, mapH, em, claimNow, now, spawnedBot: true, oweTitan: false);
+                    gems, nearby, seen, mapW, mapH, em, claimNow, now, spawnedBot: true, oweTitan);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
             }
@@ -1171,9 +1188,9 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // Home feeders fill the home bar until the world is level 6. A ship that
-            // just captured raises that world before the next one. Either way a new
-            // capture waits. A player titan is bought after that secure.
+            // Home is raised to level 6, filled, and its turrets are finished before
+            // another world. A level-6 hull buys its titan from that home moon.
+            // A capture waits until that work is done.
             if (TryPlanetInvestment(
                     ref brain, shipEntity, ship, networkId, pos, inbound, planets, ships,
                     rocks, in gems, nearby, seen, mapW, mapH, em, claimNow, now,
@@ -1634,14 +1651,42 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when this is the local player's autopilot and the hull is a finished
-        /// level-6 ship that has not become a titan yet. Spawned bots stop at level 6.
+        /// True when this hull is a finished level-6 ship, is not a titan yet, and
+        /// home still has a free titan slot. Spawned bots and the player's autopilot
+        /// both buy one. A full home gem bar is what the store checks at purchase time.
         /// </summary>
-        static bool PlayerOwesTitan(EntityManager em, Entity shipEntity, in ShipState ship, bool spawnedBot)
+        static bool ShipOwesTitan(
+            EntityManager em,
+            Entity shipEntity,
+            in ShipState ship,
+            NativeArray<PlanetSnap> planets)
         {
-            if (spawnedBot || ship.ShipLevel != MaxShipLevel)
+            if (ship.ShipLevel != MaxShipLevel || IsAlreadyTitan(em, shipEntity))
                 return false;
-            return !IsAlreadyTitan(em, shipEntity);
+            if (!TryHome(planets, ship.Team, out PlanetSnap home))
+                return false;
+            return HomeHasOpenTitanSlot(em, home);
+        }
+
+        /// <summary>
+        /// True when home still has a titan bay with no owner. A missing buffer means
+        /// the slots are not rolled yet, so the ship keeps docking until the store can answer.
+        /// </summary>
+        static bool HomeHasOpenTitanSlot(EntityManager em, in PlanetSnap home)
+        {
+            if (!em.Exists(home.Entity) || !em.HasBuffer<PlanetMegaShipSlotElement>(home.Entity))
+                return true;
+            DynamicBuffer<PlanetMegaShipSlotElement> slots =
+                em.GetBuffer<PlanetMegaShipSlotElement>(home.Entity);
+            if (slots.Length == 0)
+                return true;
+            for (int i = 0; i < slots.Length; i++)
+            {
+                if (slots[i].OccupiedByNetworkId == 0)
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>True when this hull is already flying a titan.</summary>
@@ -1658,8 +1703,7 @@ namespace TitanOrbit.ECS
         /// </summary>
         static void NoteGemBuffer(
             ref BotShipBrain brain,
-            int networkId,
-            bool spawnedBot,
+            EntityManager em,
             NativeArray<PlanetSnap> planets,
             TeamId team,
             TheatricalAiFocus focus)
@@ -1667,7 +1711,7 @@ namespace TitanOrbit.ECS
             bool funding = brain.FundBeforeCapture != 0 ||
                            brain.InvestPlanetId != 0 ||
                            (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
-                            HomeStillNeedsFeeder(planets, team));
+                            HomeStillNeedsWork(em, planets, team));
             bool captureOuting = TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Capture) && !funding;
             bool attackOuting = TheatricalAiFocusRules.AllowsAttack(focus) &&
                                 brain.Task == BotTaskKind.Attack;
@@ -1701,10 +1745,23 @@ namespace TitanOrbit.ECS
             EntityManager em,
             bool spawnedBot)
         {
-            bool feedHome = HomeStillNeedsFeeder(planets, ship.Team);
-            if (!feedHome)
+            bool homeWork = HomeStillNeedsWork(em, planets, ship.Team);
+            if (homeWork && TryHome(planets, ship.Team, out PlanetSnap homeDock))
+            {
+                // A captured moon must not keep this hold. Home's gem bar and the
+                // next hull come first. Once the bar is full and this ship no longer
+                // owes a hull or a titan, the pads take the cargo instead.
+                if (homeDock.PlanetId != dockedPlanetId)
+                    return false;
+                bool stillBuying = ship.ShipLevel < MaxShipLevel ||
+                                   ShipOwesTitan(em, shipEntity, ship, planets) ||
+                                   !GemBankFull(homeDock);
+                return stillBuying;
+            }
+
+            if (!homeWork)
                 NoteSecureAfterCapture(ref brain, ship, planets);
-            if (TryFundingPlanet(ref brain, ship, planets, em, feedHome, spawnedBot, out PlanetSnap fund))
+            if (TryFundingPlanet(ref brain, ship, planets, em, feedHome: false, spawnedBot, out PlanetSnap fund))
                 return fund.PlanetId == dockedPlanetId;
             if (ShouldVisitSeller(
                     em, shipEntity, ship, networkId, planets, spawnedBot, out PlanetSnap seller))
@@ -1722,22 +1779,72 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True while home is still below level 6. Every bot and the player's autopilot
-        /// keep depositing there, even after the hull matches the planet, before a new
-        /// capture. Odd and even network ids used to split that job. The capturers
-        /// left home at level 5.
+        /// True while home is short of level 6, its gem bar is not full, or a defense
+        /// turret is under the cap that bar allows. Every bot and the player's autopilot
+        /// stay on that world before they upgrade anywhere else. A full level-6 bar is
+        /// what unlocks a titan and crown turrets. Reaching level 6 empties the bar,
+        /// so the haul continues until it is full again.
         /// </summary>
-        static bool HomeStillNeedsFeeder(NativeArray<PlanetSnap> planets, TeamId team)
+        static bool HomeStillNeedsWork(
+            EntityManager em,
+            NativeArray<PlanetSnap> planets,
+            TeamId team)
         {
-            return TryHome(planets, team, out PlanetSnap home) &&
-                   home.Level < PlanetEconomyMath.MaxPlanetLevel;
+            if (!TryHome(planets, team, out PlanetSnap home))
+                return false;
+            if (home.Level < PlanetEconomyMath.MaxPlanetLevel)
+                return true;
+            if (!GemBankFull(home))
+                return true;
+            return !TurretsMaxed(em, home);
         }
 
         /// <summary>
-        /// Finish a drop already underway. A spawned bot then buys the next hull a
-        /// moon can already sell, then fills home until level 6, then raises a world
-        /// it just took. A new capture runs only when none of those still need this
-        /// ship. <paramref name="allowInvest"/> is the Upgrade bit.
+        /// True when <paramref name="planet"/> is already level 6 and its surface gem
+        /// bank is on the size-scaled cap. That is the titan and crown-turret gate.
+        /// </summary>
+        static bool GemBankFull(in PlanetSnap planet)
+        {
+            if (planet.Level < PlanetEconomyMath.MaxPlanetLevel)
+                return false;
+            float reference = planet.ReferenceHomeScale > 0.01f
+                ? planet.ReferenceHomeScale
+                : planet.Scale;
+            float cap = PlanetEconomyMath.GetMaxGemsForLevel(planet.Level, planet.Scale, reference);
+            return planet.CurrentGems >= cap - PlanetaryDefenseMath.MoonGemFullEpsilon;
+        }
+
+        /// <summary>
+        /// True when every live pad is at the turret cap for this bank, including
+        /// crown level 7 once the gem bar is full.
+        /// </summary>
+        static bool TurretsMaxed(EntityManager em, in PlanetSnap planet)
+        {
+            if (!em.Exists(planet.Entity) || !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
+                return false;
+            DynamicBuffer<PlanetaryDefenseSlotElement> buffer =
+                em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity);
+            float reference = planet.ReferenceHomeScale > 0.01f
+                ? planet.ReferenceHomeScale
+                : planet.Scale;
+            int cap = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
+                planet.Level, planet.CurrentGems, planet.Scale, reference);
+            int count = math.min(buffer.Length, PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
+            if (count <= 0)
+                return false;
+            for (int i = 0; i < count; i++)
+            {
+                if (buffer[i].TurretLevel < cap)
+                    return false;
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Finish a drop already underway. Home comes next: level 6, a full gem bar,
+        /// the titan this hull can buy, then defense turrets. Other worlds are funded
+        /// only after that. <paramref name="allowInvest"/> is the Upgrade bit.
         /// <paramref name="allowMine"/> is the Mine bit. Upgrade alone banks gems already
         /// aboard and does not go find a rock.
         /// </summary>
@@ -1773,27 +1880,43 @@ namespace TitanOrbit.ECS
                     ref brain, ship, networkId, pos, planets, ships, mapW, mapH, inbound, false, 0))
                 return true;
 
-            bool feedHome = allowInvest &&
-                            HomeStillNeedsFeeder(planets, ship.Team);
+            bool homeProject = allowInvest &&
+                               HomeStillNeedsWork(em, planets, ship.Team);
             // Bots remember a world they just flipped even while home is still climbing,
-            // so that world is funded after home reaches 6. The player still skips that
-            // note during the home haul, which is the older order.
-            if (allowInvest && (spawnedBot || !feedHome))
+            // so that world is funded after home is finished. The player still skips that
+            // note during the home haul.
+            if (allowInvest && (spawnedBot || !homeProject))
                 NoteSecureAfterCapture(ref brain, ship, planets);
 
-            if (oweTitan && TryHome(planets, ship.Team, out PlanetSnap titanHome))
+            // Home before every other world: level 6, a full gem bar, defense turrets,
+            // and this hull's titan. Captured moons and their stores wait.
+            if (allowInvest && TryHome(planets, ship.Team, out PlanetSnap home))
             {
-                brain.FundBeforeCapture = 1;
-                ClearCapture(ref brain);
-                return ContinueOriginGrind(
-                    ref brain, ship, networkId, pos, in titanHome, rocks, in gems, nearby, seen,
-                    mapW, mapH, em, claimNow);
+                bool owesTitan = oweTitan;
+                if (homeProject || owesTitan)
+                {
+                    brain.FundBeforeCapture = 1;
+                    ClearCapture(ref brain);
+                    // Fill the bar and buy the next hull or titan before sitting on a pad.
+                    // A titan already flying, with the bar full, upgrades the turrets.
+                    bool stillBuying = !GemBankFull(home) ||
+                                       ship.ShipLevel < MaxShipLevel ||
+                                       owesTitan;
+                    if (stillBuying)
+                    {
+                        return ContinueOriginGrind(
+                            ref brain, ship, networkId, pos, in home, rocks, in gems, nearby, seen,
+                            mapW, mapH, em, claimNow);
+                    }
+
+                    return TryServicePlanet(
+                        ref brain, ship, networkId, pos, in home, ships, rocks, in gems, nearby, seen,
+                        mapW, mapH, em, claimNow, now, allowMine);
+                }
             }
 
-            // A moon that can already sell the next hull comes before another capture
-            // and before pouring more gems into a world that cannot sell yet. When the
-            // hull has caught every moon, the home haul below is what pushes level 5
-            // worlds to 6 instead of leaving to capture.
+            // Home is already finished by the time this runs. A moon that can sell
+            // the next hull comes before another capture.
             if (spawnedBot &&
                 allowInvest &&
                 ShouldVisitSeller(
@@ -1814,7 +1937,7 @@ namespace TitanOrbit.ECS
 
             if (allowInvest &&
                 TryFundingPlanet(
-                    ref brain, ship, planets, em, feedHome, spawnedBot, out PlanetSnap fund))
+                    ref brain, ship, planets, em, feedHome: false, spawnedBot, out PlanetSnap fund))
             {
                 brain.FundBeforeCapture = 1;
                 return TryServicePlanet(
@@ -2026,8 +2149,9 @@ namespace TitanOrbit.ECS
         /// Point the hull at the weakest pad that is still under the planet cap and
         /// does not already have a teammate in the deposit zone. Two hulls on one
         /// pad bump each other, the still-timer resets, and the turret never gets
-        /// the gem. One cargo chunk, or a few seconds with no progress, ends the
-        /// sit so the rest of the hold can moon-dock. Returns false when the
+        /// the gem. Home waits until its gem bar is full, then keeps the whole hold
+        /// on the pad. Anywhere else, one cargo chunk or a few seconds with no
+        /// progress ends the sit so the rest can moon-dock. Returns false when the
         /// treasury should take this haul, or when every short pad is already taken.
         /// </summary>
         static bool TryBeginTurretBeat(
@@ -2042,6 +2166,11 @@ namespace TitanOrbit.ECS
             float mapH,
             float now)
         {
+            // Home fills its gem bar before any pad. Crown turrets and the titan
+            // store both stay locked until that bar is full.
+            if (planet.IsHome != 0 && !GemBankFull(planet))
+                return false;
+
             if (!TryWeakestOpenPad(
                     em, planet, pos, networkId, ship.Team, ships, mapW, mapH,
                     out int slot, out int weakest, out bool anyBuilt, out int slotCount))
@@ -2061,8 +2190,11 @@ namespace TitanOrbit.ECS
 
             // Fresh capture: pads were wiped, so the first chunk builds a rung.
             // A finished world (level 6) tops up the short pad, one beat per haul.
+            // Home with a full bar is the exception: the whole hold stays on the pad.
             if (anyBuilt && weakest > 0 && planet.Level < PlanetEconomyMath.MaxPlanetLevel)
                 return false;
+
+            bool drainPads = planet.IsHome != 0 && GemBankFull(planet);
 
             float3 pad = PlanetaryDefenseMath.GetSlotWorldPositionNear(
                 pos, planet.Position, planet.Scale, planet.Level, slot, slotCount, mapW, mapH);
@@ -2074,6 +2206,27 @@ namespace TitanOrbit.ECS
                 {
                     brain.TurretSitSince = now;
                     brain.TurretGemsAtSit = ship.CurrentGems;
+                }
+                else if (drainPads)
+                {
+                    // Stay until the hold is empty. One chunk used to end the sit
+                    // so the rest could moon-dock; home turrets want the whole haul.
+                    bool spent = ship.CurrentGems < brain.TurretGemsAtSit - 0.05f;
+                    bool holdEmpty = ship.CurrentGems <= 0.05f;
+                    bool stalled = !spent && now - brain.TurretSitSince > 8f;
+                    if (holdEmpty || stalled)
+                    {
+                        brain.TurretBeatPaid = 1;
+                        brain.TurretGemsAtSit = 0f;
+                        brain.TurretSitSince = 0f;
+                        return false;
+                    }
+
+                    if (spent)
+                    {
+                        brain.TurretGemsAtSit = ship.CurrentGems;
+                        brain.TurretSitSince = now;
+                    }
                 }
                 else if (ship.CurrentGems < brain.TurretGemsAtSit - 0.05f ||
                          now - brain.TurretSitSince > 8f)
@@ -2126,7 +2279,11 @@ namespace TitanOrbit.ECS
 
             DynamicBuffer<PlanetaryDefenseSlotElement> buffer =
                 em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity);
-            int cap = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(planet.Level);
+            float reference = planet.ReferenceHomeScale > 0.01f
+                ? planet.ReferenceHomeScale
+                : planet.Scale;
+            int cap = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
+                planet.Level, planet.CurrentGems, planet.Scale, reference);
             slotCount = math.min(buffer.Length, PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
             if (slotCount <= 0)
                 return false;
@@ -2671,9 +2828,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Buys the next hull from the moon this ship is docked on, when that moon
-        /// can already sell it. A marked ladder picks the card. A spawned bot's
-        /// ladder stops at level 6. The player's autopilot keeps going and buys the
-        /// titan that its level-6 hull unlocks. Ability ranks are bought later, out
+        /// can already sell it. A marked ladder picks the card. Spawned bots and the
+        /// player's autopilot both buy the titan that their level-6 hull unlocks,
+        /// once this moon's gem bar is full. Ability ranks are bought later, out
         /// at the rocks, so this landing's cargo stays in the planet bank.
         /// </summary>
         static void TryBuy(
@@ -2681,8 +2838,7 @@ namespace TitanOrbit.ECS
             Entity shipEntity,
             ref ShipState ship,
             ref BotShipBrain brain,
-            bool allowHullUpgrade,
-            bool spawnedBot)
+            bool allowHullUpgrade)
         {
             if (!em.HasComponent<ShipMoonDockState>(shipEntity))
                 return;
@@ -2693,12 +2849,11 @@ namespace TitanOrbit.ECS
             int nextLevel = ship.ShipLevel + 1;
             bool route = TryRoutePurchaseBranch(
                 em, shipEntity, ship.ShipLevel, ship.BranchIndex, out int branch);
-            if (!route && !spawnedBot && ship.ShipLevel == MaxShipLevel && !IsAlreadyTitan(em, shipEntity))
+            if (!route && ship.ShipLevel == MaxShipLevel && !IsAlreadyTitan(em, shipEntity))
             {
-                // No ladder, or a ladder that never named a titan. Autopilot on
-                // this player's ship still buys the titan the current hull unlocks.
-                // A ladder that named a different titan does not get overwritten.
-                // Spawned bots stop at level 6.
+                // No ladder, or a ladder that never named a titan. This hull still
+                // buys the titan the current level-6 branch unlocks. A ladder that
+                // named a different titan does not get overwritten.
                 bool namedTitan = em.HasComponent<AiUpgradeRoute>(shipEntity) &&
                                   em.GetComponentData<AiUpgradeRoute>(shipEntity).B7 != AiUpgradeRoute.Unset;
                 int titan = ship.BranchIndex / 2;
@@ -3314,9 +3469,23 @@ namespace TitanOrbit.ECS
                 thrust = false;
                 releaseThrust = true;
             }
-            else if (inOrbit && !releaseThrust)
-                thrust = true;
             else if (landed && brain.Task != BotTaskKind.Deposit && brain.Task != BotTaskKind.Upgrade)
+            {
+                // Zone entry cuts a held thrust until it releases. One coast tick clears
+                // that cut, then thrust leaves. Deposit and upgrade stay down instead.
+                if (brain.ThrustHeld != 0)
+                {
+                    thrust = false;
+                    releaseThrust = true;
+                    brain.ThrustHeld = 0;
+                }
+                else
+                {
+                    thrust = true;
+                    brain.ThrustHeld = 1;
+                }
+            }
+            else if (inOrbit && !releaseThrust)
                 thrust = true;
 
             // Secondary target. The mine goal stays put. A regular hull turns its
@@ -5615,6 +5784,15 @@ namespace TitanOrbit.ECS
             using var entities = _planets.ToEntityArray(Allocator.Temp);
             using var states = _planets.ToComponentDataArray<PlanetState>(Allocator.Temp);
             using var transforms = _planets.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            float referenceHomeScale = 1f;
+            for (int i = 0; i < entities.Length; i++)
+            {
+                if (!states[i].IsHomePlanet)
+                    continue;
+                referenceHomeScale = math.max(0.5f, transforms[i].Scale);
+                break;
+            }
+
             var list = new NativeList<PlanetSnap>(entities.Length, Allocator.Temp);
             for (int i = 0; i < entities.Length; i++)
             {
@@ -5637,6 +5815,8 @@ namespace TitanOrbit.ECS
                     HalfPopulation = half,
                     MaxPopulation = maxPop,
                     IsHome = (byte)(states[i].IsHomePlanet ? 1 : 0),
+                    CurrentGems = states[i].CurrentGems,
+                    ReferenceHomeScale = referenceHomeScale,
                     CurrentShield = em.HasComponent<PlanetGemMoonState>(entities[i])
                         ? em.GetComponentData<PlanetGemMoonState>(entities[i]).CurrentShield
                         : 0f,

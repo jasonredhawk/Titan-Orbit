@@ -115,6 +115,19 @@ namespace TitanOrbit.ECS
         public const int TroopHopsPerPacket = 8;
 
         /// <summary>
+        /// Extra world units on the launch-path fan-out and the one-shot late-join dump.
+        /// </summary>
+        public const float TroopSpawnMargin = 4f;
+
+        /// <summary>
+        /// Extra world units around the camera before an in-flight troop mesh is sent
+        /// to a player who was not looking when the hop launched. Wider than
+        /// <see cref="TroopSpawnMargin"/> so the sphere exists as you fly in,
+        /// instead of popping on the exact screen edge.
+        /// </summary>
+        public const float TroopEnterViewMargin = 24f;
+
+        /// <summary>
         /// Extra world units around the camera when the full map is closed.
         /// The corner radar is wider than the gameplay view, so a hop inside
         /// that circle still gets a dot when the world-mesh spawn was culled.

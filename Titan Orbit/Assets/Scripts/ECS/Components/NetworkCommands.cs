@@ -523,7 +523,8 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// [NETCODE] Server → one client: up to 8 troop spheres that are loading or unloading.
     /// Every team is included. This is a minimap dot only — it does not spawn a world mesh.
-    /// World meshes stay on the view-culled <see cref="PeopleTransportSpawnRpc"/> path.
+    /// World meshes use <see cref="PeopleTransportSpawnRpc"/>: once at launch if the
+    /// path crosses the camera, and again from enter-view catch-up if you arrive later.
     /// Several packets share one <see cref="Generation"/> when more than 8 hops are in the air.
     /// A packet with <see cref="Count"/> 0 clears the client's list.
     /// </summary>
@@ -1030,8 +1031,20 @@ namespace TitanOrbit.ECS
     /// <summary>Server connection tag: occupancy RPC already queued for this joiner.</summary>
     public struct AsteroidOccupancySent : IComponentData { }
 
-    /// <summary>Server connection tag: in-flight people-transport SpawnRpcs dumped once.</summary>
+    /// <summary>Server connection tag: in-flight people-transport SpawnRpcs dumped once at join.</summary>
     public struct PeopleTransportCatchUpSent : IComponentData { }
+
+    /// <summary>
+    /// Server connection buffer: troop sequences this client was already sent a
+    /// <see cref="PeopleTransportSpawnRpc"/> for. Enter-view catch-up skips these
+    /// so a hop you are watching does not get a spawn packet every tick.
+    /// Not a ghost — the client never reads it.
+    /// </summary>
+    public struct PeopleTransportNotifiedSequence : IBufferElementData
+    {
+        /// <summary>Same id as <see cref="PeopleTransportSpawnRpc.Sequence"/>.</summary>
+        public uint Sequence;
+    }
 
     /// <summary>
     /// [NETCODE] Client → server: hold-S comms sentence. Payload is keyword <b>indices</b>

@@ -162,6 +162,13 @@ namespace TitanOrbit.Game
         /// <summary>Windows: Instantiates 1/frame — same discipline as GhostSpawn Instantiates cap.</summary>
         const int MaxSpawnsPerFrame = 1;
 
+        /// <summary>
+        /// Leave (−N) only plays when the hop clock says this sphere just launched.
+        /// Enter-view catch-up reuses the spawn RPC, so flying in mid-landing must not
+        /// stamp another departure on the ship.
+        /// </summary>
+        const float LeavePopupMaxAgeSeconds = 0.75f;
+
         /// <summary>Singleton for other client bridges (turret aim) without FindObject each frame.</summary>
         static PeopleTransportVfxDriver s_Instance;
 
@@ -1126,6 +1133,8 @@ namespace TitanOrbit.Game
                 float health = hintedHealth > 0.01f
                     ? hintedHealth
                     : PeopleTransportMath.ComputeMaxHealth(amount);
+                float now = (float)DroneSwarmSimTime.ResolveOrFallback(Time.time);
+                float hopSpawnTime = math.abs(req.Velocity.y) > 0.001f ? req.Velocity.y : now;
 
                 var flight = new Flight
                 {
@@ -1145,7 +1154,7 @@ namespace TitanOrbit.Game
                     Team = req.Team,
                     RemainingLifetime = MaxLifetimeSeconds,
                     HopSpawnPos = spawn,
-                    HopSpawnTime = math.abs(req.Velocity.y) > 0.001f ? req.Velocity.y : (float)DroneSwarmSimTime.ResolveOrFallback(Time.time),
+                    HopSpawnTime = hopSpawnTime,
                     // Planet id -1 is a space drop: not a recall (0) and not a world.
                     // The baked target is the astern rest point, so a failed planet/slot
                     // intent holds the sphere there instead of flying it home.
@@ -1159,7 +1168,12 @@ namespace TitanOrbit.Game
                 };
 
                 // Leave: planet −N (load) or ship −N (unload). Arrive is a separate target.
-                if (flight.SourcePlanetId != 0 || flight.TargetPlanetId != 0 || flight.TargetShipNetworkId != 0)
+                // A catch-up spawn is already seconds into the hop — the departure already happened.
+                // A huge age means this client clock is not the hop clock yet; keep the launch popup.
+                float hopAge = now - hopSpawnTime;
+                bool justLaunched = hopAge < LeavePopupMaxAgeSeconds || hopAge > 30f;
+                if (justLaunched &&
+                    (flight.SourcePlanetId != 0 || flight.TargetPlanetId != 0 || flight.TargetShipNetworkId != 0))
                 {
                     ShowLeavePeoplePopup(in flight, displayPos);
                     flight.LeavePopupShown = true;

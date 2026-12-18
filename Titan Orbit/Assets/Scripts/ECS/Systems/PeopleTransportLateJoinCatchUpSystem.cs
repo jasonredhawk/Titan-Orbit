@@ -71,42 +71,17 @@ namespace TitanOrbit.ECS
                     vel.y = 0f;
                     float reach = math.max(mapW, mapH) * 0.5f;
                     float3 ahead = pos + math.normalizesafe(vel) * reach;
+                    float margin = ViewInterestTuning.TroopSpawnMargin;
                     bool visible = ViewInterestMath.PointInView(
-                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, pos, mapW, mapH, 4f)
+                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, pos, mapW, mapH, margin)
                         || ViewInterestMath.SegmentOverlapsView(
-                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, spawn, pos, mapW, mapH, 4f)
+                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, spawn, pos, mapW, mapH, margin)
                         || ViewInterestMath.SegmentOverlapsView(
-                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, pos, ahead, mapW, mapH, 4f);
+                            view.CenterX, view.CenterZ, view.HalfW, view.HalfH, pos, ahead, mapW, mapH, margin);
                     if (!visible)
                         continue;
 
-                    pos.y = s.SeatId + 1f;
-                    // Planet hops lead the visual along velocity. A space drop rests at
-                    // its astern anchor — velocity is only the drift, not the destination.
-                    float3 target = s.TargetPlanetId < 0
-                        ? s.AdriftAnchor
-                        : xf[t].Position + s.Velocity;
-                    target.y = s.Health;
-
-                    Entity rpcEntity = ecb.CreateEntity();
-                    ecb.AddComponent(rpcEntity, new PeopleTransportSpawnRpc
-                    {
-                        Sequence = s.Sequence,
-                        SpawnPosition = pos,
-                        TargetPosition = target,
-                        Velocity = s.Velocity,
-                        CruiseSpeed = s.CruiseSpeed,
-                        Amount = s.Amount,
-                        TargetShipNetworkId = s.TargetShipNetworkId != 0
-                            ? s.TargetShipNetworkId
-                            : s.SourceShipNetworkId,
-                        SourcePlanetId = s.SourcePlanetId,
-                        // Returning unloads hide the dest planet so the client flies to the ship.
-                        TargetPlanetId = s.Returning != 0 && s.IsLoad == 0 ? 0 : s.TargetPlanetId,
-                        IsLoad = s.IsLoad,
-                        Team = s.Team,
-                    });
-                    ecb.AddComponent(rpcEntity, new SendRpcCommandRequest { TargetConnection = connection });
+                    PeopleTransportNetNotify.SendSpawnCatchUp(ref ecb, em, connection, in s, xf[t].Position);
                 }
 
                 ecb.AddComponent<PeopleTransportCatchUpSent>(connection);

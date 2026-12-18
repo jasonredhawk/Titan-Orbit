@@ -527,15 +527,14 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Ladder for one spawned AI ship. Picks any level-6 hull — every one is
         /// reachable from the level-1 starter — then a random legal walk back to
-        /// level 2. The titan is left unset. Only the player's own autopilot buys one.
+        /// level 2. The titan is the one that level-6 hull unlocks. Buying it waits
+        /// until the home world is level 6 and its gem bar is full.
         /// </summary>
         public static AiUpgradeRoute RollRemoteShip(ref uint roll)
         {
             int count = UpgradeTree.GetShipCountForLevel(6);
             int goal = Next(ref roll, count);
-            AiUpgradeRoute route = FromChosenCard(6, goal, ref roll);
-            route.B7 = AiUpgradeRoute.Unset;
-            return route;
+            return FromChosenCard(6, goal, ref roll);
         }
 
         /// <summary>All six levels unmarked.</summary>

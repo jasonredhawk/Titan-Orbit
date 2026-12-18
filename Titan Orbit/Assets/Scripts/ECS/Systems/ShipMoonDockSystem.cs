@@ -20,10 +20,11 @@ namespace TitanOrbit.ECS
     /// the client grow/shrink land cinematic. Ships stowed in a planetary defense turret never
     /// accumulate dock state (pad parks under home-moon paths). MEGA hulls start landing when any
     /// part of the collider box is inside the moon orbit shell (pivot-only tests missed long ships).
-    /// Thrust while fully landed starts a forced takeoff — <see cref="ShipPhysicsDriveLogic"/>
+    /// A new thrust press while fully landed starts a forced takeoff — <see cref="ShipPhysicsDriveLogic"/>
     /// drives the hull out of the moon orbit zone away from the planet; this system does not
-    /// rewrite dock state during that window. Approach speed is measured relative to the
-    /// moving moon so co-orbit during the landing dwell does not look like "too fast."
+    /// rewrite dock state during that window. Entering the friendly moon orbit zone starts the
+    /// landing cinematic on that tick even if thrust is held, and matches moon velocity so
+    /// flight speed cannot carry the hull back out. That held thrust stays cut until release.
     /// Runs before <see cref="GemDepositSystem"/> so deposit sees the latest dock flags.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -31,11 +32,8 @@ namespace TitanOrbit.ECS
     [UpdateBefore(typeof(GemDepositSystem))]
     public partial struct ShipMoonDockSystem : ISystem
     {
-        /// <summary>Seconds of in-zone progress after approach delay to reach LandingProgress = 1.</summary>
+        /// <summary>Seconds of in-zone cinematic after entry to reach LandingProgress = 1.</summary>
         const float LandingDurationSeconds = 1f;
-
-        /// <summary>Max horizontal speed (world units/s) allowed while accumulating landing progress.</summary>
-        const float MaxLandingSpeed = 2.35f;
 
         /// <summary>Slight expand of the authored dock shell so approach feels fair at the rim.</summary>
         const float MoonDockZoneMultiplier = 1.05f;
@@ -44,9 +42,9 @@ namespace TitanOrbit.ECS
         const float ShipRadiusEstimate = 0.8f;
 
         /// <summary>
-        /// Each server sim tick: update who is in a friendly moon dock zone, advance landing
-        /// timers, latch fully-landed ships until thrust, and mirror moon orbital velocity so
-        /// post-physics velocity writes cannot freeze the hull in world space.
+        /// Each server sim tick: update who is in a friendly moon dock zone, play the landing
+        /// cinematic from the entry tick, latch fully-landed ships until thrust, and mirror moon
+        /// orbital velocity so flight speed cannot carry the hull back out of the shell.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -94,22 +92,25 @@ namespace TitanOrbit.ECS
                 if (moonDock.ValueRO.IsTakingOff)
                     continue;
 
-                // --- Thrust always undocks (explicit player takeoff) ---
-                if (shipInput.ValueRO.Thrust && moonDock.ValueRO.MoonPlanetId != 0)
-                {
-                    if (moonDock.ValueRO.IsFullyLanded)
-                    {
-                        moonDock.ValueRW = new ShipMoonDockState
-                        {
-                            TakeoffPlanetId = moonDock.ValueRO.MoonPlanetId,
-                            TakeoffProgress = 0f,
-                        };
-                    }
-                    else
-                    {
-                        moonDock.ValueRW = default;
-                    }
+                // --- Held thrust is cut. A new press after landing is the leave. ---
+                // [TITAN-ORBIT] Entering the zone used to require the stick to be up, and any
+                // thrust mid-cinematic wiped the dock. A hold that started before landing stays
+                // cut so the ship actually stays down. Release, then press, to take off.
+                byte thrustCut = moonDock.ValueRO.ThrustCut;
+                if (!shipInput.ValueRO.Thrust)
+                    thrustCut = 0;
+                else if (!moonDock.ValueRO.IsFullyLanded)
+                    thrustCut = 1;
 
+                if (shipInput.ValueRO.Thrust &&
+                    moonDock.ValueRO.IsFullyLanded &&
+                    thrustCut == 0)
+                {
+                    moonDock.ValueRW = new ShipMoonDockState
+                    {
+                        TakeoffPlanetId = moonDock.ValueRO.MoonPlanetId,
+                        TakeoffProgress = 0f,
+                    };
                     continue;
                 }
 
@@ -119,19 +120,19 @@ namespace TitanOrbit.ECS
 
                 // [TITAN-ORBIT] Once fully landed, keep dock state even if the zone check flickers —
                 // the moon moves every tick; attach in ShipPhysicsDriveLogic re-centers the hull.
+                // A cut thrust hold is not an undock.
+                bool thrustOrdersTakeoff = shipInput.ValueRO.Thrust && thrustCut == 0;
                 bool fullyLandedLatch =
                     landedPlanetId != 0 &&
                     landingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold &&
-                    !shipInput.ValueRO.Thrust;
+                    !thrustOrdersTakeoff;
 
                 bool inMoonZone = false;
                 float3 dockedMoonOrbitalVelocity = float3.zero;
                 bool haveDockedMoonVelocity = false;
 
-                if (!shipInput.ValueRO.Thrust && shipState.ValueRO.Team != TeamId.None)
+                if (shipState.ValueRO.Team != TeamId.None)
                 {
-                    float3 shipVel = shipKinematics.ValueRO.Velocity;
-
                     // Tight MEGA collider box (half-extents). Regular ships leave this false
                     // and keep the pivot + 0.8 pad. mapW/mapH from MapStateSingleton.
                     bool megaHull = MegaShipCombatAim.TryGetOverlapBoxWorld(
@@ -215,30 +216,18 @@ namespace TitanOrbit.ECS
                             elapsed);
                         haveDockedMoonVelocity = true;
 
-                        // --- Approach delay + landing progress (only while inside the zone) ---
-                        // [TITAN-ORBIT] Once fully landed, never treat co-orbit speed / shield bumps as
-                        // "disrupt" — zeroing LandingApproachDelay made the client cinematic drop
-                        // (ship pops to full size beside the moon) while MoonPlanetId stayed set.
-                        // Speed is relative to the moving pad — world-space speed includes moon
-                        // orbit (~0.8–1.1) and used to fight a still-looking approach.
-                        bool alreadyLanded =
-                            landingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold;
-                        if (inThisMoon && !alreadyLanded)
+                        // --- Landing cinematic starts the tick the hull enters ---
+                        // [TITAN-ORBIT] Speed used to have to fall under a cap, then a stillness
+                        // delay, before this ramp. A moving hull now starts immediately. Progress
+                        // still climbs 0→1 over LandingDurationSeconds so the client shrink-to-
+                        // surface animation has a ramp to follow. Snapping to 1 skipped that
+                        // cinematic and left the hull on its flight velocity. Held thrust does
+                        // not cancel this. Once fully landed, do not touch progress.
+                        if (inThisMoon &&
+                            landingProgress < GemEconomyConstants.MoonLandingCompleteThreshold)
                         {
-                            float3 relVel = shipVel - dockedMoonOrbitalVelocity;
-                            float padSpeed = math.length(new float2(relVel.x, relVel.z));
-                            if (IsDisruptingLanding(shipInput.ValueRO, padSpeed))
-                            {
-                                // Flying / bouncing through the zone — do not start dock.
-                                approachDelay = 0f;
-                                landingProgress = 0f;
-                            }
-                            else
-                            {
-                                approachDelay = math.min(approachDelayRequired, approachDelay + dt);
-                                if (approachDelay >= approachDelayRequired && padSpeed <= MaxLandingSpeed)
-                                    landingProgress = math.min(1f, landingProgress + dt / LandingDurationSeconds);
-                            }
+                            approachDelay = approachDelayRequired;
+                            landingProgress = math.min(1f, landingProgress + dt / LandingDurationSeconds);
                         }
 
                         break;
@@ -254,17 +243,20 @@ namespace TitanOrbit.ECS
                     approachDelay = 0f;
                 }
 
-                // Bounce / fly-through: no dock id until a calm stop has started the delay.
+                // No dock id until the hull is inside and the landing above has committed.
                 if (!fullyLandedLatch && landingProgress <= 0f && approachDelay <= 0f)
                     landedPlanetId = 0;
 
-                // --- Fully landed: keep kinematics matched to the moon (do not world-freeze) ---
+                // --- Landing or landed: match the moon so flight speed cannot carry us out ---
+                // [TITAN-ORBIT] This used to run only at progress = 1. During the cinematic the
+                // hull kept its entry velocity, flew through the shell, and the client never
+                // had a parked ship to animate onto the surface.
                 if (landedPlanetId != 0 &&
-                    landingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold &&
+                    landingProgress > 0f &&
                     haveDockedMoonVelocity)
                 {
-                    // Keep approach delay latched so ghost replication cannot starve the cinematic.
-                    approachDelay = approachDelayRequired;
+                    if (landingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold)
+                        approachDelay = approachDelayRequired;
                     physicsVelocity.ValueRW = new PhysicsVelocity
                     {
                         Linear = dockedMoonOrbitalVelocity,
@@ -282,6 +274,7 @@ namespace TitanOrbit.ECS
                     LandingApproachDelay = approachDelay,
                     TakeoffPlanetId = 0,
                     TakeoffProgress = 0f,
+                    ThrustCut = thrustCut,
                 };
             }
         }
@@ -333,16 +326,6 @@ namespace TitanOrbit.ECS
                 MoonDockZoneMultiplier);
             float dist = ToroidalMapEcs.ToroidalDistance(shipXf.Position, moonPos, mapW, mapH);
             return dist <= paddedZone;
-        }
-
-        /// <summary>
-        /// True when the hull is still flying — bounce, cruise, or held thrust.
-        /// Fire is ignored (orbit-ring weapons are already locked). Thrust must count:
-        /// a bounce with the stick held must not start landing and immediately take off.
-        /// </summary>
-        static bool IsDisruptingLanding(in ShipInput input, float speed)
-        {
-            return input.Thrust || speed > MaxLandingSpeed;
         }
     }
 }

@@ -57,13 +57,6 @@ namespace TitanOrbit.ECS
         const float TerritoryBoostInsideEpsilon = 1.001f;
 
         /// <summary>
-        /// How quickly approach velocity steers toward the moon's orbital velocity (1/s).
-        /// [TITAN-ORBIT] Same ballpark as orbit capture. Space brakes used to zero world
-        /// speed while the moon kept moving, so a rim entry left the dock shell in ~1s.
-        /// </summary>
-        const float MoonApproachCoOrbitResponsiveness = 5f;
-
-        /// <summary>
         /// Extra gap so attach sits outside the PhysX covering hull (matches
         /// <c>PhysicsStep.CollisionTolerance</c>). Without this the pad embeds the box in the
         /// moon and the solver shoves ~0.5 each tick (landed poseD 0.43–0.66).
@@ -178,14 +171,19 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // --- Forced moon takeoff (thrust while fully landed, or already departing) ---
+            // --- Forced moon takeoff (a new thrust press while fully landed, or already departing) ---
             // [TITAN-ORBIT] Exit along planet→moon (away from the planet) so the hull cannot
             // stall between the moon and the planet orbit ring. Bank visuals hold 0 until
-            // TakeoffPlanetId clears (outside the drawn orbit zone).
+            // TakeoffPlanetId clears (outside the drawn orbit zone). A thrust hold that
+            // entered the zone is cut until release, so it cannot launch at the end of landing.
+            if (!input.Thrust)
+                moonDock.ThrustCut = 0;
+            else if (!moonDock.IsFullyLanded)
+                moonDock.ThrustCut = 1;
             bool startMoonTakeoff =
-                moonDock.MoonPlanetId != 0 &&
-                moonDock.LandingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold &&
-                input.Thrust;
+                moonDock.IsFullyLanded &&
+                input.Thrust &&
+                moonDock.ThrustCut == 0;
             if (moonDock.IsTakingOff || startMoonTakeoff)
             {
                 if (!moonDock.IsTakingOff)
@@ -223,9 +221,8 @@ namespace TitanOrbit.ECS
             // → takeoff loop that felt like the ring "booting" the ship. Instead we pin the hull to
             // the moon surface and match moon orbital velocity so Physics integration keeps pace.
             // ShipMoonDockSystem owns LandingProgress; this motor runs on server + predicted client.
-            if (moonDock.MoonPlanetId != 0 &&
-                moonDock.LandingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold &&
-                !input.Thrust)
+            if (moonDock.IsFullyLanded &&
+                (!input.Thrust || moonDock.ThrustCut != 0))
             {
                 ApplyMoonDockAttach(
                     moonDock.MoonPlanetId,
@@ -357,11 +354,13 @@ namespace TitanOrbit.ECS
                 megaDockPad,
                 out _,
                 out float3 friendlyMoonVel);
-            // Co-orbit only after a calm landing has started. Being in the zone (or a bounce
-            // off the moon rock) must not steal the motor — that felt like a shove to the rim.
+            // Stop on the friendly moon shell immediately, even if thrust is held.
+            // Waiting for a released stick left the hull on flight speed, so the landing
+            // cinematic had nothing parked to animate. Takeoff is a later press.
             bool landingActive = moonDock.MoonPlanetId != 0
                                  && (moonDock.LandingProgress > 0.001f || moonDock.IsFullyLanded);
-            bool moonDocking = !input.Thrust && landingActive;
+            bool landingCapture = !moonDock.IsFullyLanded && (landingActive || inFriendlyMoonZone);
+            bool moonDocking = landingCapture;
             bool useOrbit = inOrbitRing && !input.Thrust && !moonDocking;
             float3 moonApproachVel = friendlyMoonVel;
             if (moonDocking && !inFriendlyMoonZone &&
@@ -406,9 +405,11 @@ namespace TitanOrbit.ECS
                     shipState.MaxEnergy,
                     ref shipState.OverdriveLockout);
 
+                // Zone capture cuts thrust, so OVERDRIVE must not keep draining on a held key.
+                bool motorThrust = input.Thrust && !landingCapture;
                 overdriveActive = ShipOverdriveTuning.IsBurstActive(
                     input.Overdrive,
-                    input.Thrust,
+                    motorThrust,
                     useOrbit,
                     shipState.CurrentEnergy,
                     shipState.OverdriveLockout);
@@ -472,23 +473,20 @@ namespace TitanOrbit.ECS
             }
             else if (moonDocking)
             {
-                // --- Approach co-orbit (not yet fully landed) ---
-                // [TITAN-ORBIT] Fully-landed attach already matches moon velocity. During the
-                // 0.5s + 1s landing dwell, space brakes used to freeze the hull in world space
-                // while the moon kept sliding along the ring — rim entries left the dock zone
-                // before LandingProgress could latch. Steer toward moon velocity instead.
-                float t = math.saturate(MoonApproachCoOrbitResponsiveness * dt);
-                vel = math.lerp(vel, moonApproachVel, t);
+                // --- Zone capture ---
+                // [TITAN-ORBIT] Match the moon's velocity outright. A lerp toward it left
+                // enough flight speed to cross the shell before the 1s landing cinematic
+                // could play, and the client kept showing a flying hull. Fully-landed
+                // attach (above) still pins the pose once progress completes.
+                vel = moonApproachVel;
                 vel.y = 0f;
-                ApplyRecoilDecay(ref vel, maxSpeed, motor.RecoilDecayPerSecond, dt);
-                SnapBoostCapDrop(ref vel, previousMaxSpeed, maxSpeed);
             }
             else
             {
-                // [TITAN-ORBIT] Frictionless coast (auto-brakes toggle off) never drops under
-                // ShipMoonDockSystem.MaxLandingSpeed, so the dock trigger keeps resetting.
-                // Free-fall inside a friendly moon shell applies the same brake curve so
-                // landing can start. Toggle already on: do not override — the player brakes.
+                // [TITAN-ORBIT] Free-fall inside a friendly moon shell still uses the brake
+                // curve when air brakes are off. Landing itself does not wait on speed —
+                // ShipMoonDockSystem completes the dock on zone entry. Toggle already on:
+                // do not override — the player brakes.
                 bool moonZoneFreeFallBrake =
                     input.DisableSpaceBrakes && !input.Thrust && inFriendlyMoonZone;
                 ApplyThrustCoastAndBrakes(
@@ -643,7 +641,7 @@ namespace TitanOrbit.ECS
         /// When <paramref name="spaceBrakes"/> is false and the player is not thrusting,
         /// velocity is left alone (frictionless coast — Left Ctrl / AIR BRAKES toggle).
         /// Callers may still pass true while that toggle is off if the hull is free-falling
-        /// inside a friendly moon dock shell, so moon landing can accumulate.
+        /// inside a friendly moon dock shell.
         /// </summary>
         static void ApplyThrustCoastAndBrakes(
             ref float3 vel,

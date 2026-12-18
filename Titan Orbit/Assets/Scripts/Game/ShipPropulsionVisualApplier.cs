@@ -842,6 +842,14 @@ namespace TitanOrbit.Game
         /// <returns>True while the thrust control is held (local) or the remote hull is thrusting / moving.</returns>
         bool ResolveThrustHeld(EntityManager em)
         {
+            // Zone entry cuts thrust for the whole landing, including a key that stays held.
+            if (em.HasComponent<ShipMoonDockState>(_shipEntity))
+            {
+                ShipMoonDockState dock = em.GetComponentData<ShipMoonDockState>(_shipEntity);
+                if (dock.MoonPlanetId != 0 && !dock.IsTakingOff)
+                    return false;
+            }
+
             // --- Local owner: prefer pending input (Unity Update button state) ---
             // [NETCODE] GhostOwnerIsLocal is enableable and exists on every OwnerPredicted ship.
             // HasComponent is true on remotes too — only IsComponentEnabled marks this machine's hull.

@@ -8,8 +8,9 @@ namespace TitanOrbit.ECS
     /// <see cref="ShipMoonDockSystem"/> each fixed step. [TITAN-ORBIT] LandingProgress reaches 1 when
     /// the ship is fully docked and gem deposit / orbit store actions are allowed. While fully
     /// landed, dock latches until thrust — the hull co-orbits via <see cref="ShipPhysicsDriveLogic"/>
-    /// so the moving moon cannot clear the zone. Thrust starts a forced takeoff
-    /// (<see cref="TakeoffPlanetId"/>) that exits the moon orbit zone away from the planet.
+    /// so the moving moon cannot clear the zone. A thrust hold that enters the zone is cut
+    /// until the key is released (<see cref="ThrustCut"/>). A new thrust press after that
+    /// starts a forced takeoff (<see cref="TakeoffPlanetId"/>) out of the moon orbit zone.
     /// Ghost-serialized so clients show landing UI and dock cinematics without reading raw sim
     /// in MonoBehaviour.
     /// </summary>
@@ -23,14 +24,16 @@ namespace TitanOrbit.ECS
         [GhostField] public int MoonPlanetId;
 
         /// <summary>
-        /// [TITAN-ORBIT] 0–1 landing progress; reaches 1 after the landing dwell timer completes on
-        /// the moon surface. Orbit store and deposit require progress near 1.
+        /// [TITAN-ORBIT] 0–1 landing cinematic. Starts the tick the hull enters a friendly
+        /// moon orbit zone, including while it is still moving, and reaches 1 when that
+        /// cinematic finishes. Orbit store and deposit require progress near 1.
         /// </summary>
         [GhostField] public float LandingProgress;
 
         /// <summary>
-        /// [TITAN-ORBIT] Accumulated stillness time toward approach delay; resets while the ship
-        /// moves or fires weapons (prevents instant dock while fighting).
+        /// [TITAN-ORBIT] Latched to <see cref="GemEconomyConstants.MoonLandingApproachDelaySeconds"/>
+        /// when the landing cinematic starts so clients play the dock animation immediately.
+        /// Not a stillness timer.
         /// </summary>
         [GhostField] public float LandingApproachDelay;
 
@@ -45,6 +48,13 @@ namespace TitanOrbit.ECS
         /// is outside the moon orbit zone; bank presentation holds neutral until then.
         /// </summary>
         [GhostField] public float TakeoffProgress;
+
+        /// <summary>
+        /// 1 while a thrust hold that began before landing is still down. Takeoff waits
+        /// until this clears, so holding the key through the zone cannot launch the ship
+        /// at the end of the cinematic. 0 after release.
+        /// </summary>
+        [GhostField] public byte ThrustCut;
 
         /// <summary>
         /// True when this ship is fully docked on a gem moon. Same gate as bullet / ram immunity
