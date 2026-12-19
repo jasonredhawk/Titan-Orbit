@@ -961,9 +961,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Unity Physics hull material. Collision events still fire for ramming damage and
-        /// the post-Export bounce pass. Restitution is 0 — <c>ShipCollisionBounceSystem</c>
-        /// owns rebound for ships, rocks, planets, moons, and shields.
+        /// Unity Physics hull material. Collision events still fire for ramming damage.
+        /// Restitution is 0. Ship-vs-ship bounce is the shared tick. Rocks, planets,
+        /// moons, and shields rebound in <c>ShipCollisionBounceSystem</c>.
         /// </summary>
         public static Material CreateHullMaterial()
         {

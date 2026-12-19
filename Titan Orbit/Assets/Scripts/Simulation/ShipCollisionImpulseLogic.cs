@@ -31,25 +31,24 @@ namespace TitanOrbit.Simulation
     {
         /// <summary>
         /// Default ship↔ship bounce (0 = sticky merge along the normal, 1 = perfectly elastic).
-        /// High enough that rams rebound like solid hulls instead of merging.
+        /// Equal hulls exchange their closing speed. A ram into a stopped ship hands
+        /// that speed across. This is not <c>AsteroidSettings.BounceRestitution</c>.
         /// </summary>
-        public const float DefaultShipShipRestitution = 0.75f;
+        public const float DefaultShipShipRestitution = 1f;
 
         /// <summary>
         /// Ship-vs-ship restitution on the deterministic tick. A fresh hit or a close
-        /// faster than <see cref="ShipShipTapClosingSpeed"/> rebounds at this fraction
-        /// of the approach. High enough to kick off, low enough that a ram does not
-        /// reverse a full cruise and leave the hull crawling. A slow overlap uses 0
-        /// and does not brake. This is not <c>AsteroidSettings.BounceRestitution</c>.
+        /// faster than <see cref="ShipShipTapClosingSpeed"/> exchanges the full approach
+        /// along the contact normal. A slow overlap uses 0 and does not brake.
         /// </summary>
-        public const float ShipShipTickRestitution = 0.75f;
+        public const float ShipShipTickRestitution = 1f;
 
         /// <summary>
-        /// Light slide scrub on a real bounce only. A resting overlap does not use this.
-        /// Hull-material friction (0.45) gripped for the whole time the boxes stayed
-        /// overlapped and bled cruise speed down to a crawl.
+        /// No slide scrub. Friction was removing sideways speed from the exchange, so
+        /// the other hull never received that part of the hit. Space contact keeps
+        /// the slide and trades only the closing speed.
         /// </summary>
-        public const float ShipShipFriction = 0.15f;
+        public const float ShipShipFriction = 0f;
 
         /// <summary>Velocity iterations over the gathered ship↔ship contacts. Fixed so every peer matches.</summary>
         public const int ShipShipVelocityIterations = 4;
@@ -65,11 +64,12 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Furthest a stuck pair is pushed apart in one tick, in world units.
-        /// The planet cap (0.75) is shorter than a head-on cruise step, so hulls
-        /// that started inside kept sinking and registered a new collision every tick.
-        /// This clears a real overlap in one step and still cannot throw a hull across the map.
+        /// This is not a force. The bounce is the velocity exchange. 12 units was a
+        /// teleport to unstick a deep overlap, and the snapshot then pulled the hull
+        /// back. One tick only slides out by the planet cap. The new velocities
+        /// carry the hulls the rest of the way.
         /// </summary>
-        public const float ShipShipHullExitCap = 12f;
+        public const float ShipShipHullExitCap = ShipShipTickMaxSeparation;
 
         /// <summary>
         /// Cap on that overlap slide, in world units. One tick clears the overlap

@@ -188,6 +188,8 @@ namespace TitanOrbit.ECS
                 transform.ValueRW.Position = pos;
             }
 
+            // Flight speed is the tick (and wall bounce, which already wrote kinematics).
+            // A leftover solver velocity would replace that bounce.
             float3 linear = kinematicsLookup.HasComponent(entity)
                 ? kinematicsLookup[entity].Velocity
                 : velocity.ValueRO.Linear;

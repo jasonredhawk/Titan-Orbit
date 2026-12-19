@@ -324,6 +324,7 @@ namespace TitanOrbit.ECS
                 ToroidalMapEcs.SetMapSize(mapW, mapH);
             }
 
+            var motionLookup = SystemAPI.GetComponentLookup<GemMotionState>(false);
             foreach (var (kinematics, transform, entity) in SystemAPI
                          .Query<RefRW<GemKinematics>, RefRW<LocalTransform>>()
                          .WithAll<GemTag, ClientSeedHydratedGem>()
@@ -332,11 +333,11 @@ namespace TitanOrbit.ECS
             {
                 var kin = kinematics.ValueRO;
                 bool underTractor = false;
-                bool hasMotion = SystemAPI.HasComponent<GemMotionState>(entity);
+                bool hasMotion = motionLookup.HasComponent(entity);
                 GemMotionState motionRo = default;
                 if (hasMotion)
                 {
-                    motionRo = SystemAPI.GetComponent<GemMotionState>(entity);
+                    motionRo = motionLookup[entity];
                     if (motionRo.Phase == GemMotionState.PhaseCommitted)
                         continue;
                     underTractor = motionRo.Phase == GemMotionState.PhaseTractor &&
@@ -344,7 +345,7 @@ namespace TitanOrbit.ECS
                     if (motionRo.Phase == GemMotionState.PhaseTractor && motionRo.TractorShipId == 0)
                     {
                         motionRo.Phase = GemMotionState.PhaseCoast;
-                        SystemAPI.SetComponent(entity, motionRo);
+                        motionLookup[entity] = motionRo;
                     }
                 }
 
@@ -383,7 +384,7 @@ namespace TitanOrbit.ECS
                 if (motionRo.Phase == phase)
                     continue;
                 motionRo.Phase = phase;
-                SystemAPI.SetComponent(entity, motionRo);
+                motionLookup[entity] = motionRo;
             }
 
             GemClientSimStepper.Commit(state.EntityManager);

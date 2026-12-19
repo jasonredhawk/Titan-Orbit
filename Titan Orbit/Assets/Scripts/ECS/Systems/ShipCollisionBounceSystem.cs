@@ -211,8 +211,6 @@ namespace TitanOrbit.ECS
                 else if (pair.Kind == ShipPhysicsContactKind.Asteroid)
                 {
                     // ShipDeterministicTickSystem already reflected and separated this pair.
-                    // Easing the PhysX pose here rewrote the ghost snapshot and snapped the
-                    // predicting client back onto a pose the kinematic tick never wrote.
                     continue;
                 }
                 else if (pair.Kind == ShipPhysicsContactKind.Planet)

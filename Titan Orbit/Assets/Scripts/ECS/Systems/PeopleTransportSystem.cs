@@ -128,6 +128,9 @@ namespace TitanOrbit.ECS
     /// does not take that partial. It waits for spheres already in flight, then leaves
     /// for a friendly world that can still fill one pack. With nowhere better to load,
     /// the bot keeps the trickle.
+    /// An AI hull also does not start a transfer at all unless its job is a troop
+    /// load, unload, or a drop already underway. Coasting through a full home ring
+    /// on the way to mine is not a capture.
     /// </para>
     /// </summary>
     // [ECS/DOTS] Drive is in PredictedFixedStepSimulationSystemGroup — UpdateAfter that type from
@@ -257,6 +260,18 @@ namespace TitanOrbit.ECS
                 {
                     transfer.LastOrbitPlanetId = orbitPlanetId;
                     ResetTransferDwell(ref transfer);
+                }
+
+                // Home starts at full population, so any coast in that ring has surplus.
+                // A player who stops there still loads and unloads. An AI hull does not:
+                // braking through the ring on the way to a rock is not a troop run.
+                // The brain asks for one by setting a load, an unload, or a delivery.
+                if (!AiJobWantsTroopTransfer(state.EntityManager, shipEntity))
+                {
+                    if (transfer.PeopleInTransit <= 0.01f)
+                        ResetTransferDwell(ref transfer);
+                    orbit.ValueRW.IsTransferringPeople = transfer.PeopleInTransit > 0.01f;
+                    continue;
                 }
 
                 transfer.OrbitDwellSeconds += dt;
@@ -462,6 +477,22 @@ namespace TitanOrbit.ECS
             }
 
             return currentPeople > 0;
+        }
+
+        /// <summary>
+        /// A human hull has no brain and always transfers after the orbit dwell.
+        /// Spawned bots and idle autopilot only transfer while the job is a troop
+        /// load, unload, commander transport, or a drop already underway.
+        /// </summary>
+        static bool AiJobWantsTroopTransfer(EntityManager em, Entity ship)
+        {
+            if (!em.HasComponent<BotShipBrain>(ship))
+                return true;
+            BotShipBrain brain = em.GetComponentData<BotShipBrain>(ship);
+            return brain.Task == BotTaskKind.LoadTroops
+                   || brain.Task == BotTaskKind.UnloadTroops
+                   || brain.Task == BotTaskKind.Transport
+                   || brain.DeliverTroops != 0;
         }
 
         static bool CanTransferPeople(

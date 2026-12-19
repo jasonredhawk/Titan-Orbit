@@ -478,14 +478,12 @@ namespace TitanOrbit.ECS
                 // enough flight speed to cross the shell before the 1s landing cinematic
                 // could play, and the client kept showing a flying hull. Fully-landed
                 // attach (above) still pins the pose once progress completes.
-                // The first touch is the outer pad. Moon velocity alone lets that
-                // pad drift out of the zone. Settle inside the shell, clear of the
-                // rock, so PhysX does not throw the hull back out and restart landing.
+                // The capture radius sits outside the drawn shell. Killing inward
+                // speed there parks the hull on the rim and the dock check never
+                // starts. Keep closing along the entry ray until the hull is
+                // inside the shell, without teleporting it onto another radius.
                 vel = moonApproachVel;
                 vel.y = 0f;
-                // Sit inside the dock shell, outside the moon rock. Pulling all the
-                // way to the surface makes PhysX depenetrate the hull out to the
-                // shield rim; the landing then resets and the ship tries again.
                 SettleInsideMoonDock(
                     ref transform,
                     ref vel,
@@ -841,10 +839,11 @@ namespace TitanOrbit.ECS
         const float LandingRockClearance = 1.8f;
 
         /// <summary>
-        /// Eases the hull to a radius inside the dock shell and outside the moon rock,
-        /// and matches moon orbital velocity. The mesh cinematic still plays onto the
-        /// surface. Fully-landed attach is what finally pins the collider there, after
-        /// bounce ignores the hull.
+        /// Carries the hull in along the ray it already has until it is inside the
+        /// drawn moon shell, then matches moon orbital velocity and leaves that
+        /// offset alone. Does not write a new position on entry — that popped the
+        /// ship beside the point where it crossed. A rock overlap is the only
+        /// position nudge, straight out along the same ray.
         /// </summary>
         static void SettleInsideMoonDock(
             ref LocalTransform transform,
@@ -871,7 +870,8 @@ namespace TitanOrbit.ECS
                     out float3 moonPos,
                     out float3 moonVel,
                     out float bodyRadius,
-                    out float zoneRadius))
+                    out float zoneRadius,
+                    out float shellRadius))
                 return;
 
             float3 offset = ToroidalMapEcs.ShortestOffsetXZ(moonPos, transform.Position, mapW, mapH);
@@ -880,29 +880,29 @@ namespace TitanOrbit.ECS
             float3 outward = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
             float hull = math.max(0.05f, shipRadius);
             float rockClear = bodyRadius + hull + LandingRockClearance;
-            float zone = math.max(rockClear + 0.35f, zoneRadius);
-            // Inside the shell, clear of the rock. A rim kiss is what used to fall
-            // back out before the cinematic finished.
-            float hold = math.max(rockClear, math.min(zone * 0.78f, zone - 0.5f));
-            if (hold < rockClear)
-                hold = rockClear;
+            // Drawn shell is what the player sees. The dock pad is larger, so
+            // stopping on that pad leaves the hull outside the zone.
+            float shell = shellRadius > 0.05f ? shellRadius : zoneRadius;
+            float inner = math.max(rockClear, math.min(shell, zoneRadius) - 0.35f);
 
-            float radius = dist > 1e-4f ? dist : hold;
-            // A shield-rim throw is a full correction. The approach from the shell
-            // eases in so the hull does not pop.
-            if (radius > hold + 1.25f || radius < rockClear)
-                radius = hold;
-            else if (math.abs(radius - hold) > 0.04f)
-            {
-                float t = math.saturate(dt / 0.35f);
-                radius = math.lerp(radius, hold, t);
-            }
-
-            float3 pos = moonPos + outward * radius;
-            pos.y = 0f;
-            transform.Position = pos;
             vel = moonVel;
             vel.y = 0f;
+            if (dist > 1e-4f && dist < rockClear)
+            {
+                float3 pos = moonPos + outward * rockClear;
+                pos.y = 0f;
+                transform.Position = pos;
+                return;
+            }
+
+            if (dist > inner)
+            {
+                // Continue the entry along the same ray. Cap the step so the
+                // hull slides through the shell instead of popping to a new point.
+                float gap = dist - inner;
+                float close = math.min(18f, gap / math.max(0.05f, dt));
+                vel -= outward * close;
+            }
         }
 
         /// <summary>
@@ -922,19 +922,21 @@ namespace TitanOrbit.ECS
             out float3 moonPos,
             out float3 moonVel,
             out float bodyRadius,
-            out float zoneRadius)
+            out float zoneRadius,
+            out float shellRadius)
         {
             moonPos = default;
             moonVel = default;
             bodyRadius = 0f;
             zoneRadius = 0f;
+            shellRadius = 0f;
 
             if (latchedPlanetId != 0 &&
                 TryFindPlanetById(latchedPlanetId, in planets, out PlanetMotorSnapshot latched))
             {
                 WriteLandingMoon(
                     shipPos, in latched, mapW, mapH, elapsedSeconds,
-                    out moonPos, out moonVel, out bodyRadius, out zoneRadius);
+                    out moonPos, out moonVel, out bodyRadius, out zoneRadius, out shellRadius);
                 return true;
             }
 
@@ -954,7 +956,7 @@ namespace TitanOrbit.ECS
 
                 WriteLandingMoon(
                     shipPos, in snapshot, mapW, mapH, elapsedSeconds,
-                    out moonPos, out moonVel, out bodyRadius, out zoneRadius);
+                    out moonPos, out moonVel, out bodyRadius, out zoneRadius, out shellRadius);
                 if (ToroidalMapEcs.ToroidalDistance(shipPos, moonPos, mapW, mapH) > zone)
                     continue;
 
@@ -973,10 +975,12 @@ namespace TitanOrbit.ECS
             out float3 moonPos,
             out float3 moonVel,
             out float bodyRadius,
-            out float zoneRadius)
+            out float zoneRadius,
+            out float shellRadius)
         {
             float planetSize = math.max(0.25f, snapshot.Transform.Scale);
             zoneRadius = snapshot.MoonDockZoneRadiusWorld;
+            shellRadius = snapshot.ShieldOuterRadiusWorld;
             moonPos = PlanetOrbitMath.GetMoonWorldPositionNear(
                 shipPos,
                 snapshot.Transform.Position,

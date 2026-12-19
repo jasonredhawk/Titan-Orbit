@@ -14,29 +14,12 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// One ship-motion step shared by the server and the predicting client.
-    /// The motor has already written velocity. This system integrates that velocity,
-    /// then resolves ship-vs-ship and ship-vs-asteroid overlap against the
-    /// yaw-aligned covering box (the hull collider), not a circle of the long axis.
-    /// Ship-vs-ship uses that circle only when the covering box is not baked yet.
-    /// A baked pair is a rounded-hull rigid contact: surface normal, friction, and a
-    /// capped yaw, solved in four velocity passes and then a full exit from the overlap.
-    /// The next motor step cannot thrust back through that contact.
-    /// Asteroids stay put. The ship bounces with the same mass the speed tax uses
-    /// (hull size + gems + people) against the rock's Size × CollisionMassPerSize.
-    /// The rock does not take the momentum, so a heavier hull still leaves the surface,
-    /// just more slowly. A fresh hit continues on that bounced velocity. A hit that
-    /// out-damages the rock keeps the path and only loses closing speed. Unity Physics
-    /// must not depenetrate that pose afterward — the eased
-    /// PhysX pop was the ghost snapshot, and it walked the hull off the predicted path.
-    /// Planets and moons still bounce from the physics contact stream.
-    /// On the client, a remote hull is not simulated by Unity Physics (no
-    /// <c>PhysicsVelocity</c>, kinematic). This tick still bounces it off ships,
-    /// asteroids, planets, and moons, and writes that pose back onto
-    /// <see cref="ShipRemoteMotorState"/>. The local predicted hull takes its own
-    /// mass-weighted velocity and separation, the same split the server writes, so
-    /// the client motor bounces on impact instead of waiting for a snapshot.
-    /// Rollback replays that bounce against the remote history and does not rewrite
-    /// the live remote motor. Map size comes from
+    /// The motor writes velocity. This system integrates it and resolves ship-vs-ship
+    /// so both hulls take the same bounce, including a remote that has no physics body.
+    /// Unity Physics does not solve those pairs: on the client the other ship is a
+    /// static collider, so a solver hit bounces only the local hull and the server
+    /// then pulls it back. Rocks, planets, moons, and shields still rebound in
+    /// <see cref="ShipCollisionBounceSystem"/>. Map size comes from
     /// <see cref="MapStateSingleton"/> / <see cref="ToroidalMapEcs"/>.
     /// </summary>
     [UpdateInGroup(typeof(PredictedFixedStepSimulationSystemGroup), OrderFirst = true)]
@@ -45,6 +28,13 @@ namespace TitanOrbit.ECS
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation | WorldSystemFilterFlags.ClientSimulation)]
     public partial struct ShipDeterministicTickSystem : ISystem
     {
+        /// <summary>
+        /// False: this tick integrates hulls and resolves ship-vs-ship on both peers.
+        /// The solver path stays in the method so it can be compared, but it must
+        /// stay off. Interpolated remotes are not dynamic bodies.
+        /// </summary>
+        internal static readonly bool PhysicsOwnsHullMotion = false;
+
         NativeList<ShipTickBody> _bodies;
         NativeList<float3> _deltaV;
         NativeList<float3> _deltaP;
@@ -177,6 +167,14 @@ namespace TitanOrbit.ECS
             if (state.World.IsClient() && ClientJoinSettleCache.ShouldSkipShipSimulation)
                 return;
 
+            // The solver is the integrator. Clearing the hull-normal block keeps the
+            // motor from deleting the bounce the physics step just applied.
+            if (PhysicsOwnsHullMotion)
+            {
+                ClearShipHullMotorBlock(ref state);
+                return;
+            }
+
             float dt = SystemAPI.Time.DeltaTime;
             if (dt <= 0f)
                 return;
@@ -250,10 +248,9 @@ namespace TitanOrbit.ECS
                     ? ownerLookup[entity].NetworkId
                     : entity.Index;
 
-                // Client bots, and the owner while idle theatrical lets the server fly,
-                // still have a physics body and must take their half of the bounce.
-                // Leaving them unwritable made an equal-mass hull plow through.
-                // A remote motor, when present, is the pose the next step continues from.
+                // Client bots and theatrical autopilot stay in the bounce so the local
+                // ship takes a real half of the impulse. Their pose is not written:
+                // the remote motor owns it, and a tick shove is what snaps back.
                 bool theatricalAutopilot = inputLookup.HasComponent(entity)
                                            && inputLookup[entity].TheatricalAutopilot;
                 if (isClient && (BotShipIds.IsBot(networkId) || theatricalAutopilot))
@@ -309,8 +306,9 @@ namespace TitanOrbit.ECS
                     ? ownerLookup[entity].NetworkId
                     : entity.Index;
 
-                // Remote motor already integrated this tick. Bounce that pose here.
-                // A docked hull stays put so the moon attach is not shoved off the pad.
+                // Remote motor already integrated this tick. The bounce reads that pose
+                // and writes the new velocity so the other hull takes the hit. It does
+                // not write a position teleport. A docked hull is not shoved off the pad.
                 bool useMotor = remoteMotorLookup.HasComponent(entity)
                                 && remoteMotorLookup[entity].Valid != 0;
                 bool docked = moonLookup.HasComponent(entity)
@@ -435,13 +433,8 @@ namespace TitanOrbit.ECS
                 float separationCap = math.length(traveled)
                     + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
                     + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
-                // Ship overlap exit is larger than the planet cap. Clipping it back to
-                // 0.75 left the hulls inside each other, so the next tick collided again.
-                if (_shipContactCount[i] > 0)
-                {
-                    separationCap = math.max(
-                        separationCap, ShipCollisionImpulseLogic.ShipShipHullExitCap);
-                }
+                // Ship overlap uses the same small slide as planets. The bounce is the
+                // velocity change. A multi-unit position shove is what snapped back.
                 if (dpLen > separationCap)
                     dp *= separationCap / dpLen;
 
@@ -506,10 +499,10 @@ namespace TitanOrbit.ECS
                     bool transferred = math.lengthsq(_deltaV[i]) > 1e-6f;
                     if (transferred)
                     {
-                        // The impulse is the motor velocity now. A stale sample must not
-                        // blend the pre-hit speed back. The next newer sample flies any
-                        // leftover gap; this tick does not sit on that sample.
-                        remoteMotor.PendingPosError = float3.zero;
+                        // The impulse is the motor velocity now. Drop the stale speed
+                        // blend so it cannot put the pre-hit velocity back. Keep the
+                        // position error: the hull did not teleport, and clearing that
+                        // error is a snap when the next sample arrives.
                         remoteMotor.PendingYawError = 0f;
                     }
                     else
@@ -565,6 +558,22 @@ namespace TitanOrbit.ECS
                 velocity.ValueRW = PhysicsVelocity.Zero;
 
             FlushScratch(ref state);
+        }
+
+        /// <summary>
+        /// Drops the kinematic "do not thrust into this hull" block. The solver
+        /// now holds that constraint. A stale normal would cancel the bounce.
+        /// </summary>
+        void ClearShipHullMotorBlock(ref SystemState state)
+        {
+            foreach (var hullContact in SystemAPI.Query<RefRW<ShipAsteroidContactState>>().WithAll<ShipTag>())
+            {
+                if (hullContact.ValueRO.InContactHull == 0
+                    && math.lengthsq(hullContact.ValueRO.HullOutwardNormal) < 1e-8f)
+                    continue;
+                hullContact.ValueRW.InContactHull = 0;
+                hullContact.ValueRW.HullOutwardNormal = float3.zero;
+            }
         }
 
         /// <summary>
@@ -819,6 +828,10 @@ namespace TitanOrbit.ECS
                 ShipTickBody b = _bodies[contact.IndexB];
                 float yawA = _solveYaw[contact.IndexA];
                 float yawB = _solveYaw[contact.IndexB];
+                // A yaw kick on a remote pair is not on the server pose. The ghost
+                // then twists the nose back.
+                if (a.Remote != 0 || b.Remote != 0)
+                    continue;
                 ShipCollisionImpulseLogic.AccumulateYawKick(
                     contact,
                     ShipCollisionImpulseLogic.PlanarHullInertia(a.Mass, HalfExtentX(a), HalfExtentZ(a)),
@@ -836,12 +849,28 @@ namespace TitanOrbit.ECS
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
+                // A fresh departure rewinds the predicted step against an interpolated
+                // remote. That pose is not the server hull, so the snapshot snaps it back.
+                // A resting overlap is different: leaving the predicted hull inside the
+                // remote keeps the next ticks in contact, and each snapshot then yanks
+                // the ship out. Slide only the predicted hull by its own mass share.
+                // The remote stays on the motor pose.
+                bool remotePair = a.Remote != 0 || b.Remote != 0;
+                if (remotePair && (contact.StartedInside == 0 || (a.Remote != 0 && b.Remote != 0)))
+                    continue;
                 ShipCollisionImpulseLogic.ComputeShipShipPosition(
                     _solveV[contact.IndexA], _solveV[contact.IndexB], contact,
                     a.Mass, b.Mass, dt,
                     out float3 dPa, out float3 dPb);
-                _deltaP[contact.IndexA] += dPa;
-                _deltaP[contact.IndexB] += dPb;
+                if (!remotePair)
+                {
+                    _deltaP[contact.IndexA] += dPa;
+                    _deltaP[contact.IndexB] += dPb;
+                }
+                else if (a.Remote == 0)
+                    _deltaP[contact.IndexA] += dPa;
+                else
+                    _deltaP[contact.IndexB] += dPb;
             }
 
             int count = _bodies.Length;
@@ -858,6 +887,10 @@ namespace TitanOrbit.ECS
             // bounced velocity inside the time-of-impact handoff.
             for (int i = 0; i < count; i++)
             {
+                // The remote motor owns that hull. The predicted ship still has to
+                // coast the rebound this step, including when the other body is remote.
+                if (_bodies[i].Remote != 0)
+                    continue;
                 bool inside = false;
                 bool fresh = false;
                 for (int c = 0; c < contacts; c++)
@@ -1992,9 +2025,9 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Copies this tick's analytic overlaps into the classified contact buffer.
-    /// PhysX asteroid events are dropped so ram and friction follow the kinematic pairs.
-    /// Ship-vs-ship copies stay server-only. Asteroid copies run on the predicting client too.
+    /// While the kinematic sweep is off, physics contact events stay in the buffer
+    /// so ramming and rock bounce read the solver pairs. The sweep's copies are
+    /// added only when that sweep is running.
     /// </summary>
     [UpdateInGroup(typeof(AfterPhysicsSystemGroup))]
     [UpdateAfter(typeof(ShipPhysicsContactCollectSystem))]
@@ -2016,10 +2049,14 @@ namespace TitanOrbit.ECS
             if (!SystemAPI.TryGetSingletonBuffer<ShipPhysicsContactElement>(out var pairs))
                 return;
 
-            for (int i = pairs.Length - 1; i >= 0; i--)
+            // Physics asteroid events stay. The kinematic tick no longer replaces them.
+            if (!ShipDeterministicTickSystem.PhysicsOwnsHullMotion)
             {
-                if (pairs[i].Kind == ShipPhysicsContactKind.Asteroid)
-                    pairs.RemoveAt(i);
+                for (int i = pairs.Length - 1; i >= 0; i--)
+                {
+                    if (pairs[i].Kind == ShipPhysicsContactKind.Asteroid)
+                        pairs.RemoveAt(i);
+                }
             }
 
             if (!state.World.IsClient()

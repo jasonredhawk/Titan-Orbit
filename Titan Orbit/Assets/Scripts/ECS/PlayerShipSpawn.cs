@@ -1,6 +1,5 @@
 using TitanOrbit.Core;
 using TitanOrbit.Data;
-using TitanOrbit.Generation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -155,18 +154,11 @@ namespace TitanOrbit.ECS
             if (!usedCollection || shipPrefab == Entity.Null || !em.Exists(shipPrefab))
                 return false;
 
-            if (!ShipHomeSpawnLogic.TryFindHomeSpawnPosition(em, team, orbitElapsed, out spawnPos))
+            // Same-tick bots share team + planet + orbit clock. Salt with the hull id so
+            // each one draws its own interior-ring point around the home planet.
+            if (!ShipHomeSpawnLogic.TryFindHomeSpawnPosition(
+                    em, team, orbitElapsed, (uint)networkId, out spawnPos))
                 return false;
-
-            // Same home point would stack every bot on one pixel. Step them around that point.
-            int slot = networkId - BotShipIds.First;
-            slot %= BotShipIds.MaxPerTeam;
-            if (slot < 0)
-                slot += BotShipIds.MaxPerTeam;
-            float angle = slot * (2f * math.PI / math.max(1, BotShipIds.MaxPerTeam));
-            spawnPos.x += math.cos(angle) * 8f;
-            spawnPos.z += math.sin(angle) * 8f;
-            spawnPos = ToroidalMapEcs.Wrap(spawnPos);
 
             // Same Instantiates as TrySpawn. No connection — the server brain writes ShipInput.
             ship = em.Instantiate(shipPrefab);
