@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TitanOrbit.Shared;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -12,6 +13,8 @@ namespace TitanOrbit.Input
     /// rocket or mine), and toggle flags (space brakes, gem expel, troop drop). Hold-C is
     /// sampled as <see cref="CommsHeld"/> for the keyword comms matrix.
     /// SPACE holds fire the same way left mouse does.
+    /// Touch play reads the floating stick, FIRE, BOOST, and ROCKET from
+    /// <see cref="MobileInputHandler"/> and still writes the same ShipInput bits.
     /// Client only — server has no player input handler.
     ///
     /// [TITAN-ORBIT] Left mouse is both "fire weapon" and "click UI". When the pointer sits over a
@@ -131,27 +134,28 @@ namespace TitanOrbit.Input
         public bool SpaceBrakesEnabled => spaceBrakesEnabled;
         /// <summary>
         /// [TITAN-ORBIT] Left or Right Shift held — OVERDRIVE when combined with thrust (RMB).
-        /// Desktop only; mobile has no overdrive control yet.
+        /// Touch play uses the on-screen BOOST hold instead of Shift.
         /// </summary>
         public bool OverdriveHeld => overdriveHeld;
 
         /// <summary>
         /// [TITAN-ORBIT] C held — open the keyword comms matrix. Gameplay never reads WASD
-        /// for thrust (RMB does that). C is the comms key (S used to be). Desktop only;
-        /// mobile has no mapping yet. <c>ShipCommsPanel</c> owns show/send; this property
-        /// is the raw key sample. The on-screen COMMS button is a separate sticky path.
+        /// for thrust (RMB does that). C is the comms key (S used to be). Touch play
+        /// uses the on-screen COMMS button instead of C. <c>ShipCommsPanel</c> owns show/send;
+        /// this property is the raw key sample. The on-screen COMMS button is a separate sticky path.
         /// </summary>
         public bool CommsHeld
         {
             get
             {
-                if (Application.isMobilePlatform || IsTextEntryFocused())
+                if (TitanOrbitTouchPlay.IsActive || IsTextEntryFocused())
                     return false;
                 return TryResolveKeyboard(out var keyboard) && keyboard.cKey.isPressed;
             }
         }
 
-        public bool IsMobile => Application.isMobilePlatform;
+        /// <summary>True when this machine is using the phone touch HUD (native, WebGL phone, or Force Mobile).</summary>
+        public bool IsMobile => TitanOrbitTouchPlay.IsActive;
 
         /// <summary>
         /// Planar stick (x = world X, y = world Z) from the Move action plus W A D
@@ -228,47 +232,30 @@ namespace TitanOrbit.Input
         /// After raw shoot is computed, mouse-origin fire is cleared when the pointer is over UI
         /// so HUD clicks (ability upgrades, etc.) do not fire the weapon. SPACE is a second
         /// fire hold and is not cleared by that pointer test.
+        /// Touch play reads FIRE / stick / BOOST / ROCKET from <see cref="MobileInputHandler"/>,
+        /// which already sampled this frame (execution order −10100).
         /// </summary>
         private void Update()
         {
             // --- Resolve touch vs desktop input path ---
-            // TouchUiActive means MobileInputHandler owns shoot zones; desktop uses LMB / Shoot action.
-            // SPACE is hold-to-fire on every path (same sustained ShootPressed as left mouse).
+            // TouchUiActive means MobileInputHandler owns FIRE and the floating stick.
+            // Desktop uses LMB / Shoot action. SPACE is hold-to-fire on every path.
             MobileInputHandler mobile = MobileInputHandler.Resolve();
             bool useTouchUi = mobile != null && mobile.TouchUiActive;
             bool spaceShoot = IsSpaceHeld();
 
             if (useTouchUi)
             {
-                // --- Touch / forced-touch shoot ---
-                // Dedicated on-screen shoot button must keep working even though it is UI.
-                // Mouse/action fire (editor hybrid, right-half LMB) still respects the UI gate below.
-                bool actionShoot = shootAction != null && shootAction.IsPressed();
-                bool editorRightHalfMouseShoot = false;
-                if (MobileInputHandler.ForceTouchSteer &&
-                    Mouse.current != null &&
-                    Mouse.current.leftButton.isPressed &&
-                    TryReadFiniteMouseScreenPosition(out Vector2 shootMouse))
-                {
-                    // Right half of the Game view = fire (left half owns stick / aim).
-                    float edge = Screen.width * mobile.RightScreenSplit;
-                    editorRightHalfMouseShoot = shootMouse.x >= edge;
-                }
+                // --- Touch / Force Mobile shoot ---
+                // FIRE is a dedicated hold button (MobileShootHoldRelay). Editor Force Mobile
+                // also treats a right-half click as fire so a mouse can test without hitting FIRE.
+                // SPACE stays a second fire hold, same as desktop.
                 bool dedicatedShootButton = mobile.ShootButtonPressed;
-                bool pointerShoot = actionShoot || editorRightHalfMouseShoot;
+                shootPressed = dedicatedShootButton || spaceShoot;
 
-                // Drop mouse/action fire when the press started over UI; never silence the dedicated shoot button.
-                if (!dedicatedShootButton)
-                    ApplyUiFireHoldGate(ref pointerShoot);
-
-                shootPressed = dedicatedShootButton || pointerShoot || spaceShoot;
-
-                // Phones: thrust only in outer left-drag zone; desktop: legacy on-screen joystick deflection.
-                bool anchorThrust = mobile.LeftThrustFromAnchor;
-                bool legacyJoyThrust = !Application.isMobilePlatform && !MobileInputHandler.ForceTouchSteer
-                    && mobile.JoystickDeflectedBeyondDeadZone();
-                bool joyThrust = anchorThrust || legacyJoyThrust;
-                moveForwardPressed = joyThrust
+                // Stick past the thrust ring = RMB. Turret exit already reads MoveForwardPressed.
+                // Editor RMB still thrusts so a desktop tester can undock without the stick.
+                moveForwardPressed = mobile.LeftThrustFromAnchor
                     || (Mouse.current != null && Mouse.current.rightButton.isPressed);
             }
             else
@@ -306,20 +293,27 @@ namespace TitanOrbit.Input
             // unfocused Game view (Keyboard.current null) still sees the hold.
             // Typing in NOTES / the name field must not engage overdrive.
             overdriveHeld = false;
-            if (!typing && !Application.isMobilePlatform && TryResolveKeyboard(out var shiftKeyboard))
+            if (!typing && useTouchUi && mobile != null && mobile.OverdriveHeld)
+            {
+                // On-screen BOOST hold — same ShipInput.Overdrive bit as Shift.
+                overdriveHeld = true;
+            }
+            else if (!typing && !TitanOrbitTouchPlay.IsActive && TryResolveKeyboard(out var shiftKeyboard))
             {
                 overdriveHeld = shiftKeyboard.leftShiftKey.isPressed
                     || shiftKeyboard.rightShiftKey.isPressed;
             }
 
-            // --- Q activates the focused loadout pack ---
+            // --- Q / ROCKET button activates the focused loadout pack ---
             // [TITAN-ORBIT] One key for the whole left-side list. Up/Down (and clicks)
             // move the caret. WasPressedThisFrame so holding Q does not dump the pack.
             // Q is also the FireRocket binding; the keyboard read covers a missing action.
             // Skipped while a text field is focused so a note can contain the letter Q.
+            // Touch play taps the ROCKET button, which latches one consume on MobileInputHandler.
             bool actionRocket = !typing && rocketAction != null && rocketAction.WasPressedThisFrame();
             bool keyRocket = !typing && TryResolveKeyboard(out var keys) && keys.qKey.wasPressedThisFrame;
-            rocketPressed = actionRocket || keyRocket;
+            bool touchRocket = !typing && useTouchUi && mobile != null && mobile.ConsumeRocketTap();
+            rocketPressed = actionRocket || keyRocket || touchRocket;
         }
 
         /// <summary>
@@ -495,16 +489,16 @@ namespace TitanOrbit.Input
 
             if (useTouchUi)
             {
-                // --- Touch / left-drag aim (phones + ForceTouchSteer in Editor) ---
-                if (mobile.TryGetLeftDragAimWorldPoint(cam, transform, out Vector3 leftAim))
+                // --- Touch / floating-stick aim (phones + Force Mobile in Editor) ---
+                // Aim origin is the local hull presentation pose. NceGameRoot sits near
+                // world zero, so using this.transform made ShipInputBridge yaw at the wrong point.
+                Vector3 shipOrigin = ResolveTouchAimOrigin();
+
+                if (mobile.TryGetLeftDragAimWorldPoint(cam, shipOrigin, out Vector3 leftAim))
                 {
                     worldPos = leftAim;
                     return true;
                 }
-
-                if (mobile.TryGetAimScreenPosition(cam, out Vector2 aimScreen) &&
-                    TryScreenToPlayPlane(cam, aimScreen, out worldPos))
-                    return true;
 
                 if (mobile.JoystickDeflectedBeyondDeadZone())
                 {
@@ -520,15 +514,11 @@ namespace TitanOrbit.Input
                     r.y = 0f;
                     r.Normalize();
                     Vector3 flat = (r * joy.x + f * joy.y).normalized;
-                    worldPos = transform.position + flat * 10f;
+                    worldPos = shipOrigin + flat * 10f;
                     return true;
                 }
 
-                // Editor / hybrid: mouse aim while touch HUD is forced on.
-                if (TryReadFiniteMouseScreenPosition(out Vector2 hybridMouse) &&
-                    TryScreenToPlayPlane(cam, hybridMouse, out worldPos))
-                    return true;
-
+                // No stick deflection: keep current facing (ShipInputBridge treats false as zero aim).
                 return false;
             }
 
@@ -581,6 +571,20 @@ namespace TitanOrbit.Input
 
             worldPos = ray.GetPoint(distance);
             return IsFiniteVec3(worldPos);
+        }
+
+        /// <summary>
+        /// Local ship world position for stick aim. Prefers the presentation pose so
+        /// camera follow and hull yaw share one point. Falls back to this transform
+        /// only before the first pose arrives (join / spawn).
+        /// </summary>
+        static Vector3 ResolveTouchAimOrigin()
+        {
+            // --- Presentation pose ---
+            // [HYBRID] ShipDisplayPose is written after NetCode smoothing — same point the camera follows.
+            if (ShipDisplayPose.HasLocalPose)
+                return ShipDisplayPose.LocalPosition;
+            return Vector3.zero;
         }
 
         /// <summary>[STANDARD] True when both components are real numbers (not NaN / Infinity).</summary>

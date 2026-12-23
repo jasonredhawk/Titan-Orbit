@@ -11,6 +11,7 @@ using TitanOrbit.ECS;
 using TitanOrbit.Generation;
 using TitanOrbit.Game;
 using TitanOrbit.Input;
+using TitanOrbit.Shared;
 using TitanOrbit.Simulation;
 using Shapes;
 
@@ -1732,7 +1733,9 @@ namespace TitanOrbit.UI
             buttonRect.anchorMax = new Vector2(0, 1);
             buttonRect.pivot = new Vector2(0, 1);
             buttonRect.anchoredPosition = new Vector2(8, -8);
-            buttonRect.sizeDelta = new Vector2(52f, 22f);
+            // Touch play needs a larger tap target than the desktop [M] chip.
+            bool touchPlay = TitanOrbitTouchPlay.IsActive;
+            buttonRect.sizeDelta = touchPlay ? new Vector2(72f, 36f) : new Vector2(52f, 22f);
             
             Image buttonImage = buttonObj.AddComponent<Image>();
             buttonImage.sprite = GetOrCreateWhiteUiSprite();
@@ -1790,10 +1793,10 @@ namespace TitanOrbit.UI
             labelRt.offsetMax = new Vector2(-2f, -1f);
 
             expandButtonLabel = labelGo.AddComponent<TextMeshProUGUI>();
-            expandButtonLabel.text = "[M]ap";
+            expandButtonLabel.text = TitanOrbitTouchPlay.IsActive ? "MAP" : "[M]ap";
             expandButtonLabel.alignment = TextAlignmentOptions.Center;
             expandButtonLabel.fontStyle = FontStyles.Bold;
-            expandButtonLabel.fontSize = 11f;
+            expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 16f : 11f;
             expandButtonLabel.characterSpacing = 0.6f;
             expandButtonLabel.color = new Color(0.88f, 0.92f, 0.98f, 1f);
             expandButtonLabel.raycastTarget = false;
@@ -1952,13 +1955,15 @@ namespace TitanOrbit.UI
                         buttonRect.anchorMax = new Vector2(0.5f, 1f);
                         buttonRect.pivot = new Vector2(0.5f, 1f);
                         buttonRect.anchoredPosition = new Vector2(0, -8);
-                        buttonRect.sizeDelta = new Vector2(32f, 24f);
+                        buttonRect.sizeDelta = TitanOrbitTouchPlay.IsActive
+                            ? new Vector2(48f, 36f)
+                            : new Vector2(32f, 24f);
                     }
 
                     if (expandButtonLabel != null)
                     {
                         expandButtonLabel.text = "\u00d7";
-                        expandButtonLabel.fontSize = 12f;
+                        expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 18f : 12f;
                     }
                 }
                 
@@ -2221,13 +2226,15 @@ namespace TitanOrbit.UI
                     buttonRect.anchorMax = new Vector2(0, 1);
                     buttonRect.pivot = new Vector2(0, 1);
                     buttonRect.anchoredPosition = new Vector2(8, -8);
-                    buttonRect.sizeDelta = new Vector2(52f, 22f);
+                    buttonRect.sizeDelta = TitanOrbitTouchPlay.IsActive
+                        ? new Vector2(72f, 36f)
+                        : new Vector2(52f, 22f);
                 }
 
                 if (expandButtonLabel != null)
                 {
-                    expandButtonLabel.text = "[M]ap";
-                    expandButtonLabel.fontSize = 11f;
+                    expandButtonLabel.text = TitanOrbitTouchPlay.IsActive ? "MAP" : "[M]ap";
+                    expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 16f : 11f;
                 }
             }
             

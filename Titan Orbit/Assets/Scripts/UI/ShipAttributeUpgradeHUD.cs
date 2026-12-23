@@ -608,9 +608,13 @@ namespace TitanOrbit.UI
             if (canvasW < 100f || canvasH < 100f)
                 return false;
 
-            _layoutScale = Application.isMobilePlatform ? Mathf.Clamp(mobileHudScale, 1f, 2.25f) : 1f;
+            // Touch play includes WebGL phones, which do not set Application.isMobilePlatform.
+            _layoutScale = TitanOrbitTouchPlay.IsActive ? Mathf.Clamp(mobileHudScale, 1f, 2.25f) : 1f;
             insetL = S(upgradeStripInsetFromLeft);
             insetB = S(upgradeStripInsetFromBottom);
+            // Lift the strip above the floating stick rest hint and FIRE cluster.
+            if (TitanOrbitTouchPlay.IsActive)
+                insetB += S(88f);
             spacing = S(buttonSpacing);
             barH = S(barHeight);
 

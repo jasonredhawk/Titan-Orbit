@@ -657,13 +657,13 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// True when this machine may open the matrix: in a match, flying, desktop, no
-        /// blocking overlay. Mobile is v2 (no C key, no on-screen comms button yet).
+        /// True when this machine may open the matrix: in a match, flying, no
+        /// blocking overlay. Touch play uses the on-screen COMMS button instead of hold-C.
         /// </summary>
         bool CanUseComms()
         {
-            if (Application.isMobilePlatform)
-                return false;
+            // --- Match / overlay gates ---
+            // Touch play is allowed: the COMMS keycap opens the same card hold-C uses on desktop.
             if (ClientTeamFlowState.ShouldSuppressLocalPlayerControl())
                 return false;
             if (!EcsGameBridge.IsNetworkInGame() || !EcsGameBridge.HasLocalPlayerShip())

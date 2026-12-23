@@ -54,7 +54,7 @@ namespace TitanOrbit.Editor
             EditorUtility.DisplayDialog(
                 "Add Mobile Touch Canvas",
                 $"Added \"{MobileControlsEditorUtility.MobileTouchRootName}\" next to your UI.\n\n" +
-                "Steer on the left half of the screen; fire on the right. Assign Classic Hud Canvas on MobileControls to hide desktop HUD on phones.",
+                "Left thumb plants a floating stick (drag = aim, past the ring = thrust). FIRE is the lower-right hold button. Assign Classic Hud Canvas on MobileControls to hide desktop HUD on phones.",
                 "OK");
         }
 

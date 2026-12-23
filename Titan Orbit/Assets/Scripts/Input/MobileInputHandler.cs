@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using TitanOrbit.Shared;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -6,105 +7,154 @@ using UnityEngine.InputSystem;
 namespace TitanOrbit.Input
 {
     /// <summary>
-    /// Mobile touch input: left-half anchor steering (rotate / thrust zones) + fire on the right
-    /// screen half (or optional shoot rect). Feeds <see cref="PlayerInputHandler"/> and
-    /// <see cref="Game.ShipInputBridge"/> with joystick vector and shoot hold. Legacy on-screen
-    /// joystick visuals are optional (editor / fallback). Client-only — not used on dedicated server.
+    /// Phone / Force-Mobile flight input. A floating stick on the left aims the hull
+    /// (drag direction) and thrusts when the finger leaves the ring. A dedicated FIRE
+    /// hold button shoots. OVERDRIVE and ROCKET are on-screen holds / taps.
+    /// Feeds <see cref="PlayerInputHandler"/> — it does not write ECS or move the ship.
+    /// Client only. Runs at execution order −10100 so this frame's touch is ready
+    /// before <see cref="PlayerInputHandler"/> (−10050) and <c>ShipInputBridge</c> (−10000).
     /// </summary>
-    [DefaultExecutionOrder(-200)]
+    [DefaultExecutionOrder(-10100)]
     public class MobileInputHandler : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IDragHandler
     {
+        /// <summary>Scene singleton. Prefer <see cref="Resolve"/> so desktop frames stay cheap.</summary>
         public static MobileInputHandler Instance { get; private set; }
-        /// <summary>When true, anchor steering runs in the editor (see <see cref="TitanOrbit.UI.MobileControls"/> Force Mobile).</summary>
+
+        /// <summary>
+        /// When true, stick + FIRE run in the Editor Game view (Force Mobile).
+        /// Set by <c>MobileControls</c>.
+        /// </summary>
         public static bool ForceTouchSteer { get; private set; }
 
+        /// <summary>Turns Editor mouse-as-finger sampling on or off.</summary>
         public static void SetForceTouchSteer(bool value) => ForceTouchSteer = value;
 
         [Header("References")]
-        [Tooltip("Optional; if set, only this rect counts as fire instead of the whole right half.")]
+        [Tooltip("FIRE hold rect. Touches here do not plant the stick.")]
         [SerializeField] private RectTransform shootButtonArea;
-        [Tooltip("When true and Shoot Button Area is null, any touch on the right half (past Left Screen Portion) fires.")]
-        [SerializeField] private bool useRightHalfScreenForShoot = true;
-        [Tooltip("Rects that block firing (e.g. air-brake buttons on the right).")]
+        [Tooltip("Rects that must not plant the stick (FIRE, BRAKES, BOOST, ROCKET).")]
         [SerializeField] private RectTransform[] shootZoneExclusions;
         [SerializeField] private RectTransform joystickBackground;
         [SerializeField] private RectTransform joystickHandle;
         [SerializeField] private float joystickRadius = 72f;
 
-        [Header("Left-half anchor steering")]
-        [Tooltip("Fraction of screen width [0,1] treated as the left steering half (not the fire side).")]
-        [SerializeField, Range(0.25f, 0.85f)] private float leftScreenPortion = 0.5f;
-        [Tooltip("Ignore tiny jitter from anchor in pixels (no rotate until exceeded).")]
-        [SerializeField] private float microDragDeadzonePixels = 10f;
-        [Tooltip("Distance from anchor (px) at or beyond which thrust engages (inner band is rotate-only).")]
-        [SerializeField] private float thrustZoneMinPixels = 168f;
+        [Header("Left-half floating stick")]
+        [Tooltip("Fraction of screen width [0,1] treated as the left stick half.")]
+        [SerializeField, Range(0.25f, 0.85f)] private float leftScreenPortion = 0.45f;
+        [Tooltip("Ignore tiny jitter from the plant point, as a fraction of the short screen side.")]
+        [SerializeField, Range(0.005f, 0.05f)] private float microDragDeadzoneShortSide = 0.012f;
+        [Tooltip("Thrust ring radius as a fraction of the short screen side (about 18–22%).")]
+        [SerializeField, Range(0.12f, 0.30f)] private float thrustRingShortSideFraction = 0.20f;
 
+        /// <summary>Normalized stick vector (x right, y up) after the micro deadzone.</summary>
         private Vector2 joystickInput;
+        /// <summary>Legacy pointer-drag joystick path; unused when the background rect is null.</summary>
         private bool isJoystickActive;
+        /// <summary>True while FIRE is held (button relay and/or Editor right-half click).</summary>
         private bool shootButtonHeld;
-        /// <summary>Hold state from <see cref="TitanOrbit.UI.MobileShootHoldRelay"/>; merged with touch-in-rect so rect tests cannot drop fire.</summary>
+        /// <summary>Hold state from <c>MobileShootHoldRelay</c> on the FIRE button.</summary>
         private bool relayShootHeld;
+        /// <summary>Hold state from the on-screen OVERDRIVE / BOOST button.</summary>
+        private bool overdriveHeld;
+        /// <summary>True for one consume after the ROCKET button is tapped.</summary>
+        private bool rocketTapLatched;
+        /// <summary>True after <see cref="Initialize"/> — PlayerInputHandler then uses this path.</summary>
         private bool touchUiActive;
+        /// <summary>Canvas used for Screen Space Camera rect tests. Overlay canvases use a null camera.</summary>
         private Canvas rootCanvas;
 
+        /// <summary>Finger id that owns the floating stick. −1 = none.</summary>
         private int anchorFingerId = -1;
+        /// <summary>Screen pixel where the stick planted (bottom-left origin).</summary>
         private Vector2 anchorScreen;
+        /// <summary>Finger minus plant, in screen pixels.</summary>
         private Vector2 leftDragDeltaScreen;
+        /// <summary>Length of <see cref="leftDragDeltaScreen"/>.</summary>
         private float leftDragDistancePixels;
+        /// <summary>True while a left-half finger owns the stick.</summary>
         private bool leftAnchorActive;
 
-        private static readonly List<Vector2> s_scratchScreenPoints = new List<Vector2>(8);
+        /// <summary>Reused UI raycast list so stick-plant tests do not allocate each press.</summary>
+        private readonly List<RaycastResult> _uiRaycastHits = new List<RaycastResult>(8);
+        /// <summary>Reused pointer payload for the stick-plant UI test.</summary>
+        private PointerEventData _uiPointerEventData;
 
+        /// <summary>Scratch list of live touches this frame (legacy + Input System).</summary>
+        private static readonly List<TouchInfo> s_touches = new List<TouchInfo>(8);
+
+        /// <summary>Normalized stick after deadzone. Zero when the stick is idle.</summary>
         public Vector2 JoystickInput => joystickInput;
+        /// <summary>True while FIRE should shoot this frame.</summary>
         public bool ShootButtonPressed => shootButtonHeld;
+        /// <summary>True while the BOOST / OVERDRIVE button is held.</summary>
+        public bool OverdriveHeld => overdriveHeld;
+        /// <summary>True after Initialize; desktop play leaves this false.</summary>
         public bool TouchUiActive => touchUiActive;
-        /// <summary>Same as left screen portion: x &gt;= Screen.width * this is the right (fire) side.</summary>
+        /// <summary>Same as left screen portion: x ≥ Screen.width × this is the right side.</summary>
         public float RightScreenSplit => leftScreenPortion;
 
+        /// <summary>True while a finger owns the floating stick.</summary>
         public bool LeftAnchorActive => leftAnchorActive;
+        /// <summary>Stick drag in screen pixels.</summary>
         public Vector2 LeftDragDeltaScreen => leftDragDeltaScreen;
+        /// <summary>Stick drag length in screen pixels.</summary>
         public float LeftDragDistancePixels => leftDragDistancePixels;
-        /// <summary>True when drag is far enough to apply thrust (outer zone).</summary>
-        public bool LeftThrustFromAnchor => leftAnchorActive && leftDragDistancePixels >= thrustZoneMinPixels;
-        /// <summary>True when drag is enough to aim / rotate (past micro deadzone).</summary>
-        public bool LeftRotationFromAnchor => leftAnchorActive && leftDragDistancePixels >= microDragDeadzonePixels;
+        /// <summary>True when drag is far enough to apply thrust (outside the ring).</summary>
+        public bool LeftThrustFromAnchor => leftAnchorActive && leftDragDistancePixels >= ThrustRingRadiusPx;
+        /// <summary>True when drag is enough to aim / rotate (past the micro deadzone).</summary>
+        public bool LeftRotationFromAnchor => leftAnchorActive && leftDragDistancePixels >= MicroDeadzonePx;
 
-        /// <summary>Screen-space anchor for steer UI (pixels, bottom-left origin).</summary>
+        /// <summary>Screen-space plant point for the stick visual (pixels, bottom-left origin).</summary>
         public Vector2 SteerAnchorScreenPx => anchorScreen;
-        /// <summary>Current finger position in screen pixels (anchor + drag).</summary>
+        /// <summary>Current finger position in screen pixels (plant + drag).</summary>
         public Vector2 SteerFingerScreenPx => anchorScreen + leftDragDeltaScreen;
-        /// <summary>Radius in pixels at which thrust engages; use for UI ring.</summary>
-        public float SteerThrustRingRadiusPx => thrustZoneMinPixels;
+        /// <summary>Radius in pixels at which thrust engages; used by the UI ring.</summary>
+        public float SteerThrustRingRadiusPx => ThrustRingRadiusPx;
         /// <summary>Micro deadzone radius in pixels for rotation start.</summary>
-        public float SteerMicroDeadzonePx => microDragDeadzonePixels;
+        public float SteerMicroDeadzonePx => MicroDeadzonePx;
 
+        /// <summary>Short screen side in pixels — stick sizes scale from this, not a fixed 168 px.</summary>
+        static float ShortSidePx => Mathf.Max(1f, Mathf.Min(Screen.width, Screen.height));
+
+        /// <summary>Live thrust-ring radius from the short-side fraction.</summary>
+        float ThrustRingRadiusPx => ShortSidePx * thrustRingShortSideFraction;
+
+        /// <summary>Live micro deadzone from the short-side fraction, at least 8 px.</summary>
+        float MicroDeadzonePx => Mathf.Max(8f, ShortSidePx * microDragDeadzoneShortSide);
+
+        /// <summary>
+        /// Returns the handler only when the touch HUD is live.
+        /// Avoids FindObjectsByType — that used to cost several milliseconds per frame on desktop.
+        /// </summary>
         public static MobileInputHandler Resolve()
         {
             // --- Resolve value ---
-            // [TITAN-ORBIT] Desktop Instance.touchUiActive is false, so the old
-            // FindObjectsByType fallback ran twice per frame (PlayerInputHandler +
-            // ShipInputBridge aim). Profiler 41538–42200: 5–8 ms each, ~12 ms total.
             var inst = Instance;
             if (inst != null && inst.isActiveAndEnabled && inst.touchUiActive)
                 return inst;
             return null;
         }
 
+        /// <summary>[UNITY] Registers the singleton as soon as the object wakes.</summary>
         private void Awake()
         {
             RegisterSingleton();
         }
 
+        /// <summary>[UNITY] Clears the singleton if this instance owned it.</summary>
         private void OnDestroy()
         {
             if (Instance == this)
                 Instance = null;
         }
 
-        /// <summary>Wire from <see cref="TitanOrbit.UI.MobileControls"/>. Shoot rect optional when using right-half firing.</summary>
+        /// <summary>
+        /// Called from <c>MobileControls</c> after the FIRE button and exclusion rects exist.
+        /// Turns on <see cref="TouchUiActive"/> so <see cref="PlayerInputHandler"/> reads this path.
+        /// </summary>
         public void Initialize(RectTransform shootRect, RectTransform joyBackground, RectTransform joyHandle, float legacyJoystickRadius, RectTransform[] shootExclusions = null)
         {
-            // --- Initialize ---
+            // --- Wire rects ---
             shootButtonArea = shootRect;
             if (shootExclusions != null)
                 shootZoneExclusions = shootExclusions;
@@ -120,16 +170,16 @@ namespace TitanOrbit.Input
             RegisterSingleton();
         }
 
-        /// <summary>Assign canvas root used for camera resolution when no shoot rect (e.g. mobile button canvas only).</summary>
+        /// <summary>Assign canvas root used for camera resolution when no shoot rect.</summary>
         public void SetRootCanvasForUiTests(Canvas canvas)
         {
             if (canvas != null)
                 rootCanvas = canvas;
         }
 
+        /// <summary>Keeps one live handler. A duplicate component destroys itself.</summary>
         private void RegisterSingleton()
         {
-            // --- RegisterSingleton ---
             if (Instance != null && Instance != this)
             {
                 Destroy(this);
@@ -138,11 +188,30 @@ namespace TitanOrbit.Input
             Instance = this;
         }
 
+        /// <summary>FIRE button pointer down/up. Merged with Editor right-half click.</summary>
         public void SetShootHeld(bool held) => relayShootHeld = held;
 
+        /// <summary>BOOST / OVERDRIVE button pointer down/up.</summary>
+        public void SetOverdriveHeld(bool held) => overdriveHeld = held;
+
+        /// <summary>ROCKET / MINE tap. <see cref="ConsumeRocketTap"/> clears it once.</summary>
+        public void NotifyRocketTapped() => rocketTapLatched = true;
+
+        /// <summary>
+        /// True once per ROCKET tap. <see cref="PlayerInputHandler"/> calls this in Update
+        /// so the same tap cannot fire twice.
+        /// </summary>
+        public bool ConsumeRocketTap()
+        {
+            if (!rocketTapLatched)
+                return false;
+            rocketTapLatched = false;
+            return true;
+        }
+
+        /// <summary>Camera for pointer-event rect tests. Overlay canvases return null.</summary>
         private UnityEngine.Camera GetUiEventCamera(PointerEventData eventData)
         {
-            // --- Compute value ---
             if (eventData != null && eventData.pressEventCamera != null)
                 return eventData.pressEventCamera;
             if (eventData != null && eventData.enterEventCamera != null)
@@ -150,9 +219,9 @@ namespace TitanOrbit.Input
             return GetUiCameraForRectTests();
         }
 
+        /// <summary>World camera for this canvas, or null when the canvas is Screen Space Overlay.</summary>
         private UnityEngine.Camera GetUiCameraForRectTests()
         {
-            // --- Compute value ---
             if (rootCanvas == null && shootButtonArea != null)
                 rootCanvas = shootButtonArea.GetComponentInParent<Canvas>();
             if (rootCanvas == null && joystickBackground != null)
@@ -167,9 +236,9 @@ namespace TitanOrbit.Input
             return null;
         }
 
+        /// <summary>True when the screen point sits inside the rect (overlay or camera canvas).</summary>
         private bool ScreenPointInRect(RectTransform rect, Vector2 screenPoint)
         {
-            // --- ScreenPointInRect ---
             if (rect == null) return false;
             UnityEngine.Camera cam = GetUiCameraForRectTests();
             if (RectTransformUtility.RectangleContainsScreenPoint(rect, screenPoint, null))
@@ -179,9 +248,11 @@ namespace TitanOrbit.Input
             return false;
         }
 
-        private bool IsInShootExclusion(Vector2 screenPoint)
+        /// <summary>True when the point is on FIRE / BRAKES / BOOST / ROCKET so the stick must not plant.</summary>
+        private bool IsInControlExclusion(Vector2 screenPoint)
         {
-            // --- IsInShootExclusion ---
+            if (shootButtonArea != null && ScreenPointInRect(shootButtonArea, screenPoint))
+                return true;
             if (shootZoneExclusions == null) return false;
             for (int i = 0; i < shootZoneExclusions.Length; i++)
             {
@@ -191,56 +262,46 @@ namespace TitanOrbit.Input
             return false;
         }
 
-        /// <summary>True when this screen position should count as hold-to-fire (right half or optional shoot rect).</summary>
-        private bool IsInShootFireZone(Vector2 screenPoint)
-        {
-            // --- IsInShootFireZone ---
-            if (IsInShootExclusion(screenPoint))
-                return false;
-            if (shootButtonArea != null)
-                return ScreenPointInRect(shootButtonArea, screenPoint);
-            return useRightHalfScreenForShoot && screenPoint.x >= Screen.width * leftScreenPortion;
-        }
-
+        /// <summary>Legacy EventSystem path — only used if a joystick background is assigned.</summary>
         public void OnPointerDown(PointerEventData eventData)
         {
-            // --- OnPointerDown ---
             if (joystickBackground == null) return;
             isJoystickActive = true;
             UpdateJoystick(eventData);
         }
 
+        /// <summary>Legacy EventSystem drag for an assigned joystick background.</summary>
         public void OnDrag(PointerEventData eventData)
         {
             if (isJoystickActive)
                 UpdateJoystick(eventData);
         }
 
+        /// <summary>Legacy EventSystem pointer up.</summary>
         public void OnPointerUp(PointerEventData eventData)
         {
-            // --- OnPointerUp ---
             if (!isJoystickActive) return;
             isJoystickActive = false;
-            if (!Application.isMobilePlatform && !ForceTouchSteer)
+            if (!TitanOrbitTouchPlay.IsActive && !ForceTouchSteer)
                 ClearJoystickVisual();
         }
 
+        /// <summary>
+        /// Samples touches (and Editor mouse) before PlayerInputHandler reads this frame.
+        /// Skips when the touch HUD is off so desktop play stays on mouse aim.
+        /// </summary>
         private void Update()
         {
-            // --- Per-frame refresh ---
+            // --- Gate ---
             if (!touchUiActive)
                 return;
-            if (!(Application.isMobilePlatform || ForceTouchSteer))
+            if (!(TitanOrbitTouchPlay.IsActive || ForceTouchSteer))
                 return;
 
             ApplyPhysicalTouchState();
         }
 
-        private void ApplyPhysicalTouchState()
-        {
-            GatherActiveTouchesDetailed();
-        }
-
+        /// <summary>One packed touch sample. Finger id stays stable for the stick owner.</summary>
         private struct TouchInfo
         {
             public int fingerId;
@@ -248,11 +309,13 @@ namespace TitanOrbit.Input
             public UnityEngine.TouchPhase phase;
         }
 
-        private static readonly List<TouchInfo> s_touches = new List<TouchInfo>(8);
-
+        /// <summary>
+        /// Reads every live finger, updates FIRE, and drives the floating stick.
+        /// Editor Force Mobile injects the mouse as finger 0.
+        /// </summary>
         private void GatherActiveTouchesDetailed()
         {
-            // --- GatherActiveTouchesDetailed ---
+            // --- Collect legacy touch API ---
             s_touches.Clear();
             int legacy = UnityEngine.Input.touchCount;
             for (int i = 0; i < legacy; i++)
@@ -266,6 +329,7 @@ namespace TitanOrbit.Input
                 });
             }
 
+            // --- Input System fallback (some WebGL / Editor devices skip the legacy API) ---
             if (s_touches.Count == 0 && Touchscreen.current != null)
             {
                 Touchscreen ts = Touchscreen.current;
@@ -316,22 +380,45 @@ namespace TitanOrbit.Input
                 }
             }
 
-            float leftEdge = Screen.width * leftScreenPortion;
-            bool shoot = false;
-
-            for (int i = 0; i < s_touches.Count; i++)
+            // --- Editor Force Mobile: mouse acts as one finger ---
+            if (ForceTouchSteer && Mouse.current != null)
             {
-                if (IsInShootFireZone(s_touches[i].position))
-                    shoot = true;
+                Vector2 mp = Mouse.current.position.ReadValue();
+                bool pressed = Mouse.current.leftButton.isPressed;
+                bool began = Mouse.current.leftButton.wasPressedThisFrame;
+                bool released = Mouse.current.leftButton.wasReleasedThisFrame;
+                if (pressed || released)
+                {
+                    UnityEngine.TouchPhase phase;
+                    if (released && !pressed)
+                        phase = UnityEngine.TouchPhase.Ended;
+                    else if (began)
+                        phase = UnityEngine.TouchPhase.Began;
+                    else
+                        phase = UnityEngine.TouchPhase.Moved;
+                    s_touches.Add(new TouchInfo
+                    {
+                        fingerId = 0,
+                        position = mp,
+                        phase = phase
+                    });
+                }
             }
+
+            // --- FIRE: dedicated button, plus Editor right-half click for Force Mobile ---
+            bool editorRightHalfFire = false;
             if (ForceTouchSteer && Mouse.current != null && Mouse.current.leftButton.isPressed)
             {
                 Vector2 mp = Mouse.current.position.ReadValue();
-                if (IsInShootFireZone(mp))
-                    shoot = true;
+                float edge = Screen.width * leftScreenPortion;
+                // Right-half click fires only when it is not on a HUD / cluster button.
+                if (mp.x >= edge && !IsPointerOverBlockingUi(mp) && (shootButtonArea == null || !ScreenPointInRect(shootButtonArea, mp)))
+                    editorRightHalfFire = true;
             }
-            shootButtonHeld = shoot || relayShootHeld;
+            shootButtonHeld = relayShootHeld || editorRightHalfFire;
 
+            // --- Follow the stick owner ---
+            float leftEdge = Screen.width * leftScreenPortion;
             bool sawAnchorFinger = false;
             if (anchorFingerId >= 0)
             {
@@ -354,6 +441,7 @@ namespace TitanOrbit.Input
                     ClearLeftAnchor();
             }
 
+            // --- Plant a new stick on a left-half Began that is not on UI ---
             if (anchorFingerId < 0)
             {
                 for (int i = 0; i < s_touches.Count; i++)
@@ -361,11 +449,11 @@ namespace TitanOrbit.Input
                     var ti = s_touches[i];
                     if (ti.phase != UnityEngine.TouchPhase.Began)
                         continue;
-                    if (IsInShootExclusion(ti.position))
+                    if (ti.position.x >= leftEdge)
                         continue;
-                    if (shootButtonArea != null && ScreenPointInRect(shootButtonArea, ti.position))
+                    if (IsInControlExclusion(ti.position))
                         continue;
-                    if (useRightHalfScreenForShoot && shootButtonArea == null && ti.position.x >= leftEdge)
+                    if (IsPointerOverBlockingUi(ti.position))
                         continue;
                     anchorFingerId = ti.fingerId;
                     anchorScreen = ti.position;
@@ -382,12 +470,7 @@ namespace TitanOrbit.Input
                 leftDragDistancePixels = 0f;
             }
 
-            if (!leftAnchorActive && joystickBackground == null)
-            {
-                joystickInput = Vector2.zero;
-                return;
-            }
-
+            // --- Stick vector for aim ---
             if (leftAnchorActive && LeftRotationFromAnchor)
             {
                 Vector2 n = leftDragDeltaScreen.normalized;
@@ -397,7 +480,7 @@ namespace TitanOrbit.Input
             }
             else if (joystickBackground != null)
             {
-                ProcessLegacyJoystickFromScratchPoints();
+                ProcessLegacyJoystickFromTouches();
             }
             else
             {
@@ -411,9 +494,15 @@ namespace TitanOrbit.Input
             }
         }
 
+        /// <summary>Alias kept so Update reads as "apply this frame's fingers".</summary>
+        private void ApplyPhysicalTouchState()
+        {
+            GatherActiveTouchesDetailed();
+        }
+
+        /// <summary>Drops the stick owner and zeros drag. Facing stays where the hull last aimed.</summary>
         private void ClearLeftAnchor()
         {
-            // --- Clear state ---
             anchorFingerId = -1;
             leftAnchorActive = false;
             leftDragDeltaScreen = Vector2.zero;
@@ -422,9 +511,9 @@ namespace TitanOrbit.Input
                 joystickHandle.anchoredPosition = Vector2.zero;
         }
 
+        /// <summary>Moves an optional legacy handle to match stick drag.</summary>
         private void UpdateLegacyJoystickVisualFromDelta()
         {
-            // --- Per-frame refresh ---
             if (joystickHandle == null)
                 return;
             float r = Mathf.Min(leftDragDistancePixels, joystickRadius);
@@ -432,26 +521,20 @@ namespace TitanOrbit.Input
             joystickHandle.anchoredPosition = dir * r;
         }
 
-        private void ProcessLegacyJoystickFromScratchPoints()
+        /// <summary>Legacy on-screen joystick if a background rect is assigned. Live HUD leaves it null.</summary>
+        private void ProcessLegacyJoystickFromTouches()
         {
-            // --- ProcessLegacyJoystickFromScratchPoints ---
             UnityEngine.Camera uiCam = GetUiCameraForRectTests();
             bool joy = false;
             Vector2 joyNorm = Vector2.zero;
             Vector2 joyAnchored = Vector2.zero;
 
-            s_scratchScreenPoints.Clear();
             for (int i = 0; i < s_touches.Count; i++)
             {
                 if (s_touches[i].phase == UnityEngine.TouchPhase.Ended || s_touches[i].phase == UnityEngine.TouchPhase.Canceled)
                     continue;
-                s_scratchScreenPoints.Add(s_touches[i].position);
-            }
-
-            for (int i = 0; i < s_scratchScreenPoints.Count; i++)
-            {
-                Vector2 sp = s_scratchScreenPoints[i];
-                if (IsInShootFireZone(sp))
+                Vector2 sp = s_touches[i].position;
+                if (shootButtonArea != null && ScreenPointInRect(shootButtonArea, sp))
                     continue;
                 if (joystickBackground != null && ScreenPointInRect(joystickBackground, sp))
                 {
@@ -472,24 +555,23 @@ namespace TitanOrbit.Input
             }
             else if (!leftAnchorActive)
             {
-                // --- if ---
                 joystickInput = Vector2.zero;
                 if (joystickHandle != null)
                     joystickHandle.anchoredPosition = Vector2.zero;
             }
         }
 
+        /// <summary>Zeros stick output and recenters an optional legacy handle.</summary>
         private void ClearJoystickVisual()
         {
-            // --- Clear state ---
             joystickInput = Vector2.zero;
             if (joystickHandle != null)
                 joystickHandle.anchoredPosition = Vector2.zero;
         }
 
+        /// <summary>Legacy pointer-drag joystick math.</summary>
         private void UpdateJoystick(PointerEventData eventData)
         {
-            // --- Per-frame refresh ---
             if (joystickBackground == null || joystickHandle == null) return;
 
             UnityEngine.Camera uiCam = GetUiEventCamera(eventData);
@@ -506,18 +588,22 @@ namespace TitanOrbit.Input
             joystickHandle.anchoredPosition = clamped;
         }
 
-        /// <summary>World point used to aim the ship from left drag (camera-relative on XZ).</summary>
-        public bool TryGetLeftDragAimWorldPoint(UnityEngine.Camera cam, Transform ship, out Vector3 worldPoint)
+        /// <summary>
+        /// World point used to aim the ship from stick drag (camera-relative on XZ).
+        /// <paramref name="shipWorldPosition"/> must be the local hull, not NceGameRoot.
+        /// </summary>
+        public bool TryGetLeftDragAimWorldPoint(UnityEngine.Camera cam, Vector3 shipWorldPosition, out Vector3 worldPoint)
         {
-            // --- Attempt resolution ---
-            worldPoint = ship != null ? ship.position : Vector3.zero;
-            if (!LeftRotationFromAnchor || cam == null || ship == null)
+            worldPoint = shipWorldPosition;
+            if (!LeftRotationFromAnchor || cam == null)
                 return false;
 
             Vector2 d = leftDragDeltaScreen.normalized;
             if (d.sqrMagnitude < 0.0001f)
                 return false;
 
+            // Camera forward/right flattened onto the play plane so "up" on the stick
+            // aims toward the top of the screen even if the follow camera is tilted.
             Vector3 f = cam.transform.forward;
             f.y = 0f;
             if (f.sqrMagnitude < 0.0001f) f = Vector3.forward;
@@ -526,110 +612,66 @@ namespace TitanOrbit.Input
             r.y = 0f;
             r.Normalize();
             Vector3 flat = (r * d.x + f * d.y).normalized;
-            worldPoint = ship.position + flat * 10f;
+            worldPoint = shipWorldPosition + flat * 10f;
             return true;
         }
 
+        /// <summary>
+        /// Unused for the FIRE-button scheme. Kept so older callers compile; always false
+        /// because right-half free-aim is gone.
+        /// </summary>
         public bool TryGetAimScreenPosition(UnityEngine.Camera gameCamera, out Vector2 screenPosition)
         {
-            // --- Attempt resolution ---
             screenPosition = default;
-            if (!touchUiActive)
-                return false;
-
-            UnityEngine.Camera uiCam = GetUiCameraForRectTests();
-
-            if (TryPickAimFromLegacyTouches(uiCam, out screenPosition))
-                return true;
-            return TryPickAimFromInputSystemTouches(uiCam, out screenPosition);
-        }
-
-        private bool TryPickAimFromLegacyTouches(UnityEngine.Camera uiCam, out Vector2 screenPosition)
-        {
-            // --- Attempt resolution ---
-            screenPosition = default;
-            int count = UnityEngine.Input.touchCount;
-            for (int i = 0; i < count; i++)
-            {
-                UnityEngine.Touch t = UnityEngine.Input.GetTouch(i);
-                if (t.phase == UnityEngine.TouchPhase.Ended || t.phase == UnityEngine.TouchPhase.Canceled)
-                    continue;
-                Vector2 pos = t.position;
-                if (t.fingerId == anchorFingerId)
-                    continue;
-                if (IsInShootFireZone(pos))
-                    continue;
-                if (IsOnJoystick(pos, uiCam))
-                    continue;
-                float leftEdgeAim = Screen.width * leftScreenPortion;
-                if (pos.x < leftEdgeAim)
-                    continue;
-                screenPosition = pos;
-                return true;
-            }
             return false;
         }
 
-        private bool TryPickAimFromInputSystemTouches(UnityEngine.Camera uiCam, out Vector2 screenPosition)
-        {
-            // --- Attempt resolution ---
-            screenPosition = default;
-            Touchscreen ts = Touchscreen.current;
-            if (ts == null)
-                return false;
-
-            float leftEdge = Screen.width * leftScreenPortion;
-            var touches = ts.touches;
-            for (int i = 0; i < touches.Count; i++)
-            {
-                var touch = touches[i];
-                if (!touch.press.isPressed)
-                    continue;
-                Vector2 pos = touch.position.ReadValue();
-                if (IsInShootFireZone(pos))
-                    continue;
-                if (IsOnJoystick(pos, uiCam))
-                    continue;
-                if (pos.x < leftEdge)
-                    continue;
-                screenPosition = pos;
-                return true;
-            }
-
-            if (ts.primaryTouch.press.isPressed)
-            {
-                Vector2 pos = ts.primaryTouch.position.ReadValue();
-                if (!IsOnJoystick(pos, uiCam) && !IsInShootFireZone(pos) && pos.x >= leftEdge)
-                {
-                    screenPosition = pos;
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
+        /// <summary>True when the stick is deflected enough to aim.</summary>
         public bool JoystickDeflectedBeyondDeadZone()
         {
-            // --- JoystickDeflectedBeyondDeadZone ---
             if (leftAnchorActive && LeftRotationFromAnchor)
                 return true;
             float dz = 0.12f;
             return joystickInput.sqrMagnitude >= dz * dz;
         }
 
-        private bool IsOnJoystick(Vector2 screenPos, UnityEngine.Camera uiCam)
+        /// <summary>
+        /// True when a raycastable HUD graphic sits under this screen point
+        /// (upgrade bar, minimap expand, COMMS). Those presses must not plant the stick.
+        /// FIRE / cluster buttons are already exclusions; this catches the rest of the cockpit.
+        /// </summary>
+        bool IsPointerOverBlockingUi(Vector2 screenPoint)
         {
-            return joystickBackground != null && RectHitFlexible(joystickBackground, screenPos, uiCam);
-        }
+            var eventSystem = EventSystem.current;
+            if (eventSystem == null)
+                return false;
 
-        private bool RectHitFlexible(RectTransform rect, Vector2 screenPos, UnityEngine.Camera uiCam)
-        {
-            // --- RectHitFlexible ---
-            if (RectTransformUtility.RectangleContainsScreenPoint(rect, screenPos, null))
+            if (_uiPointerEventData == null)
+                _uiPointerEventData = new PointerEventData(eventSystem);
+            else
+                _uiPointerEventData.Reset();
+
+            _uiPointerEventData.position = screenPoint;
+            _uiRaycastHits.Clear();
+            eventSystem.RaycastAll(_uiPointerEventData, _uiRaycastHits);
+
+            // SteerVisual and the full-screen panel disable raycasts. Any remaining hit
+            // is a real HUD control or a combat button.
+            for (int i = 0; i < _uiRaycastHits.Count; i++)
+            {
+                var go = _uiRaycastHits[i].gameObject;
+                if (go == null)
+                    continue;
+                // Ignore our own non-blocking chrome if a child still raycasts.
+                if (go.GetComponentInParent<MobileInputHandler>() == this &&
+                    shootButtonArea != null &&
+                    go.transform.IsChildOf(shootButtonArea))
+                    return true;
+                if (IsInControlExclusion(screenPoint))
+                    return true;
+                // Any other raycastable graphic (upgrade strip, map, comms) blocks plant.
                 return true;
-            if (uiCam != null && RectTransformUtility.RectangleContainsScreenPoint(rect, screenPos, uiCam))
-                return true;
+            }
             return false;
         }
     }

@@ -1,6 +1,7 @@
 using TitanOrbit.Core;
 using TitanOrbit.Game;
 using TitanOrbit.NetCode;
+using TitanOrbit.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -77,8 +78,10 @@ namespace TitanOrbit.UI
         /// </summary>
         void LateUpdate()
         {
-            if (Application.isMobilePlatform ||
-                ClientTeamFlowState.ShouldSuppressLocalPlayerControl() ||
+            // --- Hide gates ---
+            // Touch play keeps this keycap: phones have no C key, so the sticky COMMS
+            // button is how the matrix opens. Desktop still uses the same tile.
+            if (ClientTeamFlowState.ShouldSuppressLocalPlayerControl() ||
                 IsMainMenuShowing() ||
                 !EcsGameBridge.HasLocalPlayerShip() ||
                 HUDController.LocalPlayerDeathHidesHud ||
@@ -130,6 +133,10 @@ namespace TitanOrbit.UI
             }
 
             RocketLoadoutHUD.PlaceInLeftColumn(_panel, stacked, dockBottom, DockGap);
+
+            // Touch play: larger tap target. Built once at load, so scale here every LateUpdate.
+            float scale = TitanOrbitTouchPlay.IsActive ? 1.35f : 1f;
+            _panel.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>True while the scene Main Menu panel is up (Play / Join Game).</summary>

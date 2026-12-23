@@ -575,7 +575,7 @@ See you in orbit.
 | Full map | M |
 | Team leaderboard | Tab |
 
-Mobile uses on-screen sticks. Same game. Different hands.
+Mobile uses a floating left stick (aim, then thrust past the ring) and a FIRE hold button. Same game. Different hands.
 
 ---
 

@@ -1,12 +1,16 @@
+using TitanOrbit.Core;
+using TitanOrbit.Input;
+using TitanOrbit.Shared;
 using UnityEngine;
 using UnityEngine.UI;
-using TitanOrbit.Input;
 
 namespace TitanOrbit.UI
 {
     /// <summary>
-    /// UGUI steer feedback: anchor dot, line to finger (white rotate / green thrust), and a semi-transparent thrust-radius ring.
-    /// Does not rely on Shapes immediate mode so it always renders on the mobile canvas.
+    /// UGUI stick feedback: rest hint in the lower-left, then plant dot, drag line
+    /// (white = turn only, green = thrust), and a thrust-radius ring.
+    /// Cosmetic only — <see cref="MobileInputHandler"/> owns the real stick math.
+    /// Does not use Shapes immediate mode so it always draws on the overlay canvas.
     /// </summary>
     [DefaultExecutionOrder(50)]
     public class MobileSteerVisualUI : MonoBehaviour
@@ -28,12 +32,17 @@ namespace TitanOrbit.UI
         [Tooltip("Higher = smoother line end; slightly lower than finger can feel laggy.")]
         [SerializeField] private float fingerVisualSmoothing = 22f;
 
+        /// <summary>Hides the whole stick chrome without disabling this component.</summary>
         private CanvasGroup _canvasGroup;
+        /// <summary>Full-stretch root in canvas local space.</summary>
         private RectTransform _rootRt;
+        /// <summary>Thrust ring image.</summary>
         private RectTransform _ringRt;
         private Image _ringImg;
+        /// <summary>Line from plant to finger.</summary>
         private RectTransform _lineRt;
         private Image _lineImg;
+        /// <summary>Plant / rest-hint dot.</summary>
         private RectTransform _dotRt;
         private Image _dotImg;
 
@@ -44,9 +53,9 @@ namespace TitanOrbit.UI
         private Vector2 _smoothedFingerLocal;
         private bool _steerVisualPrimed;
 
+        /// <summary>[UNITY] Builds ring / line / dot children once.</summary>
         private void Awake()
         {
-            // --- Unity lifecycle ---
             _rootRt = transform as RectTransform;
             _canvasGroup = gameObject.GetComponent<CanvasGroup>();
             if (_canvasGroup == null)
@@ -82,9 +91,9 @@ namespace TitanOrbit.UI
             _dotImg.raycastTarget = false;
         }
 
+        /// <summary>Creates a centered child RectTransform.</summary>
         private static RectTransform CreateUiChild(string name, Transform parent)
         {
-            // --- Create instance ---
             GameObject go = new GameObject(name);
             go.transform.SetParent(parent, false);
             RectTransform rt = go.AddComponent<RectTransform>();
@@ -94,9 +103,9 @@ namespace TitanOrbit.UI
             return rt;
         }
 
+        /// <summary>1×1 white sprite shared by the line and dot.</summary>
         private static void EnsureWhiteSprite()
         {
-            // --- Ensure setup ---
             if (s_whiteSprite != null) return;
             Texture2D t = new Texture2D(1, 1, TextureFormat.RGBA32, false);
             t.SetPixel(0, 0, Color.white);
@@ -104,9 +113,9 @@ namespace TitanOrbit.UI
             s_whiteSprite = Sprite.Create(t, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f), 100f);
         }
 
+        /// <summary>Procedural ring texture so we do not need a authored sprite.</summary>
         private void EnsureRingSprite()
         {
-            // --- Ensure setup ---
             if (s_ringSprite != null) return;
             int n = Mathf.Clamp(ringTextureSize, 32, 512);
             float cx = n * 0.5f;
@@ -132,14 +141,22 @@ namespace TitanOrbit.UI
             s_ringSprite = Sprite.Create(tex, new Rect(0, 0, n, n), new Vector2(0.5f, 0.5f), 100f);
         }
 
+        /// <summary>
+        /// After input: draw the live stick, or a faint rest hint when the left thumb is idle.
+        /// Hides under death / map / comms / orbit / portrait.
+        /// </summary>
         private void LateUpdate()
         {
-            // --- Per-frame refresh ---
             if (_ringRt == null || _lineRt == null || _dotRt == null || _canvasGroup == null)
                 return;
 
-            // --- Death / expanded map: no steer chrome over the explosion or full map ---
-            if (HUDController.LocalPlayerDeathHidesHud || HUDController.MinimapExpandedObscuresHud || HUDController.CommsMatrixObscuresHud)
+            // --- Overlay gates ---
+            if (HUDController.LocalPlayerDeathHidesHud
+                || HUDController.MinimapExpandedObscuresHud
+                || HUDController.CommsMatrixObscuresHud
+                || HUDController.ShipUpgradeTreeObscuresHud
+                || MoonOrbitClientState.IsOrbitMenuVisible
+                || TitanOrbitTouchPlay.IsPortrait)
             {
                 _canvasGroup.alpha = 0f;
                 _steerVisualPrimed = false;
@@ -147,14 +164,12 @@ namespace TitanOrbit.UI
             }
 
             MobileInputHandler h = MobileInputHandler.Resolve();
-            if (h == null || !h.LeftAnchorActive)
+            if (h == null)
             {
                 _canvasGroup.alpha = 0f;
                 _steerVisualPrimed = false;
                 return;
             }
-
-            _canvasGroup.alpha = 1f;
 
             Canvas rootCanvas = GetComponentInParent<Canvas>()?.rootCanvas;
             RectTransform canvasRt = rootCanvas != null ? rootCanvas.transform as RectTransform : null;
@@ -165,8 +180,25 @@ namespace TitanOrbit.UI
                 ? rootCanvas.worldCamera
                 : null;
 
-            Vector2 anchorScreen = h.SteerAnchorScreenPx;
-            Vector2 fingerScreen = h.SteerFingerScreenPx;
+            // --- Rest hint vs live stick ---
+            Vector2 anchorScreen;
+            Vector2 fingerScreen;
+            bool live = h.LeftAnchorActive;
+            if (live)
+            {
+                anchorScreen = h.SteerAnchorScreenPx;
+                fingerScreen = h.SteerFingerScreenPx;
+                _canvasGroup.alpha = 1f;
+            }
+            else
+            {
+                // Lower-left rest hint so the player knows where the stick lives.
+                float hintX = Screen.width * 0.16f;
+                float hintY = Screen.height * 0.22f;
+                anchorScreen = new Vector2(hintX, hintY);
+                fingerScreen = anchorScreen;
+                _canvasGroup.alpha = 0.45f;
+            }
 
             if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(canvasRt, anchorScreen, uiCam, out Vector2 canvasLocalA))
                 return;
@@ -213,10 +245,13 @@ namespace TitanOrbit.UI
             _lineRt.localPosition = new Vector3(_smoothedAnchorLocal.x, _smoothedAnchorLocal.y, 0f);
             _lineRt.localRotation = Quaternion.Euler(0f, 0f, angle);
             _lineRt.sizeDelta = new Vector2(Mathf.Max(dist, 1f), Mathf.Max(lineH, 1f));
+            _lineRt.gameObject.SetActive(live);
 
             float microPx = h.SteerMicroDeadzonePx;
             float dragPx = h.LeftDragDistancePixels;
-            if (dragPx < microPx)
+            if (!live)
+                _lineImg.color = lineFaintColor;
+            else if (dragPx < microPx)
                 _lineImg.color = lineFaintColor;
             else if (h.LeftThrustFromAnchor)
                 _lineImg.color = lineThrustColor;

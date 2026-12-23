@@ -7,17 +7,24 @@ using TitanOrbit.UI;
 namespace TitanOrbit.Editor
 {
     /// <summary>
-    /// Builds a dedicated <see cref="Canvas"/> for mobile: touch brakes + <see cref="MobileControls"/> (left/right screen input).
+    /// [EDITOR] Builds a Screen Space Overlay canvas for phone combat: floating stick,
+    /// FIRE hold, and BRAKES / BOOST / ROCKET. Runtime <see cref="MobileControls"/> also
+    /// rebuilds missing chrome, so this menu is the authoring path for a fresh scene.
     /// Optional classic HUD canvas is disabled on phones when wired.
     /// </summary>
     public static class MobileControlsEditorUtility
     {
+        /// <summary>Root object name looked up by the Add Mobile Touch Canvas menu.</summary>
         public const string MobileTouchRootName = "MobileTouchUI";
 
-        /// <summary>Adds mobile touch UI as its own canvas (sibling-friendly). Wire <see cref="MobileControls.classicHudCanvas"/> in the inspector if you use a separate desktop-only HUD to hide on phones.</summary>
+        /// <summary>
+        /// Adds mobile touch UI as its own overlay canvas. Wire
+        /// <see cref="MobileControls"/> classicHudCanvas in the inspector if a desktop-only
+        /// HUD should hide on phones.
+        /// </summary>
         public static GameObject AddMobileTouchCanvas(Transform parent, bool destroyExistingRoot)
         {
-            // --- AddMobileTouchCanvas ---
+            // --- Replace or keep an existing root ---
             if (parent == null)
                 return null;
 
@@ -37,6 +44,7 @@ namespace TitanOrbit.Editor
             GameObject root = new GameObject(MobileTouchRootName);
             root.transform.SetParent(parent, false);
 
+            // --- Overlay canvas (never World Space — that broke rect tests) ---
             Canvas canvas = root.AddComponent<Canvas>();
             canvas.renderMode = RenderMode.ScreenSpaceOverlay;
             canvas.sortingOrder = 100;
@@ -55,17 +63,45 @@ namespace TitanOrbit.Editor
             panelRect.offsetMin = Vector2.zero;
             panelRect.offsetMax = Vector2.zero;
             CanvasGroup panelCg = panel.AddComponent<CanvasGroup>();
+            // Panel itself must not swallow HUD clicks; FIRE / cluster buttons raycast.
             panelCg.blocksRaycasts = false;
             panelCg.interactable = true;
 
-            GameObject brakesBtn = CreateShiftButton(panel.transform, "AirBrakesToggle", "AIR BRAKES", shiftButtonSprite, new Color(0.2f, 0.45f, 0.55f, 0.95f));
+            GameObject fireBtn = CreateShiftButton(panel.transform, "FireButton", "FIRE", shiftButtonSprite, new Color(0.08f, 0.04f, 0.05f, 0.90f));
+            fireBtn.AddComponent<MobileShootHoldRelay>();
+            RectTransform fireRect = fireBtn.GetComponent<RectTransform>();
+            fireRect.anchorMin = new Vector2(1f, 0f);
+            fireRect.anchorMax = new Vector2(1f, 0f);
+            fireRect.pivot = new Vector2(1f, 0f);
+            fireRect.anchoredPosition = new Vector2(-28f, 352f);
+            fireRect.sizeDelta = new Vector2(168f, 168f);
+
+            GameObject brakesBtn = CreateShiftButton(panel.transform, "AirBrakesToggle", "BRAKES", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
             brakesBtn.AddComponent<MobileSpaceBrakesToggle>();
             RectTransform brakesRect = brakesBtn.GetComponent<RectTransform>();
             brakesRect.anchorMin = new Vector2(1f, 0f);
             brakesRect.anchorMax = new Vector2(1f, 0f);
             brakesRect.pivot = new Vector2(1f, 0f);
-            brakesRect.anchoredPosition = new Vector2(-24f, 24f);
-            brakesRect.sizeDelta = new Vector2(280f, 88f);
+            brakesRect.anchoredPosition = new Vector2(-452f, 352f);
+            brakesRect.sizeDelta = new Vector2(112f, 72f);
+
+            GameObject boostBtn = CreateShiftButton(panel.transform, "OverdriveHold", "BOOST", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
+            boostBtn.AddComponent<MobileOverdriveHoldRelay>();
+            RectTransform boostRect = boostBtn.GetComponent<RectTransform>();
+            boostRect.anchorMin = new Vector2(1f, 0f);
+            boostRect.anchorMax = new Vector2(1f, 0f);
+            boostRect.pivot = new Vector2(1f, 0f);
+            boostRect.anchoredPosition = new Vector2(-332f, 352f);
+            boostRect.sizeDelta = new Vector2(112f, 72f);
+
+            GameObject rocketBtn = CreateShiftButton(panel.transform, "RocketTap", "ROCKET", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
+            rocketBtn.AddComponent<MobileRocketTapRelay>();
+            RectTransform rocketRect = rocketBtn.GetComponent<RectTransform>();
+            rocketRect.anchorMin = new Vector2(1f, 0f);
+            rocketRect.anchorMax = new Vector2(1f, 0f);
+            rocketRect.pivot = new Vector2(1f, 0f);
+            rocketRect.anchoredPosition = new Vector2(-212f, 352f);
+            rocketRect.sizeDelta = new Vector2(112f, 72f);
 
             GameObject steerObj = new GameObject("SteerVisual");
             steerObj.transform.SetParent(root.transform, false);
@@ -84,8 +120,11 @@ namespace TitanOrbit.Editor
             mobileControlsSO.FindProperty("classicHudCanvas").objectReferenceValue = null;
             mobileControlsSO.FindProperty("disableClassicHudWhileMobileActive").boolValue = false;
             mobileControlsSO.FindProperty("shootZoneExclusions").ClearArray();
-            mobileControlsSO.FindProperty("shootZoneExclusions").InsertArrayElementAtIndex(0);
-            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(0).objectReferenceValue = brakesRect;
+            mobileControlsSO.FindProperty("shootZoneExclusions").arraySize = 4;
+            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(0).objectReferenceValue = fireRect;
+            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(1).objectReferenceValue = brakesRect;
+            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(2).objectReferenceValue = boostRect;
+            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(3).objectReferenceValue = rocketRect;
             mobileControlsSO.FindProperty("forceMobileControls").boolValue = false;
             mobileControlsSO.ApplyModifiedPropertiesWithoutUndo();
 
@@ -93,29 +132,28 @@ namespace TitanOrbit.Editor
             return root;
         }
 
-        /// <summary>Legacy entry: adds mobile touch canvas under the same transform as your main UI (sibling of content).</summary>
+        /// <summary>Legacy entry: adds mobile touch canvas under the same transform as the main UI.</summary>
         public static GameObject AddMobileControlsToCanvas(Transform canvasTransform, CanvasScaler canvasScaler, bool destroyExistingRoot)
         {
-            // --- AddMobileControlsToCanvas ---
             if (canvasTransform == null)
                 return null;
             Transform parent = canvasTransform.parent != null ? canvasTransform.parent : canvasTransform;
             return AddMobileTouchCanvas(parent, destroyExistingRoot);
         }
 
+        /// <summary>[EDITOR] 1×1 white sprite fallback when the Shift frame asset is missing.</summary>
         private static Sprite CreateWhiteSprite()
         {
-            // --- Create instance ---
             Texture2D tex = new Texture2D(1, 1);
             tex.SetPixel(0, 0, Color.white);
             tex.Apply();
             return Sprite.Create(tex, new Rect(0, 0, 1, 1), new Vector2(0.5f, 0.5f));
         }
 
+        /// <summary>[EDITOR] Dark-glass button with an uppercase TMP label.</summary>
         private static GameObject CreateShiftButton(Transform parent, string name, string label, Sprite sprite, Color? buttonColor = null)
         {
-            // --- Create instance ---
-            Color color = buttonColor ?? new Color(0.25f, 0.55f, 0.9f, 0.95f);
+            Color color = buttonColor ?? new Color(0.012f, 0.016f, 0.028f, 0.88f);
             GameObject btnObj = new GameObject(name);
             btnObj.transform.SetParent(parent, false);
             Image img = btnObj.AddComponent<Image>();
@@ -131,7 +169,7 @@ namespace TitanOrbit.Editor
             tmp.fontSize = 22;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
-            tmp.color = new Color(1f, 1f, 1f, 0.95f);
+            tmp.color = new Color(0.88f, 0.92f, 0.98f, 0.95f);
             RectTransform textRect = textObj.GetComponent<RectTransform>();
             textRect.anchorMin = Vector2.zero;
             textRect.anchorMax = Vector2.one;

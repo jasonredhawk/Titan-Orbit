@@ -58,8 +58,8 @@ PlayerSettings:
   iosShowActivityIndicatorOnLoading: -1
   androidShowActivityIndicatorOnLoading: -1
   iosUseCustomAppBackgroundBehavior: 0
-  allowedAutorotateToPortrait: 1
-  allowedAutorotateToPortraitUpsideDown: 1
+  allowedAutorotateToPortrait: 0
+  allowedAutorotateToPortraitUpsideDown: 0
   allowedAutorotateToLandscapeRight: 1
   allowedAutorotateToLandscapeLeft: 1
   useOSAutorotation: 1
@@ -146,7 +146,7 @@ PlayerSettings:
   bundleVersion: 20261221.2106
   preloadedAssets:
   - {fileID: -944628639613478452, guid: 052faaac586de48259a63d0c4782560b, type: 3}
-  - {fileID: 11400000, guid: 16397aa7429b67c4dbbdfe7470eed6f2, type: 2}
+  - {fileID: 11400000, guid: 9965cbfce95b119438b71fdc1381be31, type: 2}
   metroInputSource: 0
   wsaTransparentSwapchain: 0
   xboxOneDisableKinectGpuReservation: 1
@@ -838,7 +838,7 @@ PlayerSettings:
   webWasm2023: 1
   webEnableSubmoduleStrippingCompatibility: 0
   scriptingDefineSymbols:
-    Android: SHAPES_URP
+    Android: SHAPES_URP;APP_UI_EDITOR_ONLY
     Server: EDGEGAP_PLUGIN_SERVERS
     Standalone: SHAPES_URP;APP_UI_EDITOR_ONLY;EDGEGAP_PLUGIN_SERVERS
     WebGL: SHAPES_URP;EDGEGAP_PLUGIN_SERVERS;APP_UI_EDITOR_ONLY

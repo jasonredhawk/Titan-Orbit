@@ -867,17 +867,23 @@ So host uses **dual input paths** converging on the same motor math in different
 
 ## 5.6 Mobile input
 
-**File:** `Input/MobileInputHandler.cs`
+**Files:** `Shared/TitanOrbitTouchPlay.cs`, `Input/MobileInputHandler.cs`, `UI/MobileControls.cs`
 
-Touch model:
+Touch play turns on for native Android / iOS, WebGL phone browsers (user-agent plugin — `Application.isMobilePlatform` is false on WebGL), and Editor **Force Mobile**. Desktop WebGL, including touchscreen laptops, keeps mouse aim.
 
-- **Left half:** anchor steering — drag sets aim; drag distance > threshold enables thrust
-- **Right half:** hold to shoot
-- Exclusion rects prevent shooting through UI buttons
+Touch model (same `ShipInput` bits as desktop mouse + RMB + LMB):
+
+- **Left thumb — floating stick.** Plant anywhere on the left ~45%. Drag direction = aim. Inside the ring = turn only. Past the ring (~20% of the short screen side) = thrust along the nose. Lift = stop thrust, keep last facing.
+- **Right thumb — FIRE hold button.** Dedicated button, not “anywhere on the right half,” so upgrade / map / COMMS taps do not shoot.
+- **Cluster:** BRAKES (toggle), BOOST (hold = Shift / overdrive), ROCKET (tap = Q).
+- Stick / FIRE hide while death, expanded map, comms, upgrade tree, or the orbit station is open.
+- Native phones lock to landscape. Portrait WebGL shows **ROTATE TO LANDSCAPE**.
+
+`MobileInputHandler` runs at execution order **−10100**, before `PlayerInputHandler` (−10050), so this frame’s finger is what the ship reads. Aim origin is the local hull presentation pose, not `NceGameRoot`.
 
 `PlayerInputHandler` delegates when `TouchUiActive`.
 
-**Cosmetic smoothing:** `MobileSteerVisualUI` may smooth stick display — **allowed** per architecture rules (UI only, not hull sim).
+**Cosmetic smoothing:** `MobileSteerVisualUI` may smooth stick display — **allowed** per architecture rules (UI only, not hull sim). A faint rest hint sits lower-left when the stick is idle.
 
 **CrossPlatformManager** sets mobile 30 FPS vs desktop 60 — affects render, not sim Hz. Mobile can feel different because of frame pacing, not because motor changed.
 
