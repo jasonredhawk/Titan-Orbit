@@ -609,12 +609,10 @@ namespace TitanOrbit.UI
                 return false;
 
             // Touch play includes WebGL phones, which do not set Application.isMobilePlatform.
+            // Keep the strip on the bottom edge — the stick rest hint sits above it.
             _layoutScale = TitanOrbitTouchPlay.IsActive ? Mathf.Clamp(mobileHudScale, 1f, 2.25f) : 1f;
             insetL = S(upgradeStripInsetFromLeft);
             insetB = S(upgradeStripInsetFromBottom);
-            // Lift the strip above the floating stick rest hint and FIRE cluster.
-            if (TitanOrbitTouchPlay.IsActive)
-                insetB += S(88f);
             spacing = S(buttonSpacing);
             barH = S(barHeight);
 

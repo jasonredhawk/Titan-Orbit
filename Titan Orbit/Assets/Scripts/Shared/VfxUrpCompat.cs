@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using TitanOrbit.Shared;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -174,8 +175,9 @@ namespace TitanOrbit.Core
             // --- Lazy-resolve fallback shaders ---
             if (s_urpParticlesUnlit == null) s_urpParticlesUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (s_legacyParticlesUnlit == null) s_legacyParticlesUnlit = Shader.Find("Particles/Standard Unlit");
-            // Desktop only: AllIn1 SRP batch can upset mobile builds if referenced; mobile uses particle unlit only.
-            if (!Application.isMobilePlatform && s_allIn1SrpBatch == null)
+            // Desktop only: AllIn1 SRP batch can upset mobile / phone-browser GPUs.
+            // Lite combat VFX uses particle unlit only.
+            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && s_allIn1SrpBatch == null)
                 s_allIn1SrpBatch = Shader.Find("AllIn1Vfx/AllIn1VfxSRPBatch");
 
             // --- Walk renderers and swap GrabPass materials (sharedMaterials — no per-hit clones) ---
@@ -208,7 +210,7 @@ namespace TitanOrbit.Core
                     if (isGrab)
                     {
                         Shader replacement;
-                        if (Application.isMobilePlatform)
+                        if (TitanOrbitTouchPlay.UseLiteCombatVfx)
                             replacement = s_urpParticlesUnlit != null ? s_urpParticlesUnlit : s_legacyParticlesUnlit;
                         else
                             replacement = s_allIn1SrpBatch != null ? s_allIn1SrpBatch : s_urpParticlesUnlit;

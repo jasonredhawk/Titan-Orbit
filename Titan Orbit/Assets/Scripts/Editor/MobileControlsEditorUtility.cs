@@ -103,6 +103,15 @@ namespace TitanOrbit.Editor
             rocketRect.anchoredPosition = new Vector2(-212f, 352f);
             rocketRect.sizeDelta = new Vector2(112f, 72f);
 
+            GameObject fullBtn = CreateShiftButton(panel.transform, "FullscreenTap", "FULL", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
+            fullBtn.AddComponent<MobileFullscreenTap>();
+            RectTransform fullRect = fullBtn.GetComponent<RectTransform>();
+            fullRect.anchorMin = new Vector2(0.5f, 1f);
+            fullRect.anchorMax = new Vector2(0.5f, 1f);
+            fullRect.pivot = new Vector2(0.5f, 1f);
+            fullRect.anchoredPosition = new Vector2(0f, -12f);
+            fullRect.sizeDelta = new Vector2(112f, 56f);
+
             GameObject steerObj = new GameObject("SteerVisual");
             steerObj.transform.SetParent(root.transform, false);
             steerObj.transform.SetAsLastSibling();
@@ -120,11 +129,12 @@ namespace TitanOrbit.Editor
             mobileControlsSO.FindProperty("classicHudCanvas").objectReferenceValue = null;
             mobileControlsSO.FindProperty("disableClassicHudWhileMobileActive").boolValue = false;
             mobileControlsSO.FindProperty("shootZoneExclusions").ClearArray();
-            mobileControlsSO.FindProperty("shootZoneExclusions").arraySize = 4;
+            mobileControlsSO.FindProperty("shootZoneExclusions").arraySize = 5;
             mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(0).objectReferenceValue = fireRect;
             mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(1).objectReferenceValue = brakesRect;
             mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(2).objectReferenceValue = boostRect;
             mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(3).objectReferenceValue = rocketRect;
+            mobileControlsSO.FindProperty("shootZoneExclusions").GetArrayElementAtIndex(4).objectReferenceValue = fullRect;
             mobileControlsSO.FindProperty("forceMobileControls").boolValue = false;
             mobileControlsSO.ApplyModifiedPropertiesWithoutUndo();
 

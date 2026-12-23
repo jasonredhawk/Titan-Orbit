@@ -415,7 +415,24 @@ namespace TitanOrbit.Input
                 if (mp.x >= edge && !IsPointerOverBlockingUi(mp) && (shootButtonArea == null || !ScreenPointInRect(shootButtonArea, mp)))
                     editorRightHalfFire = true;
             }
-            shootButtonHeld = relayShootHeld || editorRightHalfFire;
+            // Backup: a live finger still inside FIRE counts even if the UI relay missed
+            // a slide. Relay hold stays true after PointerExit until pointer up.
+            bool touchOnFire = false;
+            if (shootButtonArea != null)
+            {
+                for (int i = 0; i < s_touches.Count; i++)
+                {
+                    var ti = s_touches[i];
+                    if (ti.phase == UnityEngine.TouchPhase.Ended || ti.phase == UnityEngine.TouchPhase.Canceled)
+                        continue;
+                    if (ScreenPointInRect(shootButtonArea, ti.position))
+                    {
+                        touchOnFire = true;
+                        break;
+                    }
+                }
+            }
+            shootButtonHeld = relayShootHeld || editorRightHalfFire || touchOnFire;
 
             // --- Follow the stick owner ---
             float leftEdge = Screen.width * leftScreenPortion;

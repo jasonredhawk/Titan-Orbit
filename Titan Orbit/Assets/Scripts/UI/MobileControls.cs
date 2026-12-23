@@ -45,6 +45,10 @@ namespace TitanOrbit.UI
         private RectTransform _safeAreaRoot;
         /// <summary>FIRE hold rect — also the shoot exclusion.</summary>
         private RectTransform _fireRect;
+        /// <summary>FULL / EXIT chip. WebGL page hit-tests this rect on pointerdown.</summary>
+        private RectTransform _fullscreenRect;
+        /// <summary>Label on the FULL chip so it can flip to EXIT.</summary>
+        private TextMeshProUGUI _fullscreenLabel;
         /// <summary>Full-screen veil shown on portrait WebGL / Force Mobile.</summary>
         private GameObject _rotateVeil;
         /// <summary>Cluster + FIRE parent so overlays can hide combat thumbs together.</summary>
@@ -115,6 +119,7 @@ namespace TitanOrbit.UI
             ApplySafeArea();
             RefreshRotateVeil();
             RefreshCombatChromeVisibility();
+            RefreshFullscreenChip();
         }
 
         /// <summary>
@@ -254,7 +259,7 @@ namespace TitanOrbit.UI
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(-28f, 352f),
-                new Vector2(168f, 168f));
+                new Vector2(188f, 188f));
 
             if (_fireRect.GetComponent<MobileShootHoldRelay>() == null)
                 _fireRect.gameObject.AddComponent<MobileShootHoldRelay>();
@@ -304,6 +309,26 @@ namespace TitanOrbit.UI
 
             // Hide the old scene AIR BRAKES chip if it still lives on the panel.
             HideLegacyBrakesChip(brakes);
+
+            // --- FULLSCREEN ---
+            // Top-center chip on the safe-area root so it stays tappable when
+            // combat thumbs hide under death / map / comms. Phone Chrome keeps
+            // the address bar until this is tapped.
+            _fullscreenRect = EnsureHudButton(
+                _safeAreaRoot,
+                "FullscreenTap",
+                "FULL",
+                GlassFill,
+                IceRail,
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0.5f, 1f),
+                new Vector2(0f, -12f),
+                new Vector2(112f, 56f));
+            if (_fullscreenRect.GetComponent<MobileFullscreenTap>() == null)
+                _fullscreenRect.gameObject.AddComponent<MobileFullscreenTap>();
+            Transform fullLabel = _fullscreenRect.Find("Text");
+            _fullscreenLabel = fullLabel != null ? fullLabel.GetComponent<TextMeshProUGUI>() : null;
         }
 
         /// <summary>
@@ -325,6 +350,12 @@ namespace TitanOrbit.UI
             Transform existing = parent.Find(name);
             if (existing == null && mobileControlsPanel != null)
                 existing = mobileControlsPanel.transform.Find(name);
+            if (existing == null && _safeAreaRoot != null)
+            {
+                Transform combat = _safeAreaRoot.Find("CombatChrome");
+                if (combat != null)
+                    existing = combat.Find(name);
+            }
             GameObject go = existing != null ? existing.gameObject : new GameObject(name);
             if (existing == null)
                 go.transform.SetParent(parent, false);
@@ -414,6 +445,10 @@ namespace TitanOrbit.UI
                     AddIfPresent(list, combat, "RocketTap");
                 }
             }
+            if (_fullscreenRect != null && !list.Contains(_fullscreenRect))
+                list.Add(_fullscreenRect);
+            else if (_safeAreaRoot != null)
+                AddIfPresent(list, _safeAreaRoot, "FullscreenTap");
             if (shootZoneExclusions != null)
             {
                 for (int i = 0; i < shootZoneExclusions.Length; i++)
@@ -473,6 +508,26 @@ namespace TitanOrbit.UI
             RectTransform rt = go.AddComponent<RectTransform>();
             StretchFull(rt);
             go.AddComponent<MobileSteerVisualUI>();
+        }
+
+        /// <summary>
+        /// Updates FULL / EXIT and publishes the chip rect for the WebGL gesture path.
+        /// Hidden only while the portrait rotate veil is up.
+        /// </summary>
+        void RefreshFullscreenChip()
+        {
+            if (_fullscreenRect == null)
+                return;
+
+            if (_fullscreenLabel != null)
+                _fullscreenLabel.text = TitanOrbitFullscreen.IsActive ? "EXIT" : "FULL";
+
+            Canvas canvas = mobileTouchCanvas != null ? mobileTouchCanvas : GetComponentInParent<Canvas>();
+            bool publish = !TitanOrbitTouchPlay.IsPortrait;
+            if (publish)
+                TitanOrbitFullscreen.PublishButtonRect(_fullscreenRect, canvas);
+            else
+                TitanOrbitFullscreen.PublishButtonRect(null, canvas);
         }
 
         /// <summary>Portrait veil: ROTATE TO LANDSCAPE. Hidden in landscape.</summary>

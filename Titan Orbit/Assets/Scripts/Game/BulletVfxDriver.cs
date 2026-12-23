@@ -1458,7 +1458,7 @@ namespace TitanOrbit.Game
 
             // --- Pooled tracer shell (destroy-probe: spawnMs ~14 ms was Instantiates here) ---
             GameObject projectilePrefab = null;
-            if (!Application.isMobilePlatform && _bank != null)
+            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && _bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             if (!BulletTracerPool.TryRent(projectilePrefab, out GameObject go, out _) || go == null)
@@ -1716,7 +1716,7 @@ namespace TitanOrbit.Game
             if (s_JoinLoadVfxPrewarmQueued)
                 return true;
 
-            if (Application.isMobilePlatform)
+            if (TitanOrbitTouchPlay.UseLiteCombatVfx)
             {
                 s_JoinLoadVfxPrewarmQueued = true;
                 return true;
@@ -1739,7 +1739,7 @@ namespace TitanOrbit.Game
         /// </summary>
         static void EnqueueOneShotVfxPoolPrewarm(BulletVfxBank bank)
         {
-            if (bank == null || Application.isMobilePlatform)
+            if (bank == null || TitanOrbitTouchPlay.UseLiteCombatVfx)
                 return;
 
             int catCount = bank.CategoryCount;
@@ -1842,7 +1842,7 @@ namespace TitanOrbit.Game
             var team = (TeamId)t.OwnerTeam;
             int bankIndex = math.max(0, t.BankIndex);
             GameObject projectilePrefab = null;
-            if (!Application.isMobilePlatform && _bank != null)
+            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && _bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             float bulletSpeed = math.length(t.Velocity);

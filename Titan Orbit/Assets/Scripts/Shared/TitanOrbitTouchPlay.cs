@@ -75,6 +75,15 @@ namespace TitanOrbit.Shared
         public static bool IsPortrait => Screen.height > Screen.width;
 
         /// <summary>
+        /// True when combat VFX should use the lite mobile path (procedural bolts,
+        /// particle-unlit muzzle/impact) instead of AllIn1 bank prefabs.
+        /// Native phones set <see cref="Application.isMobilePlatform"/>. Android Chrome
+        /// WebGL does not, but AllIn1 / GrabPass often draws nothing on that GPU.
+        /// Desktop WebGL keeps the authored prefabs.
+        /// </summary>
+        public static bool UseLiteCombatVfx => Application.isMobilePlatform || IsActive;
+
+        /// <summary>
         /// Called from <c>MobileControls</c> when Force Mobile is toggled.
         /// Does not affect native or WebGL detection.
         /// </summary>

@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
+using TitanOrbit.Shared;
 using UnityEngine;
 
 namespace TitanOrbit.Entities
@@ -300,7 +301,7 @@ namespace TitanOrbit.Entities
         /// </summary>
         public static void PrewarmFromBank(BulletVfxBank bank, int categoryCap = 4, int perPrefab = 4)
         {
-            if (bank == null || Application.isMobilePlatform)
+            if (bank == null || TitanOrbitTouchPlay.UseLiteCombatVfx)
                 return;
 
             int catCount = Mathf.Min(bank.CategoryCount, categoryCap);

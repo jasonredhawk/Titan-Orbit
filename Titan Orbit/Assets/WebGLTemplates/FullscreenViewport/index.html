@@ -240,6 +240,66 @@
           e.preventDefault();
       });
 
+      // Browser fullscreen must start inside the tap. Unity's C# click is too late
+      // for Chrome, so we hit-test the FULL chip rect that the game publishes.
+      function titanOrbitFullscreenElement() {
+        var doc = document;
+        return doc.fullscreenElement || doc.webkitFullscreenElement || doc.mozFullScreenElement || null;
+      }
+
+      function titanOrbitRequestFullscreen(el) {
+        if (!el) return;
+        var req = el.requestFullscreen || el.webkitRequestFullscreen || el.mozRequestFullScreen;
+        if (!req) return;
+        try {
+          var result = req.call(el, { navigationUI: "hide" });
+          if (result && typeof result.catch === "function")
+            result.catch(function () {});
+        } catch (e) {
+          try { req.call(el); } catch (e2) {}
+        }
+      }
+
+      window.TitanOrbitToggleFullscreen = function () {
+        var doc = document;
+        try {
+          if (titanOrbitFullscreenElement()) {
+            var exit = doc.exitFullscreen || doc.webkitExitFullscreen || doc.mozCancelFullScreen;
+            if (exit) exit.call(doc);
+          } else {
+            var root = doc.documentElement;
+            var canRoot = root && (root.requestFullscreen || root.webkitRequestFullscreen || root.mozRequestFullScreen);
+            if (canRoot)
+              titanOrbitRequestFullscreen(root);
+            else if (canvas)
+              titanOrbitRequestFullscreen(canvas);
+          }
+        } catch (e) {}
+        try { window.dispatchEvent(new Event("resize")); } catch (e3) {}
+      };
+
+      document.addEventListener("fullscreenchange", function () {
+        try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+      });
+      document.addEventListener("webkitfullscreenchange", function () {
+        try { window.dispatchEvent(new Event("resize")); } catch (e) {}
+      });
+
+      if (canvas) {
+        canvas.addEventListener("pointerdown", function (ev) {
+          var r = window.TitanOrbitFullscreenRect;
+          if (!r || r.w <= 0 || r.h <= 0)
+            return;
+          var rect = canvas.getBoundingClientRect();
+          if (rect.width < 1 || rect.height < 1)
+            return;
+          var nx = (ev.clientX - rect.left) / rect.width;
+          var ny = 1 - ((ev.clientY - rect.top) / rect.height);
+          if (nx >= r.x && nx <= r.x + r.w && ny >= r.y && ny <= r.y + r.h)
+            window.TitanOrbitToggleFullscreen();
+        }, true);
+      }
+
       // Shows a temporary message banner/ribbon for a few seconds, or
       // a permanent error message on top of the canvas if type=='error'.
       // If type=='warning', a yellow highlight color is used.

@@ -3,6 +3,7 @@ using TitanOrbit;
 using TitanOrbit.Audio;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
+using TitanOrbit.Shared;
 using UnityEngine;
 
 namespace TitanOrbit.Entities
@@ -87,7 +88,9 @@ namespace TitanOrbit.Entities
             float scale = GetBulletVisualScale(bank, scaleMultiplier, bankIndex);
 
             GameObject visualPrefab = null;
-            if (!Application.isMobilePlatform && bank != null)
+            // Phone Chrome WebGL is not Application.isMobilePlatform, but AllIn1 bolts
+            // often draw nothing there. Lite path uses the procedural sphere + trail.
+            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && bank != null)
                 visualPrefab = bank.GetProjectileVisualPrefab(bankIndex, team);
 
             GameObject visual;
@@ -150,7 +153,7 @@ namespace TitanOrbit.Entities
             float pitch = GetFirePowerSoundPitch(firePower, baseFirePower, firePowerPerExtra);
             Color flashColor = GetTeamBulletColor(team);
 
-            if (!Application.isMobilePlatform && bank != null)
+            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && bank != null)
             {
                 GameObject muzzlePrefab = bank.GetMuzzlePrefab(bankIndex, team);
                 if (muzzlePrefab != null)
@@ -199,7 +202,7 @@ namespace TitanOrbit.Entities
             AudioManager mixAudio = AudioManager.Instance;
             if (mixAudio != null)
                 hear *= mixAudio.WeaponShootMix;
-            if (Application.isMobilePlatform)
+            if (TitanOrbitTouchPlay.UseLiteCombatVfx)
             {
                 VfxUrpCompat.SpawnMobileImpactBurst(position, GetTeamBulletColor(team), impactScale);
                 if (hear > 0.001f)

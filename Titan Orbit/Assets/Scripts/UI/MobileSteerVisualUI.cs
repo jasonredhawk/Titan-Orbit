@@ -192,9 +192,10 @@ namespace TitanOrbit.UI
             }
             else
             {
-                // Lower-left rest hint so the player knows where the stick lives.
+                // Lower-left rest hint, above the bottom upgrade strip so the ring
+                // does not sit on the ability buttons (those presses buy upgrades).
                 float hintX = Screen.width * 0.16f;
-                float hintY = Screen.height * 0.22f;
+                float hintY = Screen.height * 0.42f;
                 anchorScreen = new Vector2(hintX, hintY);
                 fingerScreen = anchorScreen;
                 _canvasGroup.alpha = 0.45f;
