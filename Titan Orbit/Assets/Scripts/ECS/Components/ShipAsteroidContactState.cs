@@ -9,10 +9,11 @@ namespace TitanOrbit.ECS
     /// read on the <b>next</b> fixed step by <see cref="ShipPhysicsDriveLogic"/> so the motor
     /// cannot re-accelerate into the rock (progressive grind penetration).
     /// <para>
-    /// [TITAN-ORBIT] Not ghosted — local predicted / server sim only. Cleared every physics tick
-    /// before events run; stays zero when the hull is free of asteroid contacts. Ship↔ship
-    /// contacts set <see cref="InContactHull"/>. The camera does not read it — a bounce stays
-    /// on the motor pose. Drive still treats hull contacts as Unity Physics.
+    /// [TITAN-ORBIT] Not ghosted — local predicted / server sim only. Asteroid fields are cleared
+    /// every physics tick before events run. Ship↔ship fields are written by the deterministic
+    /// tick and kept across that clear. The next drive removes speed into
+    /// <see cref="HullOutwardNormal"/> so thrust cannot dig the hulls back together.
+    /// The camera does not read this. Unity Physics does not solve ship pairs.
     /// </para>
     /// </summary>
     public struct ShipAsteroidContactState : IComponentData
@@ -24,10 +25,16 @@ namespace TitanOrbit.ECS
         public byte InContact;
 
         /// <summary>
-        /// 1 when a ship↔ship collision event fired this physics step. Drive does not
-        /// reject velocity on this flag, and the camera does not ease on it.
+        /// 1 when the deterministic tick found a ship↔ship contact. The next drive
+        /// rejects speed into <see cref="HullOutwardNormal"/>. The camera does not ease on it.
         /// </summary>
         public byte InContactHull;
+
+        /// <summary>
+        /// Unit XZ normal that separates this hull from the other ship.
+        /// Valid only when <see cref="InContactHull"/> is 1. Summed across contacts, then normalized.
+        /// </summary>
+        public float3 HullOutwardNormal;
 
         /// <summary>
         /// Unit XZ normal pointing from the asteroid toward the ship (separation direction).

@@ -180,7 +180,7 @@ namespace TitanOrbit.ECS
         Upgrade = 3,
         LoadTroops = 4,
         UnloadTroops = 5,
-        /// <summary>Commander transport order: unload if carrying, otherwise load.</summary>
+        /// <summary>Commander capture order: fly to the named planet and unload the troops already aboard.</summary>
         Transport = 6,
         Attack = 7,
         Defend = 8,
@@ -188,7 +188,7 @@ namespace TitanOrbit.ECS
         Hold = 10,
         /// <summary>Fly to a ping and stop. Does not mine or peel off to fight.</summary>
         Advance = 11,
-        /// <summary>Scoop loose gems from a rock this ship just destroyed.</summary>
+        /// <summary>Scoop loose gems from a rock or ship this hull just destroyed.</summary>
         Collect = 12,
         /// <summary>
         /// Sit still on a defense pad so cargo funds that turret, then moon-dock the rest.

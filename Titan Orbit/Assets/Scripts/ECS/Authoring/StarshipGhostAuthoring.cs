@@ -220,7 +220,9 @@ namespace TitanOrbit.ECS.Authoring
                 AddComponent(shipEntity, physicsMass);
                 AddComponent(shipEntity, new PhysicsGravityFactor { Value = 0f });
                 AddComponent(shipEntity, new PhysicsDamping { Linear = 0f, Angular = 0f });
-                // Solver must not integrate or depenetrate the hull. Flight is the shared tick.
+                // Solver must not integrate or depenetrate the hull. Flight and ship-vs-ship
+                // are the shared tick. A dynamic body bounces the local ship off a remote
+                // that has no physics velocity, then the server pull fights that bounce.
                 AddComponent(shipEntity, new PhysicsMassOverride
                 {
                     IsKinematic = 1,

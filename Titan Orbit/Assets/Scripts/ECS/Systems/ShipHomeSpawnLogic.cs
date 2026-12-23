@@ -98,6 +98,21 @@ namespace TitanOrbit.ECS
             double elapsedSeconds,
             out float3 spawnPos)
         {
+            return TryFindHomeSpawnPosition(em, team, elapsedSeconds, spawnSalt: 0u, out spawnPos);
+        }
+
+        /// <summary>
+        /// Same as <see cref="TryFindHomeSpawnPosition(EntityManager, TeamId, double, out float3)"/>
+        /// with an extra salt so hulls that spawn on the same tick (bots at match start)
+        /// do not share one interior-ring point.
+        /// </summary>
+        public static bool TryFindHomeSpawnPosition(
+            EntityManager em,
+            TeamId team,
+            double elapsedSeconds,
+            uint spawnSalt,
+            out float3 spawnPos)
+        {
             spawnPos = float3.zero;
 
             // --- Resolve home planet pose ---
@@ -149,7 +164,7 @@ namespace TitanOrbit.ECS
                 planetId,
                 isHomePlanet: true,
                 elapsedSeconds,
-                BuildSpawnRandomSeed(team, planetId, elapsedSeconds));
+                BuildSpawnRandomSeed(team, planetId, elapsedSeconds, spawnSalt));
             return true;
         }
 
@@ -166,6 +181,20 @@ namespace TitanOrbit.ECS
             EntityManager em,
             int planetId,
             double elapsedSeconds,
+            out float3 spawnPos)
+        {
+            return TryFindPlanetSpawnPosition(em, planetId, elapsedSeconds, spawnSalt: 0u, out spawnPos);
+        }
+
+        /// <summary>
+        /// Same as <see cref="TryFindPlanetSpawnPosition(EntityManager, int, double, out float3)"/>
+        /// with an extra salt so simultaneous respawns on one planet land at different points.
+        /// </summary>
+        public static bool TryFindPlanetSpawnPosition(
+            EntityManager em,
+            int planetId,
+            double elapsedSeconds,
+            uint spawnSalt,
             out float3 spawnPos)
         {
             spawnPos = float3.zero;
@@ -189,7 +218,7 @@ namespace TitanOrbit.ECS
                 planetId,
                 isHomePlanet,
                 elapsedSeconds,
-                BuildSpawnRandomSeed(ownership, planetId, elapsedSeconds));
+                BuildSpawnRandomSeed(ownership, planetId, elapsedSeconds, spawnSalt));
             return true;
         }
 
@@ -496,16 +525,17 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Builds a per-spawn RNG seed from team, planet id, and orbit clock so consecutive
-        /// respawns (and different teams) rarely land on the same point.
+        /// Builds a per-spawn RNG seed from team, planet id, orbit clock, and an optional
+        /// hull salt so consecutive respawns, different teams, and same-tick bot spawns
+        /// rarely land on the same point.
         /// </summary>
-        static uint BuildSpawnRandomSeed(TeamId team, int planetId, double elapsedSeconds)
+        static uint BuildSpawnRandomSeed(TeamId team, int planetId, double elapsedSeconds, uint spawnSalt)
         {
-            // Mix team + planet + millisecond orbit time. Cast truncates; XOR spreads bits.
+            // Mix team + planet + millisecond orbit time + hull salt. Cast truncates; XOR spreads bits.
             uint t = (uint)team;
             uint p = (uint)planetId;
             uint ms = (uint)math.max(0d, elapsedSeconds * 1000.0);
-            return (t * 73856093u) ^ (p * 19349663u) ^ (ms * 83492791u) ^ 0xA24BAED5u;
+            return (t * 73856093u) ^ (p * 19349663u) ^ (ms * 83492791u) ^ (spawnSalt * 19349669u) ^ 0xA24BAED5u;
         }
     }
 }

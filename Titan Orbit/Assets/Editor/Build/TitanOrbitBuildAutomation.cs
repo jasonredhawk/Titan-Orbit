@@ -17,7 +17,7 @@ namespace TitanOrbit.Editor.Build
     /// Day-to-day GCE publish with Unity open: <see cref="BuildHeadlessServerLinuxAndDeploy"/>.
     /// Day-to-day WebGL publish with Unity open: <see cref="BuildWebGLProductionAndDeploy"/>
     /// (runs <c>tools/gcs/deploy_webgl_gcs.bat</c> after a successful build).
-    /// Both, in that order: <see cref="BuildLinuxAndWebGlAndDeployBoth"/>.
+    /// Both builds first, then both deploys together: <see cref="BuildLinuxAndWebGlAndDeployBoth"/>.
     /// Closed-Editor / CI: <see cref="BuildHeadlessServerLinuxBatchMode"/> via
     /// <c>tools/gce/build_and_deploy_server_gce.bat</c>.
     /// Not compiled into player or dedicated-server binaries.
@@ -92,17 +92,24 @@ namespace TitanOrbit.Editor.Build
         /// </summary>
         /// <param name="deployToGcsAfterSuccess">
         /// When true, a successful build starts <c>deploy_webgl_gcs.bat</c> in a visible console.
+        /// Combined Linux + WebGL menu leaves this false and uses <paramref name="deployBothAfterWebGlSuccess"/>.
         /// </param>
-        static void BeginWebGlProductionBuild(bool deployToGcsAfterSuccess)
+        /// <param name="deployBothAfterWebGlSuccess">
+        /// When true (<b>Linux &amp; WebGL builds + Deploy to both</b>), a successful WebGL build
+        /// stages the Linux server and launches GCE + WebGL deploys together.
+        /// </param>
+        static void BeginWebGlProductionBuild(
+            bool deployToGcsAfterSuccess,
+            bool deployBothAfterWebGlSuccess = false)
         {
             // --- Ensure active Editor platform is WebGL (not leftover Linux Server) ---
             if (!IsWebGlActiveTarget())
             {
-                QueueWebGlBuildAfterPlatformSwitch(deployToGcsAfterSuccess);
+                QueueWebGlBuildAfterPlatformSwitch(deployToGcsAfterSuccess, deployBothAfterWebGlSuccess);
                 return;
             }
 
-            ExecuteWebGlProductionBuild(restoreTargetAfter: null, deployToGcsAfterSuccess);
+            ExecuteWebGlProductionBuild(restoreTargetAfter: null, deployToGcsAfterSuccess, deployBothAfterWebGlSuccess);
         }
 
         /// <summary>True when the Editor has already switched to WebGL.</summary>
@@ -119,7 +126,13 @@ namespace TitanOrbit.Editor.Build
         /// Persisted so <b>WebGL Production + Deploy</b> still launches <c>deploy_webgl_gcs.bat</c>
         /// after a platform-switch resume.
         /// </param>
-        static void QueueWebGlBuildAfterPlatformSwitch(bool deployToGcsAfterSuccess)
+        /// <param name="deployBothAfterWebGlSuccess">
+        /// Persisted so the combined menu still launches GCE + WebGL deploys together after the
+        /// WebGL platform-switch resume.
+        /// </param>
+        static void QueueWebGlBuildAfterPlatformSwitch(
+            bool deployToGcsAfterSuccess,
+            bool deployBothAfterWebGlSuccess)
         {
             // --- Persist request + prior target across domain reload ---
             // [STANDARD] SwitchActiveBuildTarget reloads assemblies; static locals die. Temp JSON survives.
@@ -128,7 +141,8 @@ namespace TitanOrbit.Editor.Build
                 requested = true,
                 previousTarget = (int)EditorUserBuildSettings.activeBuildTarget,
                 previousSubtarget = (int)EditorUserBuildSettings.standaloneBuildSubtarget,
-                deployToGcsAfterSuccess = deployToGcsAfterSuccess
+                deployToGcsAfterSuccess = deployToGcsAfterSuccess,
+                deployBothAfterWebGlSuccess = deployBothAfterWebGlSuccess
             };
 
             try
@@ -143,9 +157,11 @@ namespace TitanOrbit.Editor.Build
                 return;
             }
 
-            string deployNote = deployToGcsAfterSuccess
-                ? " Build + GCS deploy will resume after scripts recompile."
-                : " The WebGL production build will resume after scripts recompile.";
+            string deployNote = deployBothAfterWebGlSuccess
+                ? " WebGL build will resume after scripts recompile; GCE + WebGL deploys start together after both builds succeed."
+                : deployToGcsAfterSuccess
+                    ? " Build + GCS deploy will resume after scripts recompile."
+                    : " The WebGL production build will resume after scripts recompile.";
             Debug.Log(
                 "[TitanOrbitBuild] Active Editor target is not WebGL " +
                 $"(now: {EditorUserBuildSettings.activeBuildTarget} / {EditorUserBuildSettings.standaloneBuildSubtarget}). " +
@@ -202,6 +218,7 @@ namespace TitanOrbit.Editor.Build
             }
 
             bool deployToGcsAfterSuccess = pending != null && pending.deployToGcsAfterSuccess;
+            bool deployBothAfterWebGlSuccess = pending != null && pending.deployBothAfterWebGlSuccess;
 
             if (pending == null || !pending.requested)
             {
@@ -248,7 +265,7 @@ namespace TitanOrbit.Editor.Build
             }
 
             Debug.Log("[TitanOrbitBuild] Resuming queued WebGL production build after platform switch.");
-            ExecuteWebGlProductionBuild(restoreAfter, deployToGcsAfterSuccess);
+            ExecuteWebGlProductionBuild(restoreAfter, deployToGcsAfterSuccess, deployBothAfterWebGlSuccess);
         }
 
         /// <summary>
@@ -262,7 +279,14 @@ namespace TitanOrbit.Editor.Build
         /// <param name="deployToGcsAfterSuccess">
         /// When true, a successful build launches <c>deploy_webgl_gcs.bat</c> against the output folder.
         /// </param>
-        static void ExecuteWebGlProductionBuild(BuildTarget? restoreTargetAfter, bool deployToGcsAfterSuccess)
+        /// <param name="deployBothAfterWebGlSuccess">
+        /// When true, a successful build stages the Linux server and launches GCE + WebGL deploys
+        /// together. A failed WebGL build skips both deploys.
+        /// </param>
+        static void ExecuteWebGlProductionBuild(
+            BuildTarget? restoreTargetAfter,
+            bool deployToGcsAfterSuccess,
+            bool deployBothAfterWebGlSuccess = false)
         {
             // --- WebGL player settings that prevent startup OOB after deploy ---
             // [TITAN-ORBIT] Hashed Build/* names: IndexedDB / CDN cannot mix old .data with new .wasm.
@@ -338,7 +362,14 @@ namespace TitanOrbit.Editor.Build
             if (report.summary.result == BuildResult.Succeeded)
             {
                 string outputFolder = GetWebGlOutputFolderAbsolute();
-                if (deployToGcsAfterSuccess)
+                if (deployBothAfterWebGlSuccess)
+                {
+                    Debug.Log(
+                        "[TitanOrbitBuild] WebGL production OK → " + outputFolder +
+                        "\nBoth builds succeeded. Staging the Linux server, then launching GCE and WebGL deploys together.");
+                    StartBothDeploysAfterSuccessfulBuilds(outputFolder);
+                }
+                else if (deployToGcsAfterSuccess)
                 {
                     Debug.Log(
                         "[TitanOrbitBuild] WebGL production OK → " + outputFolder +
@@ -353,6 +384,12 @@ namespace TitanOrbit.Editor.Build
                         "\nNext: tools/gcs/deploy_webgl_gcs.bat → purge Cloudflare → clear browser site data once " +
                         "(hashed Build/* names prevent future IndexedDB mix-ups).");
                 }
+            }
+            else if (deployBothAfterWebGlSuccess)
+            {
+                Debug.LogError(
+                    $"[TitanOrbitBuild] WebGL build failed: {report.summary.result} — {report.summary.totalErrors} error(s). " +
+                    "Skipping GCE deploy and WebGL GCS deploy so the live server and client stay on the previous matching pair.");
             }
             else
                 Debug.LogError($"[TitanOrbitBuild] WebGL build failed: {report.summary.result} — {report.summary.totalErrors} error(s).");
@@ -380,7 +417,8 @@ namespace TitanOrbit.Editor.Build
         /// <c>BuildOutput/WebGL/production/TitanOrbitWebGL</c>). Passed as the bat's first argument
         /// so the upload does not fall back to a stale default source path.
         /// </param>
-        static void StartWebGlGcsDeploy(string webGlFolder)
+        /// <returns>True when the deploy console process was started.</returns>
+        static bool StartWebGlGcsDeploy(string webGlFolder)
         {
             // --- Resolve deploy script ---
             string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? Directory.GetCurrentDirectory();
@@ -391,13 +429,13 @@ namespace TitanOrbit.Editor.Build
             {
                 Debug.LogError(
                     "[TitanOrbitBuild] Cannot deploy: index.html missing under " + webGlFolder);
-                return;
+                return false;
             }
 
             if (!File.Exists(deployBat))
             {
                 Debug.LogError("[TitanOrbitBuild] Cannot deploy: missing " + deployBat);
-                return;
+                return false;
             }
 
             // --- Launch existing deploy bat in cmd so the window stays open on failure ---
@@ -426,10 +464,58 @@ namespace TitanOrbit.Editor.Build
                     "Watch the new console window for upload, Content-Encoding, and GCS verify. " +
                     "Unity can stay open. Window pauses at the end so errors are visible. " +
                     "After a green deploy: purge Cloudflare cache for titanorbit.io, then clear site data once.");
+                return true;
             }
             catch (Exception ex)
             {
                 Debug.LogError("[TitanOrbitBuild] Failed to start deploy_webgl_gcs.bat:\n" + ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// After both combined-menu builds succeed, stage the Linux server locally, then launch
+        /// GCE and WebGL deploy consoles back-to-back so the uploads overlap.
+        /// Staging failure skips both uploads. A later <c>Process.Start</c> failure is logged;
+        /// an already-started upload is left running.
+        /// </summary>
+        /// <param name="webGlFolder">Successful WebGL output folder that contains <c>index.html</c>.</param>
+        static void StartBothDeploysAfterSuccessfulBuilds(string webGlFolder)
+        {
+            string linuxOutputBase = GetLinuxServerOutputBasePath();
+            string linuxBuildFolder = Path.GetDirectoryName(linuxOutputBase) ?? linuxOutputBase;
+
+            if (!TryStageLinuxBuildForDeploy(linuxBuildFolder, out string stagingFolder))
+            {
+                Debug.LogError(
+                    "[TitanOrbitBuild] Linux staging failed — skipping GCE deploy and WebGL GCS deploy " +
+                    "so the live server and client stay on the previous matching pair.");
+                return;
+            }
+
+            Debug.Log(
+                "[TitanOrbitBuild] Linux staging copy complete. Launching deploy_server_gce.bat and " +
+                "deploy_webgl_gcs.bat together.");
+
+            bool gceStarted = LaunchGceDeployFromStaging(stagingFolder);
+            bool webGlStarted = StartWebGlGcsDeploy(webGlFolder);
+
+            if (!gceStarted)
+            {
+                Debug.LogError(
+                    "[TitanOrbitBuild] GCE deploy console did not start." +
+                    (webGlStarted
+                        ? " WebGL deploy was still launched; the running upload was left going."
+                        : " WebGL deploy also did not start."));
+            }
+
+            if (!webGlStarted)
+            {
+                Debug.LogError(
+                    "[TitanOrbitBuild] WebGL deploy console did not start." +
+                    (gceStarted
+                        ? " GCE deploy was still launched; the running upload was left going."
+                        : " GCE deploy also did not start."));
             }
         }
 
@@ -739,32 +825,34 @@ namespace TitanOrbit.Editor.Build
         }
 
         /// <summary>
-        /// Full publish: Linux GCE dedicated server build + <c>deploy_server_gce.bat</c>, then
-        /// WebGL production build + <c>deploy_webgl_gcs.bat</c>. Same steps as running
-        /// <see cref="BuildHeadlessServerLinuxAndDeploy"/> and then <see cref="BuildWebGLProductionAndDeploy"/>.
-        /// Unity stays open. Each deploy opens its own console; the WebGL build starts once the
-        /// Linux deploy console has been launched (it does not wait for that upload to finish).
-        /// A failed Linux build or a failed Linux deploy launch skips WebGL.
+        /// Full publish: Linux GCE dedicated server build, then WebGL production build, then
+        /// <c>deploy_server_gce.bat</c> and <c>deploy_webgl_gcs.bat</c> together.
+        /// Unity stays open. Neither live target is updated until both builds succeed.
+        /// Each deploy opens its own console; the two uploads run at the same time.
+        /// A failed Linux build skips WebGL and both deploys. A failed WebGL build skips both deploys.
         /// </summary>
         [MenuItem("TitanOrbit/Build/Linux & WebGL builds + Deploy to both", false, 52)]
         public static void BuildLinuxAndWebGlAndDeployBoth()
         {
-            // --- Interactive Editor menu (Linux deploy, then WebGL deploy) ---
+            // --- Interactive Editor menu (build both, then deploy both together) ---
             // [TITAN-ORBIT] Linux may switch to Dedicated Server (domain reload) before BuildPlayer.
             // The continue flag is stored in the pending JSON so WebGL still starts after that reload.
-            // WebGL then switches off Dedicated Server the same way as WebGL Production + Deploy.
+            // WebGL then switches off Dedicated Server the same way as WebGL Production.
+            // Deploys wait until WebGL succeeds so the live server is not updated during the long client build.
             Debug.Log(
                 "[TitanOrbitBuild] Linux + WebGL builds and deploys starting (Editor stays open). " +
-                "Order: Linux dedicated server build → deploy_server_gce.bat → WebGL production build → " +
-                "deploy_webgl_gcs.bat. A platform switch reloads scripts between the two builds; " +
-                "the WebGL step resumes automatically. WebGL is skipped if the Linux build or deploy launch fails.");
+                "Order: Linux dedicated server build → WebGL production build → " +
+                "deploy_server_gce.bat and deploy_webgl_gcs.bat together. " +
+                "A platform switch reloads scripts between the two builds; the WebGL step resumes automatically. " +
+                "Both deploys are skipped if either build fails.");
             BuildLinuxDedicatedServer(
                 GetLinuxServerOutputBasePath(),
                 "GCE",
                 "tools\\gce\\deploy_server_gce.bat",
                 exitEditorWhenDone: false,
-                deployToGceAfterSuccess: true,
-                continueWithWebGlProductionDeploy: true);
+                deployToGceAfterSuccess: false,
+                continueWithWebGlProductionDeploy: true,
+                deployBothAfterWebGlSuccess: true);
         }
 
         /// <summary>
@@ -847,8 +935,12 @@ namespace TitanOrbit.Editor.Build
         /// </param>
         /// <param name="continueWithWebGlProductionDeploy">
         /// When true (<b>Linux &amp; WebGL builds + Deploy to both</b>), a successful Linux build
-        /// and a started GCE deploy console then run <see cref="BeginWebGlProductionBuild"/> with
-        /// GCS deploy. Persisted across the Linux platform-switch reload.
+        /// then runs <see cref="BeginWebGlProductionBuild"/> without deploying yet.
+        /// Persisted across the Linux platform-switch reload.
+        /// </param>
+        /// <param name="deployBothAfterWebGlSuccess">
+        /// When true, the WebGL half of the combined menu launches GCE + WebGL deploys together
+        /// after both builds succeed. Persisted across the Linux platform-switch reload.
         /// </param>
         static void BuildLinuxDedicatedServer(
             string outputBasePath,
@@ -856,7 +948,8 @@ namespace TitanOrbit.Editor.Build
             string nextStepDocPath,
             bool exitEditorWhenDone,
             bool deployToGceAfterSuccess,
-            bool continueWithWebGlProductionDeploy = false)
+            bool continueWithWebGlProductionDeploy = false,
+            bool deployBothAfterWebGlSuccess = false)
         {
             // --- Guard: Linux module installed in this Editor ---
             // [UNITY] Hub module "Linux Dedicated Server Build Support" / Linux IL2CPP must be present.
@@ -881,16 +974,16 @@ namespace TitanOrbit.Editor.Build
                     nextStepDocPath,
                     exitEditorWhenDone,
                     deployToGceAfterSuccess,
-                    continueWithWebGlProductionDeploy);
+                    continueWithWebGlProductionDeploy,
+                    deployBothAfterWebGlSuccess);
                 return;
             }
 
             // --- Already on Linux Dedicated Server: build now ---
             bool ok = ExecuteLinuxDedicatedServerBuild(outputBasePath, label, nextStepDocPath);
-            bool gceDeployStarted = false;
             if (ok && deployToGceAfterSuccess)
-                gceDeployStarted = StartGceDeployFromEditorBuildFolder(Path.GetDirectoryName(outputBasePath) ?? outputBasePath);
-            ContinueWithWebGlProductionDeployIfRequested(ok, gceDeployStarted, continueWithWebGlProductionDeploy);
+                StartGceDeployFromEditorBuildFolder(Path.GetDirectoryName(outputBasePath) ?? outputBasePath);
+            ContinueWithWebGlProductionDeployIfRequested(ok, continueWithWebGlProductionDeploy, deployBothAfterWebGlSuccess);
             ExitEditorIfRequested(exitEditorWhenDone, exitCode: ok ? 0 : 1);
         }
 
@@ -921,7 +1014,10 @@ namespace TitanOrbit.Editor.Build
         /// Persisted so + Deploy still launches <c>deploy_server_gce.bat</c> after a platform-switch resume.
         /// </param>
         /// <param name="continueWithWebGlProductionDeploy">
-        /// Persisted so the combined menu still starts WebGL production + deploy after the Linux resume.
+        /// Persisted so the combined menu still starts the WebGL production build after the Linux resume.
+        /// </param>
+        /// <param name="deployBothAfterWebGlSuccess">
+        /// Persisted so the combined menu still launches both deploys together after WebGL succeeds.
         /// </param>
         static void QueueLinuxServerBuildAfterPlatformSwitch(
             string outputBasePath,
@@ -929,7 +1025,8 @@ namespace TitanOrbit.Editor.Build
             string nextStepDocPath,
             bool exitEditorWhenDone,
             bool deployToGceAfterSuccess,
-            bool continueWithWebGlProductionDeploy)
+            bool continueWithWebGlProductionDeploy,
+            bool deployBothAfterWebGlSuccess)
         {
             // --- Persist request across domain reload ---
             // [STANDARD] SwitchActiveBuildTarget reloads assemblies; static locals die. Temp JSON survives.
@@ -940,7 +1037,8 @@ namespace TitanOrbit.Editor.Build
                 nextStepDocPath = nextStepDocPath,
                 exitEditorWhenDone = exitEditorWhenDone,
                 deployToGceAfterSuccess = deployToGceAfterSuccess,
-                continueWithWebGlProductionDeploy = continueWithWebGlProductionDeploy
+                continueWithWebGlProductionDeploy = continueWithWebGlProductionDeploy,
+                deployBothAfterWebGlSuccess = deployBothAfterWebGlSuccess
             };
 
             try
@@ -1021,6 +1119,7 @@ namespace TitanOrbit.Editor.Build
             bool exitEditorWhenDone = pending != null && pending.exitEditorWhenDone;
             bool deployToGceAfterSuccess = pending != null && pending.deployToGceAfterSuccess;
             bool continueWithWebGlProductionDeploy = pending != null && pending.continueWithWebGlProductionDeploy;
+            bool deployBothAfterWebGlSuccess = pending != null && pending.deployBothAfterWebGlSuccess;
             ClearPendingLinuxServerBuild();
 
             if (pending == null || string.IsNullOrEmpty(pending.outputBasePath))
@@ -1043,22 +1142,21 @@ namespace TitanOrbit.Editor.Build
 
             Debug.Log($"[TitanOrbitBuild] Resuming queued Linux server build ({pending.label}) after platform switch.");
             bool ok = ExecuteLinuxDedicatedServerBuild(pending.outputBasePath, pending.label, pending.nextStepDocPath);
-            bool gceDeployStarted = false;
             if (ok && deployToGceAfterSuccess)
-                gceDeployStarted = StartGceDeployFromEditorBuildFolder(Path.GetDirectoryName(pending.outputBasePath) ?? pending.outputBasePath);
-            ContinueWithWebGlProductionDeployIfRequested(ok, gceDeployStarted, continueWithWebGlProductionDeploy);
+                StartGceDeployFromEditorBuildFolder(Path.GetDirectoryName(pending.outputBasePath) ?? pending.outputBasePath);
+            ContinueWithWebGlProductionDeployIfRequested(ok, continueWithWebGlProductionDeploy, deployBothAfterWebGlSuccess);
             ExitEditorIfRequested(exitEditorWhenDone, exitCode: ok ? 0 : 1);
         }
 
         /// <summary>
         /// After the Linux half of <see cref="BuildLinuxAndWebGlAndDeployBoth"/>, start
-        /// <see cref="BeginWebGlProductionBuild"/> with GCS deploy. No-op for Linux-only menus.
-        /// Skips WebGL when the Linux build failed or the GCE deploy console did not start.
+        /// <see cref="BeginWebGlProductionBuild"/> without deploying. No-op for Linux-only menus.
+        /// Skips WebGL and both deploys when the Linux build failed.
         /// </summary>
         static void ContinueWithWebGlProductionDeployIfRequested(
             bool linuxBuildOk,
-            bool gceDeployStarted,
-            bool continueRequested)
+            bool continueRequested,
+            bool deployBothAfterWebGlSuccess)
         {
             if (!continueRequested)
                 return;
@@ -1066,21 +1164,16 @@ namespace TitanOrbit.Editor.Build
             if (!linuxBuildOk)
             {
                 Debug.LogError(
-                    "[TitanOrbitBuild] Linux server build failed — skipping WebGL production + deploy.");
-                return;
-            }
-
-            if (!gceDeployStarted)
-            {
-                Debug.LogError(
-                    "[TitanOrbitBuild] Linux GCE deploy did not start — skipping WebGL production + deploy.");
+                    "[TitanOrbitBuild] Linux server build failed — skipping WebGL production and both deploys.");
                 return;
             }
 
             Debug.Log(
-                "[TitanOrbitBuild] Linux GCE deploy console is running. Starting WebGL production + deploy next. " +
+                "[TitanOrbitBuild] Linux server build OK. Starting WebGL production next; deploys wait until both builds finish. " +
                 "If the Editor is still on Linux Dedicated Server, it will switch to WebGL and resume after scripts recompile.");
-            BeginWebGlProductionBuild(deployToGcsAfterSuccess: true);
+            BeginWebGlProductionBuild(
+                deployToGcsAfterSuccess: false,
+                deployBothAfterWebGlSuccess: deployBothAfterWebGlSuccess);
         }
 
         /// <summary>
@@ -1169,22 +1262,29 @@ namespace TitanOrbit.Editor.Build
         /// <returns>True when the deploy console process was started.</returns>
         static bool StartGceDeployFromEditorBuildFolder(string buildFolder)
         {
+            if (!TryStageLinuxBuildForDeploy(buildFolder, out string stagingFolder))
+                return false;
+
+            return LaunchGceDeployFromStaging(stagingFolder);
+        }
+
+        /// <summary>
+        /// Copies the live Linux server build into the deploy staging folder.
+        /// Combined-menu deploys stage first so both upload consoles can start together afterward.
+        /// </summary>
+        /// <param name="buildFolder">Live build folder (usually <c>BuildOutput/Server/TitanOrbitLinux1</c>).</param>
+        /// <param name="stagingFolder">Absolute staging path on success.</param>
+        /// <returns>True when the staging copy completed.</returns>
+        static bool TryStageLinuxBuildForDeploy(string buildFolder, out string stagingFolder)
+        {
             // --- Resolve paths ---
             // [STANDARD] Application.dataPath is …/Assets; parent is the Unity project root.
             string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? Directory.GetCurrentDirectory();
-            string stagingFolder = Path.GetFullPath(Path.Combine(projectRoot, ServerLinuxDeployStagingFolder));
-            string gceDir = Path.GetFullPath(Path.Combine(projectRoot, "tools", "gce"));
-            string deployBat = Path.Combine(gceDir, "deploy_server_gce.bat");
+            stagingFolder = Path.GetFullPath(Path.Combine(projectRoot, ServerLinuxDeployStagingFolder));
 
             if (!Directory.Exists(buildFolder))
             {
                 Debug.LogError("[TitanOrbitBuild] Cannot deploy: build folder missing: " + buildFolder);
-                return false;
-            }
-
-            if (!File.Exists(deployBat))
-            {
-                Debug.LogError("[TitanOrbitBuild] Cannot deploy: missing " + deployBat);
                 return false;
             }
 
@@ -1195,12 +1295,32 @@ namespace TitanOrbit.Editor.Build
             {
                 Debug.Log($"[TitanOrbitBuild] Copying build to deploy staging:\n  from: {buildFolder}\n  to:   {stagingFolder}");
                 CopyDirectoryReplace(buildFolder, stagingFolder);
+                return true;
             }
             catch (Exception ex)
             {
                 Debug.LogError(
                     "[TitanOrbitBuild] Staging copy failed — deploy aborted. " +
                     "If files are locked, retry the + Deploy menu after a few seconds.\n" + ex);
+                return false;
+            }
+        }
+
+        /// <summary>
+        /// Starts <c>deploy_server_gce.bat freeDisk useGcs resetVm</c> against an already-staged
+        /// Linux server folder. Caller must have completed <see cref="TryStageLinuxBuildForDeploy"/>.
+        /// </summary>
+        /// <param name="stagingFolder">Staging copy used as the deploy source.</param>
+        /// <returns>True when the deploy console process was started.</returns>
+        static bool LaunchGceDeployFromStaging(string stagingFolder)
+        {
+            string projectRoot = Path.GetDirectoryName(Application.dataPath) ?? Directory.GetCurrentDirectory();
+            string gceDir = Path.GetFullPath(Path.Combine(projectRoot, "tools", "gce"));
+            string deployBat = Path.Combine(gceDir, "deploy_server_gce.bat");
+
+            if (!File.Exists(deployBat))
+            {
+                Debug.LogError("[TitanOrbitBuild] Cannot deploy: missing " + deployBat);
                 return false;
             }
 
@@ -1430,6 +1550,13 @@ namespace TitanOrbit.Editor.Build
             /// (Editor + Deploy menu). Build-only leaves this false.
             /// </summary>
             public bool deployToGcsAfterSuccess;
+
+            /// <summary>
+            /// When true, resume path stages the Linux server and launches GCE + WebGL deploys
+            /// together after a successful WebGL build
+            /// (<b>Linux &amp; WebGL builds + Deploy to both</b>).
+            /// </summary>
+            public bool deployBothAfterWebGlSuccess;
         }
 
         /// <summary>
@@ -1461,10 +1588,16 @@ namespace TitanOrbit.Editor.Build
             public bool deployToGceAfterSuccess;
 
             /// <summary>
-            /// When true, resume path starts WebGL production + GCS deploy after the Linux deploy
-            /// console launches (<b>Linux &amp; WebGL builds + Deploy to both</b>).
+            /// When true, resume path starts the WebGL production build after a successful Linux
+            /// build, without deploying yet (<b>Linux &amp; WebGL builds + Deploy to both</b>).
             /// </summary>
             public bool continueWithWebGlProductionDeploy;
+
+            /// <summary>
+            /// When true, the WebGL half of the combined menu launches GCE + WebGL deploys together
+            /// after both builds succeed.
+            /// </summary>
+            public bool deployBothAfterWebGlSuccess;
         }
     }
 }

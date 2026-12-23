@@ -126,6 +126,13 @@ namespace TitanOrbit.ECS
                     landedPlanetId != 0 &&
                     landingProgress >= GemEconomyConstants.MoonLandingCompleteThreshold &&
                     !thrustOrdersTakeoff;
+                // A rim slip used to zero progress and make the hull fly back in.
+                // Once the cinematic has started, keep it until it finishes.
+                bool landingLatch =
+                    landedPlanetId != 0 &&
+                    landingProgress > 0.001f &&
+                    !fullyLandedLatch &&
+                    !thrustOrdersTakeoff;
 
                 bool inMoonZone = false;
                 float3 dockedMoonOrbitalVelocity = float3.zero;
@@ -160,7 +167,7 @@ namespace TitanOrbit.ECS
                         // looked like the ship growing, shrinking, and re-landing on the moon while
                         // the orbit menu stayed open (UI soft-undock hysteresis). Thrust is the only
                         // intentional undock, so ignore every other moon until then.
-                        if (fullyLandedLatch && planetState.ValueRO.PlanetId != landedPlanetId)
+                        if ((fullyLandedLatch || landingLatch) && planetState.ValueRO.PlanetId != landedPlanetId)
                             continue;
 
                         float planetSize = math.max(0.25f, planetTransform.ValueRO.Scale);
@@ -191,9 +198,27 @@ namespace TitanOrbit.ECS
 
                         // Latch path: still resolve orbital velocity for the docked planet even if
                         // the hull briefly sits outside the zone (attach runs next drive tick).
-                        bool isLatchedPlanet = fullyLandedLatch && planetState.ValueRO.PlanetId == landedPlanetId;
+                        bool isLatchedPlanet = (fullyLandedLatch || landingLatch) &&
+                                               planetState.ValueRO.PlanetId == landedPlanetId;
                         if (!inThisMoon && !isLatchedPlanet)
                             continue;
+
+                        // A real departure is farther than a shield-rim yeet. Drop the
+                        // cinematic so a ship that left the moon is not dragged back.
+                        if (isLatchedPlanet && !inThisMoon && !fullyLandedLatch)
+                        {
+                            float away = ToroidalMapEcs.ToroidalDistance(zoneRef, moonPos, mapW, mapH);
+                            float zone = PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(
+                                planetSize,
+                                planetState.ValueRO.IsHomePlanet,
+                                ShipRadiusEstimate,
+                                MoonDockZoneMultiplier);
+                            if (away > zone + 6f)
+                            {
+                                landingLatch = false;
+                                continue;
+                            }
+                        }
 
                         if (inThisMoon)
                             inMoonZone = true;
@@ -223,7 +248,7 @@ namespace TitanOrbit.ECS
                         // surface animation has a ramp to follow. Snapping to 1 skipped that
                         // cinematic and left the hull on its flight velocity. Held thrust does
                         // not cancel this. Once fully landed, do not touch progress.
-                        if (inThisMoon &&
+                        if ((inThisMoon || (isLatchedPlanet && landingLatch)) &&
                             landingProgress < GemEconomyConstants.MoonLandingCompleteThreshold)
                         {
                             approachDelay = approachDelayRequired;
@@ -234,9 +259,10 @@ namespace TitanOrbit.ECS
                     }
                 }
 
-                // --- Leave zone: clear unless fully landed (thrust is the only undock) ---
+                // --- Leave zone: clear unless a landing is already underway ---
                 // If the latched planet vanished from the world, drop dock so we cannot soft-lock.
-                if (!inMoonZone && (!fullyLandedLatch || !haveDockedMoonVelocity))
+                bool keepDock = haveDockedMoonVelocity && (fullyLandedLatch || landingLatch);
+                if (!inMoonZone && !keepDock)
                 {
                     landedPlanetId = 0;
                     landingProgress = 0f;

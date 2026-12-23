@@ -9,9 +9,11 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Ships do not solve pairs against other ships. The deterministic tick owns
-    /// that bounce. Planets, moons, and asteroids stay in the mask. Runs once per
-    /// frame before prediction so the blob swap is not repeated on resim.
-    /// Both worlds: a solver shove on top of the tick was a second, conflicting move.
+    /// that bounce on both the server and the predicting client, so a remote hull
+    /// with no physics body still takes its half. A solver hit on the client
+    /// bounced only the local ship off a static remote, then the server correction
+    /// pulled it back. Planets, moons, and asteroids stay in the mask. Runs before
+    /// prediction so the blob swap is not repeated on resim.
     /// </summary>
     [UpdateInGroup(typeof(SimulationSystemGroup))]
     [UpdateBefore(typeof(PredictedSimulationSystemGroup))]
@@ -38,10 +40,6 @@ namespace TitanOrbit.ECS
                 var current = collider.ValueRO.Value;
                 var filter = current.Value.GetCollisionFilter();
                 bool pairsWithShips = (filter.CollidesWith & TitanOrbitPhysicsLayers.Ships) != 0;
-                if (SystemAPI.HasComponent<ShipClientShipPairsStripped>(entity)
-                    && SystemAPI.GetComponent<ShipClientShipPairsStripped>(entity).Collider == current)
-                    pairsWithShips = false;
-
                 if (!pairsWithShips)
                 {
                     if (!SystemAPI.HasComponent<ShipPlanarHullRadius>(entity))
@@ -52,12 +50,18 @@ namespace TitanOrbit.ECS
                         });
                     }
 
+                    var already = new ShipClientShipPairsStripped { Collider = current };
+                    if (SystemAPI.HasComponent<ShipClientShipPairsStripped>(entity))
+                        SystemAPI.SetComponent(entity, already);
+                    else
+                        ecb.AddComponent(entity, already);
                     continue;
                 }
 
                 var clone = current.Value.Clone();
                 filter.CollidesWith &= ~TitanOrbitPhysicsLayers.Ships;
                 clone.Value.SetCollisionFilter(filter);
+                clone.Value.SetRestitution(0f);
                 collider.ValueRW = new PhysicsCollider { Value = clone };
 
                 bool owned = SystemAPI.HasComponent<ShipRuntimeHullColliderBlob>(entity);
@@ -106,8 +110,8 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Marks a remote hull whose collider blob already had ship pairs removed.
-    /// Stops the client from cloning that blob again every frame.
+    /// Marks a hull whose collider already had ship pairs removed.
+    /// Stops the blob from being cloned again every frame.
     /// </summary>
     struct ShipClientShipPairsStripped : IComponentData
     {

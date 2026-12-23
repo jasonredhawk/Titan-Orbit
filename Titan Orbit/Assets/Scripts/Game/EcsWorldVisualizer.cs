@@ -1553,11 +1553,13 @@ namespace TitanOrbit.Game
                 if (isGem)
                 {
                     // Scale / diameter only — do not overwrite pose (that caused “frozen until ship moves”).
+                    // ReadWorldDiameter walks MeshFilter. Doing that for every spilled gem every
+                    // frame is what hitches after a fight. Scale the cached diameter instead.
                     Vector3 gemScale = Vector3.one * scale;
+                    float previousGemScale = go.transform.localScale.x;
                     if ((go.transform.localScale - gemScale).sqrMagnitude > 0.0001f)
                         go.transform.localScale = gemScale;
-                    if (gemValue > 0f)
-                        GemVisualDiameterRegistry.SetDiameter(entity, GemVisualApplier.ReadWorldDiameter(go, gemValue));
+                    RefreshGemDiameter(entity, go, gemValue, previousGemScale, scale);
                     continue;
                 }
 
@@ -2072,6 +2074,26 @@ namespace TitanOrbit.Game
         /// Hybrid asteroid scale: grow-in uses the eased pebble→full curve (no 0.25 floor,
         /// or the start of the grow would be invisible on small rocks).
         /// </summary>
+        /// <summary>
+        /// Keeps the tractor diameter in sync without walking the gem mesh every frame.
+        /// The first sighting measures the proxy. Later scale changes, including lifetime
+        /// shrink, multiply that cached diameter.
+        /// </summary>
+        static void RefreshGemDiameter(Entity entity, GameObject go, float gemValue, float previousScale, float newScale)
+        {
+            if (gemValue <= 0f || go == null)
+                return;
+
+            if (GemVisualDiameterRegistry.TryGetDiameter(entity, out float diameter) && previousScale > 0.0001f)
+            {
+                if (math.abs(newScale - previousScale) > 0.0001f)
+                    GemVisualDiameterRegistry.SetDiameter(entity, diameter * (newScale / previousScale));
+                return;
+            }
+
+            GemVisualDiameterRegistry.SetDiameter(entity, GemVisualApplier.ReadWorldDiameter(go, gemValue));
+        }
+
         static float ResolveAsteroidDisplayScale(EntityManager em, Entity entity, float ltScale)
         {
             if (em.Exists(entity) && em.HasComponent<AsteroidRespawnGrowIn>(entity))
@@ -3976,8 +3998,9 @@ namespace TitanOrbit.Game
                 {
                     alive.Add(entity);
                     // Scale / diameter only — GemClientMotionApplier owns display pose (wrap tiles).
+                    float previousGemScale = go.transform.localScale.x;
                     go.transform.localScale = Vector3.one * scale;
-                    GemVisualDiameterRegistry.SetDiameter(entity, GemVisualApplier.ReadWorldDiameter(go, state.Value));
+                    RefreshGemDiameter(entity, go, state.Value, previousGemScale, scale);
                     continue;
                 }
 

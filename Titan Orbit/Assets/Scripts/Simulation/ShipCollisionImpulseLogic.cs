@@ -4,14 +4,14 @@ using Unity.Mathematics;
 namespace TitanOrbit.Simulation
 {
     /// <summary>
-    /// Shared 1D contact-impulse math for ship bounce. Owns normal energy transfer so
-    /// mass and closing speed produce the correct rebound — Unity Physics only depenetrates
-    /// (asteroid material restitution is 0) and raises collision events.
+    /// Shared contact math for ship bounce. Asteroids, planets, and moons use a 1D
+    /// normal impulse. Ship↔ship is a planar rigid contact (surface normal, friction,
+    /// yaw) so the predicted client and the server stay in lockstep. Unity Physics does
+    /// not solve ship pairs.
     /// <para>
-    /// Used by same-tile <c>ShipCollisionBounceSystem</c> and retired cross-seam
-    /// <c>ShipToroidalWorldCollisionLogic</c> so predicted client and server stay in lockstep.
-    /// Tangential grip stays in <c>AsteroidColliderMaterialLogic.ApplyTangentialFriction</c>
-    /// (orthogonal to this normal response).
+    /// Used by the deterministic tick and by world-wall bounce. Asteroid slide stays in
+    /// <c>AsteroidColliderMaterialLogic.ApplyTangentialFriction</c>. Ship↔ship friction
+    /// is applied here.
     /// </para>
     /// <para>
     /// [STANDARD] Classical contact impulse along a unit normal with coefficient of restitution
@@ -20,28 +20,62 @@ namespace TitanOrbit.Simulation
     /// falls as ram damage approaches the rock's health. A hit that out-damages the rock
     /// does not rebound. Ship mass is the mobility total (hull size + gems + people),
     /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
-    /// Ship↔ship is two-body on that same mass, along the face of the yaw-aligned
-    /// covering boxes. Tangential speed stays, so a flank hit slides sideways.
-    /// A fresh hit leaves on the shoved velocity for the rest of the step. A
-    /// resting overlap eases out along that same face instead of a teleport.
+    /// Ship↔ship uses that mass on the rounded covering box. The normal is the rounded
+    /// surface, not one box face. Friction scrubs the slide. An off-center hit yaws.
+        /// A fresh hit leaves on the solved velocity for the rest of the step. A resting
+        /// overlap is pushed clear along that normal in the same tick. The next motor
+        /// step cannot accelerate back through the contact.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
     {
         /// <summary>
         /// Default ship↔ship bounce (0 = sticky merge along the normal, 1 = perfectly elastic).
-        /// High enough that rams rebound like solid hulls instead of merging.
+        /// Equal hulls exchange their closing speed. A ram into a stopped ship hands
+        /// that speed across. This is not <c>AsteroidSettings.BounceRestitution</c>.
         /// </summary>
-        public const float DefaultShipShipRestitution = 0.75f;
+        public const float DefaultShipShipRestitution = 1f;
 
         /// <summary>
-        /// Ship-vs-ship restitution on the deterministic tick. Equal mass exchanges
-        /// the closing speed along the face being hit. Tangential speed stays, so a
-        /// flank ram shoves sideways instead of reversing the nose. A slow overlap
-        /// uses 0 and only shares the normal speed. This is not
-        /// <c>AsteroidSettings.BounceRestitution</c> (the world-wall coefficient).
+        /// Ship-vs-ship restitution on the deterministic tick. A fresh hit or a close
+        /// faster than <see cref="ShipShipTapClosingSpeed"/> exchanges the full approach
+        /// along the contact normal. A slow overlap uses 0 and does not brake.
         /// </summary>
         public const float ShipShipTickRestitution = 1f;
+
+        /// <summary>
+        /// No slide scrub. Friction was removing sideways speed from the exchange, so
+        /// the other hull never received that part of the hit. Space contact keeps
+        /// the slide and trades only the closing speed.
+        /// </summary>
+        public const float ShipShipFriction = 0f;
+
+        /// <summary>Velocity iterations over the gathered ship↔ship contacts. Fixed so every peer matches.</summary>
+        public const int ShipShipVelocityIterations = 4;
+
+        /// <summary>
+        /// Largest yaw one contact may add this tick, in degrees. The next drive
+        /// slews the nose back toward the cursor. The spin is not stored.
+        /// </summary>
+        public const float ShipShipMaxYawDegrees = 15f;
+
+        /// <summary>Fraction of an existing overlap removed in the position pass.</summary>
+        public const float ShipShipOverlapSeparationFraction = 1f;
+
+        /// <summary>
+        /// Furthest a stuck pair is pushed apart in one tick, in world units.
+        /// This is not a force. The bounce is the velocity exchange. 12 units was a
+        /// teleport to unstick a deep overlap, and the snapshot then pulled the hull
+        /// back. One tick only slides out by the planet cap. The new velocities
+        /// carry the hulls the rest of the way.
+        /// </summary>
+        public const float ShipShipHullExitCap = ShipShipTickMaxSeparation;
+
+        /// <summary>
+        /// Cap on that overlap slide, in world units. One tick clears the overlap
+        /// so the pair does not stay inside each other.
+        /// </summary>
+        public const float ShipShipOverlapSeparationCap = ShipShipHullExitCap;
 
         /// <summary>
         /// Approach slower than this (world units/sec along the normal) does not change
@@ -232,40 +266,169 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// One deterministic ship↔ship overlap. Both sides receive the same mass-weighted
-        /// impulse and the same split of the overlap. Callers that do not own a hull
-        /// (a client looking at an interpolated ship) discard that side's delta.
-        /// Both hulls exchange the closing speed along the face being rammed. A heavier
-        /// hull takes less of that change. Tangential speed is kept. A slow overlap
-        /// only shares the normal speed. The hit spends this tick on the exchanged
-        /// velocity, including an overlap that was already there, so the other hull
-        /// moves on impact instead of crawling out.
+        /// One gathered ship↔ship contact. The tick runs
+        /// <see cref="ShipShipVelocityIterations"/> velocity passes, then one position pass.
+        /// Accumulators keep later passes from applying the bounce twice.
         /// </summary>
-        public static void ComputeDeterministicShipShip(
+        public struct ShipShipRigidContact
+        {
+            public int IndexA;
+            public int IndexB;
+            public float3 NormalAFromB;
+            public float3 ContactPoint;
+            public float3 CenterA;
+            public float3 CenterB;
+            public float3 MotionA;
+            public float3 MotionB;
+            public float HitTime;
+            public float Penetration;
+            public float InitialNormalSpeed;
+            public float AccumulatedNormal;
+            public float AccumulatedTangent;
+            public byte StartedInside;
+        }
+
+        /// <summary>
+        /// Yaw inertia of a flat hull about its center. <c>m * (halfX² + halfZ²) / 3</c>.
+        /// Floored so a missing extent cannot explode the yaw rate.
+        /// </summary>
+        public static float PlanarHullInertia(float mass, float halfExtentX, float halfExtentZ)
+        {
+            float m = math.max(MinCollisionMass, mass);
+            float hx = math.max(0.05f, halfExtentX);
+            float hz = math.max(0.05f, halfExtentZ);
+            return m * (hx * hx + hz * hz) / 3f;
+        }
+
+        /// <summary>
+        /// One Gauss-Seidel pass on a ship↔ship contact. The bounce is center-of-mass
+        /// only. Folding yaw into the constraint spent the rebound on a spin that the
+        /// 15° cap then threw away, so a ram left both hulls at the same speed.
+        /// Yaw is applied afterwards from the finished impulse and does not feed back.
+        /// Later passes only correct what other contacts changed.
+        /// </summary>
+        public static void ApplyShipShipRigidImpulse(
+            ref float3 velocityA,
+            ref float3 velocityB,
+            ref ShipShipRigidContact contact,
+            float massA,
+            float massB)
+        {
+            float3 n = contact.NormalAFromB;
+            n.y = 0f;
+            if (math.lengthsq(n) < 1e-8f)
+                return;
+            n = math.normalize(n);
+
+            float mA = math.max(MinCollisionMass, massA);
+            float mB = math.max(MinCollisionMass, massB);
+            float invA = 1f / mA;
+            float invB = 1f / mB;
+            float invN = invA + invB;
+            if (invN < 1e-8f)
+                return;
+
+            float3 vA = velocityA;
+            float3 vB = velocityB;
+            vA.y = 0f;
+            vB.y = 0f;
+            float vn = math.dot(vA - vB, n);
+            float closing = math.max(0f, -contact.InitialNormalSpeed);
+            float restitution = (contact.StartedInside == 0 || closing >= ShipShipTapClosingSpeed)
+                ? ShipShipTickRestitution
+                : 0f;
+            float target = -restitution * math.min(contact.InitialNormalSpeed, 0f);
+            float jnDelta = (target - vn) / invN;
+            float newJn = contact.AccumulatedNormal + jnDelta;
+            if (newJn < 0f)
+            {
+                jnDelta = -contact.AccumulatedNormal;
+                newJn = 0f;
+            }
+
+            contact.AccumulatedNormal = newJn;
+            if (math.abs(jnDelta) > 1e-8f)
+            {
+                vA += n * (jnDelta * invA);
+                vB -= n * (jnDelta * invB);
+            }
+
+            // Resting overlaps only cancel the sink. Friction there was a brake that
+            // ran every tick the boxes stayed crossed and made both hulls feel heavy.
+            if (restitution > 0f)
+            {
+                float3 tangent = PlanarTangent(n);
+                float vt = math.dot(vA - vB, tangent);
+                float jtDelta = -vt / invN;
+                float limit = ShipShipFriction * contact.AccumulatedNormal;
+                float newJt = math.clamp(contact.AccumulatedTangent + jtDelta, -limit, limit);
+                jtDelta = newJt - contact.AccumulatedTangent;
+                contact.AccumulatedTangent = newJt;
+                if (math.abs(jtDelta) > 1e-8f)
+                {
+                    vA += tangent * (jtDelta * invA);
+                    vB -= tangent * (jtDelta * invB);
+                }
+            }
+
+            vA.y = 0f;
+            vB.y = 0f;
+            velocityA = vA;
+            velocityB = vB;
+        }
+
+        /// <summary>
+        /// Heading kick from the finished contact impulse. Does not change linear velocity.
+        /// Radians about world up. Zero when the hit is through the center.
+        /// </summary>
+        public static void AccumulateYawKick(
+            in ShipShipRigidContact contact,
+            float inertiaA,
+            float inertiaB,
+            ref float yawRateA,
+            ref float yawRateB)
+        {
+            float closing = math.max(0f, -contact.InitialNormalSpeed);
+            bool bounced = contact.StartedInside == 0 || closing >= ShipShipTapClosingSpeed;
+            if (!bounced)
+                return;
+
+            float3 n = contact.NormalAFromB;
+            n.y = 0f;
+            if (math.lengthsq(n) < 1e-8f)
+                return;
+            n = math.normalize(n);
+            float3 impulse = n * contact.AccumulatedNormal + PlanarTangent(n) * contact.AccumulatedTangent;
+            if (math.lengthsq(impulse) < 1e-10f)
+                return;
+
+            float3 rA = contact.ContactPoint - contact.CenterA;
+            float3 rB = contact.ContactPoint - contact.CenterB;
+            rA.y = 0f;
+            rB.y = 0f;
+            float iA = math.max(inertiaA, MinCollisionMass * 0.01f);
+            float iB = math.max(inertiaB, MinCollisionMass * 0.01f);
+            yawRateA += (rA.z * impulse.x - rA.x * impulse.z) / iA;
+            yawRateB -= (rB.z * impulse.x - rB.x * impulse.z) / iB;
+        }
+
+        /// <summary>
+        /// Position correction after the velocity passes. A fresh hit keeps the
+        /// time-of-impact handoff. An overlap slides out by
+        /// <see cref="ShipShipOverlapSeparationFraction"/> of the depth, capped at
+        /// <see cref="ShipShipOverlapSeparationCap"/>, split by inverse mass.
+        /// </summary>
+        public static void ComputeShipShipPosition(
             float3 velocityA,
             float3 velocityB,
-            float3 normalAFromB,
+            in ShipShipRigidContact contact,
             float massA,
             float massB,
-            float3 motionA,
-            float3 motionB,
-            float hitTime,
-            bool startedInside,
-            float endPenetration,
             float dt,
-            out float3 deltaVelocityA,
-            out float3 deltaVelocityB,
             out float3 deltaPositionA,
-            out float3 deltaPositionB,
-            out float closingSpeed)
+            out float3 deltaPositionB)
         {
-            deltaVelocityA = float3.zero;
-            deltaVelocityB = float3.zero;
-            deltaPositionA = float3.zero;
-            deltaPositionB = float3.zero;
-            closingSpeed = 0f;
-
-            float3 n = normalAFromB;
+            float3 n = contact.NormalAFromB;
             n.y = 0f;
             if (math.lengthsq(n) < 1e-8f)
                 n = new float3(1f, 0f, 0f);
@@ -275,45 +438,30 @@ namespace TitanOrbit.Simulation
             float mA = math.max(MinCollisionMass, massA);
             float mB = math.max(MinCollisionMass, massB);
             float share = 1f / (mA + mB);
-
-            float3 vA = velocityA;
-            float3 vB = velocityB;
-            vA.y = 0f;
-            vB.y = 0f;
-            float vnRel = math.dot(vA - vB, n);
-            closingSpeed = math.max(0f, -vnRel);
-
-            // A real approach exchanges normal speed along the face. A slow grind that
-            // is already overlapping only shares that speed, so resting hulls do not ping.
-            bool freshHit = !startedInside;
-            float restitution = (freshHit || closingSpeed >= ShipShipTapClosingSpeed)
-                ? ShipShipTickRestitution
-                : 0f;
-
-            float3 bouncedA = vA;
-            float3 bouncedB = vB;
-            bool hit = vnRel < -ShipShipTickRestEpsilon;
-            if (hit)
+            if (contact.StartedInside == 0)
             {
-                ApplyTwoBodyImpulse(ref bouncedA, ref bouncedB, n, mA, mB, restitution);
-                deltaVelocityA = bouncedA - vA;
-                deltaVelocityB = bouncedB - vB;
+                deltaPositionA = ContactDeparture(
+                    contact.MotionA, n, velocityA, contact.HitTime, false, 0f, mB * share, dt, clearOverlap: true);
+                deltaPositionB = ContactDeparture(
+                    contact.MotionB, -n, velocityB, contact.HitTime, false, 0f, mA * share, dt, clearOverlap: true);
+                return;
             }
 
-            // Leave on the bounced velocity for the rest of this step. Parking on the
-            // contact until the next tick is the hitch. An overlap that is already
-            // there still moves at the exchanged speed this tick, plus a capped slide
-            // so a deep overlap does not stay stuck.
-            deltaPositionA = ContactDeparture(
-                motionA, n, bouncedA, hitTime, startedInside, endPenetration, mB * share, dt, clearOverlap: true);
-            deltaPositionB = ContactDeparture(
-                motionB, -n, bouncedB, hitTime, startedInside, endPenetration, mA * share, dt, clearOverlap: true);
-            if (hit && startedInside)
-            {
-                float stepDt = dt > 1e-5f ? dt : 1f / 60f;
-                deltaPositionA += deltaVelocityA * stepDt;
-                deltaPositionB += deltaVelocityB * stepDt;
-            }
+            // Skin sits them just outside the surface. Without it the next tick
+            // still counts as inside and the motor drives straight back in.
+            float distance = math.min(
+                (math.max(0f, contact.Penetration) + ShipShipDepenetrationSkin) * ShipShipOverlapSeparationFraction,
+                ShipShipOverlapSeparationCap);
+            deltaPositionA = n * (distance * mB * share);
+            deltaPositionB = -n * (distance * mA * share);
+            deltaPositionA.y = 0f;
+            deltaPositionB.y = 0f;
+        }
+
+        /// <summary>Unit tangent on XZ, 90° from <paramref name="normal"/>.</summary>
+        static float3 PlanarTangent(float3 normal)
+        {
+            return new float3(-normal.z, 0f, normal.x);
         }
 
         /// <summary>
@@ -410,10 +558,11 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// First contact of two ships this step. Both baked covering boxes use the
-        /// yaw-aligned faces, so a flank hit pushes out the side instead of along
-        /// the line of centers. A missing bake falls back to the covering circles.
-        /// <paramref name="normalAFromB"/> points from B toward A.
+        /// First contact of two ships this step. The sweep time is a separating-axis
+        /// test. The normal is the rounded-hull surface (closest points on the bevel,
+        /// or the minimum-penetration axis when the inner boxes overlap). A missing
+        /// bake falls back to the covering circles. <paramref name="normalAFromB"/>
+        /// points from B toward A. Centers are the footprint origins used for the lever arm.
         /// </summary>
         public static bool TryShipShipTimeOfImpact(
             float3 fromA,
@@ -433,7 +582,10 @@ namespace TitanOrbit.Simulation
             out float hitTime,
             out float3 normalAFromB,
             out bool startedInside,
-            out float endPenetration)
+            out float endPenetration,
+            out float3 contactPoint,
+            out float3 centerA,
+            out float3 centerB)
         {
             if (hullA && hullB &&
                 footprintA.HalfExtents.x > 0.05f && footprintA.HalfExtents.y > 0.05f &&
@@ -445,13 +597,39 @@ namespace TitanOrbit.Simulation
                     fromA, toA, rotationA, footprintA, axisAX, axisAZ,
                     fromB, toB, rotationB, footprintB, axisBX, axisBZ,
                     mapW, mapH,
-                    out hitTime, out normalAFromB, out startedInside, out endPenetration);
+                    out hitTime, out normalAFromB, out startedInside, out endPenetration,
+                    out contactPoint, out centerA, out centerB);
             }
 
+            contactPoint = float3.zero;
+            centerA = float3.zero;
+            centerB = float3.zero;
             float reach = math.max(0f, circleRadiusA) + math.max(0f, circleRadiusB);
-            return TryCircleTimeOfImpact(
-                fromA, toA, fromB, toB, reach, mapW, mapH,
-                out hitTime, out normalAFromB, out startedInside, out endPenetration);
+            if (!TryCircleTimeOfImpact(
+                    fromA, toA, fromB, toB, reach, mapW, mapH,
+                    out hitTime, out normalAFromB, out startedInside, out endPenetration))
+                return false;
+
+            float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(fromA, toA, mapW, mapH);
+            float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(fromB, toB, mapW, mapH);
+            motionA.y = 0f;
+            motionB.y = 0f;
+            float t = math.saturate(hitTime);
+            centerA = fromA + motionA * t;
+            centerB = fromB + motionB * t;
+            centerA.y = 0f;
+            centerB.y = 0f;
+            float3 n = normalAFromB;
+            n.y = 0f;
+            if (math.lengthsq(n) < 1e-8f)
+                n = new float3(1f, 0f, 0f);
+            else
+                n = math.normalize(n);
+            float radiusA = math.max(0f, circleRadiusA);
+            float radiusB = math.max(0f, circleRadiusB);
+            contactPoint = (centerA - n * radiusA + centerB + n * radiusB) * 0.5f;
+            contactPoint.y = 0f;
+            return true;
         }
 
         /// <summary>
@@ -477,22 +655,28 @@ namespace TitanOrbit.Simulation
             out float hitTime,
             out float3 normalAFromB,
             out bool startedInside,
-            out float endPenetration)
+            out float endPenetration,
+            out float3 contactPoint,
+            out float3 centerA,
+            out float3 centerB)
         {
             const float TimeEpsilon = 1e-4f;
             hitTime = 0f;
             normalAFromB = new float3(1f, 0f, 0f);
             startedInside = false;
             endPenetration = 0f;
+            contactPoint = float3.zero;
+            centerA = float3.zero;
+            centerB = float3.zero;
 
             float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(fromA, toA, mapW, mapH);
             float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(fromB, toB, mapW, mapH);
             motionA.y = 0f;
             motionB.y = 0f;
 
-            float3 centerA = FootprintCenter(fromA, rotationA, footprintA.LocalCenter);
-            float3 centerB = FootprintCenter(fromB, rotationB, footprintB.LocalCenter);
-            float3 delta0 = ToroidalMapEcs.ShortestOffsetXZ(centerB, centerA, mapW, mapH);
+            float3 centerA0 = FootprintCenter(fromA, rotationA, footprintA.LocalCenter);
+            float3 centerB0 = FootprintCenter(fromB, rotationB, footprintB.LocalCenter);
+            float3 delta0 = ToroidalMapEcs.ShortestOffsetXZ(centerB0, centerA0, mapW, mapH);
             delta0.y = 0f;
             float3 deltaVel = motionA - motionB;
             deltaVel.y = 0f;
@@ -538,20 +722,27 @@ namespace TitanOrbit.Simulation
                     return false;
                 if (endClear || faceFlipped)
                 {
-                    // Crossed the other hull. Bounce off the face they were closing into.
+                    // Crossed the other hull. Bounce off the side they started on.
                     hitTime = 0f;
                     startedInside = false;
                     endPenetration = 0f;
-                    PickImpactFace(faces, 0f, out _, out normalAFromB);
+                    FillHullContact(
+                        faces, 0f, centerA0, motionA, delta0, deltaVel, bevel,
+                        axisAX, axisAZ, innerA, footprintA.Bevel,
+                        axisBX, axisBZ, innerB, footprintB.Bevel,
+                        out normalAFromB, out contactPoint, out centerA, out centerB, out _);
                     return true;
                 }
 
-                // Already overlapping. Shove along the face they are ramming, not the
-                // shallowest corner. A side press overlaps the length deeply; the
-                // shallow nose face was a tiny aft slide with almost no force.
+                // Already overlapping. Inner boxes use the short way out. A bevel-only
+                // overlap uses the closest points, so a round flank is not a face shove.
                 startedInside = true;
                 hitTime = 0f;
-                PickImpactFace(faces, 1f, out float impactPen, out normalAFromB);
+                FillHullContact(
+                    faces, 1f, centerA0, motionA, delta0, deltaVel, bevel,
+                    axisAX, axisAZ, innerA, footprintA.Bevel,
+                    axisBX, axisBZ, innerB, footprintB.Bevel,
+                    out normalAFromB, out contactPoint, out centerA, out centerB, out float impactPen);
                 endPenetration = math.max(0f, impactPen);
                 return true;
             }
@@ -559,7 +750,11 @@ namespace TitanOrbit.Simulation
             hitTime = math.saturate(tIn);
             startedInside = false;
             endPenetration = 0f;
-            PickImpactFace(faces, hitTime, out _, out normalAFromB);
+            FillHullContact(
+                faces, hitTime, centerA0, motionA, delta0, deltaVel, bevel,
+                axisAX, axisAZ, innerA, footprintA.Bevel,
+                axisBX, axisBZ, innerB, footprintB.Bevel,
+                out normalAFromB, out contactPoint, out centerA, out centerB, out _);
             return true;
         }
 
@@ -636,10 +831,144 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Face the hulls are actually closing into. The shallowest overlap can be a
-        /// grazing nose while the ram is into the side, which slides them aft and
-        /// transfers almost none of the impact speed. Falls back to that shallow face
-        /// when nothing is closing.
+        /// Normal, contact point, and centers at time <paramref name="t"/>.
+        /// Inner-box overlap uses the minimum-penetration axis. Otherwise the
+        /// normal runs between the closest points on the eroded rectangles, so a
+        /// corner or bevel is diagonal and a flat side stays on that face.
+        /// </summary>
+        static void FillHullContact(
+            in HullFaceSweep faces,
+            float t,
+            float3 centerA0,
+            float3 motionA,
+            float3 delta0,
+            float3 deltaVel,
+            float bevelSum,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float bevelA,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB,
+            float bevelB,
+            out float3 normalAFromB,
+            out float3 contactPoint,
+            out float3 centerA,
+            out float3 centerB,
+            out float penetration)
+        {
+            centerA = centerA0 + motionA * t;
+            centerA.y = 0f;
+            float3 delta = delta0 + deltaVel * t;
+            delta.y = 0f;
+            centerB = centerA - delta;
+            centerB.y = 0f;
+
+            float2 cA = centerA.xz;
+            float2 cB = centerB.xz;
+            if (InnerBoxesOverlap(faces, t, bevelSum) ||
+                !ClosestInnerPoints(cA, axisAX, axisAZ, innerA, cB, axisBX, axisBZ, innerB, out float2 pA, out float2 pB))
+            {
+                MinFace(faces, t, out float pen, out normalAFromB);
+                penetration = math.max(0f, pen);
+                contactPoint = ContactPatch(
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB,
+                    normalAFromB);
+                AlignNormalToRam(
+                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB);
+                return;
+            }
+
+            float2 gap = pA - pB;
+            float dist = math.length(gap);
+            if (dist < 1e-5f)
+            {
+                MinFace(faces, t, out float pen, out normalAFromB);
+                penetration = math.max(0f, pen);
+                contactPoint = ContactPatch(
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB,
+                    normalAFromB);
+                AlignNormalToRam(
+                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB);
+                return;
+            }
+
+            float2 n2 = gap / dist;
+            normalAFromB = new float3(n2.x, 0f, n2.y);
+            float bevelTotal = math.max(0f, bevelA) + math.max(0f, bevelB);
+            penetration = math.max(0f, bevelTotal - dist);
+            bool flat = FaceAligned(n2, axisAX) || FaceAligned(n2, axisAZ)
+                        || FaceAligned(n2, axisBX) || FaceAligned(n2, axisBZ);
+            if (flat)
+            {
+                contactPoint = ContactPatch(
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB,
+                    normalAFromB);
+                AlignNormalToRam(
+                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
+                    cA, axisAX, axisAZ, innerA, bevelA,
+                    cB, axisBX, axisBZ, innerB, bevelB);
+                return;
+            }
+
+            float2 surfA = pA - n2 * math.max(0f, bevelA);
+            float2 surfB = pB + n2 * math.max(0f, bevelB);
+            float2 mid = (surfA + surfB) * 0.5f;
+            contactPoint = new float3(mid.x, 0f, mid.y);
+            AlignNormalToRam(
+                faces, t, deltaVel, ref normalAFromB, ref contactPoint,
+                cA, axisAX, axisAZ, innerA, bevelA,
+                cB, axisBX, axisBZ, innerB, bevelB);
+        }
+
+        /// <summary>
+        /// The shallowest face can be a grazing corner while the ram is into the side.
+        /// That normal has almost no closing speed, so the bounce impulse is ~0.
+        /// If the face being rammed is closing at least twice as hard, use that face.
+        /// </summary>
+        static void AlignNormalToRam(
+            in HullFaceSweep faces,
+            float t,
+            float3 deltaVel,
+            ref float3 normalAFromB,
+            ref float3 contactPoint,
+            float2 cA,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float bevelA,
+            float2 cB,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB,
+            float bevelB)
+        {
+            PickImpactFace(faces, t, out _, out float3 faceNormal);
+            float3 rel = deltaVel;
+            rel.y = 0f;
+            float roundClose = math.max(0f, -math.dot(rel, normalAFromB));
+            float faceClose = math.max(0f, -math.dot(rel, faceNormal));
+            if (faceClose <= roundClose * 2f || faceClose < 1e-4f)
+                return;
+
+            normalAFromB = faceNormal;
+            contactPoint = ContactPatch(
+                cA, axisAX, axisAZ, innerA, bevelA,
+                cB, axisBX, axisBZ, innerB, bevelB,
+                normalAFromB);
+        }
+
+        /// <summary>
+        /// Face the hulls are closing into. Used when the shallow overlap normal
+        /// would transfer almost none of the ram.
         /// </summary>
         static void PickImpactFace(in HullFaceSweep faces, float t, out float penetration, out float3 normalAFromB)
         {
@@ -674,6 +1003,150 @@ namespace TitanOrbit.Simulation
             normalAFromB = math.lengthsq(bestNormal) > 1e-8f
                 ? math.normalize(bestNormal)
                 : new float3(1f, 0f, 0f);
+        }
+
+        /// <summary>True when the eroded rectangles overlap. The bevel is not part of this test.</summary>
+        static bool InnerBoxesOverlap(in HullFaceSweep faces, float t, float bevelSum)
+        {
+            const float Eps = 1e-4f;
+            for (int i = 0; i < 4; i++)
+            {
+                faces.Get(i, out _, out float sep0, out float sepVel, out float reach);
+                float sep = sep0 + sepVel * t;
+                float innerReach = math.max(0f, reach - bevelSum);
+                if (math.abs(sep) > innerReach + Eps)
+                    return false;
+            }
+
+            return true;
+        }
+
+        static bool FaceAligned(float2 normal, float2 axis)
+        {
+            return math.abs(math.dot(normal, axis)) >= 0.98f;
+        }
+
+        /// <summary>
+        /// Closest points on two rectangles. At least one closest point of two
+        /// disjoint convex shapes is a vertex, so each corner is tested against the
+        /// other rectangle. Ties keep the earlier corner.
+        /// </summary>
+        static bool ClosestInnerPoints(
+            float2 cA,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 halfA,
+            float2 cB,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 halfB,
+            out float2 pointA,
+            out float2 pointB)
+        {
+            pointA = cA;
+            pointB = cB;
+            float best = float.MaxValue;
+            bool any = false;
+            for (int i = 0; i < 4; i++)
+            {
+                float sx = (i & 1) == 0 ? -1f : 1f;
+                float sz = (i & 2) == 0 ? -1f : 1f;
+                float2 vertex = cA + axisAX * (sx * halfA.x) + axisAZ * (sz * halfA.y);
+                float2 other = ClosestOnRect(vertex, cB, axisBX, axisBZ, halfB);
+                float distSq = math.lengthsq(vertex - other);
+                if (any && distSq >= best)
+                    continue;
+                any = true;
+                best = distSq;
+                pointA = vertex;
+                pointB = other;
+            }
+
+            for (int i = 0; i < 4; i++)
+            {
+                float sx = (i & 1) == 0 ? -1f : 1f;
+                float sz = (i & 2) == 0 ? -1f : 1f;
+                float2 vertex = cB + axisBX * (sx * halfB.x) + axisBZ * (sz * halfB.y);
+                float2 other = ClosestOnRect(vertex, cA, axisAX, axisAZ, halfA);
+                float distSq = math.lengthsq(vertex - other);
+                if (distSq >= best)
+                    continue;
+                any = true;
+                best = distSq;
+                pointA = other;
+                pointB = vertex;
+            }
+
+            return any;
+        }
+
+        static float2 ClosestOnRect(float2 point, float2 center, float2 axisX, float2 axisZ, float2 half)
+        {
+            float2 d = point - center;
+            float alongX = math.clamp(d.x * axisX.x + d.y * axisX.y, -half.x, half.x);
+            float alongZ = math.clamp(d.x * axisZ.x + d.y * axisZ.y, -half.y, half.y);
+            return center + axisX * alongX + axisZ * alongZ;
+        }
+
+        /// <summary>
+        /// Midpoint of the overlapping tangent interval, on the rounded surface.
+        /// A flush side uses this instead of an arbitrary corner, so the lever arm
+        /// is the real contact patch.
+        /// </summary>
+        static float3 ContactPatch(
+            float2 cA,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float bevelA,
+            float2 cB,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB,
+            float bevelB,
+            float3 normal)
+        {
+            float2 n2 = normal.xz;
+            float nLenSq = math.lengthsq(n2);
+            if (nLenSq < 1e-8f)
+            {
+                float2 mid = (cA + cB) * 0.5f;
+                return new float3(mid.x, 0f, mid.y);
+            }
+
+            n2 /= math.sqrt(nLenSq);
+            float2 tangent = new float2(-n2.y, n2.x);
+            AxisInterval(cA, axisAX, axisAZ, innerA, tangent, out float minA, out float maxA);
+            AxisInterval(cB, axisBX, axisBZ, innerB, tangent, out float minB, out float maxB);
+            float lo = math.max(minA, minB);
+            float hi = math.min(maxA, maxB);
+            if (lo > hi)
+            {
+                float2 between = (cA + cB) * 0.5f;
+                return new float3(between.x, 0f, between.y);
+            }
+
+            float midT = (lo + hi) * 0.5f;
+            float faceA = math.dot(cA, n2) - BoxSupport(axisAX, axisAZ, innerA, n2) - math.max(0f, bevelA);
+            float faceB = math.dot(cB, n2) + BoxSupport(axisBX, axisBZ, innerB, n2) + math.max(0f, bevelB);
+            float midN = (faceA + faceB) * 0.5f;
+            float2 p = n2 * midN + tangent * midT;
+            return new float3(p.x, 0f, p.y);
+        }
+
+        static void AxisInterval(
+            float2 center,
+            float2 axisX,
+            float2 axisZ,
+            float2 half,
+            float2 axis,
+            out float min,
+            out float max)
+        {
+            float c = math.dot(center, axis);
+            float radius = BoxSupport(axisX, axisZ, half, axis);
+            min = c - radius;
+            max = c + radius;
         }
 
         /// <summary>
@@ -1258,16 +1731,16 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// One ship↔ship velocity solve. Closing speed and the two masses set the push.
-        /// There is no dead band that turns a real approach into a zero-restitution merge.
-        /// Overlap separation is <see cref="ComputeDeterministicShipShip"/>.
+        /// One ship↔ship velocity solve for a caller that does not run the rigid
+        /// contact passes. Closing speed and the two masses set the push.
+        /// The deterministic tick uses <see cref="ApplyShipShipRigidImpulse"/> instead.
         /// </summary>
         /// <param name="velocityA">Planar velocity of body A (the ship the normal points toward).</param>
         /// <param name="velocityB">Planar velocity of body B.</param>
         /// <param name="normalAFromB">Unit normal from B toward A.</param>
         /// <param name="rammingMassA">Ramming mass of A.</param>
         /// <param name="rammingMassB">Ramming mass of B.</param>
-        /// <param name="restitution">Bounce coefficient. The tick passes <see cref="ShipShipTickRestitution"/>.</param>
+        /// <param name="restitution">Bounce coefficient supplied by the caller.</param>
         public static ShipShipContactResult ResolveShipShipContact(
             float3 velocityA,
             float3 velocityB,

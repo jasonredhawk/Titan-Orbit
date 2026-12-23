@@ -10,6 +10,9 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Syncs each ship's <see cref="PhysicsMass"/> from gameplay movement mass
     /// (hull, HP bulk, current gems, current people) before thrust runs.
+    /// Hulls stay kinematic. The shared tick integrates flight and ship-vs-ship.
+    /// A dynamic solver hit only moves the local ship, because the other ship has
+    /// no physics body on the client, and the server correction then fights it.
     /// [NETCODE] Server and client must use identical mass during owner prediction.
     /// Paired with <see cref="ShipPhysicsDriveLogic"/> which divides thrust by the same mass value.
     /// </summary>
@@ -27,11 +30,23 @@ namespace TitanOrbit.ECS
             if (state.World.IsClient() && ClientJoinSettleCache.ShouldSkipShipSimulation)
                 return;
 
-            foreach (var (motor, shipState, mega, physicsMass, collider) in SystemAPI
+            var overrideLookup = SystemAPI.GetComponentLookup<PhysicsMassOverride>(false);
+
+            foreach (var (motor, shipState, mega, physicsMass, collider, entity) in SystemAPI
                          .Query<RefRO<ShipMotorConfig>, RefRO<ShipState>, RefRO<MegaShipState>,
                              RefRW<PhysicsMass>, RefRO<PhysicsCollider>>()
-                         .WithAll<ShipTag, Simulate>())
+                         .WithAll<ShipTag, Simulate>()
+                         .WithEntityAccess())
             {
+                if (overrideLookup.HasComponent(entity))
+                {
+                    overrideLookup[entity] = new PhysicsMassOverride
+                    {
+                        IsKinematic = 1,
+                        SetVelocityToZero = 1,
+                    };
+                }
+
                 // Dead hulls wear the shared no-collide sphere. Keep the last living
                 // inertia; ShipDeathColliderSystem restores the real hull before this
                 // system on the respawn tick.

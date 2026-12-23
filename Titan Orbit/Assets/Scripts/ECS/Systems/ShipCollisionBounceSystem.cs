@@ -211,8 +211,6 @@ namespace TitanOrbit.ECS
                 else if (pair.Kind == ShipPhysicsContactKind.Asteroid)
                 {
                     // ShipDeterministicTickSystem already reflected and separated this pair.
-                    // Easing the PhysX pose here rewrote the ghost snapshot and snapped the
-                    // predicting client back onto a pose the kinematic tick never wrote.
                     continue;
                 }
                 else if (pair.Kind == ShipPhysicsContactKind.Planet)
@@ -606,15 +604,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Landed pad and takeoff own the hull. Bounce must not fight attach or the
-        /// outward takeoff that exits the moon orbit zone.
+        /// Landed pad, the landing cinematic, and takeoff own the hull. Bounce must
+        /// not fight attach or the outward takeoff that exits the moon orbit zone.
         /// </summary>
         static bool ShouldSkipMoonWorldBounce(Entity ship, ComponentLookup<ShipMoonDockState> moonDock)
         {
             if (!moonDock.HasComponent(ship))
                 return false;
             var dock = moonDock[ship];
-            return dock.IsTakingOff || dock.IsFullyLanded;
+            return dock.IsTakingOff || dock.IsFullyLanded || dock.LandingProgress > 0.001f;
         }
 
         /// <summary>

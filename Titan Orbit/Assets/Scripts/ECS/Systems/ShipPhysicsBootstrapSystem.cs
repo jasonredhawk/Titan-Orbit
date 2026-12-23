@@ -66,7 +66,8 @@ namespace TitanOrbit.ECS
             // Default is 4. 8 covers compound hull stacking without the 12-iteration cost
             // that scales with every dynamic pair at 60–100 ships.
             step.SolverIterationCount = 8;
-            // Speculative contacts: hulls that would tunnel at cruise speed still generate events.
+            // Speculative contacts for world geometry. Ship-vs-ship is the deterministic
+            // tick, which sweeps the hulls, so this margin stays tight.
             step.CollisionTolerance = 0.15f;
             step.MaxDynamicDepenetrationVelocity = 25f;
             step.SynchronizeCollisionWorld = 0;

@@ -116,7 +116,7 @@ namespace TitanOrbit.ECS
                     Entity ship = entities[found];
                     if (!em.Exists(ship))
                         continue;
-                    TryRespawn(em, ship, ships[found], team, now, orbitElapsed, haveMap, mapW, mapH);
+                    TryRespawn(em, ship, ships[found], team, networkId, now, orbitElapsed, haveMap, mapW, mapH);
                 }
             }
         }
@@ -209,6 +209,7 @@ namespace TitanOrbit.ECS
             Entity ship,
             in ShipState shipState,
             TeamId team,
+            int networkId,
             float now,
             double orbitElapsed,
             bool haveMap,
@@ -227,16 +228,18 @@ namespace TitanOrbit.ECS
                 : float3.zero;
             float3 spawnPos = float3.zero;
             bool haveSpawn = false;
+            uint spawnSalt = (uint)networkId;
             if (haveMap
                 && ShipHomeSpawnLogic.TryFindClosestFriendlyPlanet(
                     em, team, from, mapW, mapH, out int planetId))
             {
                 haveSpawn = ShipHomeSpawnLogic.TryFindPlanetSpawnPosition(
-                    em, planetId, orbitElapsed, out spawnPos);
+                    em, planetId, orbitElapsed, spawnSalt, out spawnPos);
             }
 
             if (!haveSpawn)
-                haveSpawn = ShipHomeSpawnLogic.TryFindHomeSpawnPosition(em, team, orbitElapsed, out spawnPos);
+                haveSpawn = ShipHomeSpawnLogic.TryFindHomeSpawnPosition(
+                    em, team, orbitElapsed, spawnSalt, out spawnPos);
             if (!haveSpawn)
                 return;
 
