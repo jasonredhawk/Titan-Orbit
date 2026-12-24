@@ -874,11 +874,11 @@ Touch play turns on for native Android / iOS, WebGL phone browsers (user-agent p
 Touch model (same `ShipInput` bits as desktop mouse + RMB + LMB):
 
 - **Left thumb — floating stick.** Plant anywhere on the left ~45% that is not a HUD button. The rest hint sits above the bottom upgrade strip. Drag direction = aim. Inside the ring = turn only. Past the ring (~20% of the short screen side) = thrust along the nose. Lift = stop thrust, keep last facing.
-- **Right thumb — FIRE hold button.** Dedicated button, not “anywhere on the right half,” so upgrade / map / COMMS taps do not shoot. Hold stays on if the thumb slides off FIRE; only lift stops fire. Phone browsers use lite procedural bolts because AllIn1 prefabs often draw nothing on Android Chrome.
+- **Right thumb — FIRE hold button.** Dedicated button, not “anywhere on the right half,” so upgrade / map / COMMS taps do not shoot. Hold stays on if the thumb slides off FIRE; only lift stops fire. FIRE and the cluster sit left of the minimap / leaderboard column. Phone browsers spawn the same bank particle prefabs as desktop, then retarget AllIn1 / built-in particle shaders to URP Particles/Unlit so the glow textures draw on Android Chrome.
 - **Cluster:** BRAKES (toggle), BOOST (hold = Shift / overdrive), ROCKET (tap = Q).
 - Stick / FIRE hide while death, expanded map, comms, upgrade tree, or the orbit station is open.
 - Native phones lock to landscape. Portrait WebGL shows **ROTATE TO LANDSCAPE**.
-- **FULL** chip (top-center) enters browser fullscreen so Android Chrome can hide the address bar. Tap **EXIT** to leave. The page requests fullscreen on the tap itself, because Chrome ignores a later Unity click. iPhone Safari may keep its browser chrome even after the tap.
+- **FULL** chip (top-left) enters browser fullscreen so Android Chrome can hide the address bar. Tap **EXIT** to leave. The page requests fullscreen on the tap itself, because Chrome ignores a later Unity click. iPhone Safari may keep its browser chrome even after the tap.
 
 `MobileInputHandler` runs at execution order **−10100**, before `PlayerInputHandler` (−10050), so this frame’s finger is what the ship reads. Aim origin is the local hull presentation pose, not `NceGameRoot`.
 

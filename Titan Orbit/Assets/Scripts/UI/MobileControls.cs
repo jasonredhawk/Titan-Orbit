@@ -248,7 +248,12 @@ namespace TitanOrbit.UI
             _combatGroup.interactable = true;
 
             // --- FIRE ---
-            // Sit above the 333px bottom-right minimap so MAP / radar stay tappable.
+            // Left of the 333px minimap / leaderboard column, above the upgrade strip.
+            // Sitting at y=352 put FIRE and the cluster on top of the leaderboard.
+            const float rightHudClearX = 349f;
+            const float fireY = 156f;
+            const float fireSize = 176f;
+            const float clusterY = 344f;
             _fireRect = EnsureHudButton(
                 combatRt,
                 "FireButton",
@@ -258,13 +263,13 @@ namespace TitanOrbit.UI
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-28f, 352f),
-                new Vector2(188f, 188f));
+                new Vector2(-rightHudClearX, fireY),
+                new Vector2(fireSize, fireSize));
 
             if (_fireRect.GetComponent<MobileShootHoldRelay>() == null)
                 _fireRect.gameObject.AddComponent<MobileShootHoldRelay>();
 
-            // --- Cluster to the left of FIRE ---
+            // --- Cluster above FIRE, still left of the leaderboard ---
             RectTransform brakes = EnsureHudButton(
                 combatRt,
                 "AirBrakesToggle",
@@ -274,7 +279,7 @@ namespace TitanOrbit.UI
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-452f, 352f),
+                new Vector2(-(rightHudClearX + 240f), clusterY),
                 new Vector2(112f, 72f));
             if (brakes.GetComponent<MobileSpaceBrakesToggle>() == null)
                 brakes.gameObject.AddComponent<MobileSpaceBrakesToggle>();
@@ -288,7 +293,7 @@ namespace TitanOrbit.UI
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-332f, 352f),
+                new Vector2(-(rightHudClearX + 120f), clusterY),
                 new Vector2(112f, 72f));
             if (boost.GetComponent<MobileOverdriveHoldRelay>() == null)
                 boost.gameObject.AddComponent<MobileOverdriveHoldRelay>();
@@ -302,7 +307,7 @@ namespace TitanOrbit.UI
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
                 new Vector2(1f, 0f),
-                new Vector2(-212f, 352f),
+                new Vector2(-rightHudClearX, clusterY),
                 new Vector2(112f, 72f));
             if (rocket.GetComponent<MobileRocketTapRelay>() == null)
                 rocket.gameObject.AddComponent<MobileRocketTapRelay>();
@@ -311,19 +316,18 @@ namespace TitanOrbit.UI
             HideLegacyBrakesChip(brakes);
 
             // --- FULLSCREEN ---
-            // Top-center chip on the safe-area root so it stays tappable when
-            // combat thumbs hide under death / map / comms. Phone Chrome keeps
-            // the address bar until this is tapped.
+            // Top-left corner. Top-center covered the SPD / ACC bars. Left-column
+            // chips start at y=-168, so this 56px chip stays above them.
             _fullscreenRect = EnsureHudButton(
                 _safeAreaRoot,
                 "FullscreenTap",
                 "FULL",
                 GlassFill,
                 IceRail,
-                new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0.5f, 1f),
-                new Vector2(0f, -12f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(0f, 1f),
+                new Vector2(16f, -12f),
                 new Vector2(112f, 56f));
             if (_fullscreenRect.GetComponent<MobileFullscreenTap>() == null)
                 _fullscreenRect.gameObject.AddComponent<MobileFullscreenTap>();

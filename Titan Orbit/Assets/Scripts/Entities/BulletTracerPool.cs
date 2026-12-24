@@ -259,17 +259,14 @@ namespace TitanOrbit.Entities
                 visual.transform.localPosition = Vector3.zero;
                 visual.transform.localRotation = Quaternion.identity;
                 VfxUrpCompat.FixAllIn1MaterialsForUrp(visual);
+                VfxUrpCompat.RetargetBuiltInParticlesForWebGl(visual);
             }
             else
             {
-                // Procedural fallback — rare when bank prefab missing.
-                var visual = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+                // Missing bank prefab: looping soft-glow particles, not a mesh sphere.
+                GameObject visual = BulletVisualFactory.BuildLiteTracerVisual(
+                    root.transform, Color.white, bulletSpeed: 20f);
                 visual.name = "ProjectileVisual";
-                visual.transform.SetParent(root.transform, false);
-                visual.transform.localScale = Vector3.one * 0.15f;
-                var col = visual.GetComponent<Collider>();
-                if (col != null)
-                    Object.Destroy(col);
             }
 
             // Prefab size, before any shot scale. Later rents restore this so a
@@ -301,7 +298,7 @@ namespace TitanOrbit.Entities
         /// </summary>
         public static void PrewarmFromBank(BulletVfxBank bank, int categoryCap = 4, int perPrefab = 4)
         {
-            if (bank == null || TitanOrbitTouchPlay.UseLiteCombatVfx)
+            if (bank == null)
                 return;
 
             int catCount = Mathf.Min(bank.CategoryCount, categoryCap);

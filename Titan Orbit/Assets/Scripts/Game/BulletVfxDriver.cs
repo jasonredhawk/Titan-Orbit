@@ -1458,7 +1458,7 @@ namespace TitanOrbit.Game
 
             // --- Pooled tracer shell (destroy-probe: spawnMs ~14 ms was Instantiates here) ---
             GameObject projectilePrefab = null;
-            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && _bank != null)
+            if (_bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             if (!BulletTracerPool.TryRent(projectilePrefab, out GameObject go, out _) || go == null)
@@ -1487,6 +1487,8 @@ namespace TitanOrbit.Game
                 ? go.transform.GetChild(0).gameObject
                 : go;
             float visualScale = BulletVisualFactory.GetBulletVisualScale(_bank, presentedScale, bankIndex);
+            if (projectilePrefab == null && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visualScale = VfxUrpCompat.LiteCombatScale(visualScale);
             if (projectilePrefab == null)
                 BulletVisualFactory.ApplyColorToVisual(visual, BulletVisualFactory.GetTeamBulletColor(team));
             // Root scale is this shell's share of fire power. Bullet type does not change it.
@@ -1654,6 +1656,10 @@ namespace TitanOrbit.Game
             float family = t.HullFamilyScale > 0.01f ? t.HullFamilyScale : 1f;
             int bankIndex = math.max(0, t.BankIndex);
             float visual = BulletVisualFactory.GetBulletVisualScale(_bank, scaleMul * family, bankIndex);
+            bool missingPrefab = _bank == null
+                || _bank.GetProjectileVisualPrefab(bankIndex, (TeamId)t.OwnerTeam) == null;
+            if (missingPrefab && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visual = VfxUrpCompat.LiteCombatScale(visual);
             ApplyShellScale(t.Go, visual);
             if (t.SplitExtras == null)
                 return;
@@ -1716,19 +1722,15 @@ namespace TitanOrbit.Game
             if (s_JoinLoadVfxPrewarmQueued)
                 return true;
 
-            if (TitanOrbitTouchPlay.UseLiteCombatVfx)
-            {
-                s_JoinLoadVfxPrewarmQueued = true;
-                return true;
-            }
-
             BulletVfxBank bank = BulletVfxBank.LoadDefault();
             if (bank == null)
                 return false;
 
             BulletVisualScale.ActiveUpgradeVisualScaleMultiplier = bank.UpgradeVisualScaleMultiplier;
             EnqueueOneShotVfxPoolPrewarm(bank);
-            BulletTracerPool.PrewarmFromBank(bank, categoryCap: 4, perPrefab: 6);
+            // Phone browsers keep a smaller warm set so join load stays light.
+            int perPrefab = TitanOrbitTouchPlay.UseLiteCombatVfx ? 3 : 6;
+            BulletTracerPool.PrewarmFromBank(bank, categoryCap: 4, perPrefab: perPrefab);
             s_JoinLoadVfxPrewarmQueued = true;
             return true;
         }
@@ -1739,7 +1741,7 @@ namespace TitanOrbit.Game
         /// </summary>
         static void EnqueueOneShotVfxPoolPrewarm(BulletVfxBank bank)
         {
-            if (bank == null || TitanOrbitTouchPlay.UseLiteCombatVfx)
+            if (bank == null)
                 return;
 
             int catCount = bank.CategoryCount;
@@ -1842,7 +1844,7 @@ namespace TitanOrbit.Game
             var team = (TeamId)t.OwnerTeam;
             int bankIndex = math.max(0, t.BankIndex);
             GameObject projectilePrefab = null;
-            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && _bank != null)
+            if (_bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             float bulletSpeed = math.length(t.Velocity);
@@ -1852,6 +1854,8 @@ namespace TitanOrbit.Game
             float family = t.HullFamilyScale > 0.01f ? t.HullFamilyScale : 1f;
             float visualScale = BulletVisualFactory.GetBulletVisualScale(
                 _bank, drawScale * family, bankIndex);
+            if (projectilePrefab == null && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visualScale = VfxUrpCompat.LiteCombatScale(visualScale);
 
             if (!BulletTracerPool.TryRent(projectilePrefab, out GameObject go, out _) || go == null)
             {

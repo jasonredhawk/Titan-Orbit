@@ -73,8 +73,8 @@ namespace TitanOrbit.Editor
             fireRect.anchorMin = new Vector2(1f, 0f);
             fireRect.anchorMax = new Vector2(1f, 0f);
             fireRect.pivot = new Vector2(1f, 0f);
-            fireRect.anchoredPosition = new Vector2(-28f, 352f);
-            fireRect.sizeDelta = new Vector2(168f, 168f);
+            fireRect.anchoredPosition = new Vector2(-349f, 156f);
+            fireRect.sizeDelta = new Vector2(176f, 176f);
 
             GameObject brakesBtn = CreateShiftButton(panel.transform, "AirBrakesToggle", "BRAKES", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
             brakesBtn.AddComponent<MobileSpaceBrakesToggle>();
@@ -82,7 +82,7 @@ namespace TitanOrbit.Editor
             brakesRect.anchorMin = new Vector2(1f, 0f);
             brakesRect.anchorMax = new Vector2(1f, 0f);
             brakesRect.pivot = new Vector2(1f, 0f);
-            brakesRect.anchoredPosition = new Vector2(-452f, 352f);
+            brakesRect.anchoredPosition = new Vector2(-589f, 344f);
             brakesRect.sizeDelta = new Vector2(112f, 72f);
 
             GameObject boostBtn = CreateShiftButton(panel.transform, "OverdriveHold", "BOOST", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
@@ -91,7 +91,7 @@ namespace TitanOrbit.Editor
             boostRect.anchorMin = new Vector2(1f, 0f);
             boostRect.anchorMax = new Vector2(1f, 0f);
             boostRect.pivot = new Vector2(1f, 0f);
-            boostRect.anchoredPosition = new Vector2(-332f, 352f);
+            boostRect.anchoredPosition = new Vector2(-469f, 344f);
             boostRect.sizeDelta = new Vector2(112f, 72f);
 
             GameObject rocketBtn = CreateShiftButton(panel.transform, "RocketTap", "ROCKET", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
@@ -100,16 +100,16 @@ namespace TitanOrbit.Editor
             rocketRect.anchorMin = new Vector2(1f, 0f);
             rocketRect.anchorMax = new Vector2(1f, 0f);
             rocketRect.pivot = new Vector2(1f, 0f);
-            rocketRect.anchoredPosition = new Vector2(-212f, 352f);
+            rocketRect.anchoredPosition = new Vector2(-349f, 344f);
             rocketRect.sizeDelta = new Vector2(112f, 72f);
 
             GameObject fullBtn = CreateShiftButton(panel.transform, "FullscreenTap", "FULL", shiftButtonSprite, new Color(0.012f, 0.016f, 0.028f, 0.88f));
             fullBtn.AddComponent<MobileFullscreenTap>();
             RectTransform fullRect = fullBtn.GetComponent<RectTransform>();
-            fullRect.anchorMin = new Vector2(0.5f, 1f);
-            fullRect.anchorMax = new Vector2(0.5f, 1f);
-            fullRect.pivot = new Vector2(0.5f, 1f);
-            fullRect.anchoredPosition = new Vector2(0f, -12f);
+            fullRect.anchorMin = new Vector2(0f, 1f);
+            fullRect.anchorMax = new Vector2(0f, 1f);
+            fullRect.pivot = new Vector2(0f, 1f);
+            fullRect.anchoredPosition = new Vector2(16f, -12f);
             fullRect.sizeDelta = new Vector2(112f, 56f);
 
             GameObject steerObj = new GameObject("SteerVisual");

@@ -21,6 +21,7 @@ namespace TitanOrbit.Core
         private static Shader s_urpParticlesUnlit;
         private static Shader s_legacyParticlesUnlit;
         static Material s_UrpParticleTemplate;
+        static Texture2D s_softGlowTex;
 
         /// <summary>
         /// Resources material that already uses the additive transparent URP Particles/Unlit
@@ -176,9 +177,11 @@ namespace TitanOrbit.Core
             if (s_urpParticlesUnlit == null) s_urpParticlesUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
             if (s_legacyParticlesUnlit == null) s_legacyParticlesUnlit = Shader.Find("Particles/Standard Unlit");
             // Desktop only: AllIn1 SRP batch can upset mobile / phone-browser GPUs.
-            // Lite combat VFX uses particle unlit only.
+            // Mobile combat VFX retargets every AllIn1 material to URP Particles/Unlit.
             if (!TitanOrbitTouchPlay.UseLiteCombatVfx && s_allIn1SrpBatch == null)
                 s_allIn1SrpBatch = Shader.Find("AllIn1Vfx/AllIn1VfxSRPBatch");
+            if (TitanOrbitTouchPlay.UseLiteCombatVfx)
+                EnsureUrpParticleUnlit();
 
             // --- Walk renderers and swap GrabPass materials (sharedMaterials — no per-hit clones) ---
             foreach (Renderer r in root.GetComponentsInChildren<Renderer>(true))
@@ -195,29 +198,36 @@ namespace TitanOrbit.Core
                         continue;
 
                     string sn = mat.shader.name;
+                    bool isAllIn1 = sn.IndexOf("AllIn1", StringComparison.Ordinal) >= 0;
                     bool isGrab =
                         sn == "AllIn1Vfx/AllIn1VfxGrabPass" ||
-                        (sn.IndexOf("AllIn1", StringComparison.Ordinal) >= 0 &&
-                         sn.IndexOf("GrabPass", StringComparison.Ordinal) >= 0);
+                        (isAllIn1 && sn.IndexOf("GrabPass", StringComparison.Ordinal) >= 0);
 
                     if (!isGrab &&
+                        !(TitanOrbitTouchPlay.UseLiteCombatVfx && isAllIn1) &&
                         !mat.IsKeywordEnabled("SCREENDISTORTION_ON") &&
                         !mat.IsKeywordEnabled("_SOFTPARTICLES_ON"))
                         continue;
 
-                    // Clone once per unique shared material slot we must mutate — not Renderer.materials.
-                    Material edit = new Material(mat);
-                    if (isGrab)
+                    // Mobile: clone the Resources URP template so the glow texture and
+                    // transparent keywords survive. Desktop GrabPass still uses SRP batch.
+                    Material edit;
+                    if (TitanOrbitTouchPlay.UseLiteCombatVfx && isAllIn1)
                     {
-                        Shader replacement;
-                        if (TitanOrbitTouchPlay.UseLiteCombatVfx)
-                            replacement = s_urpParticlesUnlit != null ? s_urpParticlesUnlit : s_legacyParticlesUnlit;
-                        else
-                            replacement = s_allIn1SrpBatch != null ? s_allIn1SrpBatch : s_urpParticlesUnlit;
-                        if (replacement == null)
-                            replacement = s_legacyParticlesUnlit;
-                        if (replacement != null)
-                            edit.shader = replacement;
+                        edit = GetOrCreateUrpParticleMaterial(mat);
+                    }
+                    else
+                    {
+                        // Clone once per unique shared material slot we must mutate — not Renderer.materials.
+                        edit = new Material(mat);
+                        if (isGrab)
+                        {
+                            Shader replacement = s_allIn1SrpBatch != null ? s_allIn1SrpBatch : s_urpParticlesUnlit;
+                            if (replacement == null)
+                                replacement = s_legacyParticlesUnlit;
+                            if (replacement != null)
+                                edit.shader = replacement;
+                        }
                     }
 
                     if (edit.IsKeywordEnabled("SCREENDISTORTION_ON"))
@@ -735,6 +745,8 @@ namespace TitanOrbit.Core
             string name = mat.shader.name;
             if (name.IndexOf("Universal Render Pipeline/Particles", StringComparison.Ordinal) >= 0)
                 return false;
+            if (name.IndexOf("AllIn1", StringComparison.Ordinal) >= 0)
+                return true;
             if (!mat.shader.isSupported)
                 return true;
             if (name.StartsWith("Particles/", StringComparison.Ordinal))
@@ -1033,6 +1045,114 @@ namespace TitanOrbit.Core
             StampAuthoredProjectile(root);
         }
 
+        /// <summary>
+        /// Phone / phone-browser bolts ignore the bank's 0.2 shrink. Procedural
+        /// sizes were authored near 1, and 0.2 made flashes a few pixels wide.
+        /// </summary>
+        public static float LiteCombatScale(float bankScale)
+        {
+            return Mathf.Max(1f, bankScale * 5f);
+        }
+
+        /// <summary>
+        /// Mesh bolt core. URP Lit stays in the WebGL player because hulls use it.
+        /// Shader.Find("Particles/Unlit") is stripped and left the sphere invisible.
+        /// </summary>
+        public static Material CreateLiteBoltMeshMaterial(Color color)
+        {
+            Shader shader = Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color")
+                ?? Shader.Find("Sprites/Default");
+            if (shader == null)
+                return CreateLiteCombatParticleMaterial(color);
+
+            var mat = new Material(shader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor"))
+                mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color"))
+                mat.SetColor("_Color", color);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                mat.EnableKeyword("_EMISSION");
+                mat.SetColor("_EmissionColor", color * 2.2f);
+            }
+            return mat;
+        }
+
+        /// <summary>
+        /// Additive particle / trail material cloned from the Resources template so
+        /// the transparent URP variant survives WebGL shader stripping.
+        /// </summary>
+        public static Material CreateLiteCombatParticleMaterial(Color color)
+        {
+            EnsureUrpParticleUnlit();
+            Material mat;
+            if (s_UrpParticleTemplate != null)
+                mat = new Material(s_UrpParticleTemplate);
+            else if (s_urpParticlesUnlit != null)
+                mat = new Material(s_urpParticlesUnlit);
+            else
+            {
+                Shader fallback = s_legacyParticlesUnlit != null
+                    ? s_legacyParticlesUnlit
+                    : Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
+                if (fallback == null)
+                    return null;
+                mat = new Material(fallback);
+            }
+
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor"))
+                mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Color"))
+                mat.SetColor("_Color", color);
+            Texture glow = GetSoftGlowTexture();
+            if (glow != null)
+            {
+                if (mat.HasProperty("_BaseMap"))
+                    mat.SetTexture("_BaseMap", glow);
+                if (mat.HasProperty("_MainTex"))
+                    mat.SetTexture("_MainTex", glow);
+                mat.mainTexture = glow;
+            }
+            return mat;
+        }
+
+        /// <summary>
+        /// Soft circular glow so fallback particles read as round bolts, not hard squares.
+        /// Built once; bilinear filtering keeps the edge smooth on phone screens.
+        /// </summary>
+        static Texture2D GetSoftGlowTexture()
+        {
+            if (s_softGlowTex != null)
+                return s_softGlowTex;
+
+            const int n = 128;
+            s_softGlowTex = new Texture2D(n, n, TextureFormat.RGBA32, false);
+            s_softGlowTex.name = "LiteCombatSoftGlow";
+            s_softGlowTex.filterMode = FilterMode.Bilinear;
+            s_softGlowTex.wrapMode = TextureWrapMode.Clamp;
+            float center = (n - 1) * 0.5f;
+            for (int y = 0; y < n; y++)
+            {
+                for (int x = 0; x < n; x++)
+                {
+                    float dx = (x - center) / center;
+                    float dy = (y - center) / center;
+                    float d = Mathf.Sqrt(dx * dx + dy * dy);
+                    float a = Mathf.Clamp01(1f - d);
+                    a = a * a * (3f - 2f * a);
+                    a *= a;
+                    s_softGlowTex.SetPixel(x, y, new Color(1f, 1f, 1f, a));
+                }
+            }
+
+            s_softGlowTex.Apply(false, true);
+            return s_softGlowTex;
+        }
+
         /// <summary>Weapon fire: compact cone burst using URP Particles Unlit only (mobile; no AllIn1 prefabs).</summary>
         public static void SpawnMobileMuzzleFlash(Vector3 position, Vector3 forwardHorizontal, Color color, float scale = 1f)
         {
@@ -1041,7 +1161,7 @@ namespace TitanOrbit.Core
                 forwardHorizontal = Vector3.forward;
             forwardHorizontal.Normalize();
             Quaternion rot = Quaternion.LookRotation(forwardHorizontal);
-            scale = Mathf.Max(0.15f, scale);
+            scale = LiteCombatScale(scale);
 
             GameObject go = new GameObject("MobileMuzzleFlash");
             go.transform.SetPositionAndRotation(position, rot);
@@ -1049,13 +1169,14 @@ namespace TitanOrbit.Core
             var main = ps.main;
             main.playOnAwake = false;
             main.loop = false;
-            main.duration = 0.14f;
-            main.startLifetime = 0.07f;
+            main.duration = 0.16f;
+            main.startLifetime = 0.12f;
             main.startSpeed = new ParticleSystem.MinMaxCurve(2.5f * scale, 6f * scale);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.035f * scale, 0.11f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.16f * scale, 0.38f * scale);
             main.startColor = new ParticleSystem.MinMaxGradient(color, color * 0.65f);
             main.maxParticles = 40;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
             var emission = ps.emission;
             emission.rateOverTime = 0;
@@ -1064,7 +1185,7 @@ namespace TitanOrbit.Core
             var shape = ps.shape;
             shape.shapeType = ParticleSystemShapeType.Cone;
             shape.angle = 26f;
-            shape.radius = 0.02f * scale;
+            shape.radius = 0.04f * scale;
 
             var col = ps.colorOverLifetime;
             col.enabled = true;
@@ -1075,12 +1196,16 @@ namespace TitanOrbit.Core
             col.color = g;
 
             var pr = go.GetComponent<ParticleSystemRenderer>();
-            Material mat = NewMobileParticleMaterial(color);
+            Material mat = CreateLiteCombatParticleMaterial(color);
             if (mat != null)
                 pr.material = mat;
             pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.maxParticleSize = 2.5f;
 
             ps.Play();
+            // Play() after Stop can skip the time-0 burst on the spawn frame.
+            if (ps.particleCount == 0)
+                ps.Emit(20);
             UnityEngine.Object.Destroy(go, 0.5f);
         }
 
@@ -1088,7 +1213,7 @@ namespace TitanOrbit.Core
         public static void SpawnMobileImpactBurst(Vector3 position, Color color, float scale)
         {
             position.y = 0f;
-            scale = Mathf.Max(0.15f, scale);
+            scale = LiteCombatScale(scale);
 
             GameObject go = new GameObject("MobileImpactBurst");
             go.transform.position = position;
@@ -1097,12 +1222,13 @@ namespace TitanOrbit.Core
             main.playOnAwake = false;
             main.loop = false;
             main.duration = 0.28f;
-            main.startLifetime = new ParticleSystem.MinMaxCurve(0.1f, 0.22f);
+            main.startLifetime = new ParticleSystem.MinMaxCurve(0.14f, 0.28f);
             main.startSpeed = new ParticleSystem.MinMaxCurve(1.2f, 4.5f);
-            main.startSize = new ParticleSystem.MinMaxCurve(0.07f * scale, 0.2f * scale);
+            main.startSize = new ParticleSystem.MinMaxCurve(0.22f * scale, 0.55f * scale);
             main.startColor = new ParticleSystem.MinMaxGradient(color, Color.Lerp(color, Color.white, 0.35f));
             main.maxParticles = 56;
             main.simulationSpace = ParticleSystemSimulationSpace.World;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
 
             var emission = ps.emission;
             emission.rateOverTime = 0;
@@ -1121,12 +1247,15 @@ namespace TitanOrbit.Core
             col.color = g;
 
             var pr = go.GetComponent<ParticleSystemRenderer>();
-            Material mat = NewMobileParticleMaterial(Color.white);
+            Material mat = CreateLiteCombatParticleMaterial(Color.white);
             if (mat != null)
                 pr.material = mat;
             pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.maxParticleSize = 2.5f;
 
             ps.Play();
+            if (ps.particleCount == 0)
+                ps.Emit(32);
             UnityEngine.Object.Destroy(go, 0.65f);
         }
 
@@ -1142,17 +1271,5 @@ namespace TitanOrbit.Core
             return ps;
         }
 
-        private static Material NewMobileParticleMaterial(Color color)
-        {
-            if (s_urpParticlesUnlit == null) s_urpParticlesUnlit = Shader.Find("Universal Render Pipeline/Particles/Unlit");
-            if (s_legacyParticlesUnlit == null) s_legacyParticlesUnlit = Shader.Find("Particles/Standard Unlit");
-            Shader s = s_urpParticlesUnlit != null ? s_urpParticlesUnlit : s_legacyParticlesUnlit;
-            if (s == null) return null;
-            var m = new Material(s);
-            m.color = color;
-            if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", color);
-            if (m.HasProperty("_Color")) m.SetColor("_Color", color);
-            return m;
-        }
     }
 }

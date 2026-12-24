@@ -75,11 +75,11 @@ namespace TitanOrbit.Shared
         public static bool IsPortrait => Screen.height > Screen.width;
 
         /// <summary>
-        /// True when combat VFX should use the lite mobile path (procedural bolts,
-        /// particle-unlit muzzle/impact) instead of AllIn1 bank prefabs.
+        /// True when combat VFX must stay on mobile-safe URP particle materials.
         /// Native phones set <see cref="Application.isMobilePlatform"/>. Android Chrome
-        /// WebGL does not, but AllIn1 / GrabPass often draws nothing on that GPU.
-        /// Desktop WebGL keeps the authored prefabs.
+        /// WebGL does not. Authored bank prefabs still spawn; AllIn1 / built-in
+        /// particle shaders are retargeted so the glow textures draw on that GPU.
+        /// Desktop WebGL keeps the authored AllIn1 path.
         /// </summary>
         public static bool UseLiteCombatVfx => Application.isMobilePlatform || IsActive;
 

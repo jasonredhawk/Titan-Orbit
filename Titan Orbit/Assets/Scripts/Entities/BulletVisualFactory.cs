@@ -88,9 +88,9 @@ namespace TitanOrbit.Entities
             float scale = GetBulletVisualScale(bank, scaleMultiplier, bankIndex);
 
             GameObject visualPrefab = null;
-            // Phone Chrome WebGL is not Application.isMobilePlatform, but AllIn1 bolts
-            // often draw nothing there. Lite path uses the procedural sphere + trail.
-            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && bank != null)
+            // Authored particle prefabs on every platform. Mobile retargets AllIn1 /
+            // built-in particle shaders so the glow textures still draw.
+            if (bank != null)
                 visualPrefab = bank.GetProjectileVisualPrefab(bankIndex, team);
 
             GameObject visual;
@@ -113,14 +113,18 @@ namespace TitanOrbit.Entities
             }
             else
             {
-                visual = CreateCustomizableVfxStyle(
-                    shape, scale, bulletSpeed, noTrail, GetTeamBulletColor(team));
+                visual = TitanOrbitTouchPlay.UseLiteCombatVfx
+                    ? BuildLiteTracerVisual(parent, GetTeamBulletColor(team), bulletSpeed, noTrail)
+                    : CreateCustomizableVfxStyle(
+                        shape, scale, bulletSpeed, noTrail, GetTeamBulletColor(team));
                 visual.transform.SetParent(parent, false);
             }
 
             visual.transform.localPosition = Vector3.zero;
             visual.transform.localRotation = Quaternion.identity;
-            if (visualPrefab == null)
+            // Lite bolts already carry a readable local size. Bank scale 0.2 would
+            // shrink them to a speck after ApplyImpactVisualScale on the tracer root.
+            if (visualPrefab == null && !TitanOrbitTouchPlay.UseLiteCombatVfx)
                 visual.transform.localScale = Vector3.one * scale;
             SetAudioPitchInHierarchy(visual, GetFirePowerSoundPitch(firePower));
             return visual;
@@ -153,7 +157,7 @@ namespace TitanOrbit.Entities
             float pitch = GetFirePowerSoundPitch(firePower, baseFirePower, firePowerPerExtra);
             Color flashColor = GetTeamBulletColor(team);
 
-            if (!TitanOrbitTouchPlay.UseLiteCombatVfx && bank != null)
+            if (bank != null)
             {
                 GameObject muzzlePrefab = bank.GetMuzzlePrefab(bankIndex, team);
                 if (muzzlePrefab != null)
@@ -202,14 +206,6 @@ namespace TitanOrbit.Entities
             AudioManager mixAudio = AudioManager.Instance;
             if (mixAudio != null)
                 hear *= mixAudio.WeaponShootMix;
-            if (TitanOrbitTouchPlay.UseLiteCombatVfx)
-            {
-                VfxUrpCompat.SpawnMobileImpactBurst(position, GetTeamBulletColor(team), impactScale);
-                if (hear > 0.001f)
-                    AudioManager.Instance?.PlayBulletImpactSound(pitch, hear);
-                return;
-            }
-
             GameObject prefab = bank != null ? bank.GetImpactPrefab(bankIndex, team) : null;
             if (prefab == null)
             {
@@ -509,14 +505,106 @@ namespace TitanOrbit.Entities
             BulletOneShotVfxPool.ScheduleReturn(go, duration);
         }
 
+        /// <summary>
+        /// Fallback bolt when a bank prefab is missing: looping soft-glow particles
+        /// plus a textured trail. Used only if the authored projectile cannot load.
+        /// </summary>
+        public static GameObject BuildLiteTracerVisual(
+            Transform parent,
+            Color color,
+            float bulletSpeed,
+            bool noTrailVisual = false)
+        {
+            GameObject root = new GameObject("BulletVisual");
+            if (parent != null)
+                root.transform.SetParent(parent, false);
+
+            var ps = root.AddComponent<ParticleSystem>();
+            ps.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+            var main = ps.main;
+            main.playOnAwake = true;
+            main.loop = true;
+            main.duration = 0.35f;
+            main.startLifetime = 0.18f;
+            main.startSpeed = 0f;
+            main.startSize = new ParticleSystem.MinMaxCurve(0.42f, 0.62f);
+            main.startColor = color;
+            main.maxParticles = 12;
+            main.simulationSpace = ParticleSystemSimulationSpace.Local;
+            main.scalingMode = ParticleSystemScalingMode.Hierarchy;
+            main.cullingMode = ParticleSystemCullingMode.AlwaysSimulate;
+
+            var emission = ps.emission;
+            emission.rateOverTime = 28f;
+
+            var shape = ps.shape;
+            shape.shapeType = ParticleSystemShapeType.Sphere;
+            shape.radius = 0.04f;
+
+            var col = ps.colorOverLifetime;
+            col.enabled = true;
+            Gradient fade = new Gradient();
+            fade.SetKeys(
+                new[] { new GradientColorKey(Color.white, 0f), new GradientColorKey(color, 1f) },
+                new[] { new GradientAlphaKey(1f, 0f), new GradientAlphaKey(0f, 1f) });
+            col.color = fade;
+
+            var size = ps.sizeOverLifetime;
+            size.enabled = true;
+            size.size = new ParticleSystem.MinMaxCurve(1f, AnimationCurve.EaseInOut(0f, 1f, 1f, 0.35f));
+
+            var pr = root.GetComponent<ParticleSystemRenderer>();
+            Material glowMat = VfxUrpCompat.CreateLiteCombatParticleMaterial(color);
+            if (glowMat != null)
+                pr.material = glowMat;
+            pr.renderMode = ParticleSystemRenderMode.Billboard;
+            pr.maxParticleSize = 1.5f;
+
+            if (!noTrailVisual)
+            {
+                TrailRenderer trail = root.AddComponent<TrailRenderer>();
+                trail.time = 0.18f;
+                trail.minVertexDistance = 0.04f;
+                trail.widthMultiplier = 0.28f;
+                trail.autodestruct = false;
+                trail.emitting = true;
+                trail.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                trail.receiveShadows = false;
+                trail.numCornerVertices = 6;
+                trail.numCapVertices = 4;
+                trail.widthCurve = AnimationCurve.EaseInOut(0f, 1f, 1f, 0.05f);
+                Gradient grad = new Gradient();
+                grad.SetKeys(
+                    new[] { new GradientColorKey(color, 0f), new GradientColorKey(color, 1f) },
+                    new[]
+                    {
+                        new GradientAlphaKey(0.95f, 0f),
+                        new GradientAlphaKey(0.35f, 0.55f),
+                        new GradientAlphaKey(0f, 1f)
+                    });
+                trail.colorGradient = grad;
+                Material trailMatLite = VfxUrpCompat.CreateLiteCombatParticleMaterial(color);
+                if (trailMatLite != null)
+                    trail.material = trailMatLite;
+                trail.sortingOrder = 0;
+                _ = bulletSpeed;
+            }
+
+            return root;
+        }
+
         static GameObject CreateCustomizableVfxStyle(BulletShape shape, float scale, float bulletSpeed, bool noTrailVisual, Color color)
         {
             // --- Create instance ---
-            Material baseMat = CreateDefaultBulletMaterial();
-            Material instanced = new Material(baseMat);
-            instanced.color = color;
-            if (instanced.HasProperty("_BaseColor"))
-                instanced.SetColor("_BaseColor", color);
+            Material instanced = VfxUrpCompat.CreateLiteBoltMeshMaterial(color);
+            if (instanced == null)
+            {
+                Material baseMat = CreateDefaultBulletMaterial();
+                instanced = new Material(baseMat);
+                instanced.color = color;
+                if (instanced.HasProperty("_BaseColor"))
+                    instanced.SetColor("_BaseColor", color);
+            }
 
             GameObject root = new GameObject("BulletVisual");
 
@@ -564,11 +652,14 @@ namespace TitanOrbit.Entities
         {
             // --- Compute value ---
             if (trailMat != null) return trailMat;
-            Shader s = Shader.Find("Universal Render Pipeline/Particles/Unlit")
-                ?? Shader.Find("Particles/Standard Unlit")
-                ?? Shader.Find("Sprites/Default")
-                ?? Shader.Find("Unlit/Color");
-            trailMat = new Material(s);
+            trailMat = VfxUrpCompat.CreateLiteCombatParticleMaterial(Color.white);
+            if (trailMat == null)
+            {
+                Shader s = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color");
+                if (s == null)
+                    return null;
+                trailMat = new Material(s);
+            }
             trailMat.renderQueue = 3000;
             if (trailMat.HasProperty("_BaseColor")) trailMat.SetColor("_BaseColor", Color.white);
             return trailMat;
