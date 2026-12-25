@@ -182,8 +182,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// [TITAN-ORBIT] Space-brake deceleration magnitude (world units / sec²).
-        /// Stamped from <c>ShipSpaceBrakeSettings</c> by stat apply; drive reads the
-        /// live asset each tick so Inspector edits do not wait on a re-apply.
+        /// Stamped from <c>ShipSpaceBrakeSettings</c> by stat apply. Drive copies the
+        /// live asset on the main thread each tick so Inspector edits do not wait on a re-apply.
         /// </summary>
         public float BrakeDeceleration;
 

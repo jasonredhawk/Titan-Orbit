@@ -11,9 +11,9 @@ namespace TitanOrbit.Data
     /// (Create via Assets → Create → Titan Orbit → Ship Space Brake Settings).
     /// Loaded at play by <see cref="Game.ShipSpaceBrakeSettingsLoader"/> via
     /// <c>Resources.Load</c> so Editor, player, and headless server share one file.
-    /// Drive, bot arrive math, and the speedometer all read
-    /// <see cref="Simulation.ShipMassLogic.ResolveBrakeDeceleration"/> so a live
-    /// Inspector edit applies on the next sim tick without rebaking SubScenes.
+    /// Drive systems, bot arrive math, and the speedometer all read
+    /// <see cref="Simulation.ShipMassLogic.ResolveBrakeDeceleration"/> on the main
+    /// thread so a live Inspector edit applies on the next sim tick without rebaking SubScenes.
     /// </summary>
     [CreateAssetMenu(
         fileName = "ShipSpaceBrakeSettings",

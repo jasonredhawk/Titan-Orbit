@@ -22,9 +22,9 @@ namespace TitanOrbit.Simulation
     /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
     /// Ship↔ship uses that mass on the rounded covering box. The normal is the rounded
     /// surface, not one box face. Friction scrubs the slide. An off-center hit yaws.
-        /// A fresh hit leaves on the solved velocity for the rest of the step. A resting
-        /// overlap is pushed clear along that normal in the same tick. The next motor
-        /// step cannot accelerate back through the contact.
+        /// A fresh hit stops on the contact this tick and leaves on the solved velocity
+        /// on the next motor step. A resting overlap is pushed clear along that normal.
+        /// The next motor step cannot accelerate back through the contact.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -72,8 +72,8 @@ namespace TitanOrbit.Simulation
         public const float ShipShipHullExitCap = ShipShipTickMaxSeparation;
 
         /// <summary>
-        /// Cap on that overlap slide, in world units. One tick clears the overlap
-        /// so the pair does not stay inside each other.
+        /// Upper bound kept for older callers. The tick eases an overlap by
+        /// <see cref="RestingSeparationStep"/> so a scrum does not pop in one frame.
         /// </summary>
         public const float ShipShipOverlapSeparationCap = ShipShipHullExitCap;
 
@@ -413,10 +413,13 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Position correction after the velocity passes. A fresh hit keeps the
-        /// time-of-impact handoff. An overlap slides out by
-        /// <see cref="ShipShipOverlapSeparationFraction"/> of the depth, capped at
-        /// <see cref="ShipShipOverlapSeparationCap"/>, split by inverse mass.
+        /// Position correction after the velocity passes. A fresh hit stops on the
+        /// contact this tick; the bounced velocity leaves on the next motor step.
+        /// Coasting that rebound in the same step stacked with other contacts and
+        /// snapped the hull backward in a pileup. An overlap that is already
+        /// separating keeps that bounce and does not slide again — the extra slide
+        /// is the second shove. A resting overlap eases out by at most
+        /// <see cref="RestingSeparationStep"/>, split by inverse mass.
         /// </summary>
         public static void ComputeShipShipPosition(
             float3 velocityA,
@@ -440,18 +443,32 @@ namespace TitanOrbit.Simulation
             float share = 1f / (mA + mB);
             if (contact.StartedInside == 0)
             {
-                deltaPositionA = ContactDeparture(
-                    contact.MotionA, n, velocityA, contact.HitTime, false, 0f, mB * share, dt, clearOverlap: true);
-                deltaPositionB = ContactDeparture(
-                    contact.MotionB, -n, velocityB, contact.HitTime, false, 0f, mA * share, dt, clearOverlap: true);
+                SurfaceCorrection(
+                    contact.MotionA, n, contact.HitTime, false, 0f, mB * share, out deltaPositionA);
+                SurfaceCorrection(
+                    contact.MotionB, -n, contact.HitTime, false, 0f, mA * share, out deltaPositionB);
                 return;
             }
 
-            // Skin sits them just outside the surface. Without it the next tick
-            // still counts as inside and the motor drives straight back in.
+            // The velocity pass already bounced a closing overlap. Sliding on top of
+            // that rebound shoves the hull again on this tick and the next ones,
+            // which reads as a second push. Leave the pose; the bounce clears it.
+            float3 vA = velocityA;
+            float3 vB = velocityB;
+            vA.y = 0f;
+            vB.y = 0f;
+            if (math.dot(vA - vB, n) > ShipShipTickRestEpsilon)
+            {
+                deltaPositionA = float3.zero;
+                deltaPositionB = float3.zero;
+                return;
+            }
+
+            // Resting overlap. Skin keeps the next tick from counting as inside.
+            // Ease the rest over later ticks so a scrum does not pop in one frame.
             float distance = math.min(
                 (math.max(0f, contact.Penetration) + ShipShipDepenetrationSkin) * ShipShipOverlapSeparationFraction,
-                ShipShipOverlapSeparationCap);
+                RestingSeparationStep);
             deltaPositionA = n * (distance * mB * share);
             deltaPositionB = -n * (distance * mA * share);
             deltaPositionA.y = 0f;
@@ -633,9 +650,11 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Swept separating-axis test of two rounded yaw-aligned boxes. Rotation is
-        /// constant for the step. Motion is the toroidal shortest offset, so a wrap
-        /// does not stretch the test across the map.
+        /// Swept contact of two rounded yaw-aligned boxes. The four face axes reject
+        /// a miss. A rounded hull can still be apart when those projections overlap
+        /// on a corner, so the hit time is the first pose where the eroded boxes are
+        /// within the two bevels. Rotation is constant for the step. Motion is the
+        /// toroidal shortest offset, so a wrap does not stretch the test across the map.
         /// </summary>
         static bool TryHullHullTimeOfImpact(
             float3 fromA,
@@ -709,16 +728,31 @@ namespace TitanOrbit.Simulation
             if (tOut < 0f || tIn > 1f)
                 return false;
 
-            if (tIn <= TimeEpsilon)
+            // --- True rounded-hull overlap ---
+            // Face projections can overlap on a corner while the eroded boxes are
+            // still farther apart than the two bevels. That pose is not a hit.
+            const float ClearEpsilon = 1e-3f;
+            float startGap = RoundedInnerGap(
+                0f, centerA0, motionA, delta0, deltaVel,
+                axisAX, axisAZ, innerA, axisBX, axisBZ, innerB);
+            bool startTouch = startGap <= bevel + ClearEpsilon;
+
+            if (startTouch)
             {
-                const float ClearEpsilon = 1e-3f;
                 MinFace(faces, 0f, out float startPen, out float3 startNormal);
-                MinFace(faces, 1f, out float endPen, out float3 endNormal);
-                bool endClear = endPen < -ClearEpsilon;
+                MinFace(faces, 1f, out _, out float3 endNormal);
+                float endGap = RoundedInnerGap(
+                    1f, centerA0, motionA, delta0, deltaVel,
+                    axisAX, axisAZ, innerA, axisBX, axisBZ, innerB);
+                bool endClear = endGap > bevel + ClearEpsilon;
                 bool faceFlipped = startPen >= -ClearEpsilon && math.dot(startNormal, endNormal) < 0f;
                 bool separating = math.dot(deltaVel, startNormal) >= 0f;
                 // Left along the side they were already on. Pulling them back would snap.
                 if (endClear && separating)
+                    return false;
+                // Grazed off the same side and finished clear. A tunnel rewind here
+                // would yank the hull back through the contact it already left.
+                if (endClear && !faceFlipped)
                     return false;
                 if (endClear || faceFlipped)
                 {
@@ -734,8 +768,10 @@ namespace TitanOrbit.Simulation
                     return true;
                 }
 
-                // Already overlapping. Inner boxes use the short way out. A bevel-only
-                // overlap uses the closest points, so a round flank is not a face shove.
+                // Already overlapping. The solver writes the integrated end pose, so
+                // the normal, contact, and depth all come from that pose. A start-of-
+                // step normal can already point along a different face after the ram,
+                // and sliding on that stale axis is what snapped the hull backward.
                 startedInside = true;
                 hitTime = 0f;
                 FillHullContact(
@@ -747,7 +783,15 @@ namespace TitanOrbit.Simulation
                 return true;
             }
 
-            hitTime = math.saturate(tIn);
+            // Started apart. Advance from the SAT window to the first true touch.
+            float searchFrom = math.max(0f, tIn);
+            if (!TryFirstRoundedTouch(
+                    searchFrom, centerA0, motionA, delta0, deltaVel,
+                    axisAX, axisAZ, innerA, axisBX, axisBZ, innerB, bevel,
+                    out float trueTime))
+                return false;
+
+            hitTime = math.saturate(trueTime);
             startedInside = false;
             endPenetration = 0f;
             FillHullContact(
@@ -756,6 +800,147 @@ namespace TitanOrbit.Simulation
                 axisBX, axisBZ, innerB, footprintB.Bevel,
                 out normalAFromB, out contactPoint, out centerA, out centerB, out _);
             return true;
+        }
+
+        /// <summary>
+        /// Distance between the eroded rectangles at time <paramref name="t"/>.
+        /// Zero when those inner boxes overlap. The rounded hulls touch when this
+        /// gap is at most the two bevels.
+        /// </summary>
+        static float RoundedInnerGap(
+            float t,
+            float3 centerA0,
+            float3 motionA,
+            float3 delta0,
+            float3 deltaVel,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB)
+        {
+            float3 centerA = centerA0 + motionA * t;
+            float3 delta = delta0 + deltaVel * t;
+            float2 cA = centerA.xz;
+            float2 cB = (centerA - delta).xz;
+            if (!ClosestInnerPoints(cA, axisAX, axisAZ, innerA, cB, axisBX, axisBZ, innerB, out float2 pA, out float2 pB))
+                return 0f;
+
+            // Inner boxes that overlap have no outward gap. Closest-point distance
+            // is only meaningful while the rectangles are still apart.
+            if (InnerBoxesOverlapAt(cA, axisAX, axisAZ, innerA, cB, axisBX, axisBZ, innerB))
+                return 0f;
+
+            return math.length(pA - pB);
+        }
+
+        /// <summary>
+        /// First time in <paramref name="tStart"/>…1 when the rounded hulls touch.
+        /// Samples the step, then bisects the first crossing. False when a corner
+        /// graze never closes the bevel gap.
+        /// </summary>
+        static bool TryFirstRoundedTouch(
+            float tStart,
+            float3 centerA0,
+            float3 motionA,
+            float3 delta0,
+            float3 deltaVel,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB,
+            float bevelSum,
+            out float hitTime)
+        {
+            const int Samples = 8;
+            const float TouchEpsilon = 1e-4f;
+            hitTime = 0f;
+            float reach = math.max(0f, bevelSum) + TouchEpsilon;
+            float prevT = math.saturate(tStart);
+            float startGap = RoundedInnerGap(
+                prevT, centerA0, motionA, delta0, deltaVel,
+                axisAX, axisAZ, innerA, axisBX, axisBZ, innerB);
+            if (startGap <= reach)
+            {
+                hitTime = prevT;
+                return true;
+            }
+
+            // Walk the rest of the step. Eight samples catch a graze that the
+            // face-axis window reported too early, without a full CCD solve.
+            for (int i = 1; i <= Samples; i++)
+            {
+                float t = math.lerp(math.saturate(tStart), 1f, i / (float)Samples);
+                float gap = RoundedInnerGap(
+                    t, centerA0, motionA, delta0, deltaVel,
+                    axisAX, axisAZ, innerA, axisBX, axisBZ, innerB);
+                if (gap <= reach)
+                {
+                    float lo = prevT;
+                    float hi = t;
+                    for (int k = 0; k < 10; k++)
+                    {
+                        float mid = (lo + hi) * 0.5f;
+                        float midGap = RoundedInnerGap(
+                            mid, centerA0, motionA, delta0, deltaVel,
+                            axisAX, axisAZ, innerA, axisBX, axisBZ, innerB);
+                        if (midGap <= reach)
+                            hi = mid;
+                        else
+                            lo = mid;
+                    }
+
+                    hitTime = hi;
+                    return true;
+                }
+
+                prevT = t;
+            }
+
+            return false;
+        }
+
+        /// <summary>True when the eroded rectangles overlap on every face axis.</summary>
+        static bool InnerBoxesOverlapAt(
+            float2 cA,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float2 cB,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB)
+        {
+            float2 delta = cA - cB;
+            if (InnerSeparatedOnAxis(delta, axisAX, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB))
+                return false;
+            if (InnerSeparatedOnAxis(delta, axisAZ, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB))
+                return false;
+            if (InnerSeparatedOnAxis(delta, axisBX, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB))
+                return false;
+            if (InnerSeparatedOnAxis(delta, axisBZ, axisAX, axisAZ, innerA, axisBX, axisBZ, innerB))
+                return false;
+            return true;
+        }
+
+        /// <summary>True when this axis still has a gap between the inner boxes.</summary>
+        static bool InnerSeparatedOnAxis(
+            float2 delta,
+            float2 axis,
+            float2 axisAX,
+            float2 axisAZ,
+            float2 innerA,
+            float2 axisBX,
+            float2 axisBZ,
+            float2 innerB)
+        {
+            float sep = math.abs(math.dot(delta, axis));
+            float reach = BoxSupport(axisAX, axisAZ, innerA, axis)
+                          + BoxSupport(axisBX, axisBZ, innerB, axis);
+            return sep > reach + 1e-4f;
         }
 
         static void SetFace(
@@ -835,6 +1020,8 @@ namespace TitanOrbit.Simulation
         /// Inner-box overlap uses the minimum-penetration axis. Otherwise the
         /// normal runs between the closest points on the eroded rectangles, so a
         /// corner or bevel is diagonal and a flat side stays on that face.
+        /// The geometric normal is kept even when a face is closing faster —
+        /// snapping to that face shoved an angled hit along the ram.
         /// </summary>
         static void FillHullContact(
             in HullFaceSweep faces,
@@ -858,6 +1045,7 @@ namespace TitanOrbit.Simulation
             out float3 centerB,
             out float penetration)
         {
+            // --- Pose at this time in the step ---
             centerA = centerA0 + motionA * t;
             centerA.y = 0f;
             float3 delta = delta0 + deltaVel * t;
@@ -867,6 +1055,7 @@ namespace TitanOrbit.Simulation
 
             float2 cA = centerA.xz;
             float2 cB = centerB.xz;
+            // Deep embed: the eroded boxes overlap, so the short way out is a face.
             if (InnerBoxesOverlap(faces, t, bevelSum) ||
                 !ClosestInnerPoints(cA, axisAX, axisAZ, innerA, cB, axisBX, axisBZ, innerB, out float2 pA, out float2 pB))
             {
@@ -876,10 +1065,6 @@ namespace TitanOrbit.Simulation
                     cA, axisAX, axisAZ, innerA, bevelA,
                     cB, axisBX, axisBZ, innerB, bevelB,
                     normalAFromB);
-                AlignNormalToRam(
-                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
-                    cA, axisAX, axisAZ, innerA, bevelA,
-                    cB, axisBX, axisBZ, innerB, bevelB);
                 return;
             }
 
@@ -893,13 +1078,13 @@ namespace TitanOrbit.Simulation
                     cA, axisAX, axisAZ, innerA, bevelA,
                     cB, axisBX, axisBZ, innerB, bevelB,
                     normalAFromB);
-                AlignNormalToRam(
-                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
-                    cA, axisAX, axisAZ, innerA, bevelA,
-                    cB, axisBX, axisBZ, innerB, bevelB);
                 return;
             }
 
+            // --- Rounded surface ---
+            // Closest points on the eroded boxes give the bevel normal. A corner
+            // hit stays diagonal, so an angled ram deflects instead of shoving
+            // the other hull along the approach.
             float2 n2 = gap / dist;
             normalAFromB = new float3(n2.x, 0f, n2.y);
             float bevelTotal = math.max(0f, bevelA) + math.max(0f, bevelB);
@@ -912,97 +1097,14 @@ namespace TitanOrbit.Simulation
                     cA, axisAX, axisAZ, innerA, bevelA,
                     cB, axisBX, axisBZ, innerB, bevelB,
                     normalAFromB);
-                AlignNormalToRam(
-                    faces, t, deltaVel, ref normalAFromB, ref contactPoint,
-                    cA, axisAX, axisAZ, innerA, bevelA,
-                    cB, axisBX, axisBZ, innerB, bevelB);
                 return;
             }
 
+            // Pull each closest point out by its own bevel, then meet in the middle.
             float2 surfA = pA - n2 * math.max(0f, bevelA);
             float2 surfB = pB + n2 * math.max(0f, bevelB);
             float2 mid = (surfA + surfB) * 0.5f;
             contactPoint = new float3(mid.x, 0f, mid.y);
-            AlignNormalToRam(
-                faces, t, deltaVel, ref normalAFromB, ref contactPoint,
-                cA, axisAX, axisAZ, innerA, bevelA,
-                cB, axisBX, axisBZ, innerB, bevelB);
-        }
-
-        /// <summary>
-        /// The shallowest face can be a grazing corner while the ram is into the side.
-        /// That normal has almost no closing speed, so the bounce impulse is ~0.
-        /// If the face being rammed is closing at least twice as hard, use that face.
-        /// </summary>
-        static void AlignNormalToRam(
-            in HullFaceSweep faces,
-            float t,
-            float3 deltaVel,
-            ref float3 normalAFromB,
-            ref float3 contactPoint,
-            float2 cA,
-            float2 axisAX,
-            float2 axisAZ,
-            float2 innerA,
-            float bevelA,
-            float2 cB,
-            float2 axisBX,
-            float2 axisBZ,
-            float2 innerB,
-            float bevelB)
-        {
-            PickImpactFace(faces, t, out _, out float3 faceNormal);
-            float3 rel = deltaVel;
-            rel.y = 0f;
-            float roundClose = math.max(0f, -math.dot(rel, normalAFromB));
-            float faceClose = math.max(0f, -math.dot(rel, faceNormal));
-            if (faceClose <= roundClose * 2f || faceClose < 1e-4f)
-                return;
-
-            normalAFromB = faceNormal;
-            contactPoint = ContactPatch(
-                cA, axisAX, axisAZ, innerA, bevelA,
-                cB, axisBX, axisBZ, innerB, bevelB,
-                normalAFromB);
-        }
-
-        /// <summary>
-        /// Face the hulls are closing into. Used when the shallow overlap normal
-        /// would transfer almost none of the ram.
-        /// </summary>
-        static void PickImpactFace(in HullFaceSweep faces, float t, out float penetration, out float3 normalAFromB)
-        {
-            float bestClosing = 0f;
-            float bestPen = 0f;
-            float3 bestNormal = new float3(1f, 0f, 0f);
-            bool found = false;
-            for (int i = 0; i < 4; i++)
-            {
-                faces.Get(i, out float2 axis, out float sep0, out float sepVel, out float reach);
-                float sep = sep0 + sepVel * t;
-                float pen = reach - math.abs(sep);
-                if (pen < -1e-3f)
-                    continue;
-                float sign = FaceSign(sep, sepVel);
-                float closing = -(sepVel * sign);
-                if (closing <= bestClosing)
-                    continue;
-                bestClosing = closing;
-                bestPen = pen;
-                bestNormal = new float3(axis.x * sign, 0f, axis.y * sign);
-                found = true;
-            }
-
-            if (!found || bestClosing <= ShipShipTickRestEpsilon)
-            {
-                MinFace(faces, t, out penetration, out normalAFromB);
-                return;
-            }
-
-            penetration = math.max(0f, bestPen);
-            normalAFromB = math.lengthsq(bestNormal) > 1e-8f
-                ? math.normalize(bestNormal)
-                : new float3(1f, 0f, 0f);
         }
 
         /// <summary>True when the eroded rectangles overlap. The bevel is not part of this test.</summary>
@@ -1262,7 +1364,8 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Move one body from the end of its step back onto the contact, plus its share of the skin.
         /// A resting overlap moves along <paramref name="separationDir"/> by at most
-        /// <see cref="RestingSeparationStep"/>.
+        /// <see cref="RestingSeparationStep"/>. Asteroid placement uses this so a bounce
+        /// does not also rewind the hull past the pose it started the tick from.
         /// </summary>
         public static void SurfaceCorrection(
             float3 motion,
@@ -1379,8 +1482,12 @@ namespace TitanOrbit.Simulation
             float e = math.saturate(restitution) * (1f - ratio);
             ApplyShipVsStaticMassiveImpulse(ref vel, normal, shipMass, rockMass, e);
             result.Velocity = vel;
-            result.DeltaPosition = ContactDeparture(
-                motion, normal, vel, hitTime, startedInside, endPenetration, 1f, dt, clearOverlap: true);
+            // Stop on the rock this tick. Coasting the rebound in the same step
+            // yanked the hull back past the pose it started from, which read as a snap.
+            // The bounced velocity leaves on the next motor step.
+            SurfaceCorrection(
+                motion, normal, hitTime, startedInside, endPenetration, 1f, out float3 delta);
+            result.DeltaPosition = delta;
             return result;
         }
 
@@ -1443,26 +1550,14 @@ namespace TitanOrbit.Simulation
                         fromPosition, motion, 1f, rockPosition, rockRadius, shipRotation, footprint,
                         mapW, mapH, out float3 endNormal, out float endPen))
                     return false;
-                if (!HullOverlapsRock(
-                        fromPosition, motion, 0f, rockPosition, rockRadius, shipRotation, footprint,
-                        mapW, mapH, out float3 startNormal, out float startPen))
-                    return false;
 
-                // Deep at the start, or a shallow end overlap (a slide along the rock).
-                // A hull that starts on the skin and drives deep stops on that skin.
-                if (startPen > ShipShipDepenetrationSkin || endPen <= RestingSeparationStep)
-                {
-                    startedInside = true;
-                    hitTime = 0f;
-                    normalShipFromRock = endNormal;
-                    endPenetration = endPen;
-                    return true;
-                }
-
-                startedInside = false;
+                // Already touching at the start of the step. Sliding out from the
+                // end pose keeps the hull on the surface. A fresh hitTime of 0
+                // rewound the whole step and snapped the ship backward.
+                startedInside = true;
                 hitTime = 0f;
-                endPenetration = 0f;
-                normalShipFromRock = startNormal;
+                normalShipFromRock = endNormal;
+                endPenetration = endPen;
                 return true;
             }
 

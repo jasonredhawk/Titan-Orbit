@@ -119,6 +119,10 @@ namespace TitanOrbit.ECS
         /// <param name="minSpeed">Floor after subtractive MaxSpeed tax.</param>
         /// <param name="minAccel">Floor after subtractive accel tax.</param>
         /// <param name="minTurn">Floor after subtractive turn tax, in degrees per second.</param>
+        /// <param name="brakeDeceleration">
+        /// Live space-brake deceleration from <see cref="ShipMassLogic.ResolveBrakeDeceleration"/>,
+        /// copied on the main thread. Burst cannot read the ScriptableObject cache.
+        /// </param>
         /// <param name="skipMassTax">True for MEGA hulls — keep chassis speed / accel / turn.</param>
         /// <param name="isMegaShip">
         /// True while <see cref="MegaShipState.IsMega"/>. Disables overdrive and treats
@@ -162,6 +166,7 @@ namespace TitanOrbit.ECS
             float minSpeed,
             float minAccel,
             float minTurn,
+            float brakeDeceleration,
             bool skipMassTax = false,
             bool isMegaShip = false,
             float shipPhysicsRadius = -1f,
@@ -530,14 +535,14 @@ namespace TitanOrbit.ECS
                 // do not override — the player brakes.
                 bool moonZoneFreeFallBrake =
                     input.DisableSpaceBrakes && !input.Thrust && inFriendlyMoonZone;
-                // [TITAN-ORBIT] Read the live asset so an Inspector edit applies this tick
-                // without waiting for ShipStatApplyLogic to rewrite the motor.
+                // [TITAN-ORBIT] Main-thread copy of the live asset so an Inspector edit
+                // applies this tick without waiting for ShipStatApplyLogic to rewrite the motor.
                 ApplyThrustCoastAndBrakes(
                     ref vel,
                     in transform.Rotation,
                     thrust,
                     maxSpeed,
-                    ShipMassLogic.ResolveBrakeDeceleration(),
+                    brakeDeceleration,
                     movementMass,
                     input.Thrust,
                     !input.DisableSpaceBrakes || moonZoneFreeFallBrake,

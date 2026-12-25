@@ -131,6 +131,8 @@ namespace TitanOrbit.ECS
 
             // --- Subtractive mass tax weights (must match server job) ---
             ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
+            // Live space-brake asset — same main-thread copy as the server job.
+            float brakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
 
             var job = new ShipPhysicsDriveJob
             {
@@ -150,6 +152,7 @@ namespace TitanOrbit.ECS
                 MinSpeed = mobility.minSpeed,
                 MinAccel = mobility.minAccel,
                 MinTurn = mobility.minTurn,
+                BrakeDeceleration = brakeDeceleration,
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
                 // Bots, and the owner while TheatricalAutopilot is set, are flown from
                 // the server flight sample. Running this motor on the owner's stick

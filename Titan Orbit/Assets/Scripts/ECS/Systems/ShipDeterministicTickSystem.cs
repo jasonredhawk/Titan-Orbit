@@ -41,6 +41,12 @@ namespace TitanOrbit.ECS
         NativeList<float3> _solveV;
         NativeList<float> _solveYaw;
         NativeList<int> _shipContactCount;
+        /// <summary>Earliest fresh-hit stop this tick. Later contacts must not rewind again.</summary>
+        NativeList<float3> _freshP;
+        /// <summary>Hit time of <see cref="_freshP"/>. 2 means no fresh hit yet.</summary>
+        NativeList<float> _freshT;
+        /// <summary>Sum of overlap slides this tick, capped before publish.</summary>
+        NativeList<float3> _overlapP;
         NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact> _shipContacts;
         NativeList<ShipTickHoldElement> _holds;
         NativeList<ShipTickOverlapElement> _overlaps;
@@ -86,6 +92,9 @@ namespace TitanOrbit.ECS
             _solveV = new NativeList<float3>(32, Allocator.Persistent);
             _solveYaw = new NativeList<float>(32, Allocator.Persistent);
             _shipContactCount = new NativeList<int>(32, Allocator.Persistent);
+            _freshP = new NativeList<float3>(32, Allocator.Persistent);
+            _freshT = new NativeList<float>(32, Allocator.Persistent);
+            _overlapP = new NativeList<float3>(32, Allocator.Persistent);
             _shipContacts = new NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact>(32, Allocator.Persistent);
             _holds = new NativeList<ShipTickHoldElement>(32, Allocator.Persistent);
             _overlaps = new NativeList<ShipTickOverlapElement>(32, Allocator.Persistent);
@@ -130,6 +139,12 @@ namespace TitanOrbit.ECS
                 _solveYaw.Dispose();
             if (_shipContactCount.IsCreated)
                 _shipContactCount.Dispose();
+            if (_freshP.IsCreated)
+                _freshP.Dispose();
+            if (_freshT.IsCreated)
+                _freshT.Dispose();
+            if (_overlapP.IsCreated)
+                _overlapP.Dispose();
             if (_shipContacts.IsCreated)
                 _shipContacts.Dispose();
             if (_holds.IsCreated)
@@ -359,6 +374,9 @@ namespace TitanOrbit.ECS
                 _solveV.Add(float3.zero);
                 _solveYaw.Add(0f);
                 _shipContactCount.Add(0);
+                _freshP.Add(float3.zero);
+                _freshT.Add(2f);
+                _overlapP.Add(float3.zero);
             }
 
             for (int i = 0; i < count; i++)
@@ -368,6 +386,9 @@ namespace TitanOrbit.ECS
                 _solveV[i] = _bodies[i].Velocity;
                 _solveYaw[i] = 0f;
                 _shipContactCount[i] = 0;
+                _freshP[i] = float3.zero;
+                _freshT[i] = 2f;
+                _overlapP[i] = float3.zero;
             }
 
             SolveNearbyPairs(mapW, mapH, dt);
@@ -450,8 +471,9 @@ namespace TitanOrbit.ECS
                 float yaw = 0f;
                 if (_shipContactCount[i] > 0)
                 {
-                    float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees)
-                                   * _shipContactCount[i];
+                    // One tick of yaw, even when several hulls hit at once. Scaling
+                    // the cap by contact count spun the nose through a pileup.
+                    float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees);
                     yaw = math.clamp(_solveYaw[i] * dt, -yawCap, yawCap);
                 }
 
@@ -849,80 +871,76 @@ namespace TitanOrbit.ECS
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
-                // A fresh departure rewinds the predicted step against an interpolated
-                // remote. That pose is not the server hull, so the snapshot snaps it back.
-                // A resting overlap is different: leaving the predicted hull inside the
-                // remote keeps the next ticks in contact, and each snapshot then yanks
-                // the ship out. Slide only the predicted hull by its own mass share.
-                // The remote stays on the motor pose.
+                // Two remotes stay on their motor poses. A predicted hull still stops
+                // on the contact, including a fresh hit: leaving it inside the remote
+                // is what the next snapshot yanks back. The remote is not shoved.
                 bool remotePair = a.Remote != 0 || b.Remote != 0;
-                if (remotePair && (contact.StartedInside == 0 || (a.Remote != 0 && b.Remote != 0)))
+                if (a.Remote != 0 && b.Remote != 0)
                     continue;
                 ShipCollisionImpulseLogic.ComputeShipShipPosition(
                     _solveV[contact.IndexA], _solveV[contact.IndexB], contact,
                     a.Mass, b.Mass, dt,
                     out float3 dPa, out float3 dPb);
+                bool fresh = contact.StartedInside == 0;
                 if (!remotePair)
                 {
-                    _deltaP[contact.IndexA] += dPa;
-                    _deltaP[contact.IndexB] += dPb;
+                    AccumulateShipCorrection(contact.IndexA, fresh, contact.HitTime, dPa);
+                    AccumulateShipCorrection(contact.IndexB, fresh, contact.HitTime, dPb);
                 }
                 else if (a.Remote == 0)
-                    _deltaP[contact.IndexA] += dPa;
+                    AccumulateShipCorrection(contact.IndexA, fresh, contact.HitTime, dPa);
                 else
-                    _deltaP[contact.IndexB] += dPb;
+                    AccumulateShipCorrection(contact.IndexB, fresh, contact.HitTime, dPb);
             }
 
             int count = _bodies.Length;
             for (int i = 0; i < count; i++)
             {
+                // One stop, then one capped slide. Summing every contact rewound the
+                // same step several times and snapped the hull across the pileup.
+                float3 overlap = _overlapP[i];
+                overlap.y = 0f;
+                float overlapLen = math.length(overlap);
+                float overlapCap = ShipCollisionImpulseLogic.RestingSeparationStep;
+                if (overlapLen > overlapCap)
+                    overlap *= overlapCap / overlapLen;
+                _deltaP[i] += _freshP[i] + overlap;
+
                 float3 delta = _solveV[i] - _bodies[i].Velocity;
                 delta.y = 0f;
                 _deltaV[i] = delta;
             }
+        }
 
-            // An overlap was already integrated on the pre-bounce velocity. Add the
-            // rebound for this step or the hull keeps driving through and the next
-            // tick treats it as a resting shove. A fresh hit already coasted on the
-            // bounced velocity inside the time-of-impact handoff.
-            for (int i = 0; i < count; i++)
+        /// <summary>
+        /// Keep the earliest fresh stop. Overlap slides add, then the solve caps the sum.
+        /// </summary>
+        void AccumulateShipCorrection(int index, bool fresh, float hitTime, float3 delta)
+        {
+            delta.y = 0f;
+            if (fresh)
             {
-                // The remote motor owns that hull. The predicted ship still has to
-                // coast the rebound this step, including when the other body is remote.
-                if (_bodies[i].Remote != 0)
-                    continue;
-                bool inside = false;
-                bool fresh = false;
-                for (int c = 0; c < contacts; c++)
+                if (hitTime < _freshT[index])
                 {
-                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                    if (contact.IndexA != i && contact.IndexB != i)
-                        continue;
-                    if (contact.StartedInside == 0)
-                        fresh = true;
-                    else
-                        inside = true;
+                    _freshT[index] = hitTime;
+                    _freshP[index] = delta;
                 }
 
-                if (!inside || fresh)
-                    continue;
-
-                float3 push = _deltaV[i] * dt;
-                push.y = 0f;
-                _deltaP[i] += push;
+                return;
             }
+
+            _overlapP[index] += delta;
         }
 
         void ClampSolveYaw(int index, float dt)
         {
-            int hits = _shipContactCount[index];
-            if (hits <= 0)
+            if (_shipContactCount[index] <= 0)
             {
                 _solveYaw[index] = 0f;
                 return;
             }
 
-            float maxRate = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees) * hits
+            float maxRate = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees)
                             / math.max(dt, 1e-5f);
             _solveYaw[index] = math.clamp(_solveYaw[index], -maxRate, maxRate);
         }

@@ -1,5 +1,5 @@
 // Faceted pickup crystal. URP Lit stayed matte in dark space, so this draws a tight
-// main-light highlight, a fresnel rim, and a little inner glow on the shared gem tint.
+// main-light highlight and a fresnel rim on the shared gem tint.
 Shader "TitanOrbit/GemCrystal"
 {
     Properties
@@ -10,7 +10,6 @@ Shader "TitanOrbit/GemCrystal"
         _SpecularStrength ("Specular Strength", Range(0, 8)) = 3.2
         _FresnelPower ("Fresnel Power", Range(0.5, 8)) = 2.2
         _FresnelStrength ("Fresnel Strength", Range(0, 3)) = 1.15
-        _InnerGlow ("Inner Glow", Range(0, 1)) = 0.22
     }
 
     SubShader
@@ -48,7 +47,6 @@ Shader "TitanOrbit/GemCrystal"
                 half _SpecularStrength;
                 half _FresnelPower;
                 half _FresnelStrength;
-                half _InnerGlow;
             CBUFFER_END
 
             struct Attributes
@@ -99,7 +97,7 @@ Shader "TitanOrbit/GemCrystal"
                 half fresnel = pow(1.0 - saturate(dot(normalWS, viewWS)), _FresnelPower) * _FresnelStrength;
                 half3 rim = lerp(albedo, half3(1, 1, 1), 0.55) * fresnel;
 
-                half3 rgb = diffuse + highlight + rim + albedo * _InnerGlow;
+                half3 rgb = diffuse + highlight + rim;
                 rgb = MixFog(rgb, input.fogFactor);
                 return half4(rgb, tint.a);
             }

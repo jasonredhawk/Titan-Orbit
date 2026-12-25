@@ -557,7 +557,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Tight highlight, fresnel rim, and a little inner glow so tumbling facets sparkle.
+        /// Tight highlight and fresnel rim so tumbling facets sparkle.
         /// Shared materials only — no per-gem instance.
         /// </summary>
         static void ApplyShinyCrystalLook(Material material)
@@ -570,8 +570,6 @@ namespace TitanOrbit.Game
                 material.SetFloat("_FresnelPower", 2.2f);
             if (material.HasProperty("_FresnelStrength"))
                 material.SetFloat("_FresnelStrength", 1.15f);
-            if (material.HasProperty("_InnerGlow"))
-                material.SetFloat("_InnerGlow", 0.22f);
         }
 
         /// <summary>

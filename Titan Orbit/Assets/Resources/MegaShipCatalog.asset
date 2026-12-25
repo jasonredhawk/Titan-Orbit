@@ -20,9 +20,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -41,9 +41,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -62,9 +62,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -83,9 +83,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -104,9 +104,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -125,9 +125,9 @@ MonoBehaviour:
     isLaser: 0
     bulletPrefabIndex: -1
     stats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 0
       healthCap: 0
@@ -321,8 +321,8 @@ MonoBehaviour:
       rammingPower: 4
       healthCap: 500
       healthRegen: 10
-      energyCap: 100
-      energyRegen: 15
+      energyCap: 50
+      energyRegen: 10
       moveSpeed: 1
       accelerationCap: 0
       turnSpeed: 0
@@ -342,8 +342,8 @@ MonoBehaviour:
       rammingPower: 4
       healthCap: 500
       healthRegen: 10
-      energyCap: 100
-      energyRegen: 15
+      energyCap: 50
+      energyRegen: 10
       moveSpeed: 1
       accelerationCap: 0
       turnSpeed: 0
@@ -363,8 +363,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 20
       healthRegen: 0.3
-      energyCap: 80
-      energyRegen: 20
+      energyCap: 50
+      energyRegen: 10
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -384,8 +384,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 20
       healthRegen: 0.3
-      energyCap: 80
-      energyRegen: 20
+      energyCap: 50
+      energyRegen: 10
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -405,8 +405,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 20
       healthRegen: 0.3
-      energyCap: 80
-      energyRegen: 20
+      energyCap: 50
+      energyRegen: 10
       moveSpeed: 4
       accelerationCap: 4
       turnSpeed: 0
@@ -426,8 +426,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -447,8 +447,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -468,8 +468,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -489,8 +489,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -510,8 +510,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -531,8 +531,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -552,8 +552,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -573,8 +573,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -594,8 +594,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -615,8 +615,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -636,8 +636,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -657,8 +657,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -678,8 +678,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -699,8 +699,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -720,8 +720,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -741,8 +741,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -762,8 +762,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -783,8 +783,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -804,8 +804,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -825,8 +825,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -846,8 +846,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -867,8 +867,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -888,8 +888,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -909,8 +909,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -930,8 +930,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -951,8 +951,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -972,8 +972,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -993,8 +993,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1014,8 +1014,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1035,8 +1035,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1056,8 +1056,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1077,8 +1077,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1098,8 +1098,8 @@ MonoBehaviour:
       rammingPower: 1.2
       healthCap: 18
       healthRegen: 2
-      energyCap: 10
-      energyRegen: 0.5
+      energyCap: 5
+      energyRegen: 0
       moveSpeed: -0.65
       accelerationCap: 0
       turnSpeed: 0
@@ -1120,7 +1120,7 @@ MonoBehaviour:
       healthCap: 16
       healthRegen: 0.1
       energyCap: 10
-      energyRegen: 3
+      energyRegen: 0
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 10
@@ -1141,7 +1141,7 @@ MonoBehaviour:
       healthCap: 16
       healthRegen: 0.1
       energyCap: 10
-      energyRegen: 3
+      energyRegen: 0
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 10
@@ -1161,8 +1161,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 12
       healthRegen: 0.1
-      energyCap: 20
-      energyRegen: 4
+      energyCap: 10
+      energyRegen: 3
       moveSpeed: 4
       accelerationCap: 3
       turnSpeed: 5
@@ -1182,8 +1182,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 12
       healthRegen: 0.1
-      energyCap: 20
-      energyRegen: 4
+      energyCap: 10
+      energyRegen: 3
       moveSpeed: 4
       accelerationCap: 3
       turnSpeed: 5
@@ -1203,8 +1203,8 @@ MonoBehaviour:
       rammingPower: 0
       healthCap: 12
       healthRegen: 0.1
-      energyCap: 20
-      energyRegen: 4
+      energyCap: 10
+      energyRegen: 3
       moveSpeed: 4
       accelerationCap: 3
       turnSpeed: 5
@@ -1225,7 +1225,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 2
       energyCap: 10
-      energyRegen: 2
+      energyRegen: 1
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 4
@@ -1246,7 +1246,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 2
       energyCap: 10
-      energyRegen: 2
+      energyRegen: 1
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 4
@@ -1267,7 +1267,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 2
       energyCap: 10
-      energyRegen: 2
+      energyRegen: 1
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 4
@@ -1288,7 +1288,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 2
       energyCap: 10
-      energyRegen: 2
+      energyRegen: 1
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 4
@@ -1309,7 +1309,7 @@ MonoBehaviour:
       healthCap: 20
       healthRegen: 2
       energyCap: 10
-      energyRegen: 2
+      energyRegen: 1
       moveSpeed: 2
       accelerationCap: 0
       turnSpeed: 4
@@ -1366,15 +1366,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing2
       count: 4
     summedStats:
-      firePower: 450
+      firePower: 429
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 9.75
       rammingPower: 42.000015
       healthCap: 774
       healthRegen: 82.2
-      energyCap: 611
-      energyRegen: 37.5
+      energyCap: 416
+      energyRegen: 12
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
@@ -1423,15 +1423,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 250
+      firePower: 222
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 9.5
       rammingPower: 22.800003
       healthCap: 406
       healthRegen: 42.199997
-      energyCap: 348
-      energyRegen: 21.5
+      energyCap: 233
+      energyRegen: 8
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
@@ -1482,15 +1482,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 200
+      firePower: 186
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 5.5
       rammingPower: 31.200008
       healthCap: 600
       healthRegen: 64.1
-      energyCap: 414
-      energyRegen: 29
+      energyCap: 274
+      energyRegen: 9
       moveSpeed: 4.6
       accelerationCap: 3
       turnSpeed: 29
@@ -1539,15 +1539,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 275
+      firePower: 261
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 6.25
       rammingPower: 19.2
       healthCap: 404
       healthRegen: 40.299995
-      energyCap: 359
-      energyRegen: 28
+      energyCap: 249
+      energyRegen: 13
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
@@ -1592,15 +1592,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 8.4
       healthCap: 218
       healthRegen: 22.1
-      energyCap: 178
-      energyRegen: 15.5
+      energyCap: 133
+      energyRegen: 7
       moveSpeed: 4.4
       accelerationCap: 3
       turnSpeed: 21
@@ -1649,15 +1649,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 1
     summedStats:
-      firePower: 200
+      firePower: 186
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 5.5
       rammingPower: 43.200016
       healthCap: 732
       healthRegen: 78.2
-      energyCap: 504
-      energyRegen: 32
+      energyCap: 304
+      energyRegen: 9
       moveSpeed: 4.5
       accelerationCap: 6
       turnSpeed: 22
@@ -1706,15 +1706,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 350
+      firePower: 336
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 7
       rammingPower: 21.600002
       healthCap: 468
       healthRegen: 48.199997
-      energyCap: 404
-      energyRegen: 29
+      energyCap: 294
+      energyRegen: 12
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
@@ -1763,15 +1763,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing2
       count: 4
     summedStats:
-      firePower: 375
+      firePower: 354
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 9
       rammingPower: 60.000027
       healthCap: 1016
       healthRegen: 108.299995
-      energyCap: 736
-      energyRegen: 45
+      energyCap: 456
+      energyRegen: 13
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
@@ -1816,15 +1816,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 350
+      firePower: 336
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 7
       rammingPower: 4.8
       healthCap: 148
       healthRegen: 12.300001
-      energyCap: 244
-      energyRegen: 18
+      energyCap: 194
+      energyRegen: 11
       moveSpeed: 4.6
       accelerationCap: 9
       turnSpeed: 23
@@ -1873,15 +1873,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing2
       count: 12
     summedStats:
-      firePower: 275
+      firePower: 240
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 11.5
       rammingPower: 19.2
       healthCap: 540
       healthRegen: 56.1
-      energyCap: 410
-      energyRegen: 36
+      energyCap: 320
+      energyRegen: 15
       moveSpeed: 5.2
       accelerationCap: 3
       turnSpeed: 53
@@ -1930,15 +1930,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 8
     summedStats:
-      firePower: 300
+      firePower: 258
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 13.5
       rammingPower: 20.400002
       healthCap: 530
       healthRegen: 54.199997
-      energyCap: 432
-      energyRegen: 36.5
+      energyCap: 327
+      energyRegen: 16
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 50
@@ -1989,15 +1989,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing2
       count: 4
     summedStats:
-      firePower: 125
+      firePower: 111
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 4.75
       rammingPower: 8.4
       healthCap: 270
       healthRegen: 26.2
-      energyCap: 219
-      energyRegen: 23.5
+      energyCap: 164
+      energyRegen: 12
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
@@ -2046,15 +2046,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 475
+      firePower: 447
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 11.75
       rammingPower: 26.400005
       healthCap: 620
       healthRegen: 64.2
-      energyCap: 533
-      energyRegen: 39
+      energyCap: 403
+      energyRegen: 16
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 50
@@ -2105,15 +2105,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 200
+      firePower: 186
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 5.5
       rammingPower: 54.000023
       healthCap: 1018
       healthRegen: 106.399994
-      energyCap: 684
-      energyRegen: 54.5
+      energyCap: 419
+      energyRegen: 20
       moveSpeed: 5.4
       accelerationCap: 12
       turnSpeed: 52
@@ -2164,15 +2164,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 300
+      firePower: 279
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 8.25
       rammingPower: 20.400002
       healthCap: 370
       healthRegen: 38.199997
-      energyCap: 341
-      energyRegen: 20.5
+      energyCap: 236
+      energyRegen: 8
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
@@ -2223,15 +2223,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 250
+      firePower: 222
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 9.5
       rammingPower: 24.000004
       healthCap: 540
       healthRegen: 52.499992
-      energyCap: 458
-      energyRegen: 42
+      energyCap: 308
+      energyRegen: 21
       moveSpeed: 5.4
       accelerationCap: 15
       turnSpeed: 49
@@ -2280,15 +2280,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 200
+      firePower: 186
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 5.5
       rammingPower: 22.800003
       healthCap: 486
       healthRegen: 50.199997
-      energyCap: 364
-      energyRegen: 29.5
+      energyCap: 249
+      energyRegen: 12
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 34
@@ -2339,15 +2339,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 350
+      firePower: 336
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 7
       rammingPower: 50.40002
       healthCap: 820
       healthRegen: 88.2
-      energyCap: 604
-      energyRegen: 33
+      energyCap: 374
+      energyRegen: 8
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
@@ -2398,15 +2398,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing3
       count: 2
     summedStats:
-      firePower: 300
+      firePower: 258
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 13.5
       rammingPower: 38.400013
       healthCap: 828
       healthRegen: 88.1
-      energyCap: 582
-      energyRegen: 44
+      energyCap: 412
+      energyRegen: 15
       moveSpeed: 5.2
       accelerationCap: 3
       turnSpeed: 53
@@ -2457,15 +2457,15 @@ MonoBehaviour:
     - displayName: CraizanStar_Wing2
       count: 4
     summedStats:
-      firePower: 325
+      firePower: 297
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 10.25
       rammingPower: 32.40001
       healthCap: 602
       healthRegen: 62.299995
-      energyCap: 493
-      energyRegen: 33.5
+      energyCap: 328
+      energyRegen: 13
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 31
@@ -2543,8 +2543,8 @@ MonoBehaviour:
       rammingPower: 41.60001
       healthCap: 1638
       healthRegen: 80.799995
-      energyCap: 750
-      energyRegen: 87
+      energyCap: 440
+      energyRegen: 44
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 38
@@ -2609,15 +2609,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 250
+      firePower: 236
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 32.000008
       healthCap: 1492
       healthRegen: 64.7
-      energyCap: 784
-      energyRegen: 88
+      energyCap: 514
+      energyRegen: 45
       moveSpeed: 4.7
       accelerationCap: 3
       turnSpeed: 13
@@ -2685,8 +2685,8 @@ MonoBehaviour:
       rammingPower: 51.200016
       healthCap: 1876
       healthRegen: 93.899994
-      energyCap: 1200
-      energyRegen: 164
+      energyCap: 730
+      energyRegen: 82
       moveSpeed: 5.7
       accelerationCap: 12
       turnSpeed: 20
@@ -2741,15 +2741,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 44.000004
       healthCap: 2894
       healthRegen: 90.2
-      energyCap: 764
-      energyRegen: 93
+      energyCap: 394
+      energyRegen: 56
       moveSpeed: 4.45
       accelerationCap: 6
       turnSpeed: 10
@@ -2816,15 +2816,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 150
+      firePower: 136
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 40.40001
       healthCap: 1630
       healthRegen: 82.5
-      energyCap: 734
-      energyRegen: 79.5
+      energyCap: 449
+      energyRegen: 40
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 26
@@ -2891,15 +2891,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 200
+      firePower: 186
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 7
       rammingPower: 33.200005
       healthCap: 1488
       healthRegen: 62.6
-      energyCap: 684
-      energyRegen: 71.5
+      energyCap: 429
+      energyRegen: 36
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 20
@@ -2971,8 +2971,8 @@ MonoBehaviour:
       rammingPower: 45.200012
       healthCap: 1692
       healthRegen: 82.799995
-      energyCap: 870
-      energyRegen: 93.5
+      energyCap: 535
+      energyRegen: 46
       moveSpeed: 4.7
       accelerationCap: 6
       turnSpeed: 10
@@ -3040,8 +3040,8 @@ MonoBehaviour:
       rammingPower: 79.999985
       healthCap: 2170
       healthRegen: 140.79999
-      energyCap: 1140
-      energyRegen: 100
+      energyCap: 660
+      energyRegen: 45
       moveSpeed: 5.1
       accelerationCap: 15
       turnSpeed: 25
@@ -3111,8 +3111,8 @@ MonoBehaviour:
       rammingPower: 41.60001
       healthCap: 1646
       healthRegen: 77.6
-      energyCap: 990
-      energyRegen: 139
+      energyCap: 600
+      energyRegen: 69
       moveSpeed: 5.4
       accelerationCap: 9
       turnSpeed: 25
@@ -3171,15 +3171,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 150
+      firePower: 108
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 12
       rammingPower: 64.400024
       healthCap: 1890
       healthRegen: 114.5
-      energyCap: 862
-      energyRegen: 81.5
+      energyCap: 477
+      energyRegen: 36
       moveSpeed: 4.5
       accelerationCap: 6
       turnSpeed: 10
@@ -3247,8 +3247,8 @@ MonoBehaviour:
       rammingPower: 27.200006
       healthCap: 1380
       healthRegen: 52.699997
-      energyCap: 630
-      energyRegen: 73
+      energyCap: 390
+      energyRegen: 39
       moveSpeed: 4.8
       accelerationCap: 9
       turnSpeed: 25
@@ -3322,8 +3322,8 @@ MonoBehaviour:
       rammingPower: 44.000015
       healthCap: 1708
       healthRegen: 84.99999
-      energyCap: 810
-      energyRegen: 96
+      energyCap: 470
+      energyRegen: 50
       moveSpeed: 5.6
       accelerationCap: 18
       turnSpeed: 48
@@ -3397,8 +3397,8 @@ MonoBehaviour:
       rammingPower: 41.600014
       healthCap: 1614
       healthRegen: 76.6
-      energyCap: 850
-      energyRegen: 75
+      energyCap: 560
+      energyRegen: 36
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 20
@@ -3476,8 +3476,8 @@ MonoBehaviour:
       rammingPower: 34.400005
       healthCap: 1686
       healthRegen: 73.799995
-      energyCap: 980
-      energyRegen: 151
+      energyCap: 610
+      energyRegen: 76
       moveSpeed: 6.1
       accelerationCap: 12
       turnSpeed: 56
@@ -3551,8 +3551,8 @@ MonoBehaviour:
       rammingPower: 44.400013
       healthCap: 2096
       healthRegen: 84.899994
-      energyCap: 950
-      energyRegen: 109.5
+      energyCap: 585
+      energyRegen: 56
       moveSpeed: 4.85
       accelerationCap: 6
       turnSpeed: 20
@@ -3630,8 +3630,8 @@ MonoBehaviour:
       rammingPower: 43.600006
       healthCap: 2608
       healthRegen: 91.399994
-      energyCap: 1085
-      energyRegen: 154.5
+      energyCap: 640
+      energyRegen: 84
       moveSpeed: 5.7
       accelerationCap: 12
       turnSpeed: 38
@@ -3703,8 +3703,8 @@ MonoBehaviour:
       rammingPower: 39.20001
       healthCap: 1582
       healthRegen: 73.09999
-      energyCap: 760
-      energyRegen: 102
+      energyCap: 430
+      energyRegen: 52
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 30
@@ -3780,8 +3780,8 @@ MonoBehaviour:
       rammingPower: 40.00001
       healthCap: 1124
       healthRegen: 72.5
-      energyCap: 750
-      energyRegen: 60
+      energyCap: 500
+      energyRegen: 27
       moveSpeed: 4.55
       accelerationCap: 6
       turnSpeed: 14
@@ -3851,8 +3851,8 @@ MonoBehaviour:
       rammingPower: 30.000008
       healthCap: 554
       healthRegen: 54.499996
-      energyCap: 560
-      energyRegen: 44.5
+      energyCap: 385
+      energyRegen: 18
       moveSpeed: 4.6
       accelerationCap: 6
       turnSpeed: 18
@@ -3931,15 +3931,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 300
+      firePower: 286
       bulletSpeed: 14
       bulletRange: 30
       fireRate: 7.5
       rammingPower: 51.200016
       healthCap: 1854
       healthRegen: 97
-      energyCap: 954
-      energyRegen: 106
+      energyCap: 594
+      energyRegen: 48
       moveSpeed: 5.1
       accelerationCap: 6
       turnSpeed: 38
@@ -4006,15 +4006,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 44.00001
       healthCap: 1676
       healthRegen: 80.6
-      energyCap: 688
-      energyRegen: 77
+      energyCap: 378
+      energyRegen: 39
       moveSpeed: 4.7
       accelerationCap: 9
       turnSpeed: 15
@@ -4090,8 +4090,8 @@ MonoBehaviour:
       rammingPower: 23.200003
       healthCap: 878
       healthRegen: 42.600002
-      energyCap: 465
-      energyRegen: 54
+      energyCap: 285
+      energyRegen: 26
       moveSpeed: 4.55
       accelerationCap: 6
       turnSpeed: 20
@@ -4165,8 +4165,8 @@ MonoBehaviour:
       rammingPower: 70.40001
       healthCap: 2060
       healthRegen: 128.80002
-      energyCap: 1020
-      energyRegen: 108
+      energyCap: 580
+      energyRegen: 48
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 18
@@ -4233,15 +4233,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 52.80002
       healthCap: 2380
       healthRegen: 99.899994
-      energyCap: 1138
-      energyRegen: 169
+      energyCap: 638
+      energyRegen: 88
       moveSpeed: 6.05
       accelerationCap: 18
       turnSpeed: 40
@@ -4325,8 +4325,8 @@ MonoBehaviour:
       rammingPower: 96.39993
       healthCap: 3598
       healthRegen: 186.00002
-      energyCap: 1830
-      energyRegen: 211.5
+      energyCap: 1135
+      energyRegen: 97
       moveSpeed: 6.5
       accelerationCap: 12
       turnSpeed: 80
@@ -4383,15 +4383,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 9.599999
       healthCap: 328
       healthRegen: 24.9
-      energyCap: 332
-      energyRegen: 62
+      energyCap: 222
+      energyRegen: 27
       moveSpeed: 5
       accelerationCap: 3
       turnSpeed: 41
@@ -4465,8 +4465,8 @@ MonoBehaviour:
       rammingPower: 26.800003
       healthCap: 924
       healthRegen: 50.399998
-      energyCap: 510
-      energyRegen: 50.5
+      energyCap: 325
+      energyRegen: 24
       moveSpeed: 4.35
       accelerationCap: 3
       turnSpeed: 9
@@ -4515,15 +4515,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 200
+      firePower: 144
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 16
       rammingPower: 55.200024
       healthCap: 908
       healthRegen: 92
-      energyCap: 556
-      energyRegen: 23
+      energyCap: 326
+      energyRegen: 0
       moveSpeed: 0
       accelerationCap: 0
       turnSpeed: 0
@@ -4582,15 +4582,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 26.400005
       healthCap: 428
       healthRegen: 44.1
-      energyCap: 276
-      energyRegen: 15
+      energyCap: 156
+      energyRegen: 3
       moveSpeed: 4
       accelerationCap: 3
       turnSpeed: 5
@@ -4660,8 +4660,8 @@ MonoBehaviour:
       rammingPower: 39.600014
       healthCap: 706
       healthRegen: 67.299995
-      energyCap: 865
-      energyRegen: 100.5
+      energyCap: 570
+      energyRegen: 43
       moveSpeed: 4.8
       accelerationCap: 3
       turnSpeed: 5
@@ -4724,15 +4724,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 125
+      firePower: 90
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 10
       rammingPower: 36.00001
       healthCap: 754
       healthRegen: 72.799995
-      energyCap: 590
-      energyRegen: 66
+      energyCap: 370
+      energyRegen: 28
       moveSpeed: 5.5
       accelerationCap: 12
       turnSpeed: 54
@@ -4797,15 +4797,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 47.600014
       healthCap: 1714
       healthRegen: 90.6
-      energyCap: 746
-      energyRegen: 90.5
+      energyCap: 421
+      energyRegen: 42
       moveSpeed: 4.5
       accelerationCap: 8
       turnSpeed: 8
@@ -4876,15 +4876,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 50.000015
       healthCap: 1942
       healthRegen: 96.19998
-      energyCap: 1108
-      energyRegen: 168.5
+      energyCap: 643
+      energyRegen: 83
       moveSpeed: 6.6
       accelerationCap: 21
       turnSpeed: 73
@@ -4960,8 +4960,8 @@ MonoBehaviour:
       rammingPower: 44.000015
       healthCap: 1684
       healthRegen: 84.799995
-      energyCap: 770
-      energyRegen: 88
+      energyCap: 450
+      energyRegen: 44
       moveSpeed: 5.2
       accelerationCap: 12
       turnSpeed: 38
@@ -5036,15 +5036,15 @@ MonoBehaviour:
     - displayName: StarSparrow1
       count: 1
     summedStats:
-      firePower: 150
+      firePower: 108
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 12
       rammingPower: 48.00002
       healthCap: 896
       healthRegen: 85
-      energyCap: 712
-      energyRegen: 78
+      energyCap: 432
+      energyRegen: 28
       moveSpeed: 5
       accelerationCap: 6
       turnSpeed: 38
@@ -5105,15 +5105,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 21.600002
       healthCap: 522
       healthRegen: 40.699993
-      energyCap: 384
-      energyRegen: 49
+      energyCap: 224
+      energyRegen: 24
       moveSpeed: 5
       accelerationCap: 12
       turnSpeed: 28
@@ -5191,8 +5191,8 @@ MonoBehaviour:
       rammingPower: 88.39999
       healthCap: 2486
       healthRegen: 160.6
-      energyCap: 1105
-      energyRegen: 100.5
+      energyCap: 620
+      energyRegen: 39
       moveSpeed: 4.9
       accelerationCap: 6
       turnSpeed: 32
@@ -5255,15 +5255,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 200
+      firePower: 144
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 16
       rammingPower: 53.600018
       healthCap: 1932
       healthRegen: 100.7
-      energyCap: 856
-      energyRegen: 89
+      energyCap: 496
+      energyRegen: 44
       moveSpeed: 5.1
       accelerationCap: 12
       turnSpeed: 28
@@ -5326,15 +5326,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 29.600006
       healthCap: 1464
       healthRegen: 60.79999
-      energyCap: 628
-      energyRegen: 83
+      energyCap: 358
+      energyRegen: 47
       moveSpeed: 5.3
       accelerationCap: 15
       turnSpeed: 33
@@ -5389,15 +5389,15 @@ MonoBehaviour:
     - displayName: Parts
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 25.200005
       healthCap: 442
       healthRegen: 46.199997
-      energyCap: 318
-      energyRegen: 22.5
+      energyCap: 193
+      energyRegen: 8
       moveSpeed: 4.4
       accelerationCap: 6
       turnSpeed: 18
@@ -5460,15 +5460,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 7
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 47.600018
       healthCap: 1842
       healthRegen: 101.399994
-      energyCap: 986
-      energyRegen: 147.5
+      energyCap: 591
+      energyRegen: 70
       moveSpeed: 5.7
       accelerationCap: 3
       turnSpeed: 43
@@ -5525,15 +5525,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 3
     summedStats:
-      firePower: 150
+      firePower: 136
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 25.600002
       healthCap: 1020
       healthRegen: 53.59999
-      energyCap: 794
-      energyRegen: 124
+      energyCap: 514
+      energyRegen: 59
       moveSpeed: 5.55
       accelerationCap: 6
       turnSpeed: 42
@@ -5596,15 +5596,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 6
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 56.800022
       healthCap: 1536
       healthRegen: 111.50001
-      energyCap: 1008
-      energyRegen: 139
+      energyCap: 608
+      energyRegen: 59
       moveSpeed: 5.65
       accelerationCap: 3
       turnSpeed: 49
@@ -5665,15 +5665,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 3
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 29.200006
       healthCap: 1018
       healthRegen: 58.899994
-      energyCap: 574
-      energyRegen: 82.5
+      energyCap: 339
+      energyRegen: 39
       moveSpeed: 5.05
       accelerationCap: 6
       turnSpeed: 32
@@ -5728,15 +5728,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 1
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 20.800001
       healthCap: 840
       healthRegen: 40.799995
-      energyCap: 464
-      energyRegen: 71
+      energyCap: 274
+      energyRegen: 34
       moveSpeed: 4.65
       accelerationCap: 3
       turnSpeed: 19
@@ -5793,15 +5793,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Turret1
       count: 2
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 29.600008
       healthCap: 1396
       healthRegen: 56.799995
-      energyCap: 584
-      energyRegen: 85
+      energyCap: 334
+      energyRegen: 40
       moveSpeed: 4.5
       accelerationCap: 8
       turnSpeed: 20
@@ -5864,15 +5864,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 2
     summedStats:
-      firePower: 175
+      firePower: 126
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 14
       rammingPower: 55.60002
       healthCap: 1478
       healthRegen: 101.79999
-      energyCap: 1044
-      energyRegen: 141.5
+      energyCap: 629
+      energyRegen: 61
       moveSpeed: 5.75
       accelerationCap: 9
       turnSpeed: 53
@@ -5925,15 +5925,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 3
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 33.20001
       healthCap: 1478
       healthRegen: 68.6
-      energyCap: 636
-      energyRegen: 86.5
+      energyCap: 371
+      energyRegen: 43
       moveSpeed: 4.6
       accelerationCap: 8
       turnSpeed: 12
@@ -5996,15 +5996,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 1
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 44.800014
       healthCap: 1200
       healthRegen: 80.799995
-      energyCap: 688
-      energyRegen: 81
+      energyCap: 398
+      energyRegen: 34
       moveSpeed: 4.65
       accelerationCap: 3
       turnSpeed: 19
@@ -6067,15 +6067,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 2
     summedStats:
-      firePower: 200
+      firePower: 144
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 16
       rammingPower: 68.000015
       healthCap: 2076
       healthRegen: 125.59999
-      energyCap: 1196
-      energyRegen: 153
+      energyCap: 706
+      energyRegen: 68
       moveSpeed: 5.5
       accelerationCap: 6
       turnSpeed: 38
@@ -6134,15 +6134,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 2
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 31.600008
       healthCap: 1050
       healthRegen: 61.299995
-      energyCap: 716
-      energyRegen: 113.5
+      energyCap: 431
+      energyRegen: 52
       moveSpeed: 4.95
       accelerationCap: 16
       turnSpeed: 18
@@ -6201,15 +6201,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 5
     summedStats:
-      firePower: 150
+      firePower: 108
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 12
       rammingPower: 58.000023
       healthCap: 1494
       healthRegen: 110.899994
-      energyCap: 872
-      energyRegen: 97.5
+      energyCap: 527
+      energyRegen: 38
       moveSpeed: 5.15
       accelerationCap: 3
       turnSpeed: 45
@@ -6266,15 +6266,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Turret1
       count: 4
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 36.40001
       healthCap: 1106
       healthRegen: 65.49999
-      energyCap: 788
-      energyRegen: 119.5
+      energyCap: 463
+      energyRegen: 56
       moveSpeed: 5.15
       accelerationCap: 6
       turnSpeed: 20
@@ -6339,15 +6339,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 9
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 62.000023
       healthCap: 2178
       healthRegen: 130.29999
-      energyCap: 1348
-      energyRegen: 208.5
+      energyCap: 813
+      energyRegen: 98
       moveSpeed: 6.8
       accelerationCap: 9
       turnSpeed: 71
@@ -6404,15 +6404,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 5
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 34.000008
       healthCap: 1142
       healthRegen: 70.99999
-      energyCap: 666
-      energyRegen: 92.5
+      energyCap: 401
+      energyRegen: 44
       moveSpeed: 5.45
       accelerationCap: 9
       turnSpeed: 45
@@ -6475,15 +6475,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 9
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 47.200016
       healthCap: 1408
       healthRegen: 100.9
-      energyCap: 796
-      energyRegen: 102
+      energyCap: 486
+      energyRegen: 45
       moveSpeed: 5.65
       accelerationCap: 6
       turnSpeed: 56
@@ -6542,15 +6542,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 3
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 42.00001
       healthCap: 2202
       healthRegen: 88.29999
-      energyCap: 1166
-      energyRegen: 200.5
+      energyCap: 691
+      energyRegen: 99
       moveSpeed: 6.15
       accelerationCap: 6
       turnSpeed: 52
@@ -6616,8 +6616,8 @@ MonoBehaviour:
       rammingPower: 14.799999
       healthCap: 782
       healthRegen: 32.9
-      energyCap: 420
-      energyRegen: 74.5
+      energyCap: 245
+      energyRegen: 38
       moveSpeed: 4.95
       accelerationCap: 6
       turnSpeed: 28
@@ -6682,15 +6682,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 4
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 54.000015
       healthCap: 2278
       healthRegen: 108.799995
-      energyCap: 928
-      energyRegen: 117.5
+      energyCap: 533
+      energyRegen: 57
       moveSpeed: 5.05
       accelerationCap: 3
       turnSpeed: 31
@@ -6751,15 +6751,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 6
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 35.20001
       healthCap: 1156
       healthRegen: 74.8
-      energyCap: 658
-      energyRegen: 87
+      energyCap: 408
+      energyRegen: 39
       moveSpeed: 5.15
       accelerationCap: 3
       turnSpeed: 39
@@ -6824,15 +6824,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 2
     summedStats:
-      firePower: 150
+      firePower: 108
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 12
       rammingPower: 71.600006
       healthCap: 2106
       healthRegen: 131.09999
-      energyCap: 1052
-      energyRegen: 117.5
+      energyCap: 607
+      energyRegen: 48
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 48
@@ -6892,8 +6892,8 @@ MonoBehaviour:
       rammingPower: 18.800001
       healthCap: 1278
       healthRegen: 44.699997
-      energyCap: 490
-      energyRegen: 83.5
+      energyCap: 285
+      energyRegen: 43
       moveSpeed: 4.7
       accelerationCap: 8
       turnSpeed: 22
@@ -6956,15 +6956,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 5
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 32.800007
       healthCap: 1100
       healthRegen: 68.799995
-      energyCap: 604
-      energyRegen: 84
+      energyCap: 364
+      energyRegen: 38
       moveSpeed: 5.05
       accelerationCap: 3
       turnSpeed: 35
@@ -7028,8 +7028,8 @@ MonoBehaviour:
       rammingPower: 31.600006
       healthCap: 1050
       healthRegen: 64.7
-      energyCap: 540
-      energyRegen: 77.5
+      energyCap: 315
+      energyRegen: 34
       moveSpeed: 4.75
       accelerationCap: 8
       turnSpeed: 26
@@ -7090,15 +7090,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 5
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 53.600018
       healthCap: 1880
       healthRegen: 107.299995
-      energyCap: 1008
-      energyRegen: 142
+      energyCap: 598
+      energyRegen: 65
       moveSpeed: 5.3
       accelerationCap: 16
       turnSpeed: 30
@@ -7161,15 +7161,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 9
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 41.200012
       healthCap: 1306
       healthRegen: 90.799995
-      energyCap: 726
-      energyRegen: 95.5
+      energyCap: 451
+      energyRegen: 42
       moveSpeed: 5.45
       accelerationCap: 3
       turnSpeed: 51
@@ -7230,15 +7230,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 4
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 36.80001
       healthCap: 1564
       healthRegen: 76.7
-      energyCap: 684
-      energyRegen: 94
+      energyCap: 394
+      energyRegen: 47
       moveSpeed: 4.9
       accelerationCap: 3
       turnSpeed: 21
@@ -7295,15 +7295,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 4
     summedStats:
-      firePower: 150
+      firePower: 108
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 12
       rammingPower: 60.800022
       healthCap: 1928
       healthRegen: 116.7
-      energyCap: 922
-      energyRegen: 103
+      energyCap: 542
+      energyRegen: 44
       moveSpeed: 4.8
       accelerationCap: 8
       turnSpeed: 26
@@ -7361,8 +7361,8 @@ MonoBehaviour:
       rammingPower: 13.599999
       healthCap: 728
       healthRegen: 30.300001
-      energyCap: 480
-      energyRegen: 33
+      energyCap: 380
+      energyRegen: 15
       moveSpeed: 4.45
       accelerationCap: 3
       turnSpeed: 33
@@ -7419,15 +7419,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 5
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 30.400007
       healthCap: 1068
       healthRegen: 64.799995
-      energyCap: 574
-      energyRegen: 82
+      energyCap: 354
+      energyRegen: 35
       moveSpeed: 4.95
       accelerationCap: 8
       turnSpeed: 40
@@ -7507,8 +7507,8 @@ MonoBehaviour:
       rammingPower: 85.99997
       healthCap: 2630
       healthRegen: 164.5
-      energyCap: 1830
-      energyRegen: 218.5
+      energyCap: 1195
+      energyRegen: 95
       moveSpeed: 6.7
       accelerationCap: 9
       turnSpeed: 79
@@ -7582,8 +7582,8 @@ MonoBehaviour:
       rammingPower: 46.800014
       healthCap: 2276
       healthRegen: 94.1
-      energyCap: 1220
-      energyRegen: 184.5
+      energyCap: 745
+      energyRegen: 91
       moveSpeed: 6.05
       accelerationCap: 9
       turnSpeed: 53
@@ -7665,8 +7665,8 @@ MonoBehaviour:
       rammingPower: 63.60002
       healthCap: 2650
       healthRegen: 125.7
-      energyCap: 1350
-      energyRegen: 170.5
+      energyCap: 855
+      energyRegen: 77
       moveSpeed: 5.75
       accelerationCap: 3
       turnSpeed: 61
@@ -7744,8 +7744,8 @@ MonoBehaviour:
       rammingPower: 37.60001
       healthCap: 1142
       healthRegen: 66.8
-      energyCap: 650
-      energyRegen: 76
+      energyCap: 390
+      energyRegen: 33
       moveSpeed: 4.55
       accelerationCap: 3
       turnSpeed: 15
@@ -7821,8 +7821,8 @@ MonoBehaviour:
       rammingPower: 28.000006
       healthCap: 1148
       healthRegen: 57.8
-      energyCap: 810
-      energyRegen: 131
+      energyCap: 520
+      energyRegen: 59
       moveSpeed: 5.75
       accelerationCap: 6
       turnSpeed: 62
@@ -7896,8 +7896,8 @@ MonoBehaviour:
       rammingPower: 41.600014
       healthCap: 1744
       healthRegen: 89
-      energyCap: 920
-      energyRegen: 109
+      energyCap: 610
+      energyRegen: 49
       moveSpeed: 5.4
       accelerationCap: 3
       turnSpeed: 59
@@ -7977,8 +7977,8 @@ MonoBehaviour:
       rammingPower: 38.000008
       healthCap: 1596
       healthRegen: 74.89999
-      energyCap: 810
-      energyRegen: 89.5
+      energyCap: 505
+      energyRegen: 47
       moveSpeed: 5.4
       accelerationCap: 15
       turnSpeed: 43
@@ -8054,8 +8054,8 @@ MonoBehaviour:
       rammingPower: 32.40001
       healthCap: 682
       healthRegen: 59.3
-      energyCap: 670
-      energyRegen: 91.5
+      energyCap: 425
+      energyRegen: 38
       moveSpeed: 5.2
       accelerationCap: 6
       turnSpeed: 38
@@ -8127,8 +8127,8 @@ MonoBehaviour:
       rammingPower: 24.400003
       healthCap: 1082
       healthRegen: 45
-      energyCap: 570
-      energyRegen: 77.5
+      energyCap: 355
+      energyRegen: 36
       moveSpeed: 4.85
       accelerationCap: 6
       turnSpeed: 30
@@ -8198,8 +8198,8 @@ MonoBehaviour:
       rammingPower: 19.2
       healthCap: 418
       healthRegen: 38.6
-      energyCap: 400
-      energyRegen: 45
+      energyCap: 270
+      energyRegen: 19
       moveSpeed: 4.8
       accelerationCap: 6
       turnSpeed: 32
@@ -8262,15 +8262,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 10
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 54.40002
       healthCap: 1576
       healthRegen: 115.49999
-      energyCap: 1026
-      energyRegen: 147
+      energyCap: 626
+      energyRegen: 66
       moveSpeed: 6.15
       accelerationCap: 6
       turnSpeed: 60
@@ -8329,15 +8329,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 6
     summedStats:
-      firePower: 100
+      firePower: 72
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 8
       rammingPower: 44.800014
       healthCap: 1376
       healthRegen: 91.39999
-      energyCap: 848
-      energyRegen: 114
+      energyCap: 508
+      energyRegen: 54
       moveSpeed: 6.25
       accelerationCap: 18
       turnSpeed: 74
@@ -8397,8 +8397,8 @@ MonoBehaviour:
       rammingPower: 20.800001
       healthCap: 848
       healthRegen: 42.699997
-      energyCap: 430
-      energyRegen: 69
+      energyCap: 250
+      energyRegen: 32
       moveSpeed: 4.55
       accelerationCap: 8
       turnSpeed: 18
@@ -8455,15 +8455,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 2
     summedStats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 22.000002
       healthCap: 858
       healthRegen: 44.5
-      energyCap: 392
-      energyRegen: 53.5
+      energyCap: 227
+      energyRegen: 25
       moveSpeed: 4.55
       accelerationCap: 3
       turnSpeed: 23
@@ -8524,15 +8524,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 9
     summedStats:
-      firePower: 75
+      firePower: 54
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 6
       rammingPower: 47.200016
       healthCap: 1504
       healthRegen: 101.89999
-      energyCap: 1016
-      energyRegen: 156
+      energyCap: 626
+      energyRegen: 71
       moveSpeed: 6.65
       accelerationCap: 12
       turnSpeed: 86
@@ -8595,15 +8595,15 @@ MonoBehaviour:
     - displayName: Turret
       count: 1
     summedStats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 64.40002
       healthCap: 3302
       healthRegen: 129
-      energyCap: 1122
-      energyRegen: 151.5
+      energyCap: 607
+      energyRegen: 78
       moveSpeed: 5.25
       accelerationCap: 6
       turnSpeed: 38
@@ -8662,15 +8662,15 @@ MonoBehaviour:
     - displayName: Turret
       count: 1
     summedStats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 58.000023
       healthCap: 1598
       healthRegen: 120.899994
-      energyCap: 852
-      energyRegen: 106.5
+      energyCap: 517
+      energyRegen: 40
       moveSpeed: 5.55
       accelerationCap: 8
       turnSpeed: 70
@@ -8733,15 +8733,15 @@ MonoBehaviour:
     - displayName: Turret
       count: 1
     summedStats:
-      firePower: 25
+      firePower: 18
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 2
       rammingPower: 27.200006
       healthCap: 1496
       healthRegen: 66.799995
-      energyCap: 632
-      energyRegen: 99
+      energyCap: 382
+      energyRegen: 50
       moveSpeed: 5.3
       accelerationCap: 3
       turnSpeed: 43
@@ -8804,15 +8804,15 @@ MonoBehaviour:
     - displayName: GalacticOkamoto_Wing
       count: 9
     summedStats:
-      firePower: 50
+      firePower: 36
       bulletSpeed: 14
-      bulletRange: 30
+      bulletRange: 25
       fireRate: 4
       rammingPower: 41.60001
       healthCap: 1752
       healthRegen: 94.799995
-      energyCap: 784
-      energyRegen: 109
+      energyCap: 474
+      energyRegen: 52
       moveSpeed: 5.5
       accelerationCap: 3
       turnSpeed: 51
@@ -8876,8 +8876,8 @@ MonoBehaviour:
       rammingPower: 20.800001
       healthCap: 1008
       healthRegen: 53.09999
-      energyCap: 530
-      energyRegen: 92
+      energyCap: 340
+      energyRegen: 40
       moveSpeed: 5.55
       accelerationCap: 3
       turnSpeed: 73
@@ -8975,9 +8975,9 @@ MonoBehaviour:
   menuPreviewBoundsPadding: 1.15
   menuPreviewBackgroundColor: {r: 0, g: 0, b: 0, a: 1}
   weaponBulletStats:
-    firePower: 25
+    firePower: 18
     bulletSpeed: 14
-    bulletRange: 30
+    bulletRange: 25
     fireRate: 2
     rammingPower: 0
     healthCap: 0
@@ -9054,8 +9054,8 @@ MonoBehaviour:
     rammingPower: 4
     healthCap: 500
     healthRegen: 10
-    energyCap: 100
-    energyRegen: 15
+    energyCap: 50
+    energyRegen: 10
     moveSpeed: 1
     accelerationCap: 0
     turnSpeed: 0
@@ -9071,7 +9071,7 @@ MonoBehaviour:
     healthCap: 20
     healthRegen: 2
     energyCap: 10
-    energyRegen: 2
+    energyRegen: 1
     moveSpeed: 2
     accelerationCap: 0
     turnSpeed: 4
@@ -9086,8 +9086,8 @@ MonoBehaviour:
     rammingPower: 0
     healthCap: 20
     healthRegen: 0.3
-    energyCap: 80
-    energyRegen: 20
+    energyCap: 50
+    energyRegen: 10
     moveSpeed: 4
     accelerationCap: 4
     turnSpeed: 0
@@ -9102,8 +9102,8 @@ MonoBehaviour:
     rammingPower: 0
     healthCap: 12
     healthRegen: 0.1
-    energyCap: 20
-    energyRegen: 4
+    energyCap: 10
+    energyRegen: 3
     moveSpeed: 4
     accelerationCap: 3
     turnSpeed: 5
@@ -9119,7 +9119,7 @@ MonoBehaviour:
     healthCap: 16
     healthRegen: 0.1
     energyCap: 10
-    energyRegen: 3
+    energyRegen: 0
     moveSpeed: 2
     accelerationCap: 0
     turnSpeed: 10
@@ -9134,8 +9134,8 @@ MonoBehaviour:
     rammingPower: 1.2
     healthCap: 18
     healthRegen: 2
-    energyCap: 10
-    energyRegen: 0.5
+    energyCap: 5
+    energyRegen: 0
     moveSpeed: -0.65
     accelerationCap: 0
     turnSpeed: 0

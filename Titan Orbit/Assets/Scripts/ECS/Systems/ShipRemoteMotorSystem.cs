@@ -305,6 +305,8 @@ namespace TitanOrbit.ECS
             var homeLevels = new NativeArray<int>(6, Allocator.Temp);
             PlanetConnectionGraphCache.CopyHomeLevels(PlanetConnectionGraphSide.Client, ref homeLevels);
             ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
+            // Live space-brake asset — remotes must match owner prediction / server drive.
+            float brakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
             bool pointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint;
             var colliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
             var moons = SystemAPI.GetComponentLookup<ShipMoonDockState>(true);
@@ -489,7 +491,7 @@ namespace TitanOrbit.ECS
                 {
                     Advance(
                         ref motor, in input, in motorConfig, in shock, in turret,
-                        planets.AsArray(), territory, homeLevels, mobility,
+                        planets.AsArray(), territory, homeLevels, mobility, brakeDeceleration,
                         dt, mapW, mapH, elapsed, scale, radius, isMega, pointGuns, in asteroid);
                     var integrated = new NetworkTick(motor.IntegratedTick);
                     integrated.Add(1);
@@ -740,6 +742,7 @@ namespace TitanOrbit.ECS
             in NativeArray<PlanetConnectionGraphLogic.RuntimeTriangle> territory,
             in NativeArray<int> homeLevels,
             ShipCargoMobilitySettings mobility,
+            float brakeDeceleration,
             float dt,
             float mapW,
             float mapH,
@@ -800,6 +803,7 @@ namespace TitanOrbit.ECS
                 mobility.minSpeed,
                 mobility.minAccel,
                 mobility.minTurn,
+                brakeDeceleration,
                 skipMassTax: motorConfig.SkipMassTax != 0,
                 isMegaShip: isMega,
                 shipPhysicsRadius: radius,

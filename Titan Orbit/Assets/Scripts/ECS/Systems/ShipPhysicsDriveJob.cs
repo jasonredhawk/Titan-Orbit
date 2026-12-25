@@ -18,7 +18,7 @@ namespace TitanOrbit.ECS
     /// Planet snapshots + map size + territory triangles are collected once on the main thread so
     /// every ship shares the same toroidal orbit / shield / territory inputs this tick.
     /// Mass-tax weights are copied from <see cref="ShipCargoMobilitySettings"/> on the main thread
-    /// (Burst cannot read ScriptableObjects).
+    /// (Burst cannot read ScriptableObjects). Space-brake deceleration is copied the same way.
     /// </summary>
     [BurstCompile]
     [WithAll(typeof(ShipTag), typeof(Simulate))]
@@ -55,6 +55,12 @@ namespace TitanOrbit.ECS
         public float MinSpeed;
         public float MinAccel;
         public float MinTurn;
+
+        /// <summary>
+        /// Live space-brake deceleration from <see cref="ShipMassLogic.ResolveBrakeDeceleration"/>,
+        /// copied on the main thread — Burst cannot read ScriptableObjects.
+        /// </summary>
+        public float BrakeDeceleration;
 
         [ReadOnly] public ComponentLookup<PhysicsCollider> PhysicsColliders;
 
@@ -162,6 +168,7 @@ namespace TitanOrbit.ECS
                 MinSpeed,
                 MinAccel,
                 MinTurn,
+                BrakeDeceleration,
                 skipMassTax: motor.ValueRO.SkipMassTax != 0,
                 isMegaShip: megaState.ValueRO.IsMega,
                 shipPhysicsRadius: PhysicsColliders.HasComponent(entity)

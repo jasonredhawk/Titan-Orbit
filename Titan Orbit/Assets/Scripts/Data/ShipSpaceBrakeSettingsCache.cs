@@ -5,8 +5,8 @@ namespace TitanOrbit.Data
     /// <summary>
     /// Runtime pointer to the active <see cref="ShipSpaceBrakeSettings"/> ScriptableObject.
     /// Set by <see cref="Game.ShipSpaceBrakeSettingsLoader"/> at boot; read by
-    /// <see cref="Simulation.ShipMassLogic.ResolveBrakeDeceleration"/> so server drive,
-    /// client prediction, bots, and the HUD share one Inspector number.
+    /// <see cref="Simulation.ShipMassLogic.ResolveBrakeDeceleration"/> on the main
+    /// thread so server drive, client prediction, bots, and the HUD share one Inspector number.
     /// Null → <c>Resources.Load</c>, then a code default of 7.
     /// </summary>
     public static class ShipSpaceBrakeSettingsCache

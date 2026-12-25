@@ -43,9 +43,10 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Live space-brake deceleration from <see cref="ShipSpaceBrakeSettings"/>.
-        /// Drive, bot arrive math, stat apply, and the HUD all call this so one
-        /// Inspector edit changes stop feel on the next tick. Floored at 0.5 so
-        /// arrive distance math cannot divide by a near-zero brake.
+        /// Call this on the main thread (drive systems, bot arrive math, stat apply,
+        /// HUD) so one Inspector edit changes stop feel on the next tick. Burst jobs
+        /// cannot read the ScriptableObject cache — they receive the copied float.
+        /// Floored at 0.5 so arrive distance math cannot divide by a near-zero brake.
         /// </summary>
         public static float ResolveBrakeDeceleration()
         {
