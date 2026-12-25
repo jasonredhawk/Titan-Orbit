@@ -27,7 +27,7 @@ namespace TitanOrbit.Game
     /// <see cref="EcsFloatingCountPresenter"/> — not a local <c>Time.deltaTime</c>
     /// guess, which reached 0 HP before the asteroid pop. Lasers stay hidden while the
     /// 10% recharge lockout is latched.
-    /// Beam width tracks the 50%→300% DPS ramp so the line starts thin and fattens.
+    /// Beam width tracks the 50%→500% DPS ramp so the line starts thin and fattens.
     /// Beams stay on while a live lock (or Shift mouse-aim) is burning.
     /// Barrels the arsenal HUD muted (<see cref="ShipWeaponArmState"/>) stay dark
     /// even while Fire is held — local auto-lock used to draw every cannon.
@@ -128,7 +128,7 @@ namespace TitanOrbit.Game
         const float HumPitchAtMinDps = 0.25f;
 
         /// <summary>
-        /// Hum pitch at 300% DPS. Kept in hum range so full charge does not
+        /// Hum pitch at 500% DPS. Kept in hum range so full charge does not
         /// jump to the frantic 1.0 from the first pass.
         /// </summary>
         const float HumPitchAtMaxDps = 0.52f;
@@ -138,7 +138,7 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Line + muzzle/impact FX vs the stock LaserStatic width at 100% authored
-        /// DPS. Live width is this × the 50%–300% ramp multiplier.
+        /// DPS. Live width is this × the 50%–500% ramp multiplier.
         /// </summary>
         const float VisualScale = 0.5f;
 
@@ -1486,7 +1486,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Maps the 50%→300% DPS ramp onto hum pitch (low → higher, still a hum).
+        /// Maps the 50%→500% DPS ramp onto hum pitch (low → higher, still a hum).
         /// </summary>
         static float ComputeHumPitch(float rampSeconds)
         {

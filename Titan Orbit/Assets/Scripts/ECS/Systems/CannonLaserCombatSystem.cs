@@ -13,7 +13,7 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Server: MEGA cannon barrels burn a continuous hitscan at
-    /// firePower × fireRate DPS, ramped 50%→300% on the same burn subject.
+    /// firePower × fireRate DPS, ramped 50%→500% on the same burn subject.
     /// Energy stays at that authored rate for the whole burn.
     /// After the pool is empty, lasers stay off until it rises
     /// strictly above 10%. <see cref="BulletSimulationSystem"/> calls
@@ -329,7 +329,7 @@ namespace TitanOrbit.ECS
             }
 
             // Energy is firePower × fireRate per second for the whole burn.
-            // Damage still ramps 50%→300% on a locked subject (a retarget is
+            // Damage still ramps 50%→500% on a locked subject (a retarget is
             // thin again). Shift mouse-aim with no lock spends the same flat
             // rate and deals no hitscan. A partial last tick scales damage by
             // the fraction of that flat slice the pool could pay.

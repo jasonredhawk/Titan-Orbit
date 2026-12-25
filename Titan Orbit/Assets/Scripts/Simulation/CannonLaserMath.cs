@@ -75,8 +75,8 @@ namespace TitanOrbit.Simulation
         /// <summary>Damage multiplier on the first tick of a burn (50% authored DPS).</summary>
         public const float RampDamageMin = 0.5f;
 
-        /// <summary>Damage multiplier after <see cref="RampDurationSeconds"/> (300% authored DPS).</summary>
-        public const float RampDamageMax = 3f;
+        /// <summary>Damage multiplier after <see cref="RampDurationSeconds"/> (500% authored DPS).</summary>
+        public const float RampDamageMax = 5f;
 
         /// <summary>
         /// Sticky hold range from an acquire range (hysteresis).
@@ -102,7 +102,7 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Linear 50% → 300% over <see cref="RampDurationSeconds"/>. Caps at the max.
+        /// Linear 50% → 500% over <see cref="RampDurationSeconds"/>. Caps at the max.
         /// Damage uses this. Energy stays at <see cref="ComputeDps"/> for the whole burn.
         /// </summary>
         public static float ComputeRampMultiplier(float rampSeconds)
@@ -111,7 +111,7 @@ namespace TitanOrbit.Simulation
             return math.lerp(RampDamageMin, RampDamageMax, t);
         }
 
-        /// <summary>Authored DPS × the live burn ramp (50%–300%).</summary>
+        /// <summary>Authored DPS × the live burn ramp (50%–500%).</summary>
         public static float ComputeRampedDps(float firePower, float fireRate, float rampSeconds)
         {
             return ComputeDps(firePower, fireRate) * ComputeRampMultiplier(rampSeconds);

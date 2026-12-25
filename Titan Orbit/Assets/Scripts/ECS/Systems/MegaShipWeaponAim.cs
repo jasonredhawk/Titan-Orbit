@@ -331,7 +331,7 @@ namespace TitanOrbit.ECS
             slot.AimWorldZ = tracking ? aimPoint.z : 0f;
             slot.TargetGhostId = tracking ? targetGhostId : 0;
             // Combat owns CannonLaserRampSeconds. Parking / one-tick hide
-            // used to zero it here and restart the 50%→300% lock ramp
+            // used to zero it here and restart the 50%→500% lock ramp
             // even when the next tick locked the same entity.
             if (mount.WeaponKind != 0)
                 slot.WeaponKind = mount.WeaponKind;

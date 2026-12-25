@@ -9007,10 +9007,10 @@ MonoBehaviour:
     maxPeople: 0
     maxGems: 0
   weaponMissileStats:
-    firePower: 50
+    firePower: 75
     bulletSpeed: 10
     bulletRange: 30
-    fireRate: 0.5
+    fireRate: 0.75
     rammingPower: 0
     healthCap: 0
     healthRegen: 0
@@ -9052,10 +9052,10 @@ MonoBehaviour:
     bulletRange: 0
     fireRate: 0
     rammingPower: 4
-    healthCap: 400
+    healthCap: 500
     healthRegen: 10
-    energyCap: 150
-    energyRegen: 20
+    energyCap: 100
+    energyRegen: 15
     moveSpeed: 1
     accelerationCap: 0
     turnSpeed: 0
@@ -9086,7 +9086,7 @@ MonoBehaviour:
     rammingPower: 0
     healthCap: 20
     healthRegen: 0.3
-    energyCap: 100
+    energyCap: 80
     energyRegen: 20
     moveSpeed: 4
     accelerationCap: 4
@@ -9102,7 +9102,7 @@ MonoBehaviour:
     rammingPower: 0
     healthCap: 12
     healthRegen: 0.1
-    energyCap: 30
+    energyCap: 20
     energyRegen: 4
     moveSpeed: 4
     accelerationCap: 3
@@ -9118,7 +9118,7 @@ MonoBehaviour:
     rammingPower: 0
     healthCap: 16
     healthRegen: 0.1
-    energyCap: 15
+    energyCap: 10
     energyRegen: 3
     moveSpeed: 2
     accelerationCap: 0
@@ -9134,9 +9134,9 @@ MonoBehaviour:
     rammingPower: 1.2
     healthCap: 18
     healthRegen: 2
-    energyCap: 15
-    energyRegen: 0.75
-    moveSpeed: -0.55
+    energyCap: 10
+    energyRegen: 0.5
+    moveSpeed: -0.65
     accelerationCap: 0
     turnSpeed: 0
     weaponRotationSpeed: 0
