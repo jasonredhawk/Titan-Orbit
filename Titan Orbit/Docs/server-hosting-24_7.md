@@ -20,6 +20,7 @@ Match rotation is handled inside the server process. Lifecycle rules:
 | **Memory telemetry** (`memoryLogIntervalSeconds`, default **60**) | `memory` lines in `TitanOrbitDedicatedServer.log`: rssMb, entity counts, emptyRecreates, rssDeltaMb. |
 | **Match age** (`ageThresholdSeconds`, default **0**) | Does **not** open a second game. Set above 0 only for rotation tests. |
 | **Roster full** (teams × max per team, else `--maxPlayers`) | Close listing (`IsOpen=0`) and spawn successor capacity. Not while seats remain. |
+| **New game uniqueness** | Before boot, first-team handoff, match-end spawn, empty map roll, or empty recycle spawn, query live lobbies. A **valid** game is open, heartbeating, and every team still owns a world. If another valid game already exists, do not create another. |
 
 That means you only need to start ONE server instance. It keeps that match until the roster is full, then spawns the next one. An empty match rolls a new map in-process after one hour. A stale listing is refreshed after 10 seconds and keeps that map's age. It does not open a second lobby just because the first one is old.
 

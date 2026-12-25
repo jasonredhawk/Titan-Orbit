@@ -27,8 +27,9 @@ namespace TitanOrbit.ECS
         public byte AppliedShipFamilyConfigIndex;
 
         /// <summary>
-        /// [TITAN-ORBIT] Last applied <see cref="ShipState.HullBulletBankIndex"/> so buying the
-        /// same family at a different planet (Fireballs → Rift) re-runs apply and adopts the new gun.
+        /// [TITAN-ORBIT] Last applied <see cref="ShipState.HullBulletBankIndex"/> so a family
+        /// swap that stamps a new planet gun re-runs apply and adopts that gun. Same-family
+        /// buys keep the hull's existing stamp.
         /// </summary>
         public byte AppliedHullBulletBankIndex;
         /// <summary>
@@ -544,9 +545,9 @@ namespace TitanOrbit.ECS
                     prevForBank.AppliedShipFamilyConfigIndex != liveFamily
                     || prevForBank.AppliedHullBulletBankIndex != liveHullBank;
                 bulletBankIdentityChanged = chassisChanged || familyOrPlanetGunChanged;
-                // [TITAN-ORBIT] Family / planet-gun swap must adopt the planet's type
-                // (Cosmic Shark at a Rift world fires Rift). Same-family level-up keeps B-key
-                // if that bank is still owned.
+                // [TITAN-ORBIT] Family swap must adopt the newly stamped gun
+                // (Cosmic Shark taken at a Rift world fires Rift). Same-family
+                // level-up keeps the hull gun and the B-key if that bank is still owned.
                 adoptPlanetHullGun = familyOrPlanetGunChanged;
             }
 
@@ -831,6 +832,9 @@ namespace TitanOrbit.ECS
                         // Purchase-family fleet changes this part's contribution.
                         hash = hash * 31 + e.SourceFamilyConfigIndex;
                         hash = hash * 31 + e.ComponentId.GetHashCode();
+                        // Sell-back caption follows the stamped purchase price.
+                        hash = hash * 31 + e.PaidGemsStamped;
+                        hash = hash * 31 + e.PaidGems.GetHashCode();
                     }
                 }
 

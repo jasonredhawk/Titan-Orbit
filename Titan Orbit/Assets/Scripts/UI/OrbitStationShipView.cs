@@ -336,6 +336,9 @@ namespace TitanOrbit.Entities
                         sourcePlanetId = e.SourcePlanetId,
                         // Fleet roll travels with the part, not with the hull's family.
                         sourceFamilyConfigIndex = e.SourceFamilyConfigIndex,
+                        // Gems spent at buy. Sell-back on × returns half of this.
+                        paidGems = e.PaidGems,
+                        paidGemsStamped = e.PaidGemsStamped != 0,
                         bufferIndex = i,
                     });
                 }
@@ -395,7 +398,10 @@ namespace TitanOrbit.Entities
             MoonOrbitRpcClient.RemoveEquippedCard(slotIndex);
         }
 
-        /// <summary>Requests server removal of an equipped store item / component (free discard).</summary>
+        /// <summary>
+        /// Asks the server to sell one equipped store item / component back for half
+        /// the gems spent at purchase. The dedicated server owns the loadout and the bank.
+        /// </summary>
         public void RemoveEquipmentServerRpc(int slotIndex)
         {
             MoonOrbitRpcClient.RemoveEquippedEquipment(slotIndex);

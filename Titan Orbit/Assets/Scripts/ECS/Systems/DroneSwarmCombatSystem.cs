@@ -332,6 +332,10 @@ namespace TitanOrbit.ECS
                     {
                         float3 fighterTarget = default;
                         bool fighterIsPad = false;
+                        // [TITAN-ORBIT] Fighters measure from the rear idle slot, so
+                        // FighterEngageRange has to cover escort lag plus a fight
+                        // in front of the hull. Shields measure from shipHome and keep
+                        // the shorter ShieldEngageRange.
                         float hullRange = isShield
                             ? DroneSwarmLogic.ShieldEngageRange
                             : DroneSwarmLogic.FighterEngageRange;

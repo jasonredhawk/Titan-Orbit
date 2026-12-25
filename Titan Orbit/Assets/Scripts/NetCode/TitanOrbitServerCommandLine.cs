@@ -73,6 +73,11 @@ namespace TitanOrbit.NetCode
         public string RelayProtocol { get; private set; } = "dtls";
         public string ServerListenAddress { get; private set; } = "0.0.0.0";
         public bool IsLatest { get; private set; } = true;
+        /// <summary>
+        /// True when this process was spawned by a live match as the next game.
+        /// Cold systemd/Edgegap boots leave this false and must not publish while another valid game exists.
+        /// </summary>
+        public bool SpawnedSuccessor { get; private set; }
         public int EmptyMatchRecreateSeconds { get; private set; } = DefaultEmptyMatchRecreateSeconds;
         public long AgeThresholdSeconds { get; private set; } = DefaultAgeThresholdSeconds;
         /// <summary>Fast recreate when our published lobby is closed or heartbeat-stale while the server is empty.</summary>
@@ -119,6 +124,7 @@ namespace TitanOrbit.NetCode
             config.RelayProtocol = SanitizeRelayProtocol(GetArgString("relayProtocol", "dtls"));
             config.ServerListenAddress = GetArgString("serverListenAddress", "0.0.0.0");
             config.IsLatest = GetArgBool("isLatest", true);
+            config.SpawnedSuccessor = GetArgBool("spawnedSuccessor", false);
             config.EmptyMatchRecreateSeconds = Mathf.Max(60, GetArgInt("emptyMatchRecreateSeconds", DefaultEmptyMatchRecreateSeconds));
             // [TITAN-ORBIT] 0 disables age rotation. Do not clamp to 60 — that used to open a
             // second game every minute when the flag was passed as 0.

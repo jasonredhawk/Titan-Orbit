@@ -307,7 +307,8 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Client removes an equipped store item / component at the given slot index (free discard).
+    /// [NETCODE] Client sells an equipped store item / component at the given slot index.
+    /// The server removes the row and credits half the gems spent at purchase.
     /// </summary>
     public struct RemoveEquippedEquipmentCommand : IRpcCommand
     {

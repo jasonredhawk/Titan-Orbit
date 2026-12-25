@@ -157,14 +157,23 @@ namespace TitanOrbit.Entities
 
         /// <summary>
         /// Max toroidal surface distance from a fighter idle slot to an enemy hull or pad.
-        /// Same reach as <see cref="MiningEngageRange"/> — fighters do not chase across a planet.
+        /// Measured from the rear escort pose, not the hull center. The shared formation
+        /// origin can trail the ship by <c>PeopleTransportMath.EscortPositionLagMax</c>
+        /// (~4.25), and idle slots sit behind the covering box, so this reach has to
+        /// cover that trail plus a fight in front of the owner. 24 matches
+        /// <see cref="DefensePadEngageRange"/> and stays inside a typical ship gun
+        /// (<c>ShipWeaponConfig.DefaultBulletMaxDistance</c> ~30) so a detected shot
+        /// can still land. Mining stays on <see cref="MiningEngageRange"/> — rocks
+        /// are gathered from the same rear slots, but miners are not meant to open
+        /// fire across a gunfight.
         /// </summary>
-        public const float FighterEngageRange = 11f;
+        public const float FighterEngageRange = 24f;
 
         /// <summary>
         /// Shield acquire to an enemy planetary-defense pad. Pads sit on the planet ring
         /// and turrets shoot from ~20 (Lv1) to ~40 (Lv6). Fighters use
-        /// <see cref="FighterEngageRange"/> instead so they stay close.
+        /// <see cref="FighterEngageRange"/> for pads as well (same 24) so a trailing
+        /// rear slot can still see a turret the owner is flying toward.
         /// </summary>
         public const float DefensePadEngageRange = 24f;
 
@@ -300,7 +309,11 @@ namespace TitanOrbit.Entities
         }
 
         /// <summary>
-        /// Fighter leash: same <see cref="FighterEngageRange"/> for hulls and pads.
+        /// How far a fighter may slide from its idle slot toward a locked target.
+        /// Same <see cref="FighterEngageRange"/> for hulls and pads so acquire and
+        /// chase stay one number. <paramref name="isDefensePad"/> is unused today;
+        /// callers still pass it so a later pad-only leash can split without
+        /// changing combat / visual call sites.
         /// </summary>
         public static float ResolveFighterLeash(bool isDefensePad) =>
             FighterEngageRange;

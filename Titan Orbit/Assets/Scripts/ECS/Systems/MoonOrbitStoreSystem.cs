@@ -223,7 +223,7 @@ namespace TitanOrbit.ECS
                 ecb.DestroyEntity(entity);
             }
 
-            // --- Remove equipped equipment / component ---
+            // --- Sell equipped equipment / component (half purchase price) ---
             foreach (var (cmd, req, entity) in SystemAPI
                          .Query<RefRO<RemoveEquippedEquipmentCommand>, RefRO<ReceiveRpcCommandRequest>>()
                          .WithEntityAccess())
@@ -850,11 +850,27 @@ namespace TitanOrbit.ECS
             ship.ShipLevel = targetLevel;
             ship.BranchIndex = targetBranchIndex;
             ship.OwnedLadderMask = ownedMask;
+            // Remember the family and gun already on this hull. A same-family
+            // level-up, branch move, or owned-card recall at another world must
+            // keep that gun. Death respawn parks the ship at a friendly planet;
+            // the next dock buy used to copy that world's roll and swap Fireballs
+            // for Rift even though the family never changed.
+            byte previousFamily = ship.ShipFamilyConfigIndex;
+            byte previousHullBank = ship.HullBulletBankIndex;
             ship.ShipFamilyConfigIndex = storeFamilyIndex;
-            // [TITAN-ORBIT] Planet-rolled gun travels with the hull. Family assets are Laserbolt;
-            // this stamp is why Cosmic Shark can fire Rift this match.
-            ship.HullBulletBankIndex = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
-                storePlanet.BulletBankIndex);
+            // [TITAN-ORBIT] Planet-rolled gun travels with a newly taken family
+            // hull. Family assets are Laserbolt; this stamp is why Cosmic Shark
+            // bought at a Rift world fires Rift. Titans still take the docked
+            // world's gun so the family-fleet B-key row matches that moon.
+            if (buyingMega || previousFamily != storeFamilyIndex)
+            {
+                ship.HullBulletBankIndex = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
+                    storePlanet.BulletBankIndex);
+            }
+            else
+            {
+                ship.HullBulletBankIndex = previousHullBank;
+            }
             em.SetComponentData(shipEntity, ship);
 
             // --- Ability bar ---
@@ -1007,6 +1023,9 @@ namespace TitanOrbit.ECS
             }
 
             ResolveDroneSource(em, shipEntity, out byte sourceFamilyIndex, out byte sourceBulletBank);
+            // Stamp what was actually spent so a later × sell-back returns half of this,
+            // not half of a catalog price the player never paid (free-gear writes 0).
+            float paidGems = debugFree ? 0f : cost;
             if (!TryAddEquipmentItem(
                     em,
                     shipEntity,
@@ -1015,6 +1034,7 @@ namespace TitanOrbit.ECS
                     purchaseLevel,
                     sourceFamilyIndex,
                     sourceBulletBank,
+                    paidGems,
                     out message))
             {
                 if (!debugFree)
@@ -1117,7 +1137,10 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
-            if (!TryAddShipComponentItem(em, shipEntity, componentId, ship.ShipLevel, purchaseLevel, out message))
+            // Same stamp as drones: sell-back later returns half of what this buy spent.
+            float paidGems = debugFree ? 0f : cost;
+            if (!TryAddShipComponentItem(
+                    em, shipEntity, componentId, ship.ShipLevel, purchaseLevel, paidGems, out message))
             {
                 if (!debugFree)
                     ContributedGemsLogic.RefundForPlayer(em, networkId, cost);
@@ -1392,7 +1415,14 @@ namespace TitanOrbit.ECS
             return true;
         }
 
-        /// <summary>Removes an equipped store item / component at <paramref name="slotIndex"/> (free discard).</summary>
+        /// <summary>
+        /// Sells an equipped store item / component at <paramref name="slotIndex"/>.
+        /// Removes the row, reapplies hull stats, and credits half the gems spent at
+        /// purchase back to this player's contributed bank. A 200-gem engine returns 100.
+        /// Free-gear buys spent 0 and sell for 0. Older rows with no PaidGems stamp
+        /// fall back to the catalog price at the stamped buy level.
+        /// Local Host calls this directly — do not SendRpc on ServerWorld.
+        /// </summary>
         public static bool TryRemoveEquippedEquipmentForNetworkId(
             EntityManager em,
             int networkId,
@@ -1400,6 +1430,8 @@ namespace TitanOrbit.ECS
             out FixedString128Bytes message)
         {
             message = default;
+
+            // --- Owned hull ---
             if (!TryGetOwnedShip(em, networkId, out var shipEntity))
             {
                 message = "Ship not found.";
@@ -1419,10 +1451,28 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
+            // --- Price the sale before RemoveAt ---
+            // The buffer handle stays valid until RemoveAt; read the row first so we
+            // still know what it cost after the slot is gone.
+            EquippedEquipmentElement row = buf[slotIndex];
+            float paid = GearSellBackLogic.ResolvePaidGems(
+                row.PaidGemsStamped != 0,
+                row.PaidGems,
+                (StoreItemType)row.ItemType,
+                row.ComponentId.ToString(),
+                row.ItemLevel);
+            float refund = GearSellBackLogic.RefundGems(paid);
+
+            // --- Drop the row, then pay ---
+            // Credit after the remove so a failed bank write cannot leave a sold part
+            // still equipped. AddForPlayer ignores amounts ≤ 0 (free-gear sales).
             buf.RemoveAt(slotIndex);
+            if (refund > 0f)
+                ContributedGemsLogic.AddForPlayer(em, networkId, refund);
+
             var ship = em.GetComponentData<ShipState>(shipEntity);
             ReapplyShipStats(em, shipEntity, ship);
-            message = "Equipment removed.";
+            message = GearSellBackLogic.FormatSoldMessage(refund);
             return true;
         }
 
@@ -1713,6 +1763,8 @@ namespace TitanOrbit.ECS
         /// Appends a drone / rocket / mine into the equipment buffer.
         /// Slot count uses <paramref name="shipLevel"/>; drone ItemLevel uses
         /// <paramref name="purchaseLevel"/> (already capped to the docked planet).
+        /// <paramref name="paidGems"/> is stamped so a later sell-back returns half
+        /// of what this buy spent (0 when free-gear skipped the debit).
         /// </summary>
         static bool TryAddEquipmentItem(
             EntityManager em,
@@ -1722,6 +1774,7 @@ namespace TitanOrbit.ECS
             int purchaseLevel,
             byte sourceFamilyConfigIndex,
             byte sourceBulletBankIndex,
+            float paidGems,
             out FixedString128Bytes message)
         {
             message = default;
@@ -1771,6 +1824,10 @@ namespace TitanOrbit.ECS
                 ItemLevel = itemLevel,
                 ComponentId = componentId,
                 SourcePlanetId = ResolvePurchasePlanetId(em, shipEntity),
+                // Sell-back reads this stamp. Free-gear writes 0 with Stamped = 1
+                // so a later catalog fallback cannot pay out gems that were never spent.
+                PaidGems = math.max(0f, paidGems),
+                PaidGemsStamped = 1,
             });
             return true;
         }
@@ -1778,6 +1835,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Appends a ship-family extra component. Slot count uses the ship;
         /// ItemLevel stores the planet-capped purchase level for Orbit Menu labels.
+        /// <paramref name="paidGems"/> is stamped so a later sell-back returns half
+        /// of what this buy spent (0 when free-gear skipped the debit).
         /// </summary>
         static bool TryAddShipComponentItem(
             EntityManager em,
@@ -1785,6 +1844,7 @@ namespace TitanOrbit.ECS
             string componentId,
             int shipLevel,
             int purchaseLevel,
+            float paidGems,
             out FixedString128Bytes message)
         {
             message = default;
@@ -1830,6 +1890,10 @@ namespace TitanOrbit.ECS
                 SourcePlanetId = ResolvePurchasePlanetId(em, shipEntity),
                 // This part's fleet roll. The hull's family does not replace it.
                 SourceFamilyConfigIndex = sourceFamily,
+                // Sell-back reads this stamp. Free-gear writes 0 with Stamped = 1
+                // so a later catalog fallback cannot pay out gems that were never spent.
+                PaidGems = math.max(0f, paidGems),
+                PaidGemsStamped = 1,
             });
             return true;
         }

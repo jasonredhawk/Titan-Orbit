@@ -71,6 +71,7 @@ namespace TitanOrbit.ECS
                     needsApply = chassis.AppliedShipLevel != ship.ValueRO.ShipLevel
                         || chassis.AppliedBranchIndex != branch
                         || chassis.AppliedShipFamilyConfigIndex != ship.ValueRO.ShipFamilyConfigIndex
+                        || chassis.AppliedHullBulletBankIndex != ship.ValueRO.HullBulletBankIndex
                         || chassis.AppliedAttributeSum != attrSum
                         || chassis.AppliedMatchBonusSeed != bonusSeed
                         || chassis.AppliedHullMassFormula != ShipStatApplyLogic.HullMassFormulaVersion;

@@ -1083,6 +1083,62 @@ namespace TitanOrbit.NetCode
 
             for (int attempt = 1; attempt <= maxAttempts; attempt++)
             {
+                // Cold boot must not publish a second fresh game. Successor processes skip this:
+                // the parent already checked, and a full parent is still a valid game.
+                if (!_serverConfig.SpawnedSuccessor)
+                {
+                    Task<bool> ugsReady = UnityGameServicesBootstrap.EnsureGuestSessionForOnlineAsync();
+                    while (!ugsReady.IsCompleted)
+                    {
+                        TickServerWorld();
+                        yield return null;
+                    }
+
+                    if (!ugsReady.IsFaulted && ugsReady.Result)
+                    {
+                        Task<bool> validGameTask =
+                            TitanOrbitLobbyService.QueryAnyOtherValidDedicatedGameExistsAsync(null);
+                        while (!validGameTask.IsCompleted)
+                        {
+                            TickServerWorld();
+                            yield return null;
+                        }
+
+                        if (!validGameTask.IsFaulted && validGameTask.Result)
+                        {
+                            DedicatedServerFileLog.Append(
+                                "boot",
+                                "Skip new game; another valid game already listed attempt=" +
+                                attempt + "/" + maxAttempts);
+                            Debug.Log("[TitanOrbitSessionManager] Boot skipped creating a game — another valid game is already live.");
+                            if (attempt >= maxAttempts)
+                            {
+                                DedicatedServerFileLog.Append(
+                                    "boot",
+                                    "Another valid game stayed listed; exiting 0 so this process does not duplicate it.");
+                                Application.Quit(0);
+                                yield break;
+                            }
+
+                            float skipDeadline = Time.realtimeSinceStartup + delaySeconds;
+                            while (Time.realtimeSinceStartup < skipDeadline)
+                                yield return null;
+                            continue;
+                        }
+
+                        if (validGameTask.IsFaulted)
+                        {
+                            Exception validError = validGameTask.Exception != null
+                                ? validGameTask.Exception.GetBaseException()
+                                : null;
+                            DedicatedServerFileLog.Append(
+                                "boot",
+                                "Valid-game query failed; allowing create. " +
+                                (validError != null ? validError.Message : "unknown"));
+                        }
+                    }
+                }
+
                 Task<DedicatedServerPrep> prepTask = PrepareDedicatedRelayAsync(_serverConfig);
                 while (!prepTask.IsCompleted)
                 {
@@ -1161,6 +1217,36 @@ namespace TitanOrbit.NetCode
                         {
                             prep.Lobby = lobbyTask.Result;
                             _activeLobbyId = prep.Lobby.Id;
+
+                            // Two cold boots can both see no valid game and both publish. Keep the
+                            // older listing and close this one only when the other game started first.
+                            if (!_serverConfig.SpawnedSuccessor)
+                            {
+                                Task<TitanOrbitLobbyService.LobbySummary> raceTask =
+                                    TitanOrbitLobbyService.QueryOldestOtherValidDedicatedGameAsync(prep.Lobby.Id);
+                                while (!raceTask.IsCompleted)
+                                {
+                                    TickServerWorld(serverWorld);
+                                    yield return null;
+                                }
+
+                                TitanOrbitLobbyService.LobbySummary otherValid =
+                                    !raceTask.IsFaulted ? raceTask.Result : null;
+                                if (otherValid != null && OtherValidGameIsOlder(otherValid, prep.Lobby.Id, prep.CreatedAtEpochSeconds))
+                                {
+                                    DedicatedServerFileLog.Append(
+                                        "boot",
+                                        "Closed duplicate new game; older valid game already listed id=" +
+                                        prep.Lobby.Id + " kept=" + otherValid.LobbyId);
+                                    Debug.LogWarning("[TitanOrbitSessionManager] Another valid game appeared during boot; closing this duplicate.");
+                                    Task closeDup = CloseLobbyForNewJoinersAsync(prep.Lobby.Id, "duplicate_valid_game");
+                                    while (!closeDup.IsCompleted)
+                                        yield return null;
+                                    Application.Quit(0);
+                                    yield break;
+                                }
+                            }
+
                             StartCoroutine(LobbyHeartbeatLoop());
                             IsInGame = true;
                             TitanOrbitDedicatedServerHost.Begin(_serverConfig, prep.Lobby.Id, prep.CreatedAtEpochSeconds, prep.IsLatest);
@@ -1199,6 +1285,23 @@ namespace TitanOrbit.NetCode
                 while (Time.realtimeSinceStartup < deadline)
                     yield return null;
             }
+        }
+
+        /// <summary>
+        /// True when <paramref name="other"/> started before this boot's lobby, so this process
+        /// should close its duplicate listing.
+        /// </summary>
+        static bool OtherValidGameIsOlder(
+            TitanOrbitLobbyService.LobbySummary other,
+            string ourLobbyId,
+            long ourCreatedAtEpochSeconds)
+        {
+            if (other == null)
+                return false;
+            if (other.CreatedAtEpochSeconds > 0 && ourCreatedAtEpochSeconds > 0 &&
+                other.CreatedAtEpochSeconds != ourCreatedAtEpochSeconds)
+                return other.CreatedAtEpochSeconds < ourCreatedAtEpochSeconds;
+            return string.CompareOrdinal(other.LobbyId, ourLobbyId) < 0;
         }
 
         static bool IsServerWorldReady()
@@ -1360,6 +1463,30 @@ namespace TitanOrbit.NetCode
                 DedicatedServerFileLog.Append("self_heal",
                     "Recreate skipped; players still connected count=" + connectedPlayers);
                 return null;
+            }
+
+            // A new map is a new game. Do not roll one while another live match still has every team.
+            if (rollNewMap)
+            {
+                try
+                {
+                    bool otherValid =
+                        await TitanOrbitLobbyService.QueryAnyOtherValidDedicatedGameExistsAsync(_activeLobbyId);
+                    if (otherValid)
+                    {
+                        Debug.Log("[TitanOrbitSessionManager] Recreate skipped — another valid game is already live.");
+                        DedicatedServerFileLog.Append(
+                            "self_heal",
+                            "Recreate skipped; another valid game listed lobby=" + _activeLobbyId);
+                        return null;
+                    }
+                }
+                catch (Exception validEx)
+                {
+                    DedicatedServerFileLog.Append(
+                        "self_heal",
+                        "Valid-game query failed during recreate; allowing roll. " + validEx.Message);
+                }
             }
 
             _recreateDedicatedMatchInProgress = true;

@@ -3077,7 +3077,7 @@ namespace TitanOrbit.UI
         /// <param name="bgImage">Card background image.</param>
         /// <param name="titleText">Item name (or "Empty").</param>
         /// <param name="descText">Unused on compact cards — kept for array wiring compatibility (hidden).</param>
-        /// <param name="deleteButton">Top-left ×. One click discards that gear row with no confirm dialog.</param>
+        /// <param name="deleteButton">Top-left ×. One click sells that gear row back for half its purchase price.</param>
         /// <param name="slotUi">Runtime refs for refresh.</param>
         private void CreateSidebarEquipmentSlotCard(
             Transform gridParent,
@@ -3255,7 +3255,7 @@ namespace TitanOrbit.UI
                 MoonDockEquipmentPowerBarPairGap,
                 trackWidth);
 
-            // --- Delete × (layout-ignored overlay). Click discards the row immediately. ---
+            // --- Sell × (layout-ignored overlay). Click sells the row back for half price. ---
             var delGo = new GameObject("Delete");
             delGo.transform.SetParent(boxRoot.transform, false);
             var delRt = delGo.AddComponent<RectTransform>();
@@ -5964,6 +5964,52 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Half the gems this equipped row cost, shown on the owned gear card so the
+        /// × button reads as a sell-back. Uses the stamped purchase price when present.
+        /// </summary>
+        static string FormatEquippedGearSellBack(in EquippedEquipmentEntry entry)
+        {
+            // --- Paid amount ---
+            // Stamped free-gear buys stay 0. Older rows without a stamp fall back to catalog.
+            float paid = GearSellBackLogic.ResolvePaidGems(
+                entry.paidGemsStamped,
+                entry.paidGems,
+                entry.ItemType,
+                entry.ComponentId,
+                entry.itemLevel);
+            return GearSellBackLogic.FormatSellBackCaption(GearSellBackLogic.RefundGems(paid));
+        }
+
+        /// <summary>
+        /// Appends the sell-back caption to a loadout stats line, e.g. <c>Lv 3 · PWR 40 · Sell 100g</c>.
+        /// </summary>
+        static string AppendSellBackCaption(string statsLine, in EquippedEquipmentEntry entry)
+        {
+            string sell = FormatEquippedGearSellBack(entry);
+            if (string.IsNullOrEmpty(statsLine))
+                return sell;
+            return statsLine + " · " + sell;
+        }
+
+        /// <summary>
+        /// Adds the sell-back caption onto the second line of a two-line loadout meta
+        /// string from <see cref="FormatEquippedComponentMeta"/>.
+        /// </summary>
+        static string AppendSellBackToMeta(string meta, in EquippedEquipmentEntry entry)
+        {
+            if (string.IsNullOrEmpty(meta))
+                return FormatEquippedGearSellBack(entry);
+
+            int breakAt = meta.LastIndexOf('\n');
+            if (breakAt < 0)
+                return AppendSellBackCaption(meta, entry);
+
+            string origin = meta.Substring(0, breakAt);
+            string stats = meta.Substring(breakAt + 1);
+            return JoinOriginAndStats(origin, AppendSellBackCaption(stats, entry));
+        }
+
+        /// <summary>
         /// First glance line on an owned loadout card: planet name, and when the row
         /// fires a planet gun, that bullet type after a middle dot.
         /// Either half may be missing (older gear, or a non-weapon).
@@ -7398,14 +7444,16 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Drops one piece of gear from the left Orbit Menu list the moment the player
-        /// taps that row's delete button. There is no confirm dialog — the click is the discard.
-        /// The dedicated server still owns the loadout; this only asks it to remove
-        /// that slot via <see cref="OrbitStationShipView.RemoveEquipmentServerRpc"/>.
+        /// Sells one piece of gear from the left Orbit Menu list the moment the player
+        /// taps that row's × button. There is no confirm dialog — the click is the sale.
+        /// The dedicated server still owns the loadout and the gem bank; this only asks
+        /// it to sell that slot via <see cref="OrbitStationShipView.RemoveEquipmentServerRpc"/>.
+        /// A 200-gem engine returns 100 contributed gems.
         /// </summary>
         /// <param name="slotIndex">Index into the docked ship's equipped-gear list (filled rows only).</param>
         private void RemoveEquippedGearImmediately(int slotIndex)
         {
+            // --- Guard ---
             if (currentShip == null || slotIndex < 0)
                 return;
 
@@ -7414,7 +7462,13 @@ namespace TitanOrbit.UI
                 return;
 
             // Display row is not the buffer index once destroyed drones are hidden.
+            // [NETCODE] Server removes the row and credits half the stamped purchase price.
             currentShip.RemoveEquipmentServerRpc(equipment[slotIndex].bufferIndex);
+
+            // Refresh the contributed bank so the store header shows the sell-back gems.
+            pendingGemsRequest = true;
+            if (HomePlanetStoreSystem.Instance != null)
+                HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
         }
 
         private void RefreshSlots()
@@ -7742,7 +7796,8 @@ namespace TitanOrbit.UI
                             : string.Empty;
                         string planetName = ResolveEquippedGearPlanetName(entry, componentFamily);
                         equipmentDescTexts[i].text = JoinOriginAndStats(
-                            FormatLoadoutOriginLine(planetName, bullet), stats);
+                            FormatLoadoutOriginLine(planetName, bullet),
+                            AppendSellBackCaption(stats, entry));
                     }
                     else
                     {
@@ -7768,7 +7823,7 @@ namespace TitanOrbit.UI
 
                         equipmentDescTexts[i].text = JoinOriginAndStats(
                             FormatLoadoutOriginLine(planetName, bullet),
-                            stats);
+                            AppendSellBackCaption(stats, entry));
                     }
                 }
                 if (equipmentChargeTexts != null && i < equipmentChargeTexts.Length && equipmentChargeTexts[i] != null)
@@ -8082,8 +8137,10 @@ namespace TitanOrbit.UI
                     int sourceBank = ResolveEquippedComponentBulletBank(entry, family);
                     float power = ShipComponentStoreData.GetComponentPowerScore(
                         componentEntry, componentLevel, family, sourceBank);
-                    slotUi.sublineText.text = FormatEquippedComponentMeta(
-                        componentEntry, family, componentLevel, power, sourceBank, planetName);
+                    slotUi.sublineText.text = AppendSellBackToMeta(
+                        FormatEquippedComponentMeta(
+                            componentEntry, family, componentLevel, power, sourceBank, planetName),
+                        entry);
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsDrone(itemType))
@@ -8097,27 +8154,31 @@ namespace TitanOrbit.UI
                         : $"{entry.remainingCharges}/{maxHp} HP";
                     string origin = FormatLoadoutOriginLine(
                         planetName, ResolveDroneBulletTypeName(entry, family));
-                    slotUi.sublineText.text = JoinOriginAndStats(origin, hpLine);
+                    slotUi.sublineText.text = JoinOriginAndStats(
+                        origin, AppendSellBackCaption(hpLine, entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsRocket(itemType))
                 {
                     int rocketLevel = entry.itemLevel > 0 ? entry.itemLevel : 1;
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"Lv.{rocketLevel} · \u00d7{entry.remainingCharges}");
+                        planetName,
+                        AppendSellBackCaption($"Lv.{rocketLevel} · \u00d7{entry.remainingCharges}", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsMine(itemType))
                 {
                     int mineLevel = entry.itemLevel > 0 ? entry.itemLevel : 1;
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"Lv.{mineLevel} · \u00d7{entry.remainingCharges}");
+                        planetName,
+                        AppendSellBackCaption($"Lv.{mineLevel} · \u00d7{entry.remainingCharges}", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && !entry.IsShipComponent)
                 {
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"\u00d7{entry.remainingCharges} charges");
+                        planetName,
+                        AppendSellBackCaption($"\u00d7{entry.remainingCharges} charges", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else

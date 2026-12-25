@@ -1283,7 +1283,11 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Shared fighter pack target from the owner ship (hull vs pad leash). Same pick as server combat.
+        /// Closest in-range enemy hull or pad from this fighter's idle rear pose.
+        /// Same toroidal surface pick and <see cref="DroneSwarmLogic.FighterEngageRange"/>
+        /// as server <c>DroneSwarmCombatSystem</c>, so the mesh slides toward the shot.
+        /// Range is from the drone, not the hull — trailing slots still need to see
+        /// an enemy sitting in front of the owner.
         /// </summary>
         bool TryGetOwnerFighterSwarmTarget(
             Vector3 ownerPos,
@@ -1298,8 +1302,11 @@ namespace TitanOrbit.Game
             targetStandoff = 0f;
             float bestSurface = float.MaxValue;
             bool found = false;
+            // --- Nearest living enemy hull or pad inside fighter reach ---
+            // Cache is filled once per frame for every visible ship / turret.
             foreach (var kv in _enemyPosByNetId)
             {
+                // Skip self and same-team hulls. Pads use minted ids above GhostOwner range.
                 if (ownerNetId > 0 && kv.Key == ownerNetId)
                     continue;
                 if (_enemyTeamByNetId.TryGetValue(kv.Key, out var team) &&
@@ -1309,6 +1316,7 @@ namespace TitanOrbit.Game
                 bool isPad = DroneSwarmLogic.IsDefensePadEnemyId(kv.Key);
                 float standoff = ResolveCachedStandoff(ownerPos, kv.Key, kv.Value);
                 float hull = DroneSwarmPositioning.HullRadiusFromApproachStandoff(standoff);
+                // Toroidal surface gap from this drone's idle slot — wrap edges stay in range.
                 float surface = DroneSwarmLogic.SurfaceDistanceXZ(
                     ownerPos, kv.Value, hull, _mapW, _mapH);
                 float maxRange = DroneSwarmLogic.FighterEngageRange;

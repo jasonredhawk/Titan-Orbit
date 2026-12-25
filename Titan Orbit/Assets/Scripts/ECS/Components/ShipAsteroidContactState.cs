@@ -12,7 +12,8 @@ namespace TitanOrbit.ECS
     /// [TITAN-ORBIT] Not ghosted — local predicted / server sim only. Asteroid fields are cleared
     /// every physics tick before events run. Ship↔ship fields are written by the deterministic
     /// tick and kept across that clear. The next drive removes speed into
-    /// <see cref="HullOutwardNormal"/> so thrust cannot dig the hulls back together.
+    /// <see cref="HullOutwardNormal"/> so thrust cannot dig the hulls back together,
+    /// and slows yaw so a covering-box turn cannot sweep the hull through the contact.
     /// The camera does not read this. Unity Physics does not solve ship pairs.
     /// </para>
     /// </summary>
@@ -20,13 +21,15 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// 1 when a ship↔asteroid collision event fired this physics step; 0 otherwise.
-        /// Drive reads the previous step's value (events run after drive).
+        /// Drive reads the previous step's value (events run after drive) to reject
+        /// inward thrust and to slow yaw while the covering box is still touching.
         /// </summary>
         public byte InContact;
 
         /// <summary>
         /// 1 when the deterministic tick found a ship↔ship contact. The next drive
-        /// rejects speed into <see cref="HullOutwardNormal"/>. The camera does not ease on it.
+        /// rejects speed into <see cref="HullOutwardNormal"/> and slows yaw.
+        /// The camera does not ease on it.
         /// </summary>
         public byte InContactHull;
 

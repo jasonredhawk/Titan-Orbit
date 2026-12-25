@@ -183,14 +183,17 @@ namespace TitanOrbit.NetCode
         /// Join Game sees the latest team-world and free-world counts. Query results can keep
         /// the values from the first time those keys were written.
         /// </summary>
-        static async Task HydrateDedicatedLobbySnapshotsAsync(List<LobbySummary> lobbies)
+        /// <param name="maxHydrate">
+        /// Join Game hydrates a small cap. Pass 0 to refresh every listed lobby (server uniqueness check).
+        /// </param>
+        static async Task HydrateDedicatedLobbySnapshotsAsync(List<LobbySummary> lobbies, int maxHydrate = 6)
         {
             if (lobbies == null || lobbies.Count == 0 || LobbyService.Instance == null)
                 return;
 
-            const int maxHydrate = 6;
+            int hydrateCap = maxHydrate <= 0 ? lobbies.Count : maxHydrate;
             int hydrated = 0;
-            for (int i = 0; i < lobbies.Count && hydrated < maxHydrate; i++)
+            for (int i = 0; i < lobbies.Count && hydrated < hydrateCap; i++)
             {
                 LobbySummary row = lobbies[i];
                 if (row == null || string.IsNullOrWhiteSpace(row.LobbyId))
@@ -370,6 +373,115 @@ namespace TitanOrbit.NetCode
                 emptyStabilizationAttempt: 0,
                 maxEmptyStabilizationAttemptsOverride: 0);
             return FilterToJoinableDedicatedLobbies(summaries).Count > 0;
+        }
+
+        /// <summary>
+        /// True when this listing is a live dedicated match and every team still owns a world.
+        /// A team with zero planets has been eliminated, so that game is not valid for the
+        /// "only one fresh game" rule. Missing planet counts (map still rolling) count as intact.
+        /// All-zero counts during generation also count as intact — homes are not assigned yet.
+        /// </summary>
+        public static bool IsValidDedicatedGame(LobbySummary summary)
+        {
+            if (!TryAcceptBrowsableDedicatedLobby(summary, out _))
+                return false;
+            return LobbyHasAllTeamsAvailable(summary);
+        }
+
+        /// <summary>
+        /// True when every published team still owns at least one planet.
+        /// </summary>
+        public static bool LobbyHasAllTeamsAvailable(LobbySummary summary)
+        {
+            if (summary == null)
+                return false;
+
+            int[] counts = summary.MapTeamPlanetCounts;
+            if (counts == null || counts.Length == 0)
+                return true;
+
+            bool anyOwned = false;
+            bool anyEliminated = false;
+            for (int i = 0; i < counts.Length; i++)
+            {
+                if (counts[i] > 0)
+                    anyOwned = true;
+                else
+                    anyEliminated = true;
+            }
+
+            // Homes spawn across the first generation ticks. All zeros is not an elimination.
+            if (!anyOwned)
+                return true;
+
+            return !anyEliminated;
+        }
+
+        /// <summary>
+        /// Queries live dedicated lobbies and returns whether another valid game is already listed.
+        /// Hydrates each row so MapTeamPlanets is current — query results can freeze those counts.
+        /// Throws when UGS is not ready or the query failed, so callers do not treat an error as "none".
+        /// </summary>
+        /// <param name="excludeLobbyId">This process's lobby, ignored when comparing. Null on cold boot.</param>
+        public static async Task<bool> QueryAnyOtherValidDedicatedGameExistsAsync(string excludeLobbyId)
+        {
+            return await QueryOldestOtherValidDedicatedGameAsync(excludeLobbyId) != null;
+        }
+
+        /// <summary>
+        /// Oldest other live game that still has every team. Null when none are listed.
+        /// Used after a cold boot so two processes that both published keep the earlier lobby.
+        /// </summary>
+        public static async Task<LobbySummary> QueryOldestOtherValidDedicatedGameAsync(string excludeLobbyId)
+        {
+            var summaries = await QueryOpenLobbiesAsync(
+                latestOnly: false,
+                count: 40,
+                emptyStabilizationAttempt: 0,
+                maxEmptyStabilizationAttemptsOverride: 0);
+
+            if (LastOpenLobbyQueryKind != OpenLobbyQueryResultKind.Ok)
+            {
+                throw new InvalidOperationException(
+                    "Valid-game query failed: " + LastOpenLobbyQueryKind +
+                    (string.IsNullOrEmpty(LastOpenLobbyQueryErrorDetail)
+                        ? string.Empty
+                        : " " + LastOpenLobbyQueryErrorDetail));
+            }
+
+            await HydrateDedicatedLobbySnapshotsAsync(summaries, maxHydrate: 0);
+
+            LobbySummary oldest = null;
+            for (int i = 0; i < summaries.Count; i++)
+            {
+                LobbySummary row = summaries[i];
+                if (row == null || string.IsNullOrWhiteSpace(row.LobbyId))
+                    continue;
+                if (!string.IsNullOrWhiteSpace(excludeLobbyId) &&
+                    string.Equals(row.LobbyId, excludeLobbyId, StringComparison.Ordinal))
+                    continue;
+                if (!IsValidDedicatedGame(row))
+                    continue;
+
+                if (oldest == null || IsOlderValidGame(row, oldest))
+                    oldest = row;
+            }
+
+            return oldest;
+        }
+
+        static bool IsOlderValidGame(LobbySummary candidate, LobbySummary current)
+        {
+            if (candidate.CreatedAtEpochSeconds != current.CreatedAtEpochSeconds)
+            {
+                if (candidate.CreatedAtEpochSeconds <= 0)
+                    return false;
+                if (current.CreatedAtEpochSeconds <= 0)
+                    return true;
+                return candidate.CreatedAtEpochSeconds < current.CreatedAtEpochSeconds;
+            }
+
+            return string.CompareOrdinal(candidate.LobbyId, current.LobbyId) < 0;
         }
 
         /// <summary>

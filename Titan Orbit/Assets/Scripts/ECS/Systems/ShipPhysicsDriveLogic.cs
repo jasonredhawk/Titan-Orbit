@@ -46,6 +46,9 @@ namespace TitanOrbit.ECS
     /// While <see cref="ShipAsteroidContactState"/> reports contact from the previous physics
     /// step, inward velocity into the rock is removed so continuous thrust cannot dig the hull in
     /// (position shove from AABB spheres was tried and rejected — compound hulls over-estimate).
+    /// The same contact also slows yaw: the covering box is not a circle, so a free turn
+    /// sweeps the hull into the rock or the other ship and the contact solve then shoves
+    /// the pivot. Turn stays possible; it is just heavier until the hulls separate.
     /// Paired with <see cref="ShipPhysicsDriveSystem"/> and
     /// <see cref="ShipClientPredictedPhysicsDriveSystem"/>.
     /// </summary>
@@ -62,6 +65,16 @@ namespace TitanOrbit.ECS
         /// moon and the solver shoves ~0.5 each tick (landed poseD 0.43–0.66).
         /// </summary>
         const float MoonAttachColliderClearance = 0.15f;
+
+        /// <summary>
+        /// Fraction of taxed turn rate kept while the previous step reported asteroid
+        /// or ship contact. 0.4 means the nose slews at 40% of free-flight speed.
+        /// Yaw is written on the transform before the contact solve, so a full-rate
+        /// turn of the covering box digs a corner in and the solve answers with a
+        /// translation shove. Slowing the turn shrinks that sweep. Raise toward 1
+        /// if grinding turns feel stuck; lower if the hull still walks while spinning.
+        /// </summary>
+        public const float ContactTurnRateScale = 0.4f;
 
         /// <summary>
         /// Applies player input before <see cref="Unity.Physics.Systems.PhysicsSystemGroup"/>.
@@ -304,13 +317,17 @@ namespace TitanOrbit.ECS
             }
 
             float rotationSpeed = taxed.RotationSpeed;
+            // [TITAN-ORBIT] Contact from the previous solve. Drive runs before this
+            // tick's bounce, so the flag is one step old — same delay as the inward
+            // velocity reject below. Free flight keeps the full taxed turn rate.
+            rotationSpeed *= ContactTurnScale(in asteroidContact);
 
             // --- Yaw: dt-capped slerp toward aim (never snap to mouse in one frame) ---
             // [TITAN-ORBIT] MEGA + Shift with no flight heading: lock the hull.
             // Humans leave MovePlanarDir at zero. An AI titan writes the direction
             // it is flying there, so the hull still yaws while the turrets track
             // AimPlanarDir through a full circle. Regular hulls always yaw
-            // toward the cursor.
+            // toward the cursor. Contact resistance is already in rotationSpeed.
             if (isMegaShip && input.Overdrive)
             {
                 if (math.lengthsq(input.MovePlanarDir) > 0.01f)
@@ -618,6 +635,22 @@ namespace TitanOrbit.ECS
             latch.LatchedMult = 1f;
             latch.HoldUntilElapsed = -1.0;
             latch.LastAppliedMaxSpeed = 0f;
+        }
+
+        /// <summary>
+        /// Turn-rate multiplier for this motor step. 1 in free flight. While the
+        /// previous solve still reports an asteroid or another hull, returns
+        /// <see cref="ContactTurnRateScale"/> so yaw cannot sweep the covering box
+        /// through the contact at full speed.
+        /// </summary>
+        /// <param name="contact">Previous step's asteroid / hull contact cache.</param>
+        /// <returns>Scale in (0, 1] applied to taxed <c>RotationSpeed</c>.</returns>
+        public static float ContactTurnScale(in ShipAsteroidContactState contact)
+        {
+            // Punch-through clears InContact, so a killing ram keeps free turn.
+            if (contact.InContact == 0 && contact.InContactHull == 0)
+                return 1f;
+            return ContactTurnRateScale;
         }
 
         /// <summary>
@@ -1210,6 +1243,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Slerps ship rotation toward the aim point, clamped by rotation speed × dt.
         /// [TITAN-ORBIT] Starblast pillar 3 — continuous turn rate; never set Rotation = LookAt in one tick.
+        /// The caller may already have scaled <paramref name="rotationSpeedDeg"/> for contact resistance.
         /// </summary>
         static void TryRotateTowardAim(
             ref LocalTransform transform,

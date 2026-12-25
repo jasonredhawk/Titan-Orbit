@@ -42,6 +42,8 @@ namespace TitanOrbit.NetCode
     ///   world. A successor starts when every team slot is taken, or when the latest match
     ///   loses its first team (that team owns zero planets while two or more teams still hold
     ///   worlds). The current match stays up; only IsLatest moves to the new process.
+    ///   Before creating that new game, query live lobbies. A valid game is one where every
+    ///   team still owns a world. If another valid game already exists, do not create another.
     ///   Never exit just because another lobby is listed — systemd will not restart an exit 0,
     ///   and Join Game goes empty.
     /// - Empty process recycle: spawn a new IsLatest sibling FIRST, wait until its lobby is
@@ -446,6 +448,27 @@ namespace TitanOrbit.NetCode
                 yield return null;
 
             bool successorReady = successorAlreadyLive;
+            if (!successorReady)
+            {
+                bool queryOk = false;
+                bool otherValid = false;
+                yield return QueryOtherValidDedicatedGameCoroutine(
+                    lobbyId,
+                    (ok, exists) =>
+                    {
+                        queryOk = ok;
+                        otherValid = exists;
+                    });
+                if (queryOk && otherValid)
+                {
+                    successorReady = true;
+                    DedicatedServerFileLog.Append(
+                        "match",
+                        "Match won — skip spawn; another valid game already listed lobby=" + lobbyId);
+                    Debug.Log("[TitanOrbitDedicatedServerHost] Match won — another valid game is already live; not creating another.");
+                }
+            }
+
             for (int attempt = 1; attempt <= MaxSpawnAttemptsPerHandoff && !successorReady; attempt++)
             {
                 if (!TrySpawnNextMatch(nextIsLatest: true))
@@ -651,6 +674,28 @@ namespace TitanOrbit.NetCode
                         yield break;
                     }
 
+                    if (isIdleEmptyRecreate)
+                    {
+                        bool queryOk = false;
+                        bool otherValid = false;
+                        yield return QueryOtherValidDedicatedGameCoroutine(
+                            _activeLobbyId,
+                            (ok, exists) =>
+                            {
+                                queryOk = ok;
+                                otherValid = exists;
+                            });
+                        if (queryOk && otherValid)
+                        {
+                            DedicatedServerFileLog.Append(
+                                "self_heal",
+                                "Skip empty map roll; another valid game already listed lobby=" + _activeLobbyId);
+                            Debug.Log("[TitanOrbitDedicatedServerHost] Empty map roll skipped — another valid game is already live.");
+                            yield return wait;
+                            continue;
+                        }
+                    }
+
                     yield return RunInProcessRecreateCoroutine(
                         reason,
                         forceIsLatest: true,
@@ -831,6 +876,59 @@ namespace TitanOrbit.NetCode
             _handoffInProgress = true;
             DedicatedServerFileLog.Append("rotation", "Handoff started reason=" + reason + " closing=" + closingLobbyId +
                                                   " nextIsLatest=" + nextIsLatest);
+
+            bool queryOk = false;
+            bool otherValid = false;
+            yield return QueryOtherValidDedicatedGameCoroutine(
+                closingLobbyId,
+                (ok, exists) =>
+                {
+                    queryOk = ok;
+                    otherValid = exists;
+                });
+            if (queryOk && otherValid)
+            {
+                DedicatedServerFileLog.Append(
+                    "rotation",
+                    "Skip spawn reason=" + reason + " — another valid game already listed closing=" + closingLobbyId);
+                Debug.Log("[TitanOrbitDedicatedServerHost] Not creating a new game (" + reason +
+                          ") — another valid game is already live.");
+
+                int playersStillConnected = TitanOrbitSessionManager.Instance != null
+                    ? TitanOrbitSessionManager.Instance.GetServerConnectedPlayerCount()
+                    : 0;
+                bool hardCloseListing = MatchEndServerSignal.IsMatchWon;
+                if (TitanOrbitSessionManager.Instance != null)
+                {
+                    Task listingTask = hardCloseListing
+                        ? TitanOrbitSessionManager.Instance.CloseLobbyForNewJoinersAsync(closingLobbyId, reason)
+                        : TitanOrbitSessionManager.Instance.DemoteFromLatestKeepOpenAsync(closingLobbyId, reason);
+                    while (!listingTask.IsCompleted)
+                        yield return null;
+                }
+
+                if (string.Equals(reason, "age_rotation", StringComparison.Ordinal))
+                    _spawnedFromAge = true;
+                else if (string.Equals(reason, "full_rotation", StringComparison.Ordinal))
+                    _spawnedFromFull = true;
+                else if (string.Equals(reason, "first_team_eliminated", StringComparison.Ordinal) ||
+                         string.Equals(reason, "successor_missing", StringComparison.Ordinal))
+                {
+                    _spawnedFromFirstElimination = true;
+                    _successorConfirmedUtc = DateTime.UtcNow;
+                    _successorMissingPolls = 0;
+                }
+
+                _matchIsLatest = false;
+                _rotationHandoffRetryAfterUtc = null;
+                _handoffInProgress = false;
+                _handoffCoroutine = null;
+                DedicatedServerFileLog.Append(
+                    "rotation",
+                    "Handoff skipped — used existing valid game reason=" + reason +
+                    " lobby=" + closingLobbyId + " players=" + playersStillConnected);
+                yield break;
+            }
 
             bool handoffComplete = false;
             for (int attempt = 1; attempt <= MaxSpawnAttemptsPerHandoff && !handoffComplete; attempt++)
@@ -1337,6 +1435,33 @@ namespace TitanOrbit.NetCode
         }
 
         /// <summary>
+        /// Asks UGS whether another live game still has every team. Query failure is reported
+        /// as not-ok so the caller can still create a game rather than leave Join Game empty.
+        /// </summary>
+        IEnumerator QueryOtherValidDedicatedGameCoroutine(string excludeLobbyId, Action<bool, bool> onDone)
+        {
+            Task<bool> queryTask = TitanOrbitLobbyService.QueryAnyOtherValidDedicatedGameExistsAsync(excludeLobbyId);
+            while (!queryTask.IsCompleted)
+                yield return null;
+
+            if (queryTask.IsFaulted)
+            {
+                Exception error = queryTask.Exception != null
+                    ? queryTask.Exception.GetBaseException()
+                    : null;
+                DedicatedServerFileLog.Append(
+                    "lobby",
+                    "Valid-game query failed; allowing create. " + (error != null ? error.Message : "unknown"));
+                Debug.LogWarning("[TitanOrbitDedicatedServerHost] Valid-game query failed: " +
+                                 (error != null ? error.Message : "unknown"));
+                onDone?.Invoke(false, false);
+                yield break;
+            }
+
+            onDone?.Invoke(true, queryTask.Result);
+        }
+
+        /// <summary>
         /// Tracks when the match became empty. Countdown for idle recreate starts (or resets) at the
         /// moment the last player leaves — never while anyone is still connected.
         /// </summary>
@@ -1408,7 +1533,8 @@ namespace TitanOrbit.NetCode
                     $"--strugglingSamplesBeforeRecycle={_config.StrugglingSamplesBeforeRecycle} " +
                     $"--memoryLogIntervalSeconds={_config.MemoryLogIntervalSeconds} " +
                     $"--waitNetworkManagerSeconds={_config.WaitNetworkManagerSeconds} " +
-                    $"--isLatest={(nextIsLatest ? 1 : 0)}";
+                    $"--isLatest={(nextIsLatest ? 1 : 0)} " +
+                    "--spawnedSuccessor=1";
 
                 if (!string.IsNullOrWhiteSpace(_config.ServerExecutablePath))
                     args += $" --serverExecutablePath={_config.ServerExecutablePath}";
@@ -1628,6 +1754,34 @@ namespace TitanOrbit.NetCode
 
             string closingLobbyId = _activeLobbyId;
             bool handoffComplete = false;
+
+            bool queryOk = false;
+            bool otherValid = false;
+            yield return QueryOtherValidDedicatedGameCoroutine(
+                closingLobbyId,
+                (ok, exists) =>
+                {
+                    queryOk = ok;
+                    otherValid = exists;
+                });
+            if (queryOk && otherValid)
+            {
+                DedicatedServerFileLog.Append(
+                    "watchdog",
+                    "Empty recycle skip spawn; another valid game already listed lobby=" + closingLobbyId);
+                if (TitanOrbitSessionManager.Instance != null && !string.IsNullOrWhiteSpace(closingLobbyId))
+                {
+                    Task closeTask = TitanOrbitSessionManager.Instance.CloseLobbyForNewJoinersAsync(
+                        closingLobbyId,
+                        reason + "_existing_valid_game");
+                    while (!closeTask.IsCompleted)
+                        yield return null;
+                }
+
+                _processExitRequested = true;
+                Application.Quit(0);
+                yield break;
+            }
 
             // --- Spawn → wait → close (same pattern as age rotation, empty-only) ---
             for (int attempt = 1; attempt <= MaxSpawnAttemptsPerHandoff && !handoffComplete; attempt++)

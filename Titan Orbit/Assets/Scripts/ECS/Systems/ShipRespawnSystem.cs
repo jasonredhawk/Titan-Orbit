@@ -234,6 +234,11 @@ namespace TitanOrbit.ECS
 
             var shipState = em.GetComponentData<ShipState>(ship);
 
+            // --- Hull gun stays with the ship ---
+            // [TITAN-ORBIT] HullBulletBankIndex is the planet roll copied when this
+            // family was first taken. Respawning at a different friendly world only
+            // moves the pose. Do not copy that planet's BulletBankIndex here.
+
             // --- Death penalty: strip the whole loadout unless the player kept it ---
             // [TITAN-ORBIT] Cards + equipment share one pool. Watching a rewarded ad
             // (KeepLoadout) is the only way to keep them. Bonus slot capacity stays.

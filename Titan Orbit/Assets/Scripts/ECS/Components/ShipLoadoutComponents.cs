@@ -145,6 +145,20 @@ namespace TitanOrbit.ECS
         /// the roll from the match seed.
         /// </summary>
         [GhostField] public byte SourceFamilyConfigIndex;
+
+        /// <summary>
+        /// Gems actually spent when this row was bought. 0 when free-gear skipped
+        /// the debit. Sell-back returns half of this amount.
+        /// [NETCODE] Quantized to 0.01 so a fractional drone sticker survives the ghost.
+        /// </summary>
+        [GhostField(Quantization = 100)] public float PaidGems;
+
+        /// <summary>
+        /// 1 when <see cref="PaidGems"/> was written at purchase. 0 on older rows
+        /// bought before the stamp — sell-back then recomputes the catalog price
+        /// from <see cref="ItemLevel"/> instead of treating 0 as a free buy.
+        /// </summary>
+        [GhostField] public byte PaidGemsStamped;
     }
 
     /// <summary>
