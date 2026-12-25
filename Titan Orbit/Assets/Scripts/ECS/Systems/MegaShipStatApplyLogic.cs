@@ -349,7 +349,8 @@ namespace TitanOrbit.ECS
                 motor.BaseMaxSpeed = moveVal;
                 motor.EngineThrust = accel;
                 motor.RotationSpeed = turnVal;
-                motor.BrakeDeceleration = ShipMassLogic.DefaultBrakeDeceleration;
+                // [TITAN-ORBIT] Titans share the same space-brake asset as regular hulls.
+                motor.BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
                 motor.Mass = MegaShipCatalog.DefaultHullCollisionMass;
                 motor.HullMassReference = Mathf.Max(
                     MegaShipCatalog.MinHullCollisionMass,

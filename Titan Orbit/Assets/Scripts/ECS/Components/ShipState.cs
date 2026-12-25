@@ -180,7 +180,11 @@ namespace TitanOrbit.ECS
         /// <summary>[TITAN-ORBIT] Untaxed turn rate (°/s) toward aim. Drive applies live mass tax.</summary>
         public float RotationSpeed;
 
-        /// <summary>[TITAN-ORBIT] Space-brake deceleration magnitude.</summary>
+        /// <summary>
+        /// [TITAN-ORBIT] Space-brake deceleration magnitude (world units / sec²).
+        /// Stamped from <c>ShipSpaceBrakeSettings</c> by stat apply; drive reads the
+        /// live asset each tick so Inspector edits do not wait on a re-apply.
+        /// </summary>
         public float BrakeDeceleration;
 
         /// <summary>[PHYSICS] Fallback hull mass when HullMassReference is unset.</summary>

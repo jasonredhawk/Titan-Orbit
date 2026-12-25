@@ -174,6 +174,11 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < consumed.Length; i++)
             {
                 var c = consumed[i];
+                // Tractor lock already started a wing suck-in. Hull / wing-tip scoops
+                // have only this consume RPC — pull those crystals to ship center.
+                if (c.CollectorNetworkId != 0)
+                    ClientLocalGemSpawn.TryBeginHullScoopPresentation(
+                        em, c.SpawnId, c.CollectorNetworkId);
                 ClientLocalGemSpawn.Consume(em, c.SpawnId);
                 if (playCollectSfx)
                     GemCollectSfxBuffer.Push(c.CollectorNetworkId, c.Tint, c.Amount);
@@ -392,8 +397,9 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Client: slide a committed gem along the shortest toroidal offset to the locking wing,
-    /// then hide it. Cargo was already credited. No per-tick pose from the server.
+    /// Client: slide a committed gem along the shortest toroidal offset to the locking wing
+    /// or hull center, then hide it. Cargo was already credited. No per-tick pose from the server.
+    /// Map size comes from <see cref="MapStateSingleton"/> / <see cref="ToroidalMapEcs"/>.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -426,8 +432,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Holds the gem still through the beam extend and cone widen, then slides it
-        /// along the open cone. Same ServerTick clock as <see cref="GemTractorBeamMath.ComputeDeployElapsedSeconds"/>.
+        /// Tractor captures hold through beam extend and cone widen, then slide to the wing.
+        /// Hull scoops skip that hold and ease to ship center. Tractor timing uses the same
+        /// ServerTick clock as <see cref="GemTractorBeamMath.ComputeDeployElapsedSeconds"/>.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -481,43 +488,63 @@ namespace TitanOrbit.ECS
                     continue;
                 }
 
-                float extend = present.Duration > 0.0001f
-                    ? present.Duration
-                    : GemTractorBeamMath.MinExtendDuration;
-                uint lockTick = 0;
-                if (em.HasComponent<GemMotionState>(entity))
-                {
-                    var motion = em.GetComponentData<GemMotionState>(entity);
-                    lockTick = motion.TractorLockTick;
-                    if (motion.TractorExtendDuration > 0.0001f)
-                        extend = motion.TractorExtendDuration;
-                }
-
-                // Beam line + cone use this same elapsed. Gem stays put until that animation finishes.
+                var shipTransform = em.GetComponentData<LocalTransform>(shipEntity);
                 float elapsed;
-                if (haveClock && lockTick != 0)
-                    elapsed = GemTractorBeamMath.ComputeDeployElapsedSeconds(lockTick, nowServer, simHz);
-                else
+                float travel;
+                float finishAt;
+                float3 target;
+
+                if (present.ToHullCenter != 0)
                 {
+                    // Close-range scoop: pull immediately to the hull origin.
                     present.Elapsed += dt;
                     elapsed = present.Elapsed;
+                    float duration = present.Duration > 0.0001f
+                        ? present.Duration
+                        : ClientLocalGemSpawn.HullScoopSuckSeconds;
+                    travel = math.saturate(elapsed / duration);
+                    travel = travel * travel * (3f - 2f * travel);
+                    finishAt = duration;
+                    target = shipTransform.Position;
                 }
-
-                float deployEnd = GemTractorBeamMath.ComputeDeployTotalDuration(extend);
-                float hold = GemTractorBeamMath.ComputeCaptureHoldSeconds(extend);
-                float suck = math.max(0.0001f, hold - deployEnd);
-                float travel = elapsed <= deployEnd
-                    ? 0f
-                    : math.saturate((elapsed - deployEnd) / suck);
-
-                var shipTransform = em.GetComponentData<LocalTransform>(shipEntity);
-                float3 target = shipTransform.Position;
-                if (em.HasBuffer<ShipWingTractorBeamElement>(shipEntity))
+                else
                 {
-                    var wings = em.GetBuffer<ShipWingTractorBeamElement>(shipEntity);
-                    int wingIndex = present.WingIndex;
-                    if (wingIndex >= 0 && wingIndex < wings.Length)
-                        target = ShipWingTractorBeamPose.GetWorldPosition(shipTransform, wings[wingIndex]);
+                    float extend = present.Duration > 0.0001f
+                        ? present.Duration
+                        : GemTractorBeamMath.MinExtendDuration;
+                    uint lockTick = 0;
+                    if (em.HasComponent<GemMotionState>(entity))
+                    {
+                        var motion = em.GetComponentData<GemMotionState>(entity);
+                        lockTick = motion.TractorLockTick;
+                        if (motion.TractorExtendDuration > 0.0001f)
+                            extend = motion.TractorExtendDuration;
+                    }
+
+                    // Beam line + cone use this same elapsed. Gem stays put until that animation finishes.
+                    if (haveClock && lockTick != 0)
+                        elapsed = GemTractorBeamMath.ComputeDeployElapsedSeconds(lockTick, nowServer, simHz);
+                    else
+                    {
+                        present.Elapsed += dt;
+                        elapsed = present.Elapsed;
+                    }
+
+                    float deployEnd = GemTractorBeamMath.ComputeDeployTotalDuration(extend);
+                    finishAt = GemTractorBeamMath.ComputeCaptureHoldSeconds(extend);
+                    float suck = math.max(0.0001f, finishAt - deployEnd);
+                    travel = elapsed <= deployEnd
+                        ? 0f
+                        : math.saturate((elapsed - deployEnd) / suck);
+
+                    target = shipTransform.Position;
+                    if (em.HasBuffer<ShipWingTractorBeamElement>(shipEntity))
+                    {
+                        var wings = em.GetBuffer<ShipWingTractorBeamElement>(shipEntity);
+                        int wingIndex = present.WingIndex;
+                        if (wingIndex >= 0 && wingIndex < wings.Length)
+                            target = ShipWingTractorBeamPose.GetWorldPosition(shipTransform, wings[wingIndex]);
+                    }
                 }
 
                 float3 offset = ToroidalMapEcs.ShortestOffsetXZ(
@@ -532,7 +559,7 @@ namespace TitanOrbit.ECS
                 present.Elapsed = elapsed;
                 presentation.ValueRW = present;
 
-                if (elapsed >= hold - 0.0001f)
+                if (elapsed >= finishAt - 0.0001f)
                     QueueFinish(spawnId, entity);
             }
 
@@ -765,6 +792,8 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < hide.Length; i++)
             {
                 _overlap.Remove(hide[i]);
+                if (shipNetworkId != 0)
+                    ClientLocalGemSpawn.TryBeginHullScoopPresentation(em, hide[i], shipNetworkId);
                 ClientLocalGemSpawn.Consume(em, hide[i]);
             }
 

@@ -79,6 +79,12 @@ namespace TitanOrbit.Game
         /// <summary>True after <see cref="EnsureSharedTintReady"/> finished material + keyword setup.</summary>
         static bool s_tintReady;
 
+        /// <summary>
+        /// Faceted crystal shader with a tight highlight and fresnel rim. URP Lit stayed
+        /// matte against the dark space sky.
+        /// </summary>
+        static Shader s_gemCrystalShader;
+
         /// <summary>MonoBehaviour types removed so the proxy is a pure visual shell.</summary>
         static readonly HashSet<string> StripComponentNames = new HashSet<string>
         {
@@ -104,6 +110,7 @@ namespace TitanOrbit.Game
             s_tintReady = false;
             s_standardTintApplied = false;
             s_appliedStandardTint = default;
+            s_gemCrystalShader = null;
         }
 
         /// <summary>
@@ -197,6 +204,7 @@ namespace TitanOrbit.Game
 
             EnsureConsumeAlphaMaterials(renderer);
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
             Material material = ResolveConsumeAlphaMaterial(tint, blocked);
             if (material != null)
                 renderer.sharedMaterial = material;
@@ -362,6 +370,7 @@ namespace TitanOrbit.Game
                 return;
 
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
 
             // --- Build shared tinted materials once from the prefab's sharedMaterial ---
             if (s_sharedTintedGemMaterial == null
@@ -495,10 +504,12 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Writes URP Lit transparent + tint onto <paramref name="material"/> (once at shared create).
+        /// Writes crystal tint + transparent queue onto <paramref name="material"/> (once at shared create).
         /// </summary>
         static void ConfigureUrpTransparentTint(Material material, Color tint)
         {
+            EnsureCrystalShader(material);
+
             if (material.HasProperty("_BaseColor"))
                 material.SetColor("_BaseColor", tint);
             if (material.HasProperty("_Color"))
@@ -530,6 +541,37 @@ namespace TitanOrbit.Game
 
             material.SetOverrideTag("RenderType", "Transparent");
             material.renderQueue = (int)RenderQueue.Transparent;
+
+            ApplyShinyCrystalLook(material);
+        }
+
+        /// <summary>
+        /// Switches a cloned gem material onto the faceted crystal shader.
+        /// </summary>
+        static void EnsureCrystalShader(Material material)
+        {
+            if (s_gemCrystalShader == null)
+                s_gemCrystalShader = Shader.Find("TitanOrbit/GemCrystal");
+            if (s_gemCrystalShader != null && material.shader != s_gemCrystalShader)
+                material.shader = s_gemCrystalShader;
+        }
+
+        /// <summary>
+        /// Tight highlight, fresnel rim, and a little inner glow so tumbling facets sparkle.
+        /// Shared materials only — no per-gem instance.
+        /// </summary>
+        static void ApplyShinyCrystalLook(Material material)
+        {
+            if (material.HasProperty("_SpecularPower"))
+                material.SetFloat("_SpecularPower", 140f);
+            if (material.HasProperty("_SpecularStrength"))
+                material.SetFloat("_SpecularStrength", 3.2f);
+            if (material.HasProperty("_FresnelPower"))
+                material.SetFloat("_FresnelPower", 2.2f);
+            if (material.HasProperty("_FresnelStrength"))
+                material.SetFloat("_FresnelStrength", 1.15f);
+            if (material.HasProperty("_InnerGlow"))
+                material.SetFloat("_InnerGlow", 0.22f);
         }
 
         /// <summary>

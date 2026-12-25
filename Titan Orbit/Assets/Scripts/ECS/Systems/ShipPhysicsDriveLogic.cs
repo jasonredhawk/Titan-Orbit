@@ -123,9 +123,10 @@ namespace TitanOrbit.ECS
         /// <param name="isMegaShip">
         /// True while <see cref="MegaShipState.IsMega"/>. Disables overdrive and treats
         /// Shift as a heading lock instead of a speed burst. A non-zero
-        /// <see cref="ShipInput.MovePlanarDir"/> is an AI titan's flight heading:
+        /// <see cref="ShipInput.MovePlanarDir"/> is an AI flight heading:
         /// the hull yaws toward that, and the guns stay on the aim point.
-        /// Regular hulls always yaw.
+        /// Humans leave that heading at zero, so a regular ship still yaws
+        /// toward the cursor.
         /// </param>
         /// <param name="shipPhysicsRadius">Live PhysX covering radius for moon-dock attach only.</param>
         /// <param name="pointGuns">
@@ -326,15 +327,22 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] MEGA + Shift with no flight heading: lock the hull.
             // Humans leave MovePlanarDir at zero. An AI titan writes the direction
             // it is flying there, so the hull still yaws while the turrets track
-            // AimPlanarDir through a full circle. Regular hulls always yaw
-            // toward the cursor. Contact resistance is already in rotationSpeed.
+            // AimPlanarDir through a full circle. A regular AI fight writes the
+            // same heading so Point-mode guns can stay on the lead while the
+            // hull thrusts around it. Contact resistance is already in rotationSpeed.
+            bool splitFlight = math.lengthsq(input.MovePlanarDir) > 0.01f;
             if (isMegaShip && input.Overdrive)
             {
-                if (math.lengthsq(input.MovePlanarDir) > 0.01f)
+                if (splitFlight)
                 {
                     AimWorldPoint(in transform.Position, in transform.Rotation, in input.MovePlanarDir, out float2 flightXz);
                     TryRotateTowardAim(ref transform, in flightXz, rotationSpeed, dt);
                 }
+            }
+            else if (splitFlight)
+            {
+                AimWorldPoint(in transform.Position, in transform.Rotation, in input.MovePlanarDir, out float2 flightXz);
+                TryRotateTowardAim(ref transform, in flightXz, rotationSpeed, dt);
             }
             else
             {
@@ -522,12 +530,14 @@ namespace TitanOrbit.ECS
                 // do not override — the player brakes.
                 bool moonZoneFreeFallBrake =
                     input.DisableSpaceBrakes && !input.Thrust && inFriendlyMoonZone;
+                // [TITAN-ORBIT] Read the live asset so an Inspector edit applies this tick
+                // without waiting for ShipStatApplyLogic to rewrite the motor.
                 ApplyThrustCoastAndBrakes(
                     ref vel,
                     in transform.Rotation,
                     thrust,
                     maxSpeed,
-                    motor.BrakeDeceleration,
+                    ShipMassLogic.ResolveBrakeDeceleration(),
                     movementMass,
                     input.Thrust,
                     !input.DisableSpaceBrakes || moonZoneFreeFallBrake,
@@ -778,6 +788,7 @@ namespace TitanOrbit.ECS
             {
                 // --- Space brakes ON (default) ---
                 // [TITAN-ORBIT] Hard authored deceleration toward stop when not thrusting.
+                // Strength comes from ShipSpaceBrakeSettings (Inspector), floored at 0.5.
                 // Toggle: Left Ctrl (desktop) or AIR BRAKES button (mobile).
                 float brakeAccel = math.max(0.5f, brakeDeceleration);
                 float3 brake = -math.normalize(vel) * brakeAccel * dt;

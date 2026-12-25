@@ -15,7 +15,7 @@ namespace TitanOrbit.Simulation
         const float GemMoonReferencePlanetSize = 20f;
         const float GemMoonInversePlanetSizeCap = 10f;
         const float GemMoonDockOrbitZoneRadiusOverBody = 1.95f * 1.2f;
-        public const float BaseMaxShieldPoints = 250f;
+        public const float BaseMaxShieldPoints = 500f;
         public const float ShieldBarrierRadiusOverDock = 1.06f;
         public const float MatrixShieldOrbitZoneEdgeExpandMultiplier = 1.35f;
         public const float MatrixShieldRadiusReference = 5.5f;

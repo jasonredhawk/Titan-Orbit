@@ -694,7 +694,8 @@ namespace TitanOrbit.ECS
                 motor.BaseMaxSpeed = baseMoveVal;
                 motor.EngineThrust = accel;
                 motor.RotationSpeed = turnVal;
-                motor.BrakeDeceleration = ShipMassLogic.DefaultBrakeDeceleration;
+                // [TITAN-ORBIT] Space brakes come from ShipSpaceBrakeSettings, not the chassis.
+                motor.BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
                 // Regular hulls stay at bake mass (1). MEGA apply writes 220; leaving that
                 // after RestorePreviousHull made PhysicsMass / bounce still feel like a Titan.
                 motor.Mass = ShipMassLogic.DefaultBaseMass;

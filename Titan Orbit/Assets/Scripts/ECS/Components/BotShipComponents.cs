@@ -302,10 +302,19 @@ namespace TitanOrbit.ECS
         /// <summary>World time when <see cref="EngagePhase"/> must advance. 0 when unused.</summary>
         public float EngageDeadline;
         /// <summary>
-        /// +1 or -1 orbit side for the whole engagement. 0 until the first approach.
-        /// Stays put while that hull is alive, so the nose does not swap sides.
+        /// +1 or -1 weave side for the current fight heading. 0 until the first
+        /// jink. A new weave timer may flip it, so two hulls do not lock into
+        /// the same circle.
         /// </summary>
         public sbyte ApproachSide;
+        /// <summary>World time when the current fight weave or jink ends. 0 when unused.</summary>
+        public float CombatWeaveUntil;
+        /// <summary>Radians the current fight heading is meant to sit off the lead.</summary>
+        public float CombatWeaveBias;
+        /// <summary>Radians the fight heading currently sits off the lead, eased toward <see cref="CombatWeaveBias"/>.</summary>
+        public float CombatWeaveBiasNow;
+        /// <summary>1 while the current weave is a short jink. 0 while the nose is lining up to fire.</summary>
+        public byte CombatWeaveJink;
         /// <summary>
         /// +1 or -1 while this hull is skirting an asteroid. Holds the side when both
         /// tangents score almost the same, so the nose does not flip across the rock.

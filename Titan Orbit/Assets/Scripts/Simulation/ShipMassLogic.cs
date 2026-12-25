@@ -34,8 +34,29 @@ namespace TitanOrbit.Simulation
         public const float RammingGemMassScale = 2.5f;
         /// <summary>People count heavier for ramming than for movement mass.</summary>
         public const float RammingPersonMassScale = 2f;
-        public const float DefaultBrakeDeceleration = 7f;
+        /// <summary>
+        /// Stock space-brake deceleration (world units / sec²) when the Resources
+        /// asset is missing. Live flight reads <see cref="ResolveBrakeDeceleration"/>.
+        /// </summary>
+        public const float DefaultBrakeDeceleration = ShipSpaceBrakeSettings.DefaultBrakeDeceleration;
         public const float MinMass = 0.5f;
+
+        /// <summary>
+        /// Live space-brake deceleration from <see cref="ShipSpaceBrakeSettings"/>.
+        /// Drive, bot arrive math, stat apply, and the HUD all call this so one
+        /// Inspector edit changes stop feel on the next tick. Floored at 0.5 so
+        /// arrive distance math cannot divide by a near-zero brake.
+        /// </summary>
+        public static float ResolveBrakeDeceleration()
+        {
+            // --- Read the designer asset (cached after first load) ---
+            ShipSpaceBrakeSettings settings = ShipSpaceBrakeSettingsCache.ResolveOrDefault();
+            float authored = settings != null
+                ? settings.BrakeDeceleration
+                : DefaultBrakeDeceleration;
+            // [TITAN-ORBIT] Same floor the motor used when this was a hard-coded 7.
+            return Mathf.Max(ShipSpaceBrakeSettings.MinBrakeDeceleration, authored);
+        }
 
         /// <summary>
         /// Softens HP-based mass increase for orbit/recoil. Level-10 ships aren't 10× harder to capture.

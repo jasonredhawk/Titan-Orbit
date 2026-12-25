@@ -22,6 +22,10 @@ namespace TitanOrbit.ECS.Authoring
         public float EngineThrust = 40f;
         public float MaxSpeed = 35f;
         public float RotationSpeed = 180f;
+        /// <summary>
+        /// Bake default only. Live flight reads <c>ShipSpaceBrakeSettings</c>;
+        /// <c>ShipStatApplyLogic</c> overwrites this after spawn.
+        /// </summary>
         public float BrakeDeceleration = 7f;
         public float Mass = 1f;
         public float RecoilDecayPerSecond = 6f;

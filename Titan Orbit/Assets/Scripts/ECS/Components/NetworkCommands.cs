@@ -1314,8 +1314,9 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// [NETCODE] Server → all clients: this SpawnId was scooped into cargo or expired.
-    /// Hide and destroy locally. Pickup fields drive the per-tint collect sting;
-    /// expiry leaves <see cref="CollectorNetworkId"/> at 0 so no collect sound plays.
+    /// Hide and destroy locally. Pickup fields drive the per-tint collect sting and the
+    /// hull-center suck-in; expiry leaves <see cref="CollectorNetworkId"/> at 0 so no
+    /// collect sound or scoop animation plays.
     /// </summary>
     public struct GemConsumedRpc : IRpcCommand
     {

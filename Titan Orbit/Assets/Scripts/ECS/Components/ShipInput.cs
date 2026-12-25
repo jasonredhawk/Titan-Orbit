@@ -19,10 +19,13 @@ namespace TitanOrbit.ECS
         public float2 AimPlanarDir;
 
         /// <summary>
-        /// Flight heading for an AI titan while <see cref="Overdrive"/> is held.
-        /// Humans leave this at zero, so Shift still locks the hull. A titan brain
-        /// writes the direction the hull should yaw, and the turrets keep
-        /// <see cref="AimPlanarDir"/>. Thrust is still along the nose.
+        /// Flight heading for an AI hull whose guns are aimed separately.
+        /// Humans leave this at zero, so a MEGA Shift still locks the hull and a
+        /// regular ship still yaws toward the cursor. A titan brain writes the
+        /// direction the hull should yaw while the turrets keep
+        /// <see cref="AimPlanarDir"/>. A regular AI fight does the same in Point
+        /// mode: the nose flies the circle, and the guns stay on the lead.
+        /// Thrust is still along the nose.
         /// </summary>
         [GhostField(Quantization = 1000)]
         public float2 MovePlanarDir;

@@ -1906,9 +1906,8 @@ namespace TitanOrbit.UI
             float mass = GetMovementMass(ship, motor);
             maxFwd = Mathf.Max(0.01f, maxFwd);
 
-            float maxBrake = Mathf.Max(0.01f, motor.BrakeDeceleration > 0f
-                ? motor.BrakeDeceleration
-                : ShipMassLogic.DefaultBrakeDeceleration);
+            // Live space-brake asset so the HUD bar matches an Inspector edit this frame.
+            float maxBrake = Mathf.Max(0.01f, ShipMassLogic.ResolveBrakeDeceleration());
 
             // --- Static tip / ability-chip shared context (not every flight frame) ---
             // [TITAN-ORBIT] Part cache Instantiates the chassis prefab only when chassis / store gear changes.

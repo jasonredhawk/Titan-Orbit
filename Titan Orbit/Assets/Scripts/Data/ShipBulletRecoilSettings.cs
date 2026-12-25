@@ -1,0 +1,64 @@
+using UnityEngine;
+
+namespace TitanOrbit.Data
+{
+    /// <summary>
+    /// [UNITY] Designer-tunable bullet recoil. Each spawned shot shoves the firing hull
+    /// opposite that bullet's muzzle direction. Kick grows with the shot's damage and
+    /// shrinks with the ship's movement mass (hull bulk + cargo).
+    /// Sole asset: <c>Assets/Resources/ShipBulletRecoilSettings.asset</c>
+    /// (Create via Assets → Create → Titan Orbit → Ship Bullet Recoil Settings).
+    /// Loaded at play by <see cref="Game.ShipBulletRecoilSettingsLoader"/> via
+    /// <c>Resources.Load</c> so Editor, player, and headless server share one file.
+    /// </summary>
+    [CreateAssetMenu(
+        fileName = "ShipBulletRecoilSettings",
+        menuName = "Titan Orbit/Ship Bullet Recoil Settings",
+        order = 55)]
+    public class ShipBulletRecoilSettings : ScriptableObject
+    {
+        /// <summary>
+        /// Master switch. Off leaves flight unchanged so designers can A/B the kick.
+        /// </summary>
+        [Header("Strength")]
+        [Tooltip("When off, bullets deal damage as usual and do not shove the firing ship.")]
+        public bool Enabled = true;
+
+        /// <summary>
+        /// Velocity change (world units/sec) per point of bullet damage, before mass divide.
+        /// Stock 8-damage shot at mass 1 with 0.25 kicks 2 u/s opposite the muzzle.
+        /// </summary>
+        [Tooltip(
+            "Recoil speed per damage point, before dividing by ship mass. " +
+            "0.25 means an 8-damage bullet on a mass-1 hull kicks 2 units/sec opposite the shot. " +
+            "Heavier hulls and cargo shrink the same shot. 0 disables the shove.")]
+        [Min(0f)]
+        public float ImpulsePerDamage = 0.25f;
+
+        /// <summary>
+        /// Optional cap on one shot's speed change after the mass divide.
+        /// 0 = no cap (mass alone limits a huge sniper bolt).
+        /// </summary>
+        [Tooltip(
+            "Max speed change from one bullet after mass divide, in world units/sec. " +
+            "0 = no cap. Raise ImpulsePerDamage first; use this only if a high-damage barrel " +
+            "launches a light hull.")]
+        [Min(0f)]
+        public float MaxDeltaVPerShot = 0f;
+
+        /// <summary>
+        /// Keeps Inspector numbers legal after an edit. Impulse and cap stay free-range
+        /// above zero so 0 can mute recoil without a code change.
+        /// </summary>
+        public void ClampValues()
+        {
+            // --- Sanitize designer fields ---
+            // [TITAN-ORBIT] 0 is a legal mute. Negative values would pull the ship forward.
+            ImpulsePerDamage = Mathf.Max(0f, ImpulsePerDamage);
+            MaxDeltaVPerShot = Mathf.Max(0f, MaxDeltaVPerShot);
+        }
+
+        /// <summary>[UNITY] Inspector edit — keep authored values legal.</summary>
+        void OnValidate() => ClampValues();
+    }
+}

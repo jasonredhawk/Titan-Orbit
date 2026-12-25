@@ -55,17 +55,17 @@ namespace TitanOrbit.ECS
     /// ring before the first sphere launches. With nothing able to hit the drop,
     /// an unload already in the capture ring stays there until the hold is empty
     /// or the planet is captured, then until that world reaches its 49% garrison.
-    /// An enemy inside this hull's bullet range retasks immediately, ahead of mining,
+    /// An enemy inside this hull's attack detect range retasks immediately, ahead of mining,
     /// a troop load, and commander orders. An unload dwell that no turret can reach
     /// still finishes the drop.
     /// With nobody in range the previous job resumes.
     /// A landed gem deposit still finishes, because one thrust tick resets that metronome.
     /// While the attack holds, one enemy stays the target until they die, land, or
-    /// leave a pad past gun range. The nose stays on a lead intercept the whole
-    /// time, including while the hull thrusts, brakes, or drifts off a shot. A
-    /// small fixed orbit bias keeps two ships from mirroring a head-on ram, and
-    /// it does not flip. A regular hull fires when that nose is on the lead.
-    /// A titan fires as soon as the enemy is in range: Shift aim turns the
+    /// leave a pad past attack detect range. The hull keeps thrusting and weaves on a
+    /// held side and timer, then turns back onto the lead so the guns can
+    /// fire. Point-mode guns stay on that lead while the nose slides; Forward-mode
+    /// guns keep the nose nearer the lead so the burst still leaves along the
+    /// hull. A titan fires as soon as the enemy is in range: Shift aim turns the
     /// turrets through a full circle, and the hull keeps its own flight heading.
     /// A bullet on a collision course adds one short, capped drift and keeps the same target.
     /// Asteroids, planets, and moons on the way are avoided by sampling headings
@@ -121,11 +121,16 @@ namespace TitanOrbit.ECS
     {
         const float DecisionInterval = 0.5f;
         /// <summary>
-        /// Defend sticks to an enemy inside this distance. Attack uses the hull's
-        /// bullet range (<see cref="ShipWeaponConfig.BulletMaxDistance"/>), so a
-        /// ship engages anyone its guns can already reach and does not cross the map.
+        /// Defend sticks to an enemy inside this distance. Attack uses
+        /// <see cref="AttackDetectScale"/> of the hull's bullet range, so a ship
+        /// engages a nearby enemy and does not cross the map.
         /// </summary>
-        const float EngageRange = 14f;
+        const float EngageRange = 9.8f;
+        /// <summary>
+        /// Attack and secondary ship detect range as a fraction of the previous
+        /// reach. Guns still shoot to the full bullet range once a fight starts.
+        /// </summary>
+        const float AttackDetectScale = 0.7f;
         /// <summary>
         /// Seconds an approach or an in-ring commit may spend without a shot.
         /// One float compare per ship against <see cref="SystemAPI.Time.ElapsedTime"/>.
@@ -154,21 +159,43 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Radians per second the fight aim may swing. The motor still yaws toward
         /// the command; this stops the command itself snapping between a slide, a
-        /// dodge, and the lead. About 150 degrees per second.
+        /// dodge, and the lead. About 80 degrees per second, slow enough that a
+        /// weave change reads as a turn instead of a left-right shake.
         /// </summary>
-        const float CombatAimTurnRate = 2.6f;
+        const float CombatAimTurnRate = 1.4f;
+        /// <summary>Radians per second the weave offset may grow or shrink.</summary>
+        const float CombatWeaveBiasRate = 0.55f;
         /// <summary>
-        /// Steady orbit bias off the lead, in radians. About 4 degrees, inside the
+        /// Closing bias off the lead, in radians. About 4 degrees, inside the
         /// shot cone, and the same sign for the whole engagement.
         /// </summary>
         const float EngageOrbitBias = 0.07f;
+        /// <summary>
+        /// Forward-mode fight bias off the lead, in radians. About 15 degrees,
+        /// still inside <see cref="ShotFacingDot"/>, so a thrusting hull slides
+        /// instead of flying straight down the shot.
+        /// </summary>
+        const float CombatForwardStrafeBias = 0.26f;
+        /// <summary>Smallest weave off the lead while the hull is lining up a shot. About 8 degrees.</summary>
+        const float CombatWeaveTrackMin = 0.14f;
+        /// <summary>Largest weave off the lead while the hull is lining up a shot. About 16 degrees.</summary>
+        const float CombatWeaveTrackMax = 0.28f;
+        /// <summary>Smallest jink off the lead. About 24 degrees.</summary>
+        const float CombatWeaveJinkMin = 0.42f;
+        /// <summary>Largest jink off the lead. About 36 degrees, still inside the Point-mode shot.</summary>
+        const float CombatWeaveJinkMax = 0.62f;
+        /// <summary>
+        /// Nose must keep the lead this far forward (dot) before a Point-mode
+        /// fight shot. About 39 degrees, so the hull has to turn back in after a jink.
+        /// </summary>
+        const float CombatPointFireDot = 0.78f;
         /// <summary>
         /// Dodge bias off the lead, in radians. About 26 degrees. The nose stays
         /// on the fight; it does not spin perpendicular to the bullet.
         /// </summary>
         const float EvadeBias = 0.45f;
         /// <summary>How long one dodge side is held so the next bullet cannot flip it.</summary>
-        const float EvadeLatchSeconds = 0.55f;
+        const float EvadeLatchSeconds = 1.15f;
         /// <summary>Nose must be this close to the lead (dot) before a ship shot is fired. About 20 degrees.</summary>
         const float ShotFacingDot = 0.94f;
         /// <summary>
@@ -189,10 +216,10 @@ namespace TitanOrbit.ECS
         const float EngageAvoidSeconds = 6f;
         /// <summary>
         /// While the goal is still a rock or a loose gem, guns answer an enemy
-        /// inside this reach and the hull does not follow them. Bullet range is ~30.
-        /// Past this, the asteroid stays the only target.
+        /// inside this reach and the hull does not follow them. About 30% under
+        /// the old 22. Past this, the asteroid stays the only target.
         /// </summary>
-        const float SecondaryShotRange = 22f;
+        const float SecondaryShotRange = 15.4f;
         /// <summary>
         /// Crystals counted as this kill's drop. Destroy bursts coast about 8u and a
         /// jam can shove one farther; past this the gem belongs to some other wreck.
@@ -231,7 +258,7 @@ namespace TitanOrbit.ECS
         /// across the torus. Theatrical Attack still hunts the whole map.
         /// Map size comes from <see cref="MapStateSingleton"/>.
         /// </summary>
-        const float AttackNearbyRange = 180f;
+        const float AttackNearbyRange = 126f;
         const float FollowDistance = 8f;
         const float HoldDistance = 6f;
         /// <summary>
@@ -710,7 +737,7 @@ namespace TitanOrbit.ECS
                 // so the same hull is not turned back into a chase. A hunt that has
                 // not reached the band yet is left alone and may still close.
                 bool brokeOff = TryBreakOffOutOfRange(
-                    ref brain, ships.AsArray(), pos, gunRange, mapW, mapH, now);
+                    ref brain, ships.AsArray(), pos, AttackDetectRange(gunRange), mapW, mapH, now);
                 // Assigned before the call. The && can skip TryCombatTarget, and the
                 // compiler then treats the out variable as unassigned inside if (combat).
                 ShipSnap combatTarget = default;
@@ -719,7 +746,7 @@ namespace TitanOrbit.ECS
                 bool combat = TheatricalAiFocusRules.AllowsAttack(focus) &&
                               !finishingDeposit &&
                               TryCombatTarget(
-                                  ref brain, ships.AsArray(), pos, ship.Team, networkId, gunRange,
+                                  ref brain, ships.AsArray(), pos, ship.Team, networkId, AttackDetectRange(gunRange),
                                   mapW, mapH, now, out combatTarget);
                 // A load leaves the ring when an enemy is already in gun range.
                 // An unload keeps the jets off until the hold is empty or the planet
@@ -995,7 +1022,7 @@ namespace TitanOrbit.ECS
                     ref brain, ship, networkId, pos, rotation, velocity, landed, docking, moonThrustCut, inOrbit,
                     orbitPlanetId, inbound,
                     planets.AsArray(), ships.AsArray(),
-                    mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, hasBullets, liveBullets, em,
+                    mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, dt, hasBullets, liveBullets, em,
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
                     !spawnedBot, (byte)focus, isTitan,
@@ -1013,13 +1040,30 @@ namespace TitanOrbit.ECS
                 if (brain.AsteroidPushThrough == 0 &&
                     brain.GoalNetworkId != 0 &&
                     brain.AvoidSide == 0 &&
-                    (brain.Task == BotTaskKind.Attack || brain.Task == BotTaskKind.Defend))
+                    (brain.Task == BotTaskKind.Attack ||
+                     brain.Task == BotTaskKind.Defend ||
+                     brain.Task == BotTaskKind.Mine ||
+                     brain.Task == BotTaskKind.Collect))
                     EaseShipAim(ref input, rotation, dt);
                 // Flight heading is whatever steering left in AimPlanarDir. Turrets
                 // then take the enemy lead, including behind the nose. Map width and
                 // height are the MapStateSingleton values from the top of this tick.
                 if (titanGunAim)
                     ApplyTitanTurretAim(ref input, pos, titanGunPoint, mapW, mapH);
+                else if (TitanOrbitDebugFlags.RegularShipGunsPoint &&
+                         brain.GoalNetworkId != 0 &&
+                         !inOrbit &&
+                         !landed &&
+                         TryShip(ships.AsArray(), brain.GoalNetworkId, out ShipSnap gunTarget))
+                {
+                    // Point-mode barrels converge on AimPlanarDir. The nose keeps
+                    // the orbit heading in MovePlanarDir so the hull can thrust
+                    // around the lead without dragging the shot off the ship.
+                    float3 gunLead = LeadAim(
+                        pos, velocity, gunTarget.Position, gunTarget.Velocity,
+                        bulletSpeed, gunRange, mapW, mapH);
+                    ApplyRegularCombatGunAim(ref input, pos, gunLead, mapW, mapH);
+                }
                 // Commander material replaces bot paint while this hull is still on
                 // the order. A finished objective drops it the same tick the ship
                 // goes back to its own program. The same write on a player hull
@@ -1197,7 +1241,7 @@ namespace TitanOrbit.ECS
             if (TheatricalAiFocusRules.AllowsAttack(focus) &&
                 !holdUnloadOrbit &&
                 TryCombatTarget(
-                    ref brain, ships, pos, ship.Team, networkId, gunRange, mapW, mapH, now,
+                    ref brain, ships, pos, ship.Team, networkId, AttackDetectRange(gunRange), mapW, mapH, now,
                     out ShipSnap combat))
             {
                 brain.TheatricalHunt = 0;
@@ -2909,14 +2953,14 @@ namespace TitanOrbit.ECS
                         marked.Dead == 0 &&
                         marked.Team != ship.Team &&
                         marked.Team != TeamId.None &&
-                        ToroidalMapEcs.ToroidalDistance(pos, marked.Position, mapW, mapH) <= gunRange)
+                        ToroidalMapEcs.ToroidalDistance(pos, marked.Position, mapW, mapH) <= AttackDetectRange(gunRange))
                     {
                         SetAttack(ref brain, marked, now);
                         return;
                     }
 
                     int skip = brain.AvoidUntil > now ? brain.AvoidNetworkId : 0;
-                    if (TryNearestEnemy(ships, pos, ship.Team, networkId, gunRange, mapW, mapH, out ShipSnap enemy, skip))
+                    if (TryNearestEnemy(ships, pos, ship.Team, networkId, AttackDetectRange(gunRange), mapW, mapH, out ShipSnap enemy, skip))
                     {
                         SetAttack(ref brain, enemy, now);
                         return;
@@ -3484,6 +3528,7 @@ namespace TitanOrbit.ECS
             float bulletSpeed,
             double orbitElapsed,
             float now,
+            float dt,
             bool hasBullets,
             DynamicBuffer<BulletElement> bullets,
             EntityManager em,
@@ -3652,7 +3697,7 @@ namespace TitanOrbit.ECS
                     aim = brain.Goal;
                     {
                         float dist = ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH);
-                        TickEngage(ref brain, now, dist, inOrbit, gunRange, chaseAcrossMap);
+                        TickEngage(ref brain, now, dist, inOrbit, AttackDetectRange(gunRange), chaseAcrossMap);
                         bool trackingEnemy = brain.GoalNetworkId != 0;
                         // A ping with no hull still flies to the goal. A tracked hull
                         // uses the engage phase. Coasting inside a ring hands the ship
@@ -3674,37 +3719,32 @@ namespace TitanOrbit.ECS
                             targetVel = aimed.Velocity;
                         float3 lead = LeadAim(
                             pos, velocity, brain.Goal, targetVel, bulletSpeed, gunRange, mapW, mapH);
-                        // Nose stays on the lead. A bullet adds one latched drift, still
-                        // on that ship, so the hull can move without spinning away.
+                        // A bullet adds one latched drift, still on that ship, so the
+                        // hull can slide without spinning away.
                         sbyte evadeSide = brain.ApproachSide;
                         bool evading = !leavingRing && TryEvadeSide(
                             ref brain, now, hasBullets, bullets, pos, velocity, ship.Team, mapW, mapH,
                             out evadeSide);
+                        float detectRange = AttackDetectRange(gunRange);
+                        float hold = CombatHoldDistance(detectRange);
                         if (leavingRing)
                             aim = HoldOutsideRing(pos, orbiting, mapW, mapH);
                         else
                         {
                             sbyte side = evading ? evadeSide : brain.ApproachSide;
-                            aim = FocusEngageAim(pos, lead, side, evading, mapW, mapH);
+                            aim = CombatFlightAim(
+                                ref brain, networkId, now, dt, pos, lead, dist, hold, detectRange,
+                                side, evading, titanTurrets, mapW, mapH);
                         }
 
-                        if (leavingRing || evading)
-                        {
-                            thrust = true;
-                            brain.ThrustHeld = 1;
-                        }
-                        else
-                        {
-                            // Hold a band inside gun range. Thrust closes, brakes keep
-                            // the nose on the lead instead of yawing off to slide.
-                            float hold = math.clamp(gunRange * 0.42f, 10f, 18f);
-                            thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld, 5f);
-                        }
+                        // Keep thrusting through the fight. Braking at the hold band
+                        // parked the hull on the lead and left it sitting still.
+                        thrust = true;
+                        brain.ThrustHeld = 1;
 
-                        // Regular barrels fire along the nose. A titan turret can yaw
-                        // a full circle, so the shot does not wait for the hull.
-                        // The orbit bias and the dodge drift both stay inside the cone
-                        // on a regular hull, so a moving or evading ship keeps shooting.
+                        // A titan turret can yaw a full circle, so the shot does not
+                        // wait for the hull. Point-mode guns fire while the lead stays
+                        // in front of the nose. Forward-mode guns still wait for the cone.
                         bool inRange = !inOrbit && dist <= gunRange;
                         if (titanTurrets && inRange)
                         {
@@ -3714,9 +3754,8 @@ namespace TitanOrbit.ECS
                         }
                         else
                         {
-                            float faceDot = evading ? EvadeFacingDot : ShotFacingDot;
                             fire = inRange &&
-                                   HullFaces(rotation, pos, lead, mapW, mapH, faceDot);
+                                   RegularCombatCanFire(rotation, pos, lead, mapW, mapH, evading);
                         }
                     }
                     break;
@@ -3728,33 +3767,46 @@ namespace TitanOrbit.ECS
                     {
                         float hold = HoldDistance;
                         float3 cruise = aim;
-                        if (TryStickyEnemy(ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap hostile))
+                        bool fightingShip = TryStickyEnemy(
+                            ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap hostile);
+                        if (fightingShip)
                         {
-                            // Close on the ship. The aim point is the intercept, which
-                            // sits ahead of a moving hull and is the wrong place to stop.
+                            // Circle the hull. The intercept sits ahead of a moving
+                            // ship and is the wrong place to fly at or to stop.
                             cruise = hostile.Position;
-                            aim = LeadAim(
+                            float3 defendLead = LeadAim(
                                 pos, velocity, hostile.Position, hostile.Velocity,
                                 bulletSpeed, gunRange, mapW, mapH);
-                            hold = FollowDistance;
+                            hold = CombatHoldDistance(AttackDetectRange(gunRange));
                             float shotDist = ToroidalMapEcs.ToroidalDistance(
                                 pos, hostile.Position, mapW, mapH);
+                            aim = CombatFlightAim(
+                                ref brain, networkId, now, dt, pos, defendLead, shotDist, hold,
+                                AttackDetectRange(gunRange),
+                                brain.ApproachSide, false, titanTurrets, mapW, mapH);
                             bool inRange = !inOrbit && shotDist <= gunRange;
                             if (titanTurrets && inRange)
                             {
                                 fire = true;
                                 titanGunAim = true;
-                                titanGunPoint = aim;
+                                titanGunPoint = defendLead;
                             }
                             else
                             {
                                 fire = inRange &&
-                                       HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
+                                       RegularCombatCanFire(
+                                           rotation, pos, defendLead, mapW, mapH, false);
                             }
                         }
 
                         float dist = ToroidalMapEcs.ToroidalDistance(pos, cruise, mapW, mapH);
-                        thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld);
+                        if (fightingShip)
+                        {
+                            thrust = true;
+                            brain.ThrustHeld = 1;
+                        }
+                        else
+                            thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld);
                     }
                     break;
                 case BotTaskKind.Follow:
@@ -3863,11 +3915,17 @@ namespace TitanOrbit.ECS
                 }
                 else
                 {
-                    aim = threatLead;
+                    float threatDist = ToroidalMapEcs.ToroidalDistance(
+                        pos, threat.Position, mapW, mapH);
+                    aim = CombatFlightAim(
+                        ref brain, networkId, now, dt, pos, threatLead, threatDist,
+                        CombatHoldDistance(AttackDetectRange(gunRange)), AttackDetectRange(gunRange),
+                        brain.ApproachSide, false,
+                        false, mapW, mapH);
                     shootShip = true;
-                    thrust = false;
-                    releaseThrust = true;
-                    brain.ThrustHeld = 0;
+                    thrust = true;
+                    releaseThrust = false;
+                    brain.ThrustHeld = 1;
                 }
             }
 
@@ -3882,9 +3940,14 @@ namespace TitanOrbit.ECS
             input.Thrust = thrust;
             if (shootShip)
             {
-                // Barrels fire along hull forward. Wait until the turn finishes so
-                // the burst does not dump into the rock the ship was mining.
-                fire = HullFaces(rotation, pos, aim, mapW, mapH, ShotFacingDot);
+                // Point-mode barrels stay on the lead after the flight heading is
+                // split off. Forward-mode still waits until the nose is on the shot.
+                float3 shotLead = aim;
+                if (TryShip(ships, brain.GoalNetworkId, out ShipSnap shotTarget))
+                    shotLead = LeadAim(
+                        pos, velocity, shotTarget.Position, shotTarget.Velocity,
+                        bulletSpeed, gunRange, mapW, mapH);
+                fire = RegularCombatCanFire(rotation, pos, shotLead, mapW, mapH, false);
             }
             else if (!titanGunAim && brain.Task == BotTaskKind.Mine && !inOrbit)
             {
@@ -4382,8 +4445,12 @@ namespace TitanOrbit.ECS
             // point beside the target, so the burst waits until the nose is back
             // on the shot. Shooting the rock itself already returned above.
             // A titan turret is not tied to the nose, so the dodge does not
-            // cancel a shot that is already on an enemy.
-            if (!titanGunAim && math.dot(bestDir, goalDir) < AvoidFireDot)
+            // cancel a shot that is already on an enemy. A Point-mode ship fight
+            // puts the lead back on AimPlanarDir after this steer, so a bent
+            // flight heading does not dump the burst.
+            bool pointShipFight = TitanOrbitDebugFlags.RegularShipGunsPoint &&
+                                  brain.GoalNetworkId != 0;
+            if (!titanGunAim && !pointShipFight && math.dot(bestDir, goalDir) < AvoidFireDot)
                 input.Fire = default;
         }
 
@@ -5242,7 +5309,8 @@ namespace TitanOrbit.ECS
             if (kill > maxKill || kill + 0.35f >= detourSeconds || detourSeconds <= 0.55f)
                 return false;
 
-            float brake = math.max(0.5f, ShipMassLogic.DefaultBrakeDeceleration);
+            // Live space-brake asset — same stop strength the player motor uses.
+            float brake = ShipMassLogic.ResolveBrakeDeceleration();
             float brakeDist = (speed * speed) / (2f * brake);
             bool killInTime = kill * math.max(speed, 4f) < surface * 0.8f;
             bool canStop = surface > brakeDist * 0.8f;
@@ -5317,7 +5385,8 @@ namespace TitanOrbit.ECS
             bool thrusting = held != 0;
             if (thrusting)
             {
-                float brake = math.max(0.5f, ShipMassLogic.DefaultBrakeDeceleration);
+                // Live space-brake asset — arrive distance matches the player stop.
+                float brake = ShipMassLogic.ResolveBrakeDeceleration();
                 float brakeDist = math.min(36f, (speed * speed) / (2f * brake));
                 if (dist <= hold + brakeDist)
                     thrusting = false;
@@ -5837,6 +5906,7 @@ namespace TitanOrbit.ECS
             brain.EngageDeadline = 0f;
             brain.EvadeUntil = 0f;
             brain.EvadeSide = 0;
+            ClearCombatWeave(ref brain);
         }
 
         /// <summary>
@@ -5874,6 +5944,7 @@ namespace TitanOrbit.ECS
             brain.EvadeUntil = 0f;
             brain.EvadeSide = 0;
             brain.CombatStickUntil = 0f;
+            ClearCombatWeave(ref brain);
             brain.NextDecisionTime = now;
         }
 
@@ -6041,6 +6112,177 @@ namespace TitanOrbit.ECS
             float3 aim = pos + new float3(aimDir.x, 0f, aimDir.y) * math.max(len, 8f);
             aim.y = 0f;
             return aim;
+        }
+
+        /// <summary>Band inside gun range a fight tries to hold while weaving.</summary>
+        static float CombatHoldDistance(float gunRange)
+        {
+            return math.clamp(gunRange * 0.42f, 10f, 18f);
+        }
+
+        /// <summary>Ship detect and attack reach. 30% under the hull's bullet range.</summary>
+        static float AttackDetectRange(float gunRange)
+        {
+            return math.max(8f, gunRange * AttackDetectScale);
+        }
+
+        static void ClearCombatWeave(ref BotShipBrain brain)
+        {
+            brain.CombatWeaveUntil = 0f;
+            brain.CombatWeaveBias = 0f;
+            brain.CombatWeaveBiasNow = 0f;
+            brain.CombatWeaveJink = 0;
+        }
+
+        /// <summary>
+        /// Picks a new weave side, offset, and hold time when the last one expires.
+        /// The seed mixes this hull, the quarry, and the clock so two ships in the
+        /// same fight do not copy each other.
+        /// </summary>
+        static void TickCombatWeave(ref BotShipBrain brain, int networkId, float now)
+        {
+            if (brain.ApproachSide != 0 && now < brain.CombatWeaveUntil)
+                return;
+
+            uint seed = math.hash(new uint3(
+                (uint)networkId,
+                (uint)brain.GoalNetworkId,
+                (uint)(now * 16f) + 1u));
+            var rng = new Random(seed == 0u ? 1u : seed);
+            bool startJink = brain.CombatWeaveJink == 0;
+            // Keep the same side for several beats. A rare flip is enough that
+            // two hulls do not mirror, and the nose is not yanked left then right.
+            if (brain.ApproachSide == 0 || rng.NextFloat() < 0.22f)
+                brain.ApproachSide = rng.NextBool() ? (sbyte)1 : (sbyte)-1;
+
+            if (startJink)
+            {
+                brain.CombatWeaveJink = 1;
+                brain.CombatWeaveBias = rng.NextFloat(CombatWeaveJinkMin, CombatWeaveJinkMax);
+                brain.CombatWeaveUntil = now + rng.NextFloat(1.15f, 1.85f);
+            }
+            else
+            {
+                brain.CombatWeaveJink = 0;
+                brain.CombatWeaveBias = rng.NextFloat(CombatWeaveTrackMin, CombatWeaveTrackMax);
+                brain.CombatWeaveUntil = now + rng.NextFloat(1.6f, 2.7f);
+            }
+        }
+
+        /// <summary>
+        /// Flight point for a live ship fight. Outside gun range the hull still
+        /// closes on the lead. Inside it, the nose weaves off the lead, then
+        /// turns back so the guns can fire. Map width and height come from
+        /// <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static float3 CombatFlightAim(
+            ref BotShipBrain brain,
+            int networkId,
+            float now,
+            float dt,
+            float3 pos,
+            float3 lead,
+            float dist,
+            float hold,
+            float gunRange,
+            sbyte side,
+            bool evading,
+            bool titanTurrets,
+            float mapW,
+            float mapH)
+        {
+            if (side == 0)
+                side = 1;
+            if (dist > gunRange)
+                return FocusEngageAim(pos, lead, side, evading, mapW, mapH);
+
+            TickCombatWeave(ref brain, networkId, now);
+            if (!evading)
+                side = brain.ApproachSide != 0 ? brain.ApproachSide : side;
+
+            float3 toLead = ToroidalMapEcs.ShortestOffsetXZ(pos, lead, mapW, mapH);
+            toLead.y = 0f;
+            float len = math.length(toLead);
+            if (len < 0.05f)
+                return lead;
+
+            float bias = brain.CombatWeaveBias;
+            if (bias < CombatWeaveTrackMin)
+                bias = CombatWeaveTrackMin;
+            if (evading)
+                bias = math.max(bias, EvadeBias);
+            if (dist > hold + 4f)
+                bias *= 0.45f;
+            else if (dist < hold - 2.5f)
+                bias = math.max(bias, CombatWeaveJinkMin);
+
+            bool pointOrTitan = titanTurrets || TitanOrbitDebugFlags.RegularShipGunsPoint;
+            if (!pointOrTitan && dist >= hold - 2.5f)
+                bias = math.min(bias, CombatForwardStrafeBias);
+
+            float step = CombatWeaveBiasRate * math.clamp(dt, 0f, 0.05f);
+            if (brain.CombatWeaveBiasNow <= 0.001f)
+                brain.CombatWeaveBiasNow = bias;
+            else if (brain.CombatWeaveBiasNow < bias)
+                brain.CombatWeaveBiasNow = math.min(bias, brain.CombatWeaveBiasNow + step);
+            else
+                brain.CombatWeaveBiasNow = math.max(bias, brain.CombatWeaveBiasNow - step);
+            bias = brain.CombatWeaveBiasNow;
+
+            float2 dir = new float2(toLead.x, toLead.z) / len;
+            float sign = side >= 0 ? 1f : -1f;
+            float2 perp = new float2(-dir.y, dir.x) * sign;
+            float2 aimDir = math.normalizesafe(dir * math.cos(bias) + perp * math.sin(bias), dir);
+            float3 aim = pos + new float3(aimDir.x, 0f, aimDir.y) * math.max(len, 8f);
+            aim.y = 0f;
+            return aim;
+        }
+
+        /// <summary>
+        /// True when a regular hull may fire at <paramref name="lead"/>. Point-mode
+        /// shots wait until the nose has turned back toward the lead after a jink.
+        /// Forward-mode still waits for the tight cone. Map width and height come from
+        /// <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static bool RegularCombatCanFire(
+            quaternion rotation,
+            float3 pos,
+            float3 lead,
+            float mapW,
+            float mapH,
+            bool evading)
+        {
+            if (TitanOrbitDebugFlags.RegularShipGunsPoint)
+                return HullFaces(rotation, pos, lead, mapW, mapH, CombatPointFireDot);
+
+            float faceDot = evading ? EvadeFacingDot : ShotFacingDot;
+            return HullFaces(rotation, pos, lead, mapW, mapH, faceDot);
+        }
+
+        /// <summary>
+        /// Keeps the weave heading on <see cref="ShipInput.MovePlanarDir"/> and
+        /// puts Point-mode guns back on <paramref name="lead"/>. Map width and
+        /// height come from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static void ApplyRegularCombatGunAim(
+            ref ShipInput input,
+            float3 pos,
+            float3 lead,
+            float mapW,
+            float mapH)
+        {
+            if (math.lengthsq(input.AimPlanarDir) < 0.01f)
+                return;
+
+            input.MovePlanarDir = math.normalizesafe(input.AimPlanarDir);
+            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(pos, lead, mapW, mapH);
+            offset.y = 0f;
+            float len = math.length(new float2(offset.x, offset.z));
+            if (len <= 0.05f)
+                return;
+
+            input.AimPlanarDir = new float2(offset.x / len, offset.z / len);
+            input.AimDistance = len;
         }
 
         /// <summary>
