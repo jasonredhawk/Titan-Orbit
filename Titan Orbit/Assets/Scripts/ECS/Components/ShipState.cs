@@ -44,8 +44,9 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// [TITAN-ORBIT] Bits of L1–L6 upgrade cards this player has already bought.
         /// Bit layout is <see cref="Data.OwnedShipLadder"/>. A set bit swaps back for
-        /// free on any owned moon, including a moon whose level is lower than that
-        /// hull. One uint keeps the ghost small. Titans are not stored here.
+        /// free when the docked planet can still sell that hull. A moon below that
+        /// hull's level keeps the card locked. One uint keeps the ghost small.
+        /// Titans are not stored here.
         /// </summary>
         [GhostField] public uint OwnedLadderMask;
 

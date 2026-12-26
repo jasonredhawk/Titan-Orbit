@@ -185,8 +185,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Identity of what the 24 cards show. Gem totals are not included — only
-        /// which next-tier hulls the Bank can currently buy, and which Titan slots
-        /// a player who already flies a Titan can afford — so a deposit beat does
+        /// which next-tier hulls the Bank can currently buy, and whether the same
+        /// Titan slot on this moon is a free swap — so a deposit beat does
         /// not redo every power bar. The store lock is included, so finishing the
         /// ad repaints chips that were grey while the plate was up. Each fork target has its own bit: the two ships
         /// you can upgrade into often cost different amounts, and one shared
@@ -209,9 +209,9 @@ namespace TitanOrbit.UI
             int homeLevel = currentHomePlanet != null ? Mathf.Max(1, currentHomePlanet.HomePlanetLevel) : 0;
 
             int nextAffordMask = ComputeNextHullAffordMask(store, level, branch);
-            // Three bits, one per Titan slot, once this player already flies a Titan.
-            // Crossing a hull's price repaints those cards. Ordinary deposits do not.
-            int titanSwapAffordMask = ComputePaidTitanSwapAffordMask(store, level);
+            // One bit: this player already flies a Titan, and this moon's matching
+            // tree slot is a different hull they can swap onto for free.
+            int titanSwapAffordMask = ComputeSameSlotTitanSwapMask(store, level, branch);
 
             // One bit for the Titan column: level 6 and the planet gem bank at its cap.
             // Ordinary deposits under that cap do not flip the bit, so this poll does not
@@ -280,32 +280,26 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One bit per Titan slot (0, 1, 2) this player can pay for. Only set when
-        /// they already fly a Titan — a first Titan still waits on the planet gem
-        /// bank, which is a separate bit in the tree signature. A bit flips when
-        /// Bank crosses that hull's price, so the gold price chip turns on without
-        /// repainting on every deposit.
+        /// One bit for the Titan slot this player already flies, set when this moon
+        /// sells a different hull in that same tree position. Other Titan branches
+        /// stay locked, so they are not bits here. A first Titan still waits on the
+        /// planet gem bank, which is a separate bit in the tree signature.
         /// </summary>
-        int ComputePaidTitanSwapAffordMask(Planet store, int shipLevel)
+        int ComputeSameSlotTitanSwapMask(Planet store, int shipLevel, int shipBranch)
         {
             if (CardShopSystem.Instance == null || currentShip == null || store == null)
                 return 0;
             if (shipLevel < 7)
                 return 0;
+            if (shipBranch < 0 || shipBranch >= MegaShipPlanetLogic.SlotCount)
+                return 0;
 
-            int mask = 0;
-            for (int branch = 0; branch < MegaShipPlanetLogic.SlotCount; branch++)
-            {
-                if (!CardShopSystem.Instance.IsPaidTitanSwapOffer(
-                        currentShip, store, 7, branch, out _))
-                    continue;
-                int cost = CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
-                    currentShip, store.PlanetId, 7, branch);
-                if (SpendableBankGems >= cost)
-                    mask |= 1 << branch;
-            }
+            // Same slot only. The swap is free, so Bank does not gate the bit.
+            if (!CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
+                    currentShip, store, 7, shipBranch, out _))
+                return 0;
 
-            return mask;
+            return 1 << shipBranch;
         }
 
         /// <summary>
@@ -591,8 +585,8 @@ namespace TitanOrbit.UI
                         storePlanet.PlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
                 // First Titan: this world's gem bank must be full. A player who
-                // already flies one can pay for a different Titan on a moon that
-                // has not filled that bank.
+                // already flies one does not buy another Titan here — they may
+                // only swap onto this same tree slot.
                 bool ownsTitan = currentLevel >= 7;
                 if (!ownsTitan
                     && (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var planetBank)
@@ -602,8 +596,15 @@ namespace TitanOrbit.UI
             }
 
             bool tierBlockedByHome = view.Level < 7 && view.Level > homeLevel;
-            bool tierBlockedByStore = view.Level < 7 && view.Level > storePlanetLevel;
-            bool tierBlocked = tierBlockedByHome || tierBlockedByStore || megaUnlockBlocked;
+            bool tierBlockedByStore = view.Level < 7
+                && !OwnedShipLadder.PlanetOffersHullLevel(view.Level, storePlanetLevel);
+            // Already flying a Titan: only this same tree slot can swap. The other
+            // two Titan cards stay locked.
+            bool titanBranchLocked = view.Level == 7
+                && currentLevel >= 7
+                && view.BranchIndex != currentBranch;
+            bool tierBlocked = tierBlockedByHome || tierBlockedByStore || megaUnlockBlocked
+                || titanBranchLocked;
             bool isNextChoice = false;
             if (view.Level == nextLevel)
             {
@@ -615,36 +616,31 @@ namespace TitanOrbit.UI
                 currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex);
             bool ladderOk = !string.IsNullOrEmpty(viewChassisId);
             bool canApplyPurchase = ladderOk || (view.Node != null && view.Node.shipData != null);
-            bool canSwapHull = isCurrent && !tierBlockedByHome
+            bool canSwapHull = isCurrent && !tierBlockedByHome && !tierBlockedByStore
                 && CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(currentShip, storePlanet, view.Level, view.BranchIndex, out _);
-            // Bought cards stay Free on every moon, including one whose level is below that hull.
+            // Bought cards stay Free only when this moon can still sell that hull.
+            // A level-6 card on a level-3 moon stays locked.
             bool ownedSlot = view.Level < 7
                 && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, view.Level, view.BranchIndex);
             bool canReclaim = ownedSlot
                 && canApplyPurchase
+                && !tierBlockedByStore
                 && !megaOccupied
                 && !megaUnarmed
                 && !IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex);
-            bool freeSwap = canSwapHull || canReclaim;
-            // Another Titan on this moon. Costs gems. The bank-full lock above
-            // does not apply — IsPaidTitanSwapOffer already required ship level 7.
-            bool paidTitanSwapOffer = view.Level == 7
+            // Same Titan tree slot on this moon. Free. Other Titan branches stay locked.
+            bool canSwapTitan = view.Level == 7
                 && !megaOccupied
                 && !megaUnarmed
-                && CardShopSystem.Instance.IsPaidTitanSwapOffer(
+                && CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
                     currentShip, storePlanet, view.Level, view.BranchIndex, out _);
-            int paidTitanCost = paidTitanSwapOffer
-                ? CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
-                    currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex)
-                : 0;
-            bool canAffordPaidTitan = paidTitanSwapOffer && SpendableBankGems >= paidTitanCost;
+            bool freeSwap = canSwapHull || canReclaim || canSwapTitan;
             int nodeCost = isNextChoice
                 ? CardShopSystem.Instance.GetPurchaseGemCostForUpgradeSlot(
                     currentShip, storePlanet.PlanetId, nextLevel, view.BranchIndex)
                 : 0;
-            bool canPurchase = (isNextChoice && canBuyAny && SpendableBankGems >= nodeCost && !tierBlocked
-                && canApplyPurchase && !megaOccupied && !megaUnarmed && !ownedSlot)
-                || canAffordPaidTitan;
+            bool canPurchase = isNextChoice && canBuyAny && SpendableBankGems >= nodeCost && !tierBlocked
+                && canApplyPurchase && !megaOccupied && !megaUnarmed && !ownedSlot;
             // The one-ad plate covers gear and cards. Ship chips stay live on any
             // moon this team owns — a locked store used to paint "Free" and then
             // leave the price button with no click.
@@ -702,7 +698,7 @@ namespace TitanOrbit.UI
                 // Same branch on another planet is a different Titan. Gold "current"
                 // chrome is only the hull this player is actually flying.
                 bool flyingThisHull = IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex);
-                view.ApplyMegaShipCardStyle(flyingThisHull, canPurchase, megaOccupied, tierBlocked);
+                view.ApplyMegaShipCardStyle(flyingThisHull, canPurchase || canSwapTitan, megaOccupied, tierBlocked);
             }
             else
                 view.ApplyRegularCardInk(ink);
@@ -725,11 +721,10 @@ namespace TitanOrbit.UI
                 // The hull you are in. Not a price, and not "Free" — that word is a swap.
                 view.SetPrice("Current");
             }
-            else if (paidTitanSwapOffer)
+            else if (titanBranchLocked)
             {
-                // Replacement Titan. The pill is the part total, including when
-                // this moon is not level 6 with a full gem bank.
-                view.SetPrice(FormatTitanCardGemCost(viewChassisId));
+                // Another Titan branch. Locked — Titans swap one-to-one.
+                view.SetPrice("LOCKED");
             }
             else if (freeSwap)
                 view.SetPrice("Free");
@@ -1000,10 +995,10 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Handles upgrade purchase, same-tier hull swap, a paid Titan replacement,
+        /// Handles upgrade purchase, same-tier hull swap, a same-slot Titan swap,
         /// or debug-free selection. Routes to ECS RPC or legacy Netcode RPC.
-        /// A Titan replacement is allowed when this player already flies one, on a
-        /// moon whose gem bank is not full, and it spends gems.
+        /// Owned family cards stay locked when this moon is below that hull's level.
+        /// A Titan already in flight may only swap onto the same tree slot, for free.
         /// </summary>
         internal void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
@@ -1059,17 +1054,23 @@ namespace TitanOrbit.UI
                     && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, nodeLevel, targetBranchIndex);
                 bool nextLevelBuy = nodeLevel == currentShip.ShipLevel + 1;
                 bool sameSlot = nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex;
-                // Already flying a Titan: any other Titan on this moon is a paid buy.
-                // It is not the free same-slot family swap, and the moon need not be full.
-                bool paidTitanSwap = CardShopSystem.Instance.IsPaidTitanSwapOffer(
+                // Already flying a Titan: only this same tree slot on this moon is a free swap.
+                bool titanSlotSwap = CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
                     currentShip, storePlanet, nodeLevel, targetBranchIndex, out _);
-                if (!ownedCard && !nextLevelBuy && !sameSlot && !paidTitanSwap)
+                if (nodeLevel < 7
+                    && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, storePlanet.PlanetLevel))
+                {
+                    MoonOrbitClientState.SetStoreMessage("Planet level too low.");
+                    RefreshStoreAfterLocalPurchase();
+                    return;
+                }
+                if (!ownedCard && !nextLevelBuy && !sameSlot && !titanSlotSwap)
                 {
                     MoonOrbitClientState.SetStoreMessage("That hull is not for sale.");
                     RefreshStoreAfterLocalPurchase();
                     return;
                 }
-                if (sameSlot && !ownedCard && !paidTitanSwap
+                if (sameSlot && !ownedCard && !titanSlotSwap
                     && !CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(
                         currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
                 {
@@ -1081,11 +1082,11 @@ namespace TitanOrbit.UI
                 if (buyPlanetId <= 0)
                     buyPlanetId = _ecsStorePlanetId;
 
-                // Owned cards are free on the server, including a lower hull on this moon.
+                // Owned cards and same-slot Titan swaps are free on the server.
                 // A never-owned next step still spends gems.
                 MoonOrbitRpcClient.PurchaseShipUpgrade(buyPlanetId, nodeLevel, targetBranchIndex);
                 RefreshStoreAfterLocalPurchase();
-                if (!ownedCard)
+                if (!ownedCard && !titanSlotSwap)
                 {
                     pendingGemsRequest = true;
                     if (HomePlanetStoreSystem.Instance != null)
@@ -1127,11 +1128,14 @@ namespace TitanOrbit.UI
                 && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, nodeLevel, targetBranchIndex);
             bool legacyNext = nodeLevel == currentShip.ShipLevel + 1;
             bool legacySame = nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex;
-            bool legacyPaidTitan = CardShopSystem.Instance.IsPaidTitanSwapOffer(
+            bool legacyTitanSwap = CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
                 currentShip, storePlanet, nodeLevel, targetBranchIndex, out _);
-            if (!legacyOwned && !legacyNext && !legacySame && !legacyPaidTitan)
+            if (nodeLevel < 7
+                && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, storePlanet.PlanetLevel))
                 return;
-            if (legacySame && !legacyOwned && !legacyPaidTitan
+            if (!legacyOwned && !legacyNext && !legacySame && !legacyTitanSwap)
+                return;
+            if (legacySame && !legacyOwned && !legacyTitanSwap
                 && !CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(
                     currentShip, storePlanet, nodeLevel, targetBranchIndex, out _))
                 return;
@@ -1140,7 +1144,7 @@ namespace TitanOrbit.UI
             if (legacyPlanetId <= 0)
                 legacyPlanetId = _ecsStorePlanetId;
             MoonOrbitRpcClient.PurchaseShipUpgrade(legacyPlanetId, nodeLevel, targetBranchIndex);
-            if (!legacyOwned)
+            if (!legacyOwned && !legacyTitanSwap)
             {
                 pendingGemsRequest = true;
                 if (HomePlanetStoreSystem.Instance != null)
