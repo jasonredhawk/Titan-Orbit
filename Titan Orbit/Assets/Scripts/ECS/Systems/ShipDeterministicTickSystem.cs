@@ -367,17 +367,25 @@ namespace TitanOrbit.ECS
 
             SortByNetworkId(_bodies);
             int count = _bodies.Length;
+            // Grow every scratch list to the body count on its own. Keying only off
+            // _deltaV left a shorter sibling list, and indexing that list is a
+            // player-build memory fault.
             while (_deltaV.Length < count)
-            {
                 _deltaV.Add(float3.zero);
+            while (_deltaP.Length < count)
                 _deltaP.Add(float3.zero);
+            while (_solveV.Length < count)
                 _solveV.Add(float3.zero);
+            while (_solveYaw.Length < count)
                 _solveYaw.Add(0f);
+            while (_shipContactCount.Length < count)
                 _shipContactCount.Add(0);
+            while (_freshP.Length < count)
                 _freshP.Add(float3.zero);
+            while (_freshT.Length < count)
                 _freshT.Add(2f);
+            while (_overlapP.Length < count)
                 _overlapP.Add(float3.zero);
-            }
 
             for (int i = 0; i < count; i++)
             {
@@ -434,6 +442,9 @@ namespace TitanOrbit.ECS
 
             for (int i = 0; i < count; i++)
             {
+                if ((uint)i >= (uint)_deltaP.Length || (uint)i >= (uint)_deltaV.Length
+                    || (uint)i >= (uint)_shipContactCount.Length || (uint)i >= (uint)_solveYaw.Length)
+                    continue;
                 ShipTickBody body = _bodies[i];
                 if (body.Write == 0)
                     continue;
@@ -795,8 +806,10 @@ namespace TitanOrbit.ECS
                 AccumulatedTangent = 0f,
                 StartedInside = startedInside ? (byte)1 : (byte)0,
             });
-            _shipContactCount[i] += 1;
-            _shipContactCount[j] += 1;
+            if ((uint)i < (uint)_shipContactCount.Length)
+                _shipContactCount[i] += 1;
+            if ((uint)j < (uint)_shipContactCount.Length)
+                _shipContactCount[j] += 1;
 
             _overlaps.Add(new ShipTickOverlapElement
             {
@@ -827,6 +840,9 @@ namespace TitanOrbit.ECS
                     ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
                     int ia = contact.IndexA;
                     int ib = contact.IndexB;
+                    if ((uint)ia >= (uint)_solveV.Length || (uint)ib >= (uint)_solveV.Length
+                        || (uint)ia >= (uint)_bodies.Length || (uint)ib >= (uint)_bodies.Length)
+                        continue;
                     float3 vA = _solveV[ia];
                     float3 vB = _solveV[ib];
                     ShipTickBody a = _bodies[ia];
@@ -846,6 +862,11 @@ namespace TitanOrbit.ECS
             for (int c = 0; c < contacts; c++)
             {
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                if ((uint)contact.IndexA >= (uint)_bodies.Length
+                    || (uint)contact.IndexB >= (uint)_bodies.Length
+                    || (uint)contact.IndexA >= (uint)_solveYaw.Length
+                    || (uint)contact.IndexB >= (uint)_solveYaw.Length)
+                    continue;
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
                 float yawA = _solveYaw[contact.IndexA];
@@ -869,6 +890,11 @@ namespace TitanOrbit.ECS
             for (int c = 0; c < contacts; c++)
             {
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                if ((uint)contact.IndexA >= (uint)_bodies.Length
+                    || (uint)contact.IndexB >= (uint)_bodies.Length
+                    || (uint)contact.IndexA >= (uint)_solveV.Length
+                    || (uint)contact.IndexB >= (uint)_solveV.Length)
+                    continue;
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
                 // Two remotes stay on their motor poses. A predicted hull still stops
@@ -894,29 +920,101 @@ namespace TitanOrbit.ECS
             }
 
             int count = _bodies.Length;
+            if (_solveV.Length < count || _deltaV.Length < count || _deltaP.Length < count
+                || _freshP.Length < count || _freshT.Length < count || _overlapP.Length < count
+                || _shipContactCount.Length < count)
+                return;
+
             for (int i = 0; i < count; i++)
             {
-                // One stop, then one capped slide. Summing every contact rewound the
-                // same step several times and snapped the hull across the pileup.
+                float3 delta = _solveV[i] - _bodies[i].Velocity;
+                delta.y = 0f;
+                _deltaV[i] = delta;
+
+                // Remotes keep the motor pose. The hit-tick coast is for the predicted hull.
+                if (_bodies[i].Remote != 0)
+                {
+                    float3 remoteOverlap = _overlapP[i];
+                    remoteOverlap.y = 0f;
+                    float remoteLen = math.length(remoteOverlap);
+                    float remoteCap = ShipCollisionImpulseLogic.RestingSeparationStep;
+                    if (remoteLen > remoteCap)
+                        remoteOverlap *= remoteCap / remoteLen;
+                    _deltaP[i] += _freshP[i] + remoteOverlap;
+                    continue;
+                }
+
+                // One earliest departure, or one bounce coast. Summing every contact
+                // rewound the same step several times and snapped the hull.
+                if (_freshT[i] < 2f)
+                {
+                    _deltaP[i] += _freshP[i];
+                    continue;
+                }
+
+                if (_shipContactCount[i] > 0
+                    && math.lengthsq(delta) > 1e-4f
+                    && OverlapIsSeparating(i))
+                {
+                    // The step was integrated on the approach speed. Swap in the bounce
+                    // so this tick already leaves, instead of stalling and catching up.
+                    float3 coast = delta * dt;
+                    coast.y = 0f;
+                    _deltaP[i] += coast;
+                    continue;
+                }
+
                 float3 overlap = _overlapP[i];
                 overlap.y = 0f;
                 float overlapLen = math.length(overlap);
                 float overlapCap = ShipCollisionImpulseLogic.RestingSeparationStep;
                 if (overlapLen > overlapCap)
                     overlap *= overlapCap / overlapLen;
-                _deltaP[i] += _freshP[i] + overlap;
-
-                float3 delta = _solveV[i] - _bodies[i].Velocity;
-                delta.y = 0f;
-                _deltaV[i] = delta;
+                _deltaP[i] += overlap;
             }
         }
 
         /// <summary>
-        /// Keep the earliest fresh stop. Overlap slides add, then the solve caps the sum.
+        /// True when every overlap on this hull is already separating after the bounce.
+        /// A resting contact still needs the small slide.
+        /// </summary>
+        bool OverlapIsSeparating(int index)
+        {
+            bool any = false;
+            for (int c = 0; c < _shipContacts.Length; c++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                if (contact.IndexA != index && contact.IndexB != index)
+                    continue;
+                if (contact.StartedInside == 0)
+                    return false;
+                if ((uint)contact.IndexA >= (uint)_solveV.Length
+                    || (uint)contact.IndexB >= (uint)_solveV.Length)
+                    return false;
+                float3 n = contact.NormalAFromB;
+                n.y = 0f;
+                if (math.lengthsq(n) < 1e-8f)
+                    continue;
+                n = math.normalize(n);
+                float vn = math.dot(_solveV[contact.IndexA] - _solveV[contact.IndexB], n);
+                if (vn <= ShipCollisionImpulseLogic.ShipShipTickRestEpsilon)
+                    return false;
+                any = true;
+            }
+
+            return any;
+        }
+
+        /// <summary>
+        /// Keep the earliest fresh departure. Resting overlap slides add, then the solve caps the sum.
         /// </summary>
         void AccumulateShipCorrection(int index, bool fresh, float hitTime, float3 delta)
         {
+            if ((uint)index >= (uint)_freshP.Length
+                || (uint)index >= (uint)_freshT.Length
+                || (uint)index >= (uint)_overlapP.Length)
+                return;
+
             delta.y = 0f;
             if (fresh)
             {
