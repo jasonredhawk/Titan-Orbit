@@ -70,22 +70,38 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when this buy replaces a Titan the player already flies.
-        /// The destination planet does not need a full gem bank — that bar is only
-        /// the gate for a first Titan (<see cref="IsMegaPurchaseUnlocked"/>).
-        /// The new hull still costs its part total. The old bay is released, so
-        /// the player keeps one Titan, not two. Orbit-menu cards and
+        /// True when a player who already flies a Titan is asking for that same
+        /// upgrade-tree slot on this planet. The move is free and one-to-one:
+        /// slot 1 swaps to slot 1, never to slot 0 or 2. A different Titan branch
+        /// stays locked — Titans are not rebought across branches. The destination
+        /// planet does not need a full gem bank; that bar is only the first Titan
+        /// (<see cref="IsMegaPurchaseUnlocked"/>). The old bay is released so the
+        /// player keeps one Titan. Orbit-menu cards and
         /// <c>MoonOrbitStoreSystem.TryPurchaseShipUpgradeForNetworkId</c> both use this.
         /// </summary>
         /// <param name="alreadyFlyingTitan">
         /// Server: <see cref="MegaShipState.IsMega"/>. Menus: ship level 7, which is
         /// the same state after a Titan purchase.
         /// </param>
+        /// <param name="currentTitanSlot">
+        /// Slot the player is flying (0, 1, or 2). Server prefers
+        /// <see cref="MegaShipState.MegaSlotIndex"/>; menus use ship branch.
+        /// </param>
         /// <param name="targetLevel">Upgrade-tree level the player clicked. Titans are 7.</param>
-        public static bool IsPaidTitanSwap(bool alreadyFlyingTitan, int targetLevel)
+        /// <param name="targetBranchIndex">Titan slot on the open tree.</param>
+        public static bool IsSameSlotTitanSwap(
+            bool alreadyFlyingTitan,
+            int currentTitanSlot,
+            int targetLevel,
+            int targetBranchIndex)
         {
-            // [TITAN-ORBIT] Owning a Titan is the ticket. The moon can be any level.
-            return alreadyFlyingTitan && targetLevel >= 7;
+            // [TITAN-ORBIT] Same tree position only. Owning a Titan is not a ticket
+            // to buy a different branch on another planet.
+            return alreadyFlyingTitan
+                && targetLevel >= 7
+                && currentTitanSlot >= 0
+                && currentTitanSlot < SlotCount
+                && targetBranchIndex == currentTitanSlot;
         }
 
         /// <summary>

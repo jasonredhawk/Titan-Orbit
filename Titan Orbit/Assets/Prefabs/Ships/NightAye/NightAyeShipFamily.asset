@@ -891,13 +891,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: c77f32b66cedd404a80c551b8c2ad013, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 441.23965
-    powerScoreAtMaxLevel: 598.6862
+    powerScore: 438.86368
+    powerScoreAtMaxLevel: 596.3102
     powerScoreBreakdown:
-      offense: 54.819466
+      offense: 51.40947
       defense: 80.85897
       energy: 65.1
-      mobility: 139.73975
+      mobility: 137.36375
       capacity: 135.17844
       firePower: 7.512166
       bulletSpeed: 12
@@ -908,15 +908,15 @@ MonoBehaviour:
       healthRegen: 2.78824
       energyCap: 62.1
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 125.96375
       gemCap: 86.127
       peopleCap: 49.051445
     powerScoreBreakdownAtShipLevel:
-      offense: 54.819466
+      offense: 51.40947
       defense: 80.85897
       energy: 65.1
-      mobility: 139.73975
+      mobility: 137.36375
       capacity: 135.17844
       firePower: 7.512166
       bulletSpeed: 12
@@ -927,7 +927,7 @@ MonoBehaviour:
       healthRegen: 2.78824
       energyCap: 62.1
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 125.96375
       gemCap: 86.127
       peopleCap: 49.051445
@@ -971,13 +971,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 42aa2e1c0e08cf64997209c708114621, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 445.1037
-    powerScoreAtMaxLevel: 878.4659
+    powerScore: 442.7277
+    powerScoreAtMaxLevel: 876.0899
     powerScoreBreakdown:
-      offense: 54.17713
+      offense: 50.76713
       defense: 67.09665
       energy: 65.1
-      mobility: 164.17923
+      mobility: 161.80322
       capacity: 128.3653
       firePower: 6.7628174
       bulletSpeed: 12
@@ -988,15 +988,15 @@ MonoBehaviour:
       healthRegen: 2.3136778
       energyCap: 62.1
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 150.40323
       gemCap: 82.50188
       peopleCap: 45.863426
     powerScoreBreakdownAtShipLevel:
-      offense: 58.339695
+      offense: 54.619698
       defense: 115.81041
       energy: 85.799995
-      mobility: 177.85223
+      mobility: 175.47623
       capacity: 186.47842
       firePower: 8.115381
       bulletSpeed: 12
@@ -1007,7 +1007,7 @@ MonoBehaviour:
       healthRegen: 3.9934623
       energyCap: 82.799995
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 164.07623
       gemCap: 128.59615
       peopleCap: 57.88228
@@ -1051,13 +1051,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 317920225a3785843b6dd7b27a6f4a4c, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 409.4761
-    powerScoreAtMaxLevel: 875.74457
+    powerScore: 407.10013
+    powerScoreAtMaxLevel: 873.3686
     powerScoreBreakdown:
-      offense: 58.77109
+      offense: 55.36109
       defense: 73.4706
       energy: 65.1
-      mobility: 96.548134
+      mobility: 94.172134
       capacity: 153.99487
       firePower: 12.130688
       bulletSpeed: 12
@@ -1068,15 +1068,15 @@ MonoBehaviour:
       healthRegen: 2.533469
       energyCap: 62.1
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 82.77213
       gemCap: 94.89598
       peopleCap: 59.098885
     powerScoreBreakdownAtShipLevel:
-      offense: 64.30784
+      offense: 60.58784
       defense: 128.32085
       energy: 85.799995
-      mobility: 104.07288
+      mobility: 101.696884
       capacity: 223.08855
       firePower: 14.556826
       bulletSpeed: 12
@@ -1087,91 +1087,11 @@ MonoBehaviour:
       healthRegen: 4.4248567
       energyCap: 82.799995
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 90.29688
       gemCap: 148.73787
       peopleCap: 74.35068
     componentMass: 10.456256
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_01
-    upgradeTreeShipName: Watch
-    prefab: {fileID: 205462326752351772, guid: d1f020ad95eb059439f6df7cef25e240, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 12940fa245e21c542a187a61289d32dd, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: bc545043fd3a487428c3de6b02baeec1, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: f7078ae74c0377549880396d24d695d8, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 85fee7ff4911e1d4db616f4f4f1f9429, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 12940fa245e21c542a187a61289d32dd, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: bc545043fd3a487428c3de6b02baeec1, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: f7078ae74c0377549880396d24d695d8, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 85fee7ff4911e1d4db616f4f4f1f9429, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 263.10727
-    powerScoreAtMaxLevel: 625.99786
-    powerScoreBreakdown:
-      offense: 82.31006
-      defense: 21.206251
-      energy: 127.2
-      mobility: 27.776001
-      capacity: 58.800003
-      firePower: 36.59157
-      bulletSpeed: 12
-      fireRate: 4.808484
-      sustainedDps: 43.9875
-      rammingPower: 3.5
-      healthCap: 20.475
-      healthRegen: 0.73125005
-      energyCap: 124.2
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 14
-      gemCap: 30
-      peopleCap: 28.800001
-    powerScoreBreakdownAtShipLevel:
-      offense: 102.56669
-      defense: 42.412502
-      energy: 210
-      mobility: 27.776001
-      capacity: 88.4
-      firePower: 51.228203
-      bulletSpeed: 12
-      fireRate: 4.808484
-      sustainedDps: 61.5825
-      rammingPower: 4.5
-      healthCap: 40.95
-      healthRegen: 1.4625
-      energyCap: 207
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 14
-      gemCap: 50
-      peopleCap: 38.4
-    componentMass: 3.330264
     lockedInUpgradeTree: 0
   - chassisId: NightAye_09
     upgradeTreeShipName: Gaze
@@ -1211,13 +1131,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 1243638ce86b13845bb7bb6e06b7d634, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 410.2005
-    powerScoreAtMaxLevel: 1204.0303
+    powerScore: 408.6444
+    powerScoreAtMaxLevel: 1202.4259
     powerScoreBreakdown:
-      offense: 54.180187
+      offense: 50.770187
       defense: 71.28562
       energy: 107.935715
-      mobility: 94.03361
+      mobility: 92.47753
       capacity: 115.92
       firePower: 6.4428535
       bulletSpeed: 12
@@ -1228,15 +1148,15 @@ MonoBehaviour:
       healthRegen: 2.458125
       energyCap: 99.149315
       energyRegen: 8.786401
-      moveSpeed: 7.450282
+      moveSpeed: 5.8942103
       turnSpeed: 74.4288
       gemCap: 75
       peopleCap: 40.92
     powerScoreBreakdownAtShipLevel:
-      offense: 62.377327
+      offense: 58.34733
       defense: 182.86311
       energy: 165.737
-      mobility: 113.86239
+      mobility: 112.28699
       capacity: 234.8
       firePower: 9.019995
       bulletSpeed: 12
@@ -1247,171 +1167,11 @@ MonoBehaviour:
       healthRegen: 6.305625
       energyCap: 154.0218
       energyRegen: 11.7152
-      moveSpeed: 7.542832
+      moveSpeed: 5.96743
       turnSpeed: 93.2864
       gemCap: 169.4
       peopleCap: 65.40001
     componentMass: 12.3644
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_16
-    upgradeTreeShipName: Dusk
-    prefab: {fileID: 7902693480938632516, guid: de88c8dc273bcfc4c99a355388665402, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: bb0b333f6da8d7944a5a9d2a7e432b27, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 0b2eaef17066ede4da7b2b72923b52d2, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: b62281ecbf7086b48bccd730cf55900a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 54863b8403281df41ada451f3ae19e57, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: bb0b333f6da8d7944a5a9d2a7e432b27, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 0b2eaef17066ede4da7b2b72923b52d2, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: b62281ecbf7086b48bccd730cf55900a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 54863b8403281df41ada451f3ae19e57, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 430.91782
-    powerScoreAtMaxLevel: 1428.76
-    powerScoreBreakdown:
-      offense: 62.364204
-      defense: 86.53174
-      energy: 96.15
-      mobility: 86.490074
-      capacity: 137.50227
-      firePower: 14.324891
-      bulletSpeed: 12
-      fireRate: 7.0293136
-      sustainedDps: 32.990623
-      rammingPower: 3.6
-      healthCap: 83.54788
-      healthRegen: 2.9838529
-      energyCap: 93.15
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 72.71407
-      gemCap: 92.74108
-      peopleCap: 44.761196
-    powerScoreBreakdownAtShipLevel:
-      offense: 74.51416
-      defense: 230.9646
-      energy: 158.25
-      mobility: 99.71082
-      capacity: 307.92303
-      firePower: 20.054848
-      bulletSpeed: 12
-      fireRate: 7.0293136
-      sustainedDps: 46.186874
-      rammingPower: 5.3999996
-      healthCap: 223.0003
-      healthRegen: 7.9642954
-      energyCap: 155.25
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 85.93482
-      gemCap: 226.35838
-      peopleCap: 81.56465
-    componentMass: 13.386122
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_06
-    upgradeTreeShipName: Eclipse
-    prefab: {fileID: 2613570878766228892, guid: 70ba1ae4195f2084fb23ed7f456e3fcc, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: c70ee4638c060114c88f60a64be75d8f, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 165d908323f4a654d9ac401cb0634ba2, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: bac13417f95ea8246b141d53cd0a3e7a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 603061d927ec40242a7c629f4b8bf4a4, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: c70ee4638c060114c88f60a64be75d8f, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 165d908323f4a654d9ac401cb0634ba2, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: bac13417f95ea8246b141d53cd0a3e7a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 603061d927ec40242a7c629f4b8bf4a4, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 467.70685
-    powerScoreAtMaxLevel: 1451.7317
-    powerScoreBreakdown:
-      offense: 48.705944
-      defense: 71.66474
-      energy: 62.35
-      mobility: 180.3876
-      capacity: 138.60764
-      firePower: 4.7222166
-      bulletSpeed: 12
-      fireRate: 2.3287528
-      sustainedDps: 10.996876
-      rammingPower: 4.2449746
-      healthCap: 69.19354
-      healthRegen: 2.4711976
-      energyCap: 56.35
-      energyRegen: 6
-      moveSpeed: 5.0876
-      turnSpeed: 167
-      gemCap: 86.46221
-      peopleCap: 52.145428
-    powerScoreBreakdownAtShipLevel:
-      offense: 60.28855
-      defense: 216.80574
-      energy: 110.2
-      mobility: 232.3824
-      capacity: 307.9344
-      firePower: 7.5555468
-      bulletSpeed: 12
-      fireRate: 2.3287528
-      sustainedDps: 17.595
-      rammingPower: 6.06425
-      healthCap: 209.32968
-      healthRegen: 7.47606
-      energyCap: 101.2
-      energyRegen: 9
-      moveSpeed: 5.1824
-      turnSpeed: 218
-      gemCap: 219.07788
-      peopleCap: 88.8565
-    componentMass: 10.969606
     lockedInUpgradeTree: 0
   - chassisId: NightAye_09B
     upgradeTreeShipName: Aftergaze
@@ -1450,14 +1210,14 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: 7ca93f04eb0118248add54311d210d6d, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 410.2005
-    powerScoreAtMaxLevel: 1521.0366
+    minHomePlanetLevel: 3
+    powerScore: 408.6444
+    powerScoreAtMaxLevel: 1202.4259
     powerScoreBreakdown:
-      offense: 54.180187
+      offense: 50.770187
       defense: 71.28562
       energy: 107.935715
-      mobility: 94.03361
+      mobility: 92.47753
       capacity: 115.92
       firePower: 6.4428535
       bulletSpeed: 12
@@ -1468,30 +1228,190 @@ MonoBehaviour:
       healthRegen: 2.458125
       energyCap: 99.149315
       energyRegen: 8.786401
-      moveSpeed: 7.450282
+      moveSpeed: 5.8942103
       turnSpeed: 74.4288
       gemCap: 75
       peopleCap: 40.92
     powerScoreBreakdownAtShipLevel:
-      offense: 66.4759
-      defense: 238.65186
-      energy: 194.63765
-      mobility: 123.77679
-      capacity: 294.24
-      firePower: 10.308565
+      offense: 58.34733
+      defense: 182.86311
+      energy: 165.737
+      mobility: 112.28699
+      capacity: 234.8
+      firePower: 9.019995
       bulletSpeed: 12
       fireRate: 6.827333
-      sustainedDps: 35.190002
-      rammingPower: 5
-      healthCap: 230.42249
-      healthRegen: 8.229375
-      energyCap: 181.45805
-      energyRegen: 13.179601
-      moveSpeed: 7.589107
-      turnSpeed: 102.7152
-      gemCap: 216.6
-      peopleCap: 77.64
+      sustainedDps: 30.791254
+      rammingPower: 4.5
+      healthCap: 176.5575
+      healthRegen: 6.305625
+      energyCap: 154.0218
+      energyRegen: 11.7152
+      moveSpeed: 5.96743
+      turnSpeed: 93.2864
+      gemCap: 169.4
+      peopleCap: 65.40001
     componentMass: 12.3644
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_06
+    upgradeTreeShipName: Eclipse
+    prefab: {fileID: 2613570878766228892, guid: 70ba1ae4195f2084fb23ed7f456e3fcc, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c70ee4638c060114c88f60a64be75d8f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 165d908323f4a654d9ac401cb0634ba2, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: bac13417f95ea8246b141d53cd0a3e7a, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 603061d927ec40242a7c629f4b8bf4a4, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: d17a6b3ced36d204bbe6abcb1da028bb, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c70ee4638c060114c88f60a64be75d8f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 165d908323f4a654d9ac401cb0634ba2, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: bac13417f95ea8246b141d53cd0a3e7a, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 603061d927ec40242a7c629f4b8bf4a4, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 466.64426
+    powerScoreAtMaxLevel: 1169.629
+    powerScoreBreakdown:
+      offense: 45.295944
+      defense: 71.66474
+      energy: 62.35
+      mobility: 179.325
+      capacity: 138.60764
+      firePower: 4.7222166
+      bulletSpeed: 12
+      fireRate: 2.3287528
+      sustainedDps: 10.996876
+      rammingPower: 4.2449746
+      healthCap: 69.19354
+      healthRegen: 2.4711976
+      energyCap: 56.35
+      energyRegen: 6
+      moveSpeed: 4.025
+      turnSpeed: 167
+      gemCap: 86.46221
+      peopleCap: 52.145428
+    powerScoreBreakdownAtShipLevel:
+      offense: 52.397682
+      defense: 168.4254
+      energy: 94.25
+      mobility: 213.975
+      capacity: 251.49216
+      firePower: 6.611103
+      bulletSpeed: 12
+      fireRate: 2.3287528
+      sustainedDps: 15.395625
+      rammingPower: 5.4578247
+      healthCap: 162.61763
+      healthRegen: 5.8077717
+      energyCap: 86.25
+      energyRegen: 8
+      moveSpeed: 4.075
+      turnSpeed: 201
+      gemCap: 174.87268
+      peopleCap: 76.61947
+    componentMass: 10.969606
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_01
+    upgradeTreeShipName: Watch
+    prefab: {fileID: 205462326752351772, guid: d1f020ad95eb059439f6df7cef25e240, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 12940fa245e21c542a187a61289d32dd, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: bc545043fd3a487428c3de6b02baeec1, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: f7078ae74c0377549880396d24d695d8, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 85fee7ff4911e1d4db616f4f4f1f9429, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a6cf4f52c93efbe4a98574fa515445c1, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 12940fa245e21c542a187a61289d32dd, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: bc545043fd3a487428c3de6b02baeec1, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: f7078ae74c0377549880396d24d695d8, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 85fee7ff4911e1d4db616f4f4f1f9429, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 260.73126
+    powerScoreAtMaxLevel: 768.5781
+    powerScoreBreakdown:
+      offense: 78.900055
+      defense: 21.206251
+      energy: 127.2
+      mobility: 25.4
+      capacity: 58.800003
+      firePower: 36.59157
+      bulletSpeed: 12
+      fireRate: 4.808484
+      sustainedDps: 43.9875
+      rammingPower: 3.5
+      healthCap: 20.475
+      healthRegen: 0.73125005
+      energyCap: 124.2
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 14
+      gemCap: 30
+      peopleCap: 28.800001
+    powerScoreBreakdownAtShipLevel:
+      offense: 108.355
+      defense: 53.015625
+      energy: 251.4
+      mobility: 25.4
+      capacity: 103.2
+      firePower: 58.546516
+      bulletSpeed: 12
+      fireRate: 4.808484
+      sustainedDps: 70.38
+      rammingPower: 5
+      healthCap: 51.1875
+      healthRegen: 1.828125
+      energyCap: 248.4
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 14
+      gemCap: 60
+      peopleCap: 43.2
+    componentMass: 3.330264
     lockedInUpgradeTree: 0
   - chassisId: NightAye_05
     upgradeTreeShipName: Nightwatch
@@ -1531,13 +1451,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: b1e09afb9cca24849be0ecf69a9e1a1e, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 477.41763
-    powerScoreAtMaxLevel: 1772.1531
+    powerScore: 476.63516
+    powerScoreAtMaxLevel: 1771.3365
     powerScoreBreakdown:
-      offense: 53.760002
+      offense: 50.35
       defense: 85.18111
       energy: 85.14903
-      mobility: 155.3873
+      mobility: 154.60481
       capacity: 131.30257
       firePower: 8.625
       bulletSpeed: 12
@@ -1548,15 +1468,15 @@ MonoBehaviour:
       healthRegen: 2.937279
       energyCap: 80.73069
       energyRegen: 4.418346
-      moveSpeed: 3.746463
+      moveSpeed: 2.9639738
       turnSpeed: 145.5288
       gemCap: 89.930405
       peopleCap: 41.37216
     powerScoreBreakdownAtShipLevel:
-      offense: 66.99
+      offense: 62.65
       defense: 289.38922
       energy: 159.6204
-      mobility: 199.8262
+      mobility: 199.02914
       capacity: 350.77728
       firePower: 13.799999
       bulletSpeed: 12
@@ -1567,91 +1487,91 @@ MonoBehaviour:
       healthRegen: 9.978938
       energyCap: 152.99289
       energyRegen: 6.627519
-      moveSpeed: 3.816273
+      moveSpeed: 3.0192032
       turnSpeed: 189.23514
       gemCap: 267.576
       peopleCap: 83.20128
     componentMass: 12.594847
     lockedInUpgradeTree: 0
-  - chassisId: NightAye_14
-    upgradeTreeShipName: Pulsewatch
-    prefab: {fileID: 4515118764451790365, guid: ac23a329dfad6e547b33df8d2f05179f, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+  - chassisId: NightAye_16
+    upgradeTreeShipName: Dusk
+    prefab: {fileID: 7902693480938632516, guid: de88c8dc273bcfc4c99a355388665402, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+      sprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 9d4aee71dea45004ca1611ae83cb01bb, type: 3}
+      sprite: {fileID: 21300000, guid: bb0b333f6da8d7944a5a9d2a7e432b27, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: b783dfd1e8a8b2849b688c5f084a12f7, type: 3}
+      sprite: {fileID: 21300000, guid: 0b2eaef17066ede4da7b2b72923b52d2, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 34054783554feae4daf91e3c95ec6d52, type: 3}
+      sprite: {fileID: 21300000, guid: b62281ecbf7086b48bccd730cf55900a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: b7dc134d5889afe44a4ecc6d914d7608, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+      sprite: {fileID: 21300000, guid: 54863b8403281df41ada451f3ae19e57, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+      sprite: {fileID: 21300000, guid: 46c4c805158af1f49b62f0897b114efb, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 9d4aee71dea45004ca1611ae83cb01bb, type: 3}
+      sprite: {fileID: 21300000, guid: bb0b333f6da8d7944a5a9d2a7e432b27, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: b783dfd1e8a8b2849b688c5f084a12f7, type: 3}
+      sprite: {fileID: 21300000, guid: 0b2eaef17066ede4da7b2b72923b52d2, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 34054783554feae4daf91e3c95ec6d52, type: 3}
+      sprite: {fileID: 21300000, guid: b62281ecbf7086b48bccd730cf55900a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: b7dc134d5889afe44a4ecc6d914d7608, type: 3}
+      sprite: {fileID: 21300000, guid: 54863b8403281df41ada451f3ae19e57, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 509.62967
-    powerScoreAtMaxLevel: 2110.3845
+    powerScore: 428.54184
+    powerScoreAtMaxLevel: 1825.3208
     powerScoreBreakdown:
-      offense: 47.912857
-      defense: 107.817955
-      energy: 57.655
-      mobility: 150.57945
-      capacity: 177.63538
-      firePower: 3.5876715
+      offense: 58.954205
+      defense: 86.53174
+      energy: 96.15
+      mobility: 84.114075
+      capacity: 137.50227
+      firePower: 14.324891
       bulletSpeed: 12
-      fireRate: 3.0651839
-      sustainedDps: 10.996873
-      rammingPower: 3.8500001
-      healthCap: 104.1001
-      healthRegen: 3.717861
-      energyCap: 52.555
-      energyRegen: 5.1
-      moveSpeed: 4.3244605
-      turnSpeed: 139.2
-      gemCap: 122.129486
-      peopleCap: 55.505898
+      fireRate: 7.0293136
+      sustainedDps: 32.990623
+      rammingPower: 3.6
+      healthCap: 83.54788
+      healthRegen: 2.9838529
+      energyCap: 93.15
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 72.71407
+      gemCap: 92.74108
+      peopleCap: 44.761196
     powerScoreBreakdownAtShipLevel:
-      offense: 58.64546
-      defense: 381.82654
-      energy: 102.985
-      mobility: 194.02504
-      capacity: 493.3416
-      firePower: 5.740275
+      offense: 76.24914
+      defense: 303.18106
+      energy: 189.3
+      mobility: 103.94519
+      capacity: 393.13336
+      firePower: 22.919827
       bulletSpeed: 12
-      fireRate: 3.0651839
-      sustainedDps: 17.594997
-      rammingPower: 5.5
-      healthCap: 368.6601
-      healthRegen: 13.166431
-      energyCap: 95.335
-      energyRegen: 7.65
-      moveSpeed: 4.4050403
-      turnSpeed: 181.8
-      gemCap: 377.518
-      peopleCap: 115.82361
-    componentMass: 20.079823
+      fireRate: 7.0293136
+      sustainedDps: 52.785
+      rammingPower: 6.3
+      healthCap: 292.72653
+      healthRegen: 10.454517
+      energyCap: 186.3
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 92.54519
+      gemCap: 293.167
+      peopleCap: 99.96638
+    componentMass: 13.386122
     lockedInUpgradeTree: 0
   - chassisId: NightAye_15
     upgradeTreeShipName: Iris
@@ -1690,14 +1610,14 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: 3775d37c3be531044977cf1734035353, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 507.99573
-    powerScoreAtMaxLevel: 2113.6108
+    minHomePlanetLevel: 4
+    powerScore: 506.9331
+    powerScoreAtMaxLevel: 1755.8096
     powerScoreBreakdown:
-      offense: 67.91424
+      offense: 64.50424
       defense: 69.184616
       energy: 155.5
-      mobility: 131.7731
+      mobility: 130.71051
       capacity: 123.15048
       firePower: 15.576124
       bulletSpeed: 12
@@ -1708,30 +1628,110 @@ MonoBehaviour:
       healthRegen: 2.3856764
       energyCap: 149.5
       energyRegen: 6
-      moveSpeed: 5.0876
+      moveSpeed: 4.025
       turnSpeed: 118.385506
       gemCap: 79.3932
       peopleCap: 43.75728
     powerScoreBreakdownAtShipLevel:
-      offense: 91.615135
-      defense: 279.77695
-      energy: 343.5
-      mobility: 183.42151
-      capacity: 358.49417
-      firePower: 28.037022
+      offense: 81.349915
+      defense: 227.12885
+      energy: 296.5
+      mobility: 169.427
+      capacity: 299.65823
+      firePower: 24.921797
       bulletSpeed: 12
       fireRate: 11.428114
-      sustainedDps: 79.1775
-      rammingPower: 5.5
-      healthCap: 270.12946
-      healthRegen: 9.647481
-      energyCap: 333.5
-      energyRegen: 10
-      moveSpeed: 5.214
-      turnSpeed: 168.7075
-      gemCap: 266.1796
-      peopleCap: 92.31457
+      sustainedDps: 70.38
+      rammingPower: 5
+      healthCap: 219.29681
+      healthRegen: 7.8320303
+      energyCap: 287.5
+      energyRegen: 9
+      moveSpeed: 4.1
+      turnSpeed: 156.127
+      gemCap: 219.483
+      peopleCap: 80.17524
     componentMass: 10.981121
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_14
+    upgradeTreeShipName: Pulsewatch
+    prefab: {fileID: 4515118764451790365, guid: ac23a329dfad6e547b33df8d2f05179f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 9d4aee71dea45004ca1611ae83cb01bb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b783dfd1e8a8b2849b688c5f084a12f7, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 34054783554feae4daf91e3c95ec6d52, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: b7dc134d5889afe44a4ecc6d914d7608, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1e0acbe880ad4304ebe6f9a48d7a3b82, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 9d4aee71dea45004ca1611ae83cb01bb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b783dfd1e8a8b2849b688c5f084a12f7, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 34054783554feae4daf91e3c95ec6d52, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: b7dc134d5889afe44a4ecc6d914d7608, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 508.72647
+    powerScoreAtMaxLevel: 2566.6465
+    powerScoreBreakdown:
+      offense: 44.502857
+      defense: 107.817955
+      energy: 57.655
+      mobility: 149.67625
+      capacity: 177.63538
+      firePower: 3.5876715
+      bulletSpeed: 12
+      fireRate: 3.0651839
+      sustainedDps: 10.996873
+      rammingPower: 3.8500001
+      healthCap: 104.1001
+      healthRegen: 3.717861
+      energyCap: 52.555
+      energyRegen: 5.1
+      moveSpeed: 3.42125
+      turnSpeed: 139.2
+      gemCap: 122.129486
+      peopleCap: 55.505898
+    powerScoreBreakdownAtShipLevel:
+      offense: 57.572994
+      defense: 473.16272
+      energy: 118.095
+      mobility: 207.58125
+      capacity: 598.57697
+      firePower: 6.457809
+      bulletSpeed: 12
+      fireRate: 3.0651839
+      sustainedDps: 19.79437
+      rammingPower: 6.05
+      healthCap: 456.84677
+      healthRegen: 16.315952
+      energyCap: 109.595
+      energyRegen: 8.5
+      moveSpeed: 3.5062501
+      turnSpeed: 196
+      gemCap: 462.64746
+      peopleCap: 135.92952
+    componentMass: 20.079823
     lockedInUpgradeTree: 0
   - chassisId: NightAye_04
     upgradeTreeShipName: Sentinel
@@ -1771,13 +1771,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: fab4bb177ffdcd4408185af592287c33, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 472.46497
-    powerScoreAtMaxLevel: 2246.3357
+    powerScore: 470.08896
+    powerScoreAtMaxLevel: 2243.9597
     powerScoreBreakdown:
-      offense: 56.397385
+      offense: 52.987385
       defense: 89.85654
       energy: 65.1
-      mobility: 163.776
+      mobility: 161.4
       capacity: 133.36993
       firePower: 12.9333105
       bulletSpeed: 12
@@ -1788,15 +1788,15 @@ MonoBehaviour:
       healthRegen: 3.0985005
       energyCap: 62.1
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 150
       gemCap: 91.73976
       peopleCap: 41.630173
     powerScoreBreakdownAtShipLevel:
-      offense: 77.500015
+      offense: 72.85001
       defense: 378.79816
       energy: 147.9
-      mobility: 263.776
+      mobility: 261.4
       capacity: 437.44305
       firePower: 23.279959
       bulletSpeed: 12
@@ -1807,11 +1807,91 @@ MonoBehaviour:
       healthRegen: 13.062006
       energyCap: 144.9
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 250
       gemCap: 338.05945
       peopleCap: 99.38362
     componentMass: 13.506238
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_10
+    upgradeTreeShipName: Voidiris
+    prefab: {fileID: 6432900422197720644, guid: df0f6ce3bfa988c4b8a629b50c9e8f20, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2228d53b730eb004bb4efed7bcfb3dbf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 28be3b9a5b7b7984eaf3dcb77cf96d46, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e3e6d437d4b2588418d01d2a0c21b93b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 14f65faa8314f6943bbd121f8be70429, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2228d53b730eb004bb4efed7bcfb3dbf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 28be3b9a5b7b7984eaf3dcb77cf96d46, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e3e6d437d4b2588418d01d2a0c21b93b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 14f65faa8314f6943bbd121f8be70429, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 620.8813
+    powerScoreAtMaxLevel: 2179.4387
+    powerScoreBreakdown:
+      offense: 54.70941
+      defense: 75.037506
+      energy: 124.7
+      mobility: 248.65
+      capacity: 155.1
+      firePower: 12.9333105
+      bulletSpeed: 12
+      fireRate: 3.4011018
+      sustainedDps: 21.993752
+      rammingPower: 4.375
+      healthCap: 72.450005
+      healthRegen: 2.5874999
+      energyCap: 112.7
+      energyRegen: 12
+      moveSpeed: 8.05
+      turnSpeed: 224
+      gemCap: 97.5
+      peopleCap: 57.600002
+    powerScoreBreakdownAtShipLevel:
+      offense: 75.55606
+      defense: 277.3125
+      energy: 252.29999
+      mobility: 347.25
+      capacity: 401.9
+      firePower: 23.279959
+      bulletSpeed: 12
+      fireRate: 3.4011018
+      sustainedDps: 39.588753
+      rammingPower: 6.875
+      healthCap: 267.75
+      healthRegen: 9.5625
+      energyCap: 232.29999
+      energyRegen: 20
+      moveSpeed: 8.25
+      turnSpeed: 320
+      gemCap: 291.5
+      peopleCap: 110.4
+    componentMass: 11.65
     lockedInUpgradeTree: 0
   - chassisId: NightAye_02
     upgradeTreeShipName: Stargaze
@@ -1851,13 +1931,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 3307f1cbf1c4ad84794f3af61af1d0ec, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 511.60208
-    powerScoreAtMaxLevel: 2430.4895
+    powerScore: 509.22607
+    powerScoreAtMaxLevel: 2428.1135
     powerScoreBreakdown:
-      offense: 60.740005
+      offense: 57.330006
       defense: 91.6044
       energy: 96.15
-      mobility: 165.2232
+      mobility: 162.8472
       capacity: 134.38072
       firePower: 13.299265
       bulletSpeed: 12
@@ -1868,15 +1948,15 @@ MonoBehaviour:
       healthRegen: 3.1587722
       energyCap: 93.15
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 151.4472
       gemCap: 94.43393
       peopleCap: 39.946793
     powerScoreBreakdownAtShipLevel:
-      offense: 81.91941
+      offense: 77.26942
       defense: 393.42447
       energy: 220.34999
-      mobility: 251.01196
+      mobility: 248.63596
       capacity: 457.66357
       firePower: 23.938675
       bulletSpeed: 12
@@ -1887,7 +1967,7 @@ MonoBehaviour:
       healthRegen: 13.566362
       energyCap: 217.34999
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 237.23596
       gemCap: 357.76965
       peopleCap: 99.89393
@@ -1931,13 +2011,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: e88efa813b8f1b741ae4b467eb0270aa, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 594.712
-    powerScoreAtMaxLevel: 2768.6926
+    powerScore: 593.64935
+    powerScoreAtMaxLevel: 2767.5706
     powerScoreBreakdown:
-      offense: 55.510002
+      offense: 52.1
       defense: 115.607574
       energy: 93.4
-      mobility: 181.19456
+      mobility: 180.13196
       capacity: 183.88483
       firePower: 8.625
       bulletSpeed: 12
@@ -1948,15 +2028,15 @@ MonoBehaviour:
       healthRegen: 3.9864674
       energyCap: 87.4
       energyRegen: 6
-      moveSpeed: 5.0876
+      moveSpeed: 4.025
       turnSpeed: 167.80696
       gemCap: 123.45801
       peopleCap: 60.426823
     powerScoreBreakdownAtShipLevel:
-      offense: 74.149994
+      offense: 69.5
       defense: 489.55322
       energy: 198.59999
-      mobility: 250.8144
+      mobility: 249.7254
       capacity: 583.66064
       firePower: 15.525
       bulletSpeed: 12
@@ -1967,251 +2047,11 @@ MonoBehaviour:
       healthRegen: 16.881145
       energyCap: 188.59999
       energyRegen: 10
-      moveSpeed: 5.214
+      moveSpeed: 4.125
       turnSpeed: 236.1004
       gemCap: 444.93787
       peopleCap: 138.72281
     componentMass: 18.094917
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_12
-    upgradeTreeShipName: Crescent
-    prefab: {fileID: 5367746316872930804, guid: 373164dafd962e2459d67ea4e45b802d, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 568d711771278cb4fbd99ec184324fc3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5f8c1302a549bd84eba8c21756ca9f92, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 2174d98769223c74383023868e9c26d4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2db7dd18c2819634281ac9f682bbe509, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 568d711771278cb4fbd99ec184324fc3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5f8c1302a549bd84eba8c21756ca9f92, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 2174d98769223c74383023868e9c26d4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2db7dd18c2819634281ac9f682bbe509, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 486.23474
-    powerScoreAtMaxLevel: 2890.916
-    powerScoreBreakdown:
-      offense: 61.92969
-      defense: 129.84752
-      energy: 34.05
-      mobility: 121.776
-      capacity: 184.07999
-      firePower: 20.48281
-      bulletSpeed: 12
-      fireRate: 0.5368831
-      sustainedDps: 10.996874
-      rammingPower: 3.5
-      healthCap: 125.370026
-      healthRegen: 4.4775
-      energyCap: 31.05
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 108
-      gemCap: 130.79999
-      peopleCap: 53.279995
-    powerScoreBreakdownAtShipLevel:
-      offense: 89.55594
-      defense: 586.5975
-      energy: 75.45
-      mobility: 193.776
-      capacity: 675.28
-      firePower: 36.869057
-      bulletSpeed: 12
-      fireRate: 0.5368831
-      sustainedDps: 19.794374
-      rammingPower: 5.5
-      healthCap: 566.37
-      healthRegen: 20.2275
-      energyCap: 72.45
-      energyRegen: 3
-      moveSpeed: 11.376
-      turnSpeed: 180
-      gemCap: 530.8
-      peopleCap: 144.48001
-    componentMass: 21.2322
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_10
-    upgradeTreeShipName: Voidiris
-    prefab: {fileID: 6432900422197720644, guid: df0f6ce3bfa988c4b8a629b50c9e8f20, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 2228d53b730eb004bb4efed7bcfb3dbf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 28be3b9a5b7b7984eaf3dcb77cf96d46, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: e3e6d437d4b2588418d01d2a0c21b93b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 14f65faa8314f6943bbd121f8be70429, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 5f1b4cbef756f5644a3e2dd81a4b9364, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 2228d53b730eb004bb4efed7bcfb3dbf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 28be3b9a5b7b7984eaf3dcb77cf96d46, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: e3e6d437d4b2588418d01d2a0c21b93b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 14f65faa8314f6943bbd121f8be70429, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 623.00653
-    powerScoreAtMaxLevel: 2527.9443
-    powerScoreBreakdown:
-      offense: 58.11941
-      defense: 75.037506
-      energy: 124.7
-      mobility: 250.7752
-      capacity: 155.1
-      firePower: 12.9333105
-      bulletSpeed: 12
-      fireRate: 3.4011018
-      sustainedDps: 21.993752
-      rammingPower: 4.375
-      healthCap: 72.450005
-      healthRegen: 2.5874999
-      energyCap: 112.7
-      energyRegen: 12
-      moveSpeed: 10.1752
-      turnSpeed: 224
-      gemCap: 97.5
-      peopleCap: 57.600002
-    powerScoreBreakdownAtShipLevel:
-      offense: 85.72772
-      defense: 327.88126
-      energy: 284.19998
-      mobility: 374.0912
-      capacity: 463.6
-      firePower: 25.866621
-      bulletSpeed: 12
-      fireRate: 3.4011018
-      sustainedDps: 43.987503
-      rammingPower: 7.5
-      healthCap: 316.575
-      healthRegen: 11.30625
-      energyCap: 262.19998
-      energyRegen: 22
-      moveSpeed: 10.4912
-      turnSpeed: 344
-      gemCap: 340
-      peopleCap: 123.600006
-    componentMass: 11.65
-    lockedInUpgradeTree: 0
-  - chassisId: NightAye_08
-    upgradeTreeShipName: Shadow
-    prefab: {fileID: 8022787448804327767, guid: f89e5fecf7039a5469d27e5fa34878f4, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d21545511e2472449b3cec33fe302c92, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 14db6f9c0f4275e4dab499ee58c01938, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 5e70de7d95824fa48ad48bc5edb92648, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 04061b52a3640d84ca8c147c6b708b86, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d21545511e2472449b3cec33fe302c92, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 14db6f9c0f4275e4dab499ee58c01938, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 5e70de7d95824fa48ad48bc5edb92648, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 04061b52a3640d84ca8c147c6b708b86, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 571.69135
-    powerScoreAtMaxLevel: 3192.4568
-    powerScoreBreakdown:
-      offense: 69.92003
-      defense: 89.38788
-      energy: 155.5
-      mobility: 162.72105
-      capacity: 135.69492
-      firePower: 19.904118
-      bulletSpeed: 12
-      fireRate: 9.980911
-      sustainedDps: 43.987503
-      rammingPower: 2.625
-      healthCap: 86.30554
-      healthRegen: 3.0823402
-      energyCap: 149.5
-      energyRegen: 6
-      moveSpeed: 5.0876
-      turnSpeed: 149.33345
-      gemCap: 94.06235
-      peopleCap: 41.63257
-    powerScoreBreakdownAtShipLevel:
-      offense: 103.249146
-      defense: 459.11398
-      energy: 390.5
-      mobility: 315.20224
-      capacity: 534.76733
-      firePower: 39.808235
-      bulletSpeed: 12
-      fireRate: 9.980911
-      sustainedDps: 87.975006
-      rammingPower: 4.5
-      healthCap: 443.28247
-      healthRegen: 15.831512
-      energyCap: 379.5
-      energyRegen: 11
-      moveSpeed: 5.2456
-      turnSpeed: 300.15665
-      gemCap: 417.87268
-      peopleCap: 116.89468
-    componentMass: 14.371521
     lockedInUpgradeTree: 0
   - chassisId: NightAye_19
     upgradeTreeShipName: Gloam
@@ -2251,13 +2091,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: fd165276a9e38e1428417f42a49017d0, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 629.79486
-    powerScoreAtMaxLevel: 3793.0195
+    powerScore: 628.72565
+    powerScoreAtMaxLevel: 3791.8052
     powerScoreBreakdown:
-      offense: 67.468475
+      offense: 64.05847
       defense: 120.28849
       energy: 161.09999
-      mobility: 144.21921
+      mobility: 143.15
       capacity: 174.52466
       firePower: 13.902247
       bulletSpeed: 12
@@ -2268,15 +2108,15 @@ MonoBehaviour:
       healthRegen: 4.1478777
       energyCap: 154.09999
       energyRegen: 7
-      moveSpeed: 5.1192007
+      moveSpeed: 4.05
       turnSpeed: 130.5
       gemCap: 121.83721
       peopleCap: 52.687447
     powerScoreBreakdownAtShipLevel:
-      offense: 95.42072
+      offense: 90.460724
       defense: 630.7264
       energy: 424.1
-      mobility: 225.0352
+      mobility: 223.9
       capacity: 716.7479
       firePower: 27.804495
       bulletSpeed: 12
@@ -2287,11 +2127,171 @@ MonoBehaviour:
       healthRegen: 21.749191
       energyCap: 407.1
       energyRegen: 17
-      moveSpeed: 5.4352007
+      moveSpeed: 4.3
       turnSpeed: 208
       gemCap: 562.02325
       peopleCap: 154.72466
     componentMass: 21.685015
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_08
+    upgradeTreeShipName: Shadow
+    prefab: {fileID: 8022787448804327767, guid: f89e5fecf7039a5469d27e5fa34878f4, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d21545511e2472449b3cec33fe302c92, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 14db6f9c0f4275e4dab499ee58c01938, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 5e70de7d95824fa48ad48bc5edb92648, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 04061b52a3640d84ca8c147c6b708b86, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 498571b4726ffa84ba7b7794003c755b, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d21545511e2472449b3cec33fe302c92, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 14db6f9c0f4275e4dab499ee58c01938, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 5e70de7d95824fa48ad48bc5edb92648, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 04061b52a3640d84ca8c147c6b708b86, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 570.6287
+    powerScoreAtMaxLevel: 3191.3218
+    powerScoreBreakdown:
+      offense: 66.510025
+      defense: 89.38788
+      energy: 155.5
+      mobility: 161.65845
+      capacity: 135.69492
+      firePower: 19.904118
+      bulletSpeed: 12
+      fireRate: 9.980911
+      sustainedDps: 43.987503
+      rammingPower: 2.625
+      healthCap: 86.30554
+      healthRegen: 3.0823402
+      energyCap: 149.5
+      energyRegen: 6
+      moveSpeed: 4.025
+      turnSpeed: 149.33345
+      gemCap: 94.06235
+      peopleCap: 41.63257
+    powerScoreBreakdownAtShipLevel:
+      offense: 98.28915
+      defense: 459.11398
+      energy: 390.5
+      mobility: 314.10666
+      capacity: 534.76733
+      firePower: 39.808235
+      bulletSpeed: 12
+      fireRate: 9.980911
+      sustainedDps: 87.975006
+      rammingPower: 4.5
+      healthCap: 443.28247
+      healthRegen: 15.831512
+      energyCap: 379.5
+      energyRegen: 11
+      moveSpeed: 4.15
+      turnSpeed: 300.15665
+      gemCap: 417.87268
+      peopleCap: 116.89468
+    componentMass: 14.371521
+    lockedInUpgradeTree: 0
+  - chassisId: NightAye_12
+    upgradeTreeShipName: Crescent
+    prefab: {fileID: 5367746316872930804, guid: 373164dafd962e2459d67ea4e45b802d, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 568d711771278cb4fbd99ec184324fc3, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5f8c1302a549bd84eba8c21756ca9f92, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 2174d98769223c74383023868e9c26d4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2db7dd18c2819634281ac9f682bbe509, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c7b561f59ea7acb41b7a4419fd0e2842, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 568d711771278cb4fbd99ec184324fc3, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5f8c1302a549bd84eba8c21756ca9f92, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 2174d98769223c74383023868e9c26d4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2db7dd18c2819634281ac9f682bbe509, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 483.85876
+    powerScoreAtMaxLevel: 3422.8025
+    powerScoreBreakdown:
+      offense: 58.51969
+      defense: 129.84752
+      energy: 34.05
+      mobility: 119.4
+      capacity: 184.07999
+      firePower: 20.48281
+      bulletSpeed: 12
+      fireRate: 0.5368831
+      sustainedDps: 10.996874
+      rammingPower: 3.5
+      healthCap: 125.370026
+      healthRegen: 4.4775
+      energyCap: 31.05
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 108
+      gemCap: 130.79999
+      peopleCap: 53.279995
+    powerScoreBreakdownAtShipLevel:
+      offense: 91.5025
+      defense: 700.785
+      energy: 85.799995
+      mobility: 209.4
+      capacity: 798.07996
+      firePower: 40.96562
+      bulletSpeed: 12
+      fireRate: 0.5368831
+      sustainedDps: 21.993748
+      rammingPower: 6
+      healthCap: 676.62
+      healthRegen: 24.165
+      energyCap: 82.799995
+      energyRegen: 3
+      moveSpeed: 9
+      turnSpeed: 198
+      gemCap: 630.8
+      peopleCap: 167.28
+    componentMass: 21.2322
     lockedInUpgradeTree: 0
   - chassisId: NightAye_20
     upgradeTreeShipName: Afterimage
@@ -2331,13 +2331,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: e984449d056cac34997addac9b4d3fb1, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 654.58563
-    powerScoreAtMaxLevel: 3659.6392
+    powerScore: 653.25073
+    powerScoreAtMaxLevel: 3658.141
     powerScoreBreakdown:
-      offense: 74.18643
+      offense: 70.77643
       defense: 108.17721
       energy: 199.97499
-      mobility: 164.5661
+      mobility: 163.23125
       capacity: 148.10794
       firePower: 20.391518
       bulletSpeed: 12
@@ -2348,15 +2348,15 @@ MonoBehaviour:
       healthRegen: 3.7302477
       energyCap: 191.47499
       energyRegen: 8.5
-      moveSpeed: 6.3911004
+      moveSpeed: 5.05625
       turnSpeed: 147.5
       gemCap: 103.97328
       peopleCap: 44.13466
     powerScoreBreakdownAtShipLevel:
-      offense: 108.002945
+      offense: 103.042946
       defense: 560.9757
       energy: 521.725
-      mobility: 255.7966
+      mobility: 254.3875
       capacity: 598.8477
       firePower: 40.783035
       bulletSpeed: 12
@@ -2367,7 +2367,7 @@ MonoBehaviour:
       healthRegen: 19.343992
       energyCap: 501.97498
       energyRegen: 19.75
-      moveSpeed: 6.7466006
+      moveSpeed: 5.3375
       turnSpeed: 235
       gemCap: 470.83978
       peopleCap: 128.00793
@@ -2411,13 +2411,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 31e53fb356f10f347b4989702242aa21, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 655.27014
-    powerScoreAtMaxLevel: 4469.005
+    powerScore: 654.2076
+    powerScoreAtMaxLevel: 4467.8696
     powerScoreBreakdown:
-      offense: 54.635002
+      offense: 51.225
       defense: 160.57278
       energy: 93.4
-      mobility: 165.3876
+      mobility: 164.325
       capacity: 215.28477
       firePower: 8.625
       bulletSpeed: 12
@@ -2428,15 +2428,15 @@ MonoBehaviour:
       healthRegen: 5.536991
       energyCap: 87.4
       energyRegen: 6
-      moveSpeed: 5.0876
+      moveSpeed: 4.025
       turnSpeed: 152
       gemCap: 155.40398
       peopleCap: 59.880802
     powerScoreBreakdownAtShipLevel:
-      offense: 77.31
+      offense: 72.35
       defense: 867.4671
       energy: 224.9
-      mobility: 302.0456
+      mobility: 300.95
       capacity: 951.7086
       firePower: 17.25
       bulletSpeed: 12
@@ -2447,7 +2447,7 @@ MonoBehaviour:
       healthRegen: 29.912653
       energyCap: 213.9
       energyRegen: 11
-      moveSpeed: 5.2456
+      moveSpeed: 4.15
       turnSpeed: 287
       gemCap: 757.4238
       peopleCap: 194.28477
@@ -2491,13 +2491,13 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: d7a9c08590b3a0147bd38ccd4ccf7f10, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 729.0932
-    powerScoreAtMaxLevel: 3647.409
+    powerScore: 726.7172
+    powerScoreAtMaxLevel: 3645.033
     powerScoreBreakdown:
-      offense: 102.525856
+      offense: 99.11585
       defense: 92.21393
       energy: 251.4
-      mobility: 184.276
+      mobility: 181.9
       capacity: 157.55331
       firePower: 42.76236
       bulletSpeed: 12
@@ -2508,15 +2508,15 @@ MonoBehaviour:
       healthRegen: 3.179791
       energyCap: 248.4
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 170.5
       gemCap: 106.09442
       peopleCap: 51.45889
     powerScoreBreakdownAtShipLevel:
-      offense: 159.33821
+      offense: 154.37822
       defense: 453.77737
       energy: 665.39996
-      mobility: 261.776
+      mobility: 259.4
       capacity: 576.51984
       firePower: 85.52472
       bulletSpeed: 12
@@ -2527,7 +2527,7 @@ MonoBehaviour:
       healthRegen: 15.647495
       energyCap: 662.39996
       energyRegen: 3
-      moveSpeed: 11.376
+      moveSpeed: 9
       turnSpeed: 248
       gemCap: 443.56653
       peopleCap: 132.95331

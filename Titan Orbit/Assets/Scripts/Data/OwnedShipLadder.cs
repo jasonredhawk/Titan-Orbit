@@ -5,9 +5,12 @@ namespace TitanOrbit.Data
     /// Levels 1–6 are 21 ladder slots (1 + 2 + 3 + 4 + 5 + 6). Each slot is one bit
     /// in a <see cref="uint"/> so the ship ghost can carry the set without a list.
     /// Level 7 Titans stay unique planet bays and are not bits here.
-    /// The orbit menus paint a set bit as Free. The server accepts a swap onto that
-    /// card without spending gems, on any owned moon, even when that moon is a
-    /// lower level than the hull. A card with no bit is still a paid next-step buy.
+    /// The orbit menus paint a set bit as Free when the docked planet can still
+    /// sell that hull. The server accepts a swap onto that card without spending
+    /// gems, but only when the planet level is at least the hull level. A level-6
+    /// ship on a level-3 moon can swap down to an owned level-3 card; level 4–6
+    /// cards stay locked. A card with no bit is still a paid next-step buy.
+    /// This helper is store/UI only. It does not change ghost layout or join.
     /// </summary>
     public static class OwnedShipLadder
     {
@@ -32,6 +35,27 @@ namespace TitanOrbit.Data
             if (branch < 0 || branch >= level)
                 return -1;
             return (level - 1) * level / 2 + branch;
+        }
+
+        /// <summary>
+        /// True when this docked planet can offer that family hull.
+        /// Planets sell ships up to their own level: a level-3 moon sells L1–L3.
+        /// Higher cards stay locked even when the player already bought them.
+        /// Titans (level 7) are not gated here — they use the Titan slot rules.
+        /// </summary>
+        /// <param name="hullLevel">Upgrade-tree level of the card.</param>
+        /// <param name="planetLevel">Docked store planet level.</param>
+        public static bool PlanetOffersHullLevel(int hullLevel, int planetLevel)
+        {
+            // Titans sit above the planet cap. Callers apply the Titan bay rules.
+            if (hullLevel > MaxRegularLevel)
+                return hullLevel == 7;
+            if (hullLevel < 1)
+                return false;
+            // [TITAN-ORBIT] Planet level is the sell cap. Owning the card does not
+            // raise that cap — a high-level ship on a low moon can only swap down.
+            int cap = planetLevel < 1 ? 1 : planetLevel;
+            return hullLevel <= cap;
         }
 
         /// <summary>True when this mask already contains that L1–L6 card.</summary>

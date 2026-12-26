@@ -67,6 +67,8 @@ namespace TitanOrbit.ECS
     /// guns keep the nose nearer the lead so the burst still leaves along the
     /// hull. A titan fires as soon as the enemy is in range: Shift aim turns the
     /// turrets through a full circle, and the hull keeps its own flight heading.
+    /// Ship shots aim at the hull where it is now. They do not lead where it will
+    /// be when the bullet arrives, so a moving target can slip the burst.
     /// A bullet on a collision course adds one short, capped drift and keeps the same target.
     /// Asteroids, planets, and moons on the way are avoided by sampling headings
     /// toward the goal and taking the one that stays clear the longest. A rock
@@ -1059,8 +1061,10 @@ namespace TitanOrbit.ECS
                     // Point-mode barrels converge on AimPlanarDir. The nose keeps
                     // the orbit heading in MovePlanarDir so the hull can thrust
                     // around the lead without dragging the shot off the ship.
+                    // Aim at the hull now. Target velocity is left out so a moving
+                    // ship can slip the burst. Shooter velocity stays in the solve.
                     float3 gunLead = LeadAim(
-                        pos, velocity, gunTarget.Position, gunTarget.Velocity,
+                        pos, velocity, gunTarget.Position, float3.zero,
                         bulletSpeed, gunRange, mapW, mapH);
                     ApplyRegularCombatGunAim(ref input, pos, gunLead, mapW, mapH);
                 }
@@ -3714,11 +3718,10 @@ namespace TitanOrbit.ECS
 
                         PlanetSnap orbiting = default;
                         bool leavingRing = inOrbit && TryPlanet(planets, orbitPlanetId, out orbiting);
-                        float3 targetVel = float3.zero;
-                        if (TryShip(ships, brain.GoalNetworkId, out ShipSnap aimed))
-                            targetVel = aimed.Velocity;
+                        // brain.Goal is the tracked hull's current position. Aim there,
+                        // not at a predicted intercept ahead of a moving ship.
                         float3 lead = LeadAim(
-                            pos, velocity, brain.Goal, targetVel, bulletSpeed, gunRange, mapW, mapH);
+                            pos, velocity, brain.Goal, float3.zero, bulletSpeed, gunRange, mapW, mapH);
                         // A bullet adds one latched drift, still on that ship, so the
                         // hull can slide without spinning away.
                         sbyte evadeSide = brain.ApproachSide;
@@ -3775,7 +3778,7 @@ namespace TitanOrbit.ECS
                             // ship and is the wrong place to fly at or to stop.
                             cruise = hostile.Position;
                             float3 defendLead = LeadAim(
-                                pos, velocity, hostile.Position, hostile.Velocity,
+                                pos, velocity, hostile.Position, float3.zero,
                                 bulletSpeed, gunRange, mapW, mapH);
                             hold = CombatHoldDistance(AttackDetectRange(gunRange));
                             float shotDist = ToroidalMapEcs.ToroidalDistance(
@@ -3904,7 +3907,7 @@ namespace TitanOrbit.ECS
                     ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap threat))
             {
                 float3 threatLead = LeadAim(
-                    pos, velocity, threat.Position, threat.Velocity,
+                    pos, velocity, threat.Position, float3.zero,
                     bulletSpeed, gunRange, mapW, mapH);
                 if (titanTurrets)
                 {
@@ -3945,7 +3948,7 @@ namespace TitanOrbit.ECS
                 float3 shotLead = aim;
                 if (TryShip(ships, brain.GoalNetworkId, out ShipSnap shotTarget))
                     shotLead = LeadAim(
-                        pos, velocity, shotTarget.Position, shotTarget.Velocity,
+                        pos, velocity, shotTarget.Position, float3.zero,
                         bulletSpeed, gunRange, mapW, mapH);
                 fire = RegularCombatCanFire(rotation, pos, shotLead, mapW, mapH, false);
             }
@@ -5480,7 +5483,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// World point a shot should fly toward. Bullets spawn as aim × muzzle speed
-        /// plus the shooter's velocity, so the intercept is solved in that relative frame.
+        /// plus the shooter's velocity, so the aim is solved in that relative frame.
+        /// Ship fights pass a zero target velocity and aim at the hull now.
+        /// A stationary pad still uses this so a moving hull's burst meets the turret.
         /// Map width and height come from <see cref="MapStateSingleton"/> via
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/>. A coincident target stays where it is.
         /// </summary>

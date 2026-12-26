@@ -36,9 +36,10 @@ namespace TitanOrbit.Editor
                 "unlocked tiers by total gem cost. A hull stays only when its prefab has a weapon " +
                 "and either an engine or a thruster (SpaceExcalibur-style thruster-only hulls stay). " +
                 "The same part rules apply to every family. Resort order matches " +
-                "TitanOrbit → Ship Families → Resort All Upgrade Trees: cheapest hulls unlock earlier, " +
-                "and branch 0 is the cheapest ship at that level. The price is prefab scale, then " +
-                "base + Per Extra at that ship level, then the family bonuses, then Stat Gem Rates.",
+                "TitanOrbit → Ship Families → Resort All Upgrade Trees: each level takes the cheapest " +
+                "remaining hulls priced at that ship level, and branch 0 is the cheapest ship at that level. " +
+                "The price is prefab scale, then base + Per Extra at that ship level, then the family bonuses, " +
+                "then Stat Gem Rates.",
                 MessageType.Info);
 
             if (GUILayout.Button("Refresh Family List From Project", GUILayout.Height(28)))

@@ -14,7 +14,9 @@ namespace TitanOrbit.UI
 {
     /// <summary>
     /// Moon orbit station menu: deposit gems, ship upgrade tree, and store.
-    /// Client-only hybrid UI. Ship-tree unlock / purchase rules live here; when
+    /// Client-only hybrid UI. Ship-tree unlock / purchase rules live here: a moon
+    /// only sells hulls up to its own level, owned cards swap free inside that cap,
+    /// and a Titan already in flight swaps only onto the same tree slot. When
     /// <see cref="GameManager.DebugFreeShipUpgradeTree"/> is enabled in the Inspector
     /// (NceGameRoot → Game Manager), every tree node is free to click for local testing.
     /// <see cref="GameManager.DebugFreeGear"/> and <see cref="GameManager.DebugFreeCards"/>
@@ -73,7 +75,7 @@ namespace TitanOrbit.UI
         public int ShipLevel { get; private set; } = 1;
         public int BranchIndex { get; private set; }
 
-        /// <summary>L1–L6 cards this player can swap to for free, including on a lower-level moon.</summary>
+        /// <summary>L1–L6 cards this player has already bought. Free swaps still need the docked planet to sell that hull level.</summary>
         public uint OwnedLadderMask { get; private set; } = OwnedShipLadder.StarterMask;
 
         public static MoonOrbitStationUI Instance { get; private set; }
@@ -844,14 +846,24 @@ namespace TitanOrbit.UI
             {
                 if (TryResolveMegaOccupancy(_storePlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
-                if (!EcsGameBridge.TryGetPlanetStateByPlanetId(_storePlanetId, out var planetBank)
-                    || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
-                        _storePlanetId, planetBank.PlanetLevel, planetBank.CurrentGems))
+                // First Titan still waits on a full gem bank. A player who already
+                // flies one skips that bar — they may only swap the same tree slot.
+                bool ownsTitan = currentLevel >= 7;
+                if (!ownsTitan
+                    && (!EcsGameBridge.TryGetPlanetStateByPlanetId(_storePlanetId, out var planetBank)
+                        || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                            _storePlanetId, planetBank.PlanetLevel, planetBank.CurrentGems)))
                     megaUnlockBlocked = true;
             }
 
-            bool tierBlocked = view.Level < 7 && (view.Level > StorePlanetLevel || view.Level > HomePlanetLevel)
-                || megaUnlockBlocked;
+            bool planetBlocksHull = view.Level < 7
+                && !OwnedShipLadder.PlanetOffersHullLevel(view.Level, StorePlanetLevel);
+            bool titanBranchLocked = view.Level == 7
+                && currentLevel >= 7
+                && view.BranchIndex != currentBranch;
+            bool tierBlocked = view.Level < 7 && (planetBlocksHull || view.Level > HomePlanetLevel)
+                || megaUnlockBlocked
+                || titanBranchLocked;
 
             UpgradeTree.GetNextLevelBranchTargets(currentLevel, currentBranch, _nextTargets);
             bool isNextChoice = view.Level == nextLevel && _nextTargets.Contains(view.BranchIndex);
@@ -874,20 +886,30 @@ namespace TitanOrbit.UI
             bool hasChassis = TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out _);
             bool ownedSlot = view.Level < 7
                 && OwnedShipLadder.Contains(OwnedLadderMask, view.Level, view.BranchIndex);
+            // Bought cards stay Free only when this moon can still sell that hull.
             bool canReclaim = ownedSlot
+                && hasChassis
+                && !planetBlocksHull
+                && !megaOccupied
+                && !megaUnarmed
+                && !IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex);
+            // Same Titan tree slot on this moon, different hull. Free. Other branches stay locked.
+            bool canSwapTitan = view.Level == 7
+                && currentLevel >= 7
+                && view.BranchIndex == currentBranch
                 && hasChassis
                 && !megaOccupied
                 && !megaUnarmed
                 && !IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex);
             bool canPurchase = isNextChoice && hasNodePrice && _contributedGems >= nodeCost
                 && !tierBlocked && !megaOccupied && !megaUnarmed && !ownedSlot;
-            bool clickable = !megaOccupied && (canPurchase || canReclaim);
+            bool clickable = !megaOccupied && (canPurchase || canReclaim || canSwapTitan);
 
             view.SetInteractable(clickable);
             // Fill + ink stay paired. Available blue tiles need cream captions —
             // ice-blue type disappears into the mid-blue fill.
             ShipUpgradeTreeNodeUI.RegularCardInk ink;
-            if (canReclaim)
+            if (canReclaim || canSwapTitan)
             {
                 view.SetButtonBackgroundColor(new Color(0.28f, 0.68f, 0.82f, 0.98f));
                 ink = ShipUpgradeTreeNodeUI.RegularCardInk.Available;
@@ -923,7 +945,11 @@ namespace TitanOrbit.UI
                 chassisId,
                 EcsGameBridge.ResolvePlanetFamilyBulletBankIndex(_storePlanetId));
             if (view.Level == 7)
-                view.ApplyMegaShipCardStyle(isCurrent, canPurchase, megaOccupied, tierBlocked);
+                view.ApplyMegaShipCardStyle(
+                    IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex),
+                    canPurchase || canSwapTitan,
+                    megaOccupied,
+                    tierBlocked);
             else
                 view.ApplyRegularCardInk(ink);
 
@@ -945,7 +971,9 @@ namespace TitanOrbit.UI
                 // The hull you are in. Gem amounts stay on cards that still need a purchase.
                 view.SetPrice("Current");
             }
-            else if (canReclaim)
+            else if (titanBranchLocked)
+                view.SetPrice("LOCKED");
+            else if (canReclaim || canSwapTitan)
                 view.SetPrice("Free");
             else if (hasNodePrice)
                 view.SetPrice($"{nodeCost:0}g");
@@ -1240,8 +1268,10 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Handles a paid next-step buy, a free swap onto a card this player already
-        /// owns, or a debug-free hull select. Sends <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>.
-        /// Owned cards are accepted on any moon. Any other level still requires the debug toggle.
+        /// owns, a same-slot Titan swap, or a debug-free hull select. Sends
+        /// <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>. Owned cards are
+        /// accepted only when this moon can still sell that hull. Any other level
+        /// still requires the debug toggle.
         /// </summary>
         public void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
@@ -1260,15 +1290,22 @@ namespace TitanOrbit.UI
             if (IsAlreadyFlyingTreeSlot(nodeLevel, targetBranchIndex))
                 return;
 
-            // Bought cards are free, including on a moon below that hull's level.
+            // Bought cards are free when this moon can still sell that hull.
             // A never-owned card is still only the next step up the tree.
             bool ownedCard = nodeLevel <= OwnedShipLadder.MaxRegularLevel
                 && OwnedShipLadder.Contains(OwnedLadderMask, nodeLevel, targetBranchIndex);
-            if (nodeLevel != ShipLevel + 1 && !ownedCard)
+            bool titanSlotSwap = nodeLevel == 7
+                && ShipLevel >= 7
+                && targetBranchIndex == BranchIndex;
+            if (nodeLevel < 7
+                && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, StorePlanetLevel))
+                return;
+            if (nodeLevel != ShipLevel + 1 && !ownedCard && !titanSlotSwap)
                 return;
 
             MoonOrbitRpcClient.PurchaseShipUpgrade(_storePlanetId, nodeLevel, targetBranchIndex);
-            MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
+            if (!ownedCard && !titanSlotSwap)
+                MoonOrbitRpcClient.RequestContributedGems(_homePlanetId);
         }
 
         /// <summary>

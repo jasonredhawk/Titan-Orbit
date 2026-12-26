@@ -414,10 +414,11 @@ namespace TitanOrbit.Editor
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
                 "Resort Upgrade Tree: recomputes power scores from prefabs, then places ships into levels by total gem cost " +
-                "(cheapest unlock earlier). Within each level, branch 0 is the cheapest hull at that level. " +
+                "(cheapest unlock earlier). Each row is filled with the cheapest remaining hulls priced at that ship level, " +
+                "and branch 0 is the cheapest hull at that level. " +
                 "Cost is prefab scale, then base + Per Extra at that ship level, then the family bonuses, then Stat Gem Rates. " +
                 "The catalog button Recalculate All Families From Profiles & Resort Upgrade Trees uses this same order. " +
-                "Locked tiers keep their list index.",
+                "Locked tiers keep their list index. List order stays the triangular ladder runtime uses.",
                 MessageType.None);
             EditorGUILayout.Space();
             EditorGUILayout.HelpBox(
@@ -1153,8 +1154,7 @@ namespace TitanOrbit.Editor
                 return;
             }
 
-            // Level placement by total gem cost, cheapest first. Within a level, cheapest branch first.
-            list.Sort((a, b) => CompareHullGemCost(def, a.prefab, b.prefab, shipLevel: 1, a.power, b.power));
+            // Level placement by total gem cost at that row's ship level, cheapest first.
             var orderedForTree = OrderPrefabsIntoLevelsByGemCost(list, def);
 
             Undo.RecordObject(def, "Build Ship Family Upgrade Tree");
@@ -1455,12 +1455,16 @@ namespace TitanOrbit.Editor
                     continue;
                 }
 
-                if (!ShipFamilyPowerBarNorm.TryBuildBreakdown(
+                float power = 0f;
+                ShipFamilyPowerScoreBreakdown breakdown = default;
+                if (ShipFamilyPowerBarNorm.TryBuildBreakdown(
                         tier.prefab, def, shipLevel: 1, default,
-                        out _, out ShipFamilyPowerScoreBreakdown breakdown))
-                    continue;
-                float power = breakdown.GetUpgradeTreeSortPowerScore();
-                tier.powerScoreBreakdown = breakdown;
+                        out _, out breakdown))
+                {
+                    power = breakdown.GetUpgradeTreeSortPowerScore();
+                    tier.powerScoreBreakdown = breakdown;
+                }
+
                 tier.componentMass = def.ComputeComponentMassFromPrefab(tier.prefab);
 
                 if (!tier.lockedInUpgradeTree)
@@ -1475,59 +1479,19 @@ namespace TitanOrbit.Editor
                 return result;
             }
 
-            List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)> orderedUnlocked =
-                OrderUpgradeTreeEntriesByGemCost(unlockedWithPrefab, def);
-
             Undo.RecordObject(def, "Resort Ship Family Upgrade Tree");
 
-            var newTree = new List<ShipFamilyChassisTierEntry>(treeCount + trailingNoPrefab.Count);
-            int unlockedIdx = 0;
-            int currentLevel = 1;
-            int shipsAtCurrentLevel = 1;
-            int assignedAtThisLevel = 0;
-
-            for (int i = 0; i < treeCount; i++)
+            var previousTree = def.upgradeTree;
+            var newTree = BuildUpgradeTreeSortedByGemCostAndLevel(
+                def, unlockedWithPrefab, trailingNoPrefab);
+            if (!UpgradeTreeKeepsLadderSlots(previousTree, newTree, out string ladderError))
             {
-                ShipFamilyChassisTierEntry tier = def.upgradeTree[i];
-                if (tier == null)
-                {
-                    newTree.Add(null);
-                    continue;
-                }
-
-                ShipFamilyChassisTierEntry entry;
-                if (tier.lockedInUpgradeTree)
-                {
-                    entry = tier;
-                }
-                else if (tier.prefab != null)
-                {
-                    if (unlockedIdx >= orderedUnlocked.Count)
-                        continue;
-                    var (sortedEntry, power, breakdown) = orderedUnlocked[unlockedIdx++];
-                    entry = sortedEntry;
-                    entry.powerScore = power;
-                    entry.powerScoreBreakdown = breakdown;
-                }
-                else
-                {
-                    continue;
-                }
-
-                if (assignedAtThisLevel >= shipsAtCurrentLevel)
-                {
-                    currentLevel++;
-                    shipsAtCurrentLevel++;
-                    assignedAtThisLevel = 0;
-                }
-
-                entry.minHomePlanetLevel = currentLevel;
-                newTree.Add(entry);
-                assignedAtThisLevel++;
+                def.upgradeTree = previousTree;
+                result.error = ladderError;
+                if (showDialog)
+                    EditorUtility.DisplayDialog("Resort Upgrade Tree", result.error, "OK");
+                return result;
             }
-
-            for (int i = 0; i < trailingNoPrefab.Count; i++)
-                newTree.Add(trailingNoPrefab[i]);
 
             def.upgradeTree = newTree;
             RefreshMaxLevelPowerScores(def, familyId);
@@ -1543,7 +1507,7 @@ namespace TitanOrbit.Editor
             ShipFamilyPowerBarNorm.InvalidateCache();
 
             result.success = true;
-            result.resortedUnlocked = orderedUnlocked.Count;
+            result.resortedUnlocked = unlockedWithPrefab.Count;
             result.lockedCount = lockedCount;
             result.trailingNoPrefab = trailingNoPrefab.Count;
 
@@ -1551,7 +1515,7 @@ namespace TitanOrbit.Editor
             {
                 EditorUtility.DisplayDialog(
                     "Resort Upgrade Tree",
-                    $"Resorted {orderedUnlocked.Count} unlocked tier(s) with prefabs. " +
+                    $"Resorted {unlockedWithPrefab.Count} unlocked tier(s) with prefabs. " +
                     $"{lockedCount} locked tier(s) kept at their list index. " +
                     $"{trailingNoPrefab.Count} unlocked entr(y/ies) with no prefab appended at the end.",
                     "OK");
@@ -1561,69 +1525,229 @@ namespace TitanOrbit.Editor
         }
 
         /// <summary>
-        /// Cheapest total gem cost into the early triangular rows (1 ship, then 2, then 3…).
-        /// Within a row, branch 0 is the cheapest hull at that row's ship level, so the
-        /// price on the card and the left-to-right order match. Tie-break: lower power, then name.
+        /// Rebuilds the upgrade tree so unlocked hulls fill triangular rows by gem cost
+        /// at that row's ship level. Locked tiers keep their list index. Trailing
+        /// no-prefab rows stay at the end.
+        /// <para>
+        /// [TITAN-ORBIT] Runtime ladder lookup uses list index
+        /// (<c>PlanetShipFamilyConfig.GetLadderLinearIndex</c>), so this rebuild must keep
+        /// the same triangular list order: slot 0 is level 1, the next two slots are level 2,
+        /// and so on. It does not add, drop, or reorder past that prefix except to keep
+        /// locked rows and trailing no-prefab rows in place.
+        /// </para>
         /// </summary>
-        private static List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)> OrderUpgradeTreeEntriesByGemCost(
-            List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)> withPrefab,
-            ShipFamilyDefinition family)
+        static List<ShipFamilyChassisTierEntry> BuildUpgradeTreeSortedByGemCostAndLevel(
+            ShipFamilyDefinition def,
+            List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)> unlockedWithPrefab,
+            List<ShipFamilyChassisTierEntry> trailingNoPrefab)
         {
-            if (withPrefab == null || withPrefab.Count == 0)
-                return new List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
+            var remaining = new List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)>(
+                unlockedWithPrefab ?? new List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)>());
+            var slots = new List<(bool locked, bool isNull, ShipFamilyChassisTierEntry lockedEntry, int level)>();
 
-            // Level 1 cost, including each child's prefab scale, decides which band a hull
-            // belongs to. Extra Level at the destination row then orders the cards the player sees.
-            withPrefab.Sort((a, b) => CompareHullGemCost(
-                family, a.entry?.prefab, b.entry?.prefab, 1, a.power, b.power,
-                a.entry?.chassisId, b.entry?.chassisId));
-
-            var orderedForTree = new List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-            int listIdx = 0;
-            int chunkSize = 1;
-            int level = 1;
-            while (listIdx < withPrefab.Count)
+            int treeCount = def.upgradeTree.Count;
+            for (int i = 0; i < treeCount; i++)
             {
-                var chunk = new List<(ShipFamilyChassisTierEntry entry, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-                for (int c = 0; c < chunkSize && listIdx < withPrefab.Count; c++)
-                    chunk.Add(withPrefab[listIdx++]);
+                ShipFamilyChassisTierEntry tier = def.upgradeTree[i];
+                if (tier == null)
+                {
+                    slots.Add((false, true, null, 0));
+                    continue;
+                }
 
-                int levelForCost = level;
-                chunk.Sort((a, b) => CompareHullGemCost(
-                    family, a.entry?.prefab, b.entry?.prefab, levelForCost, a.power, b.power,
-                    a.entry?.chassisId, b.entry?.chassisId));
+                if (tier.lockedInUpgradeTree)
+                {
+                    slots.Add((true, false, tier, 0));
+                    continue;
+                }
 
-                orderedForTree.AddRange(chunk);
-                chunkSize++;
-                level++;
+                if (tier.prefab != null)
+                    slots.Add((false, false, null, 0));
             }
 
-            return orderedForTree;
+            int currentLevel = 1;
+            int shipsAtCurrentLevel = 1;
+            int assignedAtThisLevel = 0;
+            for (int i = 0; i < slots.Count; i++)
+            {
+                if (assignedAtThisLevel >= shipsAtCurrentLevel)
+                {
+                    currentLevel++;
+                    shipsAtCurrentLevel++;
+                    assignedAtThisLevel = 0;
+                }
+
+                var slot = slots[i];
+                slot.level = currentLevel;
+                slots[i] = slot;
+                assignedAtThisLevel++;
+            }
+
+            var newTree = new List<ShipFamilyChassisTierEntry>(slots.Count + (trailingNoPrefab != null ? trailingNoPrefab.Count : 0));
+            int slotIdx = 0;
+            while (slotIdx < slots.Count)
+            {
+                int level = slots[slotIdx].level;
+                int levelStart = slotIdx;
+                int unlockedSlots = 0;
+                while (slotIdx < slots.Count && slots[slotIdx].level == level)
+                {
+                    if (!slots[slotIdx].locked && !slots[slotIdx].isNull)
+                        unlockedSlots++;
+                    slotIdx++;
+                }
+
+                int levelForCost = level;
+                remaining.Sort((a, b) => CompareHullGemCost(
+                    def, a.entry?.prefab, b.entry?.prefab, levelForCost, a.power, b.power,
+                    a.entry?.chassisId, b.entry?.chassisId));
+
+                int take = Mathf.Min(unlockedSlots, remaining.Count);
+                int takeIdx = 0;
+                for (int s = levelStart; s < slotIdx; s++)
+                {
+                    var slot = slots[s];
+                    if (slot.isNull)
+                    {
+                        newTree.Add(null);
+                        continue;
+                    }
+
+                    ShipFamilyChassisTierEntry entry;
+                    if (slot.locked)
+                    {
+                        entry = slot.lockedEntry;
+                    }
+                    else
+                    {
+                        if (takeIdx >= take)
+                            continue;
+                        var (sortedEntry, power, breakdown) = remaining[takeIdx++];
+                        entry = sortedEntry;
+                        entry.powerScore = power;
+                        entry.powerScoreBreakdown = breakdown;
+                    }
+
+                    if (entry == null)
+                        continue;
+
+                    entry.minHomePlanetLevel = level;
+                    newTree.Add(entry);
+                }
+
+                if (take > 0)
+                    remaining.RemoveRange(0, take);
+            }
+
+            if (trailingNoPrefab != null)
+            {
+                for (int i = 0; i < trailingNoPrefab.Count; i++)
+                    newTree.Add(trailingNoPrefab[i]);
+            }
+
+            return newTree;
         }
 
-        /// <summary>Same cost order for Build Upgrade Tree From Folder (prefab tuples).</summary>
+        /// <summary>
+        /// True when the rebuilt tree still has every original chassis and the same
+        /// triangular list length. Runtime reads <c>upgradeTree[ladderIndex]</c>, so a
+        /// short or shuffled-length tree would be an out-of-range lookup.
+        /// </summary>
+        static bool UpgradeTreeKeepsLadderSlots(
+            List<ShipFamilyChassisTierEntry> previousTree,
+            List<ShipFamilyChassisTierEntry> newTree,
+            out string error)
+        {
+            error = null;
+            if (previousTree == null || newTree == null)
+            {
+                error = "Upgrade tree resort produced an empty tree.";
+                return false;
+            }
+
+            if (newTree.Count != previousTree.Count)
+            {
+                error = $"Upgrade tree resort changed length from {previousTree.Count} to {newTree.Count}. Tree left unchanged.";
+                return false;
+            }
+
+            var before = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            var after = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+            CollectChassisIds(previousTree, before);
+            CollectChassisIds(newTree, after);
+            if (!before.SetEquals(after))
+            {
+                error = "Upgrade tree resort dropped or duplicated a chassis id. Tree left unchanged.";
+                return false;
+            }
+
+            int expectedLevel = 1;
+            int shipsAtLevel = 1;
+            int assignedAtLevel = 0;
+            for (int i = 0; i < newTree.Count; i++)
+            {
+                ShipFamilyChassisTierEntry tier = newTree[i];
+                if (tier == null || (tier.prefab == null && !tier.lockedInUpgradeTree))
+                    continue;
+
+                if (assignedAtLevel >= shipsAtLevel)
+                {
+                    expectedLevel++;
+                    shipsAtLevel++;
+                    assignedAtLevel = 0;
+                }
+
+                if (tier.minHomePlanetLevel != expectedLevel)
+                {
+                    error = $"Upgrade tree slot {i} is level {tier.minHomePlanetLevel}, expected {expectedLevel}. Tree left unchanged.";
+                    return false;
+                }
+
+                assignedAtLevel++;
+            }
+
+            return true;
+        }
+
+        static void CollectChassisIds(List<ShipFamilyChassisTierEntry> tree, HashSet<string> ids)
+        {
+            if (tree == null || ids == null)
+                return;
+
+            for (int i = 0; i < tree.Count; i++)
+            {
+                string id = tree[i] != null ? tree[i].chassisId : null;
+                if (!string.IsNullOrWhiteSpace(id))
+                    ids.Add(id.Trim());
+            }
+        }
+
+        /// <summary>
+        /// Fills triangular rows (1 ship, then 2, then 3…) with the cheapest remaining
+        /// hulls priced at that row's ship level. Branch 0 is the cheapest card on the row.
+        /// Tie-break: lower power, then name.
+        /// </summary>
         static List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)> OrderPrefabsIntoLevelsByGemCost(
-            List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)> sortedByCost,
+            List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)> ships,
             ShipFamilyDefinition family)
         {
             var orderedForTree = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-            if (sortedByCost == null || sortedByCost.Count == 0)
+            if (ships == null || ships.Count == 0)
                 return orderedForTree;
 
-            int listIdx = 0;
+            var remaining = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>(ships);
             int chunkSize = 1;
             int level = 1;
-            while (listIdx < sortedByCost.Count)
+            while (remaining.Count > 0)
             {
-                var chunk = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-                for (int c = 0; c < chunkSize && listIdx < sortedByCost.Count; c++)
-                    chunk.Add(sortedByCost[listIdx++]);
-
                 int levelForCost = level;
-                chunk.Sort((a, b) => CompareHullGemCost(
+                remaining.Sort((a, b) => CompareHullGemCost(
                     family, a.prefab, b.prefab, levelForCost, a.power, b.power));
 
-                orderedForTree.AddRange(chunk);
+                int take = Mathf.Min(chunkSize, remaining.Count);
+                for (int i = 0; i < take; i++)
+                    orderedForTree.Add(remaining[i]);
+                remaining.RemoveRange(0, take);
                 chunkSize++;
                 level++;
             }
