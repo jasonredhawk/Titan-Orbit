@@ -41,7 +41,7 @@ namespace TitanOrbit.ECS
         NativeList<float3> _solveV;
         NativeList<float> _solveYaw;
         NativeList<int> _shipContactCount;
-        /// <summary>Earliest fresh-hit stop this tick. Later contacts must not rewind again.</summary>
+        /// <summary>Earliest fresh-hit departure this tick. Later contacts must not rewind again.</summary>
         NativeList<float3> _freshP;
         /// <summary>Hit time of <see cref="_freshP"/>. 2 means no fresh hit yet.</summary>
         NativeList<float> _freshT;
@@ -108,6 +108,7 @@ namespace TitanOrbit.ECS
             _binCapacity = 128;
             _clientBrokenRocks = new NativeHashMap<Entity, uint>(32, Allocator.Persistent);
             _clientBrokenDrop = new NativeList<Entity>(8, Allocator.Persistent);
+            CreateReplayScratch();
 
             Entity motion;
             if (!SystemAPI.TryGetSingletonEntity<ShipTickMotionTag>(out motion))
@@ -169,6 +170,7 @@ namespace TitanOrbit.ECS
                 _clientBrokenRocks.Dispose();
             if (_clientBrokenDrop.IsCreated)
                 _clientBrokenDrop.Dispose();
+            DisposeReplayScratch();
         }
 
         public void OnUpdate(ref SystemState state)
@@ -243,6 +245,10 @@ namespace TitanOrbit.ECS
             var remoteHistoryLookup = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false);
             var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
 
+            // Before the gather: a replayed hull's pose for this tick is the one that bounces below.
+            if (isClient && forwardTick)
+                ReplayTouchedRemotes(ref state, simTick, dt, mapW, mapH, mobility);
+
             _bodies.Clear();
             foreach (var (transform, velocity, shipState, entity) in SystemAPI
                          .Query<RefRO<LocalTransform>, RefRO<PhysicsVelocity>, RefRO<ShipState>>()
@@ -305,6 +311,8 @@ namespace TitanOrbit.ECS
                     shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: true, integrate: true, dt, mapW, mapH,
                     integratedVelocity: flight);
+                if (isClient)
+                    RememberLocalBody(simTick, _bodies[_bodies.Length - 1]);
             }
 
             if (isClient)
@@ -322,14 +330,16 @@ namespace TitanOrbit.ECS
                     : entity.Index;
 
                 // Remote motor already integrated this tick. The bounce reads that pose
-                // and writes the new velocity so the other hull takes the hit. It does
-                // not write a position teleport. A docked hull is not shoved off the pad.
+                // and writes the same stop the server wrote. Leaving the remote on the
+                // uncorrected motor pose makes the next sample a catch-up sprint.
+                // A docked hull is not shoved off the pad.
                 bool useMotor = remoteMotorLookup.HasComponent(entity)
                                 && remoteMotorLookup[entity].Valid != 0;
                 bool docked = moonLookup.HasComponent(entity)
                               && (moonLookup[entity].IsFullyLanded || moonLookup[entity].IsTakingOff);
                 float3 motorPos = default;
                 float3 motorVel = default;
+                LocalTransform bodyPose = transform.ValueRO;
                 bool writeRemote = false;
                 if (useMotor)
                 {
@@ -340,7 +350,7 @@ namespace TitanOrbit.ECS
                     if (!forwardTick &&
                         !TryReplayRemotePose(
                             remoteHistoryLookup, entity, simTick, dt, mapW, mapH,
-                            ref motorPos, ref motorVel))
+                            ref motorPos, ref motorVel, ref bodyPose.Rotation))
                     {
                         // Ticks older than the motor have no sample. The live pose is
                         // where the hull is now, so using it would bounce the past ship.
@@ -358,7 +368,7 @@ namespace TitanOrbit.ECS
                 }
 
                 AddBody(
-                    ref _bodies, entity, transform.ValueRO, kinematicsLookup, motorLookup,
+                    ref _bodies, entity, bodyPose, kinematicsLookup, motorLookup,
                     shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: writeRemote, integrate: false, dt, mapW, mapH,
                     remote: useMotor, usePose: useMotor, posePosition: motorPos, poseVelocity: motorVel);
@@ -367,38 +377,7 @@ namespace TitanOrbit.ECS
 
             SortByNetworkId(_bodies);
             int count = _bodies.Length;
-            // Grow every scratch list to the body count on its own. Keying only off
-            // _deltaV left a shorter sibling list, and indexing that list is a
-            // player-build memory fault.
-            while (_deltaV.Length < count)
-                _deltaV.Add(float3.zero);
-            while (_deltaP.Length < count)
-                _deltaP.Add(float3.zero);
-            while (_solveV.Length < count)
-                _solveV.Add(float3.zero);
-            while (_solveYaw.Length < count)
-                _solveYaw.Add(0f);
-            while (_shipContactCount.Length < count)
-                _shipContactCount.Add(0);
-            while (_freshP.Length < count)
-                _freshP.Add(float3.zero);
-            while (_freshT.Length < count)
-                _freshT.Add(2f);
-            while (_overlapP.Length < count)
-                _overlapP.Add(float3.zero);
-
-            for (int i = 0; i < count; i++)
-            {
-                _deltaV[i] = float3.zero;
-                _deltaP[i] = float3.zero;
-                _solveV[i] = _bodies[i].Velocity;
-                _solveYaw[i] = 0f;
-                _shipContactCount[i] = 0;
-                _freshP[i] = float3.zero;
-                _freshT[i] = 2f;
-                _overlapP[i] = float3.zero;
-            }
-
+            ResetSolveScratch();
             SolveNearbyPairs(mapW, mapH, dt);
 
             _rocks.Clear();
@@ -442,9 +421,6 @@ namespace TitanOrbit.ECS
 
             for (int i = 0; i < count; i++)
             {
-                if ((uint)i >= (uint)_deltaP.Length || (uint)i >= (uint)_deltaV.Length
-                    || (uint)i >= (uint)_shipContactCount.Length || (uint)i >= (uint)_solveYaw.Length)
-                    continue;
                 ShipTickBody body = _bodies[i];
                 if (body.Write == 0)
                     continue;
@@ -454,44 +430,9 @@ namespace TitanOrbit.ECS
                 if (body.Remote == 0 && !velocityLookup.HasComponent(body.Entity))
                     continue;
 
-                float3 dp = _deltaP[i];
-                dp.y = 0f;
-                float dpLen = math.length(dp);
-                // A fresh hit may rewind the whole step back to the surface. That rewind
-                // is this tick's travel, which can exceed the planet separation cap.
-                // Planet shoves still fit under the cap when the step was short.
-                float3 traveled = ToroidalMapEcs.ShortestOffsetXZ(body.PrePosition, body.Position, mapW, mapH);
-                traveled.y = 0f;
-                float separationCap = math.length(traveled)
-                    + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
-                    + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
-                // Ship overlap uses the same small slide as planets. The bounce is the
-                // velocity change. A multi-unit position shove is what snapped back.
-                if (dpLen > separationCap)
-                    dp *= separationCap / dpLen;
-
-                float3 pos = body.Position + dp;
-                pos.y = 0f;
-                pos = ToroidalMapEcs.Wrap(pos, mapW, mapH);
-
-                float3 vel = body.Velocity + _deltaV[i];
-                vel.y = 0f;
-
-                // The yaw rate was clamped per contact during the solve. Apply it once
-                // here. The next drive slews the nose back toward the cursor.
-                float yaw = 0f;
-                if (_shipContactCount[i] > 0)
-                {
-                    // One tick of yaw, even when several hulls hit at once. Scaling
-                    // the cap by contact count spun the nose through a pileup.
-                    float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees);
-                    yaw = math.clamp(_solveYaw[i] * dt, -yawCap, yawCap);
-                }
-
+                bool separated = ReadSolvedPose(
+                    i, dt, mapW, mapH, out float3 pos, out float3 vel, out float yaw);
                 // Free-flight remotes keep the motor pose. Only a real hit overwrites it.
-                bool separated = math.lengthsq(dp) > 1e-8f
-                                 || math.lengthsq(_deltaV[i]) > 1e-6f
-                                 || math.abs(yaw) > 1e-5f;
                 if (body.Remote != 0 && !separated)
                 {
                     PublishRemoteAsteroidContact(i, body.Entity, asteroidContactLookup);
@@ -519,41 +460,7 @@ namespace TitanOrbit.ECS
                 if (body.Remote != 0 && remoteMotorLookup.HasComponent(body.Entity))
                 {
                     ShipRemoteMotorState remoteMotor = remoteMotorLookup[body.Entity];
-                    remoteMotor.Position = pos;
-                    remoteMotor.Velocity = vel;
-                    remoteMotor.DisplayPosition = pos;
-                    remoteMotor.DisplayRotation = lt.Rotation;
-                    remoteMotor.CorrectionVelocity = float3.zero;
-                    remoteMotor.StepPosX = 0f;
-                    remoteMotor.StepPosZ = 0f;
-                    remoteMotor.StepYaw = 0f;
-                    remoteMotor.StepVelX = 0f;
-                    remoteMotor.StepVelZ = 0f;
-                    bool transferred = math.lengthsq(_deltaV[i]) > 1e-6f;
-                    if (transferred)
-                    {
-                        // The impulse is the motor velocity now. Drop the stale speed
-                        // blend so it cannot put the pre-hit velocity back. Keep the
-                        // position error: the hull did not teleport, and clearing that
-                        // error is a snap when the next sample arrives.
-                        remoteMotor.PendingYawError = 0f;
-                    }
-                    else
-                    {
-                        // Overlap slide only. Keep the same server point, shifted by the slide,
-                        // so the cruise step does not push the hull back into the other ship.
-                        float3 target = ToroidalMapEcs.Wrap(
-                            body.Position + remoteMotor.PendingPosError, mapW, mapH);
-                        float3 remain = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
-                        remain.y = 0f;
-                        remoteMotor.PendingPosError = remain;
-                    }
-
-                    // Velocity or slide. A pre-contact sample must not blend the old
-                    // direction back through the shove. A newer sample still flies a real gap.
-                    remoteMotor.PendingVelError = float3.zero;
-                    remoteMotor.CorrectionTrustTick = remoteMotor.IntegratedTick;
-
+                    ApplyRemoteHit(ref remoteMotor, i, pos, vel, yaw, mapW, mapH);
                     remoteMotorLookup[body.Entity] = remoteMotor;
                     if (remoteHistoryLookup.HasBuffer(body.Entity))
                         PatchRemoteHistory(remoteHistoryLookup[body.Entity], remoteMotor);
@@ -579,9 +486,8 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            // Forward tick only. A rollback must not wipe the live contact the next
-            // drive will read. Remotes are included so their motor stops thrusting
-            // back through the hull it just left.
+            // Forward tick only. A rollback must not wipe the live contact that the
+            // remote position correction reads next tick.
             if (!isClient || forwardTick)
                 CacheShipHullContacts(ref state, asteroidContactLookup);
 
@@ -593,9 +499,146 @@ namespace TitanOrbit.ECS
             FlushScratch(ref state);
         }
 
+        /// <summary>One zeroed solver slot per gathered body, starting from that body's velocity.</summary>
+        void ResetSolveScratch()
+        {
+            int count = _bodies.Length;
+            while (_deltaV.Length < count)
+            {
+                _deltaV.Add(float3.zero);
+                _deltaP.Add(float3.zero);
+                _solveV.Add(float3.zero);
+                _solveYaw.Add(0f);
+                _shipContactCount.Add(0);
+                _freshP.Add(float3.zero);
+                _freshT.Add(2f);
+                _overlapP.Add(float3.zero);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                _deltaV[i] = float3.zero;
+                _deltaP[i] = float3.zero;
+                _solveV[i] = _bodies[i].Velocity;
+                _solveYaw[i] = 0f;
+                _shipContactCount[i] = 0;
+                _freshP[i] = float3.zero;
+                _freshT[i] = 2f;
+                _overlapP[i] = float3.zero;
+            }
+        }
+
         /// <summary>
-        /// Drops the kinematic "do not thrust into this hull" block. The solver
-        /// now holds that constraint. A stale normal would cancel the bounce.
+        /// Pose, velocity, and twist the solve left on one body. False when nothing touched
+        /// it this tick. Map size is the caller's resolved torus.
+        /// </summary>
+        bool ReadSolvedPose(
+            int index,
+            float dt,
+            float mapW,
+            float mapH,
+            out float3 pos,
+            out float3 vel,
+            out float yaw)
+        {
+            ShipTickBody body = _bodies[index];
+            float3 dp = _deltaP[index];
+            dp.y = 0f;
+            float dpLen = math.length(dp);
+            // A fresh hit may rewind the whole step back to the surface. That rewind
+            // is this tick's travel, which can exceed the planet separation cap.
+            // Planet shoves still fit under the cap when the step was short.
+            float3 traveled = ToroidalMapEcs.ShortestOffsetXZ(body.PrePosition, body.Position, mapW, mapH);
+            traveled.y = 0f;
+            float separationCap = math.length(traveled)
+                + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
+                + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
+            // Ship overlap uses the same small slide as planets. The bounce is the
+            // velocity change. A multi-unit position shove is what snapped back.
+            if (dpLen > separationCap)
+                dp *= separationCap / dpLen;
+
+            pos = body.Position + dp;
+            pos.y = 0f;
+            pos = ToroidalMapEcs.Wrap(pos, mapW, mapH);
+
+            vel = body.Velocity + _deltaV[index];
+            vel.y = 0f;
+
+            // The yaw rate was clamped per contact during the solve. Apply it once
+            // here. The next drive slews the nose back toward the cursor.
+            yaw = 0f;
+            if (_shipContactCount[index] > 0)
+            {
+                // One tick of yaw, even when several hulls hit at once. Scaling
+                // the cap by contact count spun the nose through a pileup.
+                float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees);
+                yaw = math.clamp(_solveYaw[index] * dt, -yawCap, yawCap);
+            }
+
+            return math.lengthsq(dp) > 1e-8f
+                || math.lengthsq(_deltaV[index]) > 1e-6f
+                || math.abs(yaw) > 1e-5f;
+        }
+
+        /// <summary>
+        /// Puts a solved hit on a remote motor, so the next motor step continues from the
+        /// bounce. The live tick and a contact replay both land here.
+        /// </summary>
+        void ApplyRemoteHit(
+            ref ShipRemoteMotorState motor,
+            int index,
+            float3 pos,
+            float3 vel,
+            float yaw,
+            float mapW,
+            float mapH)
+        {
+            motor.Position = pos;
+            motor.Velocity = vel;
+            // The motor has to hold the twist too. Twisting only the drawn pose
+            // put the nose back on the next motor step.
+            if (math.abs(yaw) > 1e-5f)
+                motor.Rotation = math.mul(quaternion.RotateY(yaw), motor.Rotation);
+            ShipRemoteMotorSystem.PublishDisplay(ref motor, mapW, mapH);
+            motor.CorrectionVelocity = float3.zero;
+            motor.StepPosX = 0f;
+            motor.StepPosZ = 0f;
+            motor.StepYaw = 0f;
+            motor.StepVelX = 0f;
+            motor.StepVelZ = 0f;
+            bool transferred = math.lengthsq(_deltaV[index]) > 1e-6f;
+            if (transferred)
+            {
+                // The impulse is the motor velocity now. Drop the stale speed
+                // blend so it cannot put the pre-hit velocity back. Drop the
+                // cruise error too: that offset still points at the path from
+                // before the hit, and flying it out is the forward catch-up.
+                motor.PendingPosError = float3.zero;
+                motor.PendingYawError = 0f;
+            }
+            else
+            {
+                // Overlap slide only. Keep the same server point, shifted by the slide,
+                // so the cruise step does not push the hull back into the other ship.
+                float3 target = ToroidalMapEcs.Wrap(
+                    _bodies[index].Position + motor.PendingPosError, mapW, mapH);
+                float3 remain = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
+                remain.y = 0f;
+                motor.PendingPosError = remain;
+            }
+
+            // Velocity or slide. A pre-contact sample must not blend the old
+            // direction back through the shove. A newer sample still flies a real gap.
+            motor.PendingVelError = float3.zero;
+            motor.CorrectionTrustTick = motor.IntegratedTick;
+            if (_shipContactCount[index] > 0)
+                motor.ShipContactTick = motor.IntegratedTick;
+        }
+
+        /// <summary>
+        /// Clears the cached ship contact normals. A stale normal would keep blocking
+        /// part of a remote's position correction after the hulls are apart.
         /// </summary>
         void ClearShipHullMotorBlock(ref SystemState state)
         {
@@ -610,9 +653,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Stores the ship contact normal for the next motor step. Both worlds write
-        /// their own copy (the component is not ghosted). A hull with no contact this
-        /// tick is cleared so thrust works again once the ships are apart.
+        /// Stores the ship contact normal for the next remote position correction. Both
+        /// worlds write their own copy (the component is not ghosted), so the shared motor
+        /// must not read it. A hull with no contact this tick is cleared.
         /// </summary>
         void CacheShipHullContacts(ref SystemState state, ComponentLookup<ShipAsteroidContactState> contacts)
         {
@@ -806,10 +849,8 @@ namespace TitanOrbit.ECS
                 AccumulatedTangent = 0f,
                 StartedInside = startedInside ? (byte)1 : (byte)0,
             });
-            if ((uint)i < (uint)_shipContactCount.Length)
-                _shipContactCount[i] += 1;
-            if ((uint)j < (uint)_shipContactCount.Length)
-                _shipContactCount[j] += 1;
+            _shipContactCount[i] += 1;
+            _shipContactCount[j] += 1;
 
             _overlaps.Add(new ShipTickOverlapElement
             {
@@ -840,9 +881,6 @@ namespace TitanOrbit.ECS
                     ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
                     int ia = contact.IndexA;
                     int ib = contact.IndexB;
-                    if ((uint)ia >= (uint)_solveV.Length || (uint)ib >= (uint)_solveV.Length
-                        || (uint)ia >= (uint)_bodies.Length || (uint)ib >= (uint)_bodies.Length)
-                        continue;
                     float3 vA = _solveV[ia];
                     float3 vB = _solveV[ib];
                     ShipTickBody a = _bodies[ia];
@@ -862,19 +900,12 @@ namespace TitanOrbit.ECS
             for (int c = 0; c < contacts; c++)
             {
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                if ((uint)contact.IndexA >= (uint)_bodies.Length
-                    || (uint)contact.IndexB >= (uint)_bodies.Length
-                    || (uint)contact.IndexA >= (uint)_solveYaw.Length
-                    || (uint)contact.IndexB >= (uint)_solveYaw.Length)
-                    continue;
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
                 float yawA = _solveYaw[contact.IndexA];
                 float yawB = _solveYaw[contact.IndexB];
-                // A yaw kick on a remote pair is not on the server pose. The ghost
-                // then twists the nose back.
-                if (a.Remote != 0 || b.Remote != 0)
-                    continue;
+                // [NETCODE] Remote pairs included. The server twists both hulls, so skipping
+                // it here left the local nose wrong until the next snapshot corrected it.
                 ShipCollisionImpulseLogic.AccumulateYawKick(
                     contact,
                     ShipCollisionImpulseLogic.PlanarHullInertia(a.Mass, HalfExtentX(a), HalfExtentZ(a)),
@@ -890,59 +921,28 @@ namespace TitanOrbit.ECS
             for (int c = 0; c < contacts; c++)
             {
                 ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                if ((uint)contact.IndexA >= (uint)_bodies.Length
-                    || (uint)contact.IndexB >= (uint)_bodies.Length
-                    || (uint)contact.IndexA >= (uint)_solveV.Length
-                    || (uint)contact.IndexB >= (uint)_solveV.Length)
-                    continue;
                 ShipTickBody a = _bodies[contact.IndexA];
                 ShipTickBody b = _bodies[contact.IndexB];
-                // Two remotes stay on their motor poses. A predicted hull still stops
-                // on the contact, including a fresh hit: leaving it inside the remote
-                // is what the next snapshot yanks back. The remote is not shoved.
-                bool remotePair = a.Remote != 0 || b.Remote != 0;
-                if (a.Remote != 0 && b.Remote != 0)
-                    continue;
+                // Same mass split as the server. A remote that keeps the motor pose
+                // is behind the snapshot, and the cruise correction then sprints it
+                // forward to catch that point. Rollback remotes stay unwritable.
                 ShipCollisionImpulseLogic.ComputeShipShipPosition(
                     _solveV[contact.IndexA], _solveV[contact.IndexB], contact,
                     a.Mass, b.Mass, dt,
                     out float3 dPa, out float3 dPb);
                 bool fresh = contact.StartedInside == 0;
-                if (!remotePair)
-                {
+                if (a.Write != 0)
                     AccumulateShipCorrection(contact.IndexA, fresh, contact.HitTime, dPa);
-                    AccumulateShipCorrection(contact.IndexB, fresh, contact.HitTime, dPb);
-                }
-                else if (a.Remote == 0)
-                    AccumulateShipCorrection(contact.IndexA, fresh, contact.HitTime, dPa);
-                else
+                if (b.Write != 0)
                     AccumulateShipCorrection(contact.IndexB, fresh, contact.HitTime, dPb);
             }
 
             int count = _bodies.Length;
-            if (_solveV.Length < count || _deltaV.Length < count || _deltaP.Length < count
-                || _freshP.Length < count || _freshT.Length < count || _overlapP.Length < count
-                || _shipContactCount.Length < count)
-                return;
-
             for (int i = 0; i < count; i++)
             {
                 float3 delta = _solveV[i] - _bodies[i].Velocity;
                 delta.y = 0f;
                 _deltaV[i] = delta;
-
-                // Remotes keep the motor pose. The hit-tick coast is for the predicted hull.
-                if (_bodies[i].Remote != 0)
-                {
-                    float3 remoteOverlap = _overlapP[i];
-                    remoteOverlap.y = 0f;
-                    float remoteLen = math.length(remoteOverlap);
-                    float remoteCap = ShipCollisionImpulseLogic.RestingSeparationStep;
-                    if (remoteLen > remoteCap)
-                        remoteOverlap *= remoteCap / remoteLen;
-                    _deltaP[i] += _freshP[i] + remoteOverlap;
-                    continue;
-                }
 
                 // One earliest departure, or one bounce coast. Summing every contact
                 // rewound the same step several times and snapped the hull.
@@ -957,7 +957,8 @@ namespace TitanOrbit.ECS
                     && OverlapIsSeparating(i))
                 {
                     // The step was integrated on the approach speed. Swap in the bounce
-                    // so this tick already leaves, instead of stalling and catching up.
+                    // so this tick already leaves, instead of stalling and snapping
+                    // forward on the next motor step.
                     float3 coast = delta * dt;
                     coast.y = 0f;
                     _deltaP[i] += coast;
@@ -988,9 +989,6 @@ namespace TitanOrbit.ECS
                     continue;
                 if (contact.StartedInside == 0)
                     return false;
-                if ((uint)contact.IndexA >= (uint)_solveV.Length
-                    || (uint)contact.IndexB >= (uint)_solveV.Length)
-                    return false;
                 float3 n = contact.NormalAFromB;
                 n.y = 0f;
                 if (math.lengthsq(n) < 1e-8f)
@@ -1006,15 +1004,10 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Keep the earliest fresh departure. Resting overlap slides add, then the solve caps the sum.
+        /// Keep the earliest fresh departure. Overlap slides add, then the solve caps the sum.
         /// </summary>
         void AccumulateShipCorrection(int index, bool fresh, float hitTime, float3 delta)
         {
-            if ((uint)index >= (uint)_freshP.Length
-                || (uint)index >= (uint)_freshT.Length
-                || (uint)index >= (uint)_overlapP.Length)
-                return;
-
             delta.y = 0f;
             if (fresh)
             {
@@ -1906,6 +1899,9 @@ namespace TitanOrbit.ECS
         /// Pose a remote hull had at the start of <paramref name="tick"/>, before that
         /// tick's bounce. History keeps the post-bounce pose, so this steps forward one
         /// tick from the previous slot. Map size is the caller's resolved torus.
+        /// The heading is the one that tick's solve used. The live heading may already
+        /// hold the twist from this same hit, and replaying with it bounces the local
+        /// ship off a different surface.
         /// </summary>
         static bool TryReplayRemotePose(
             BufferLookup<ShipRemoteMotorHistoryElement> historyLookup,
@@ -1915,7 +1911,8 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH,
             ref float3 position,
-            ref float3 velocity)
+            ref float3 velocity,
+            ref quaternion rotation)
         {
             if (tick == 0 || dt <= 0f || !historyLookup.HasBuffer(entity))
                 return false;
@@ -1934,6 +1931,11 @@ namespace TitanOrbit.ECS
             position = new float3(entry.X, 0f, entry.Z) + velocity * dt;
             position.y = 0f;
             position = ToroidalMapEcs.Wrap(position, mapW, mapH);
+
+            // No slot for this tick yet means the motor has not stepped it. Hold the last heading.
+            ShipRemoteMotorHistoryElement current = history[(int)(tick % (uint)capacity)];
+            bool hasTick = current.Valid != 0 && current.Tick == tick;
+            rotation = quaternion.RotateY(hasTick ? current.ContactYaw : entry.Yaw);
             return true;
         }
 
@@ -1954,6 +1956,8 @@ namespace TitanOrbit.ECS
 
             entry.X = motor.Position.x;
             entry.Z = motor.Position.z;
+            // ContactYaw stays: rollback replays the hit with the heading from before the twist.
+            entry.Yaw = ShipRemoteFlightSample.YawFromRotation(motor.Rotation);
             entry.VX = motor.Velocity.x;
             entry.VZ = motor.Velocity.z;
             // This slot's pose is the bounce, not the cruise step that arrived here.
@@ -1987,6 +1991,8 @@ namespace TitanOrbit.ECS
             public byte Remote;
             /// <summary>1 when <see cref="HullHalfExtents"/> is the baked covering box.</summary>
             public byte HasHullFootprint;
+            /// <summary>Contact replay only: 1-based index into the replayed hulls. 0 for any other body.</summary>
+            public int Replay;
         }
 
         struct AsteroidTickBody

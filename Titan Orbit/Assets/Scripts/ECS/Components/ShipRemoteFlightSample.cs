@@ -60,6 +60,18 @@ namespace TitanOrbit.ECS
         [GhostField(Quantization = 100, Smoothing = SmoothingAction.Clamp)]
         public float AimDistance;
 
+        /// <summary>
+        /// Flight heading X copied from <see cref="ShipInput.MovePlanarDir"/>. An AI hull in a
+        /// fight flies this way while its guns stay on the aim. Without it the client turned
+        /// the hull toward the guns and flew it off the server path. Zero for a human pilot.
+        /// </summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float MoveX;
+
+        /// <summary>Flight heading Y copied from <see cref="ShipInput.MovePlanarDir"/>.</summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float MoveY;
+
         /// <summary>Forward thrust held on this tick.</summary>
         [GhostField(Smoothing = SmoothingAction.Clamp)]
         public bool Thrust;
@@ -91,6 +103,7 @@ namespace TitanOrbit.ECS
             return new ShipInput
             {
                 AimPlanarDir = new float2(AimX, AimY),
+                MovePlanarDir = new float2(MoveX, MoveY),
                 AimDistance = AimDistance,
                 Thrust = Thrust,
                 Overdrive = Overdrive,
@@ -111,6 +124,8 @@ namespace TitanOrbit.ECS
             AimX = input.AimPlanarDir.x;
             AimY = input.AimPlanarDir.y;
             AimDistance = input.AimDistance;
+            MoveX = input.MovePlanarDir.x;
+            MoveY = input.MovePlanarDir.y;
             Thrust = input.Thrust;
             Overdrive = input.Overdrive;
             DisableSpaceBrakes = input.DisableSpaceBrakes;

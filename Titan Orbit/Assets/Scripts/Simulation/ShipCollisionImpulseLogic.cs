@@ -22,10 +22,10 @@ namespace TitanOrbit.Simulation
     /// the same weight as the speed tax. Planets and moons stay an infinite-mass wall.
     /// Ship↔ship uses that mass on the rounded covering box. The normal is the rounded
     /// surface, not one box face. Friction scrubs the slide. An off-center hit yaws.
-        /// A fresh hit leaves on the solved velocity for the rest of the step.
-        /// Holding the hull on the contact and starting that speed on the next tick
-        /// reads as a catch-up burst. A resting overlap is pushed clear along that normal.
-        /// The next motor step cannot accelerate back through the contact.
+        /// A fresh hit leaves on the solved velocity for the rest of this step.
+        /// Stopping on the contact and starting that speed on the next tick is the
+        /// forward snap. A resting overlap is pushed clear along that normal.
+        /// The next motor step keeps the solved velocity. It must not cancel it.
     /// </para>
     /// </summary>
     public static class ShipCollisionImpulseLogic
@@ -94,7 +94,7 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Resting overlap eases out by at most this distance per tick.
         /// About one slow-cruise step at 60 Hz. A fresh impact does not use this —
-        /// it stops where the hull first touched along this step.
+        /// it leaves on the bounced velocity for the rest of this step.
         /// </summary>
         public const float RestingSeparationStep = 0.15f;
 
@@ -415,13 +415,12 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Position correction after the velocity passes. A fresh hit rewinds to the
-        /// contact and spends the rest of the step on the bounced velocity, so the
-        /// hull does not stall and then catch up on the next tick. The tick keeps
-        /// only the earliest fresh departure, which is what stopped a pileup from
+        /// contact and spends the rest of this step on the bounced velocity, so the
+        /// hull does not stall and then snap forward on the next tick. The tick keeps
+        /// only the earliest fresh departure, which is what stops a pileup from
         /// stacking those rewinds. An overlap that is already separating returns
-        /// zero here; the tick replaces that step with the bounced velocity once.
-        /// A resting overlap eases out by at most
-        /// <see cref="RestingSeparationStep"/>, split by inverse mass.
+        /// zero here; the tick coasts that bounce once. A resting overlap eases out
+        /// by at most <see cref="RestingSeparationStep"/>, split by inverse mass.
         /// </summary>
         public static void ComputeShipShipPosition(
             float3 velocityA,
@@ -446,7 +445,7 @@ namespace TitanOrbit.Simulation
             if (contact.StartedInside == 0)
             {
                 // Leave on the bounce for the unused part of this step. Stopping on
-                // the surface and starting that speed next tick is the catch-up burst.
+                // the surface and starting that speed next tick is the catch-up snap.
                 deltaPositionA = ContactDeparture(
                     contact.MotionA, n, velocityA, contact.HitTime, false, 0f, mB * share, dt, clearOverlap: true);
                 deltaPositionB = ContactDeparture(
@@ -454,8 +453,9 @@ namespace TitanOrbit.Simulation
                 return;
             }
 
-            // The velocity pass already bounced a closing overlap. The tick coasts
-            // that rebound once. A second slide here is the extra shove.
+            // The velocity pass already bounced a closing overlap. Sliding on top of
+            // that rebound shoves the hull again. Leave the pose here; the tick
+            // coasts the bounced velocity once so this step already leaves.
             float3 vA = velocityA;
             float3 vB = velocityB;
             vA.y = 0f;

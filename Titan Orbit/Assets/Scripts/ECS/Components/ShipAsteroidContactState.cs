@@ -11,10 +11,10 @@ namespace TitanOrbit.ECS
     /// <para>
     /// [TITAN-ORBIT] Not ghosted — local predicted / server sim only. Asteroid fields are cleared
     /// every physics tick before events run. Ship↔ship fields are written by the deterministic
-    /// tick and kept across that clear. The next drive removes speed into
-    /// <see cref="HullOutwardNormal"/> so thrust cannot dig the hulls back together,
-    /// and slows yaw so a covering-box turn cannot sweep the hull through the contact.
-    /// The camera does not read this. Unity Physics does not solve ship pairs.
+    /// tick and kept across that clear. Only <see cref="ShipRemoteMotorSystem"/> reads them,
+    /// to keep a remote's position correction from stepping through the other hull.
+    /// The motor must not act on them: they are not restored on rollback, and the other
+    /// ship moves, so speed toward it is often correct. Unity Physics does not solve ship pairs.
     /// </para>
     /// </summary>
     public struct ShipAsteroidContactState : IComponentData
@@ -27,9 +27,8 @@ namespace TitanOrbit.ECS
         public byte InContact;
 
         /// <summary>
-        /// 1 when the deterministic tick found a ship↔ship contact. The next drive
-        /// rejects speed into <see cref="HullOutwardNormal"/> and slows yaw.
-        /// The camera does not ease on it.
+        /// 1 when the deterministic tick found a ship↔ship contact. Read by the client's
+        /// remote position correction only. The motor and the camera ignore it.
         /// </summary>
         public byte InContactHull;
 

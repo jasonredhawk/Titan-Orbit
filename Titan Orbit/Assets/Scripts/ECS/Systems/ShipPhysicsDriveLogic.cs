@@ -47,8 +47,9 @@ namespace TitanOrbit.ECS
     /// step, inward velocity into the rock is removed so continuous thrust cannot dig the hull in
     /// (position shove from AABB spheres was tried and rejected — compound hulls over-estimate).
     /// The same contact also slows yaw: the covering box is not a circle, so a free turn
-    /// sweeps the hull into the rock or the other ship and the contact solve then shoves
-    /// the pivot. Turn stays possible; it is just heavier until the hulls separate.
+    /// sweeps the hull into the rock and the contact solve then shoves the pivot. Turn stays
+    /// possible; it is just heavier until the hull separates. Ship↔ship contact does neither:
+    /// the impulse solve in <see cref="ShipDeterministicTickSystem"/> alone owns that result.
     /// Paired with <see cref="ShipPhysicsDriveSystem"/> and
     /// <see cref="ShipClientPredictedPhysicsDriveSystem"/>.
     /// </summary>
@@ -68,7 +69,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Fraction of taxed turn rate kept while the previous step reported asteroid
-        /// or ship contact. 0.4 means the nose slews at 40% of free-flight speed.
+        /// contact. 0.4 means the nose slews at 40% of free-flight speed.
         /// Yaw is written on the transform before the contact solve, so a full-rate
         /// turn of the covering box digs a corner in and the solve answers with a
         /// translation shove. Slowing the turn shrinks that sweep. Raise toward 1
@@ -557,13 +558,16 @@ namespace TitanOrbit.ECS
             // Moon shield is a kinematic PhysX sphere (PlanetGemMoonShieldColliderTag).
             // Friendly ships omit that layer + GroupIndex; enemy bounce is AfterPhysics.
 
-            // --- Contact: reject inward motor velocity (no position shove) ---
-            // [TITAN-ORBIT] Thrust into a rock or another hull used to fight the contact
-            // solve and sink the ships back together every tick. The normal is from the
-            // previous step. Only the into-surface component is removed, so a bounce,
-            // a slide, and orbit speed stay. Do NOT push LocalTransform here.
+            // --- Asteroid contact: reject inward motor velocity (no position shove) ---
+            // [TITAN-ORBIT] Thrust into a rock used to fight the contact solve and sink
+            // the hull every tick. The normal is from the previous step. Only the
+            // into-surface component is removed, so a bounce, a slide, and orbit speed
+            // stay. Do NOT push LocalTransform here.
+            // [NETCODE] Never do this for another ship. A rock is static, so speed into it
+            // is always wrong. A ship moves, so a heavy rammer must keep the forward speed
+            // the impulse solve left it. The contact cache is also not ghosted, so rollback
+            // replay would apply the block before the hit and snap the owner back.
             RejectInwardAsteroidVelocity(ref vel, in asteroidContact);
-            RejectInwardHullVelocity(ref vel, in asteroidContact);
 
             vel.y = 0f;
             // Keep the bounced linear; only the motor delta above changed it.
@@ -653,17 +657,19 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Turn-rate multiplier for this motor step. 1 in free flight. While the
-        /// previous solve still reports an asteroid or another hull, returns
+        /// Turn-rate multiplier for this motor step. 1 in free flight and against
+        /// another ship. While the previous solve still reports an asteroid, returns
         /// <see cref="ContactTurnRateScale"/> so yaw cannot sweep the covering box
-        /// through the contact at full speed.
+        /// through the rock at full speed.
         /// </summary>
-        /// <param name="contact">Previous step's asteroid / hull contact cache.</param>
+        /// <param name="contact">Previous step's asteroid contact cache.</param>
         /// <returns>Scale in (0, 1] applied to taxed <c>RotationSpeed</c>.</returns>
         public static float ContactTurnScale(in ShipAsteroidContactState contact)
         {
             // Punch-through clears InContact, so a killing ram keeps free turn.
-            if (contact.InContact == 0 && contact.InContactHull == 0)
+            // [NETCODE] Ship contact is ignored on purpose: that flag is not restored
+            // on rollback, so replayed ticks would turn at a different rate than the server.
+            if (contact.InContact == 0)
                 return 1f;
             return ContactTurnRateScale;
         }
@@ -688,31 +694,6 @@ namespace TitanOrbit.ECS
             n = math.normalize(n);
 
             // Negative vn = moving into the rock (opposite the outward normal).
-            float vn = math.dot(vel, n);
-            if (vn >= 0f)
-                return;
-
-            vel -= n * vn;
-            vel.y = 0f;
-        }
-
-        /// <summary>
-        /// Removes velocity into another ship's hull so the next integration cannot
-        /// re-enter a contact the tick just separated. Outward bounce and slide stay.
-        /// </summary>
-        public static void RejectInwardHullVelocity(
-            ref float3 vel,
-            in ShipAsteroidContactState hullContact)
-        {
-            if (hullContact.InContactHull == 0)
-                return;
-
-            float3 n = hullContact.HullOutwardNormal;
-            n.y = 0f;
-            if (math.lengthsq(n) < 1e-8f)
-                return;
-            n = math.normalize(n);
-
             float vn = math.dot(vel, n);
             if (vn >= 0f)
                 return;

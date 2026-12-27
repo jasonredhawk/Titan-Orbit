@@ -55,8 +55,8 @@ namespace TitanOrbit.ECS
             {
                 // Bounce already set PunchThrough this step. Keep it across the clear so
                 // the pair walk below does not arm InContact on a rock this hit destroys.
-                // Ship-hull normal is written by the tick before this system and must
-                // still be there for the next drive. Physics ship pairs are stripped,
+                // Ship-hull normal is written by the tick before this system and must still
+                // be there for the next remote correction. Physics ship pairs are stripped,
                 // so this clear is the only thing that would drop it.
                 byte punchThrough = contact.ValueRO.PunchThrough;
                 byte inContactHull = contact.ValueRO.InContactHull;
