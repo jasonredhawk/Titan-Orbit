@@ -63,6 +63,10 @@ namespace TitanOrbit.Camera
         [Tooltip("0 = static stars. ~0.18 = a gentle twinkle. Keep low — this is a multiply in the shader, not extra draws.")]
         [SerializeField] [Range(0f, 1f)] float twinkle = 0.18f;
 
+        [Header("Parallax speed (all layers)")]
+        [Tooltip("Multiplies ship travel for every star and gas layer, so their speeds keep the same ratio. 1 = the raw per-layer Parallax values below.")]
+        [SerializeField] [Min(0f)] float parallaxSpeed = 2f;
+
         [Header("Far layer (deepest, almost still)")]
         [Tooltip("Cells per world unit. Higher = more tiny distant stars.")]
         [SerializeField] float farDensity = 0.42f;
@@ -139,7 +143,7 @@ namespace TitanOrbit.Camera
         /// <summary>Previous follow position used to accumulate wrap-safe travel.</summary>
         Vector3 lastScrollPos;
 
-        /// <summary>Accumulated ship travel on XZ (not raw world position). Shader multiplies this by each layer’s parallax.</summary>
+        /// <summary>Accumulated ship travel on X, scaled by <see cref="parallaxSpeed"/> (not raw world position). Shader multiplies this by each layer’s parallax.</summary>
         float scrollOffsetX;
 
         /// <summary>Accumulated ship travel on Z. Paired with <see cref="scrollOffsetX"/>.</summary>
@@ -325,8 +329,9 @@ namespace TitanOrbit.Camera
             lastScrollPos = followPos;
 
             ResolveWrapSafeDelta(ref dx, ref dz);
-            scrollOffsetX += dx;
-            scrollOffsetZ += dz;
+            // Scale the step, not the running total, so tuning the speed in Play Mode does not jump the stars.
+            scrollOffsetX += dx * parallaxSpeed;
+            scrollOffsetZ += dz * parallaxSpeed;
         }
 
         /// <summary>

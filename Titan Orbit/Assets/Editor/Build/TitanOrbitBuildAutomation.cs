@@ -737,6 +737,11 @@ namespace TitanOrbit.Editor.Build
         /// </summary>
         static void ExecuteWindowsClientBuild()
         {
+            // --- Scripting backend ---
+            // [EDITOR] Most gameplay code is not Bursted, so Mono costs client FPS.
+            // Needs the Visual Studio C++ tools and a Windows SDK on the build PC.
+            PlayerSettings.SetScriptingBackend(NamedBuildTarget.Standalone, ScriptingImplementation.IL2CPP);
+
             // --- Build data ---
             // [EDITOR] Player subtarget (not Server) — full client UI + graphics for H64 FPS test.
             string folder = Path.GetFullPath(Path.Combine(Application.dataPath, "..", ClientWindowsBuildFolder));
