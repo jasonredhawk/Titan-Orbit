@@ -456,7 +456,8 @@ namespace TitanOrbit.ECS
                     intensity: 0.5f,
                     salt: (uint)(target.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                     gemSpawnServerTime,
-                    sourceNetworkId);
+                    sourceNetworkId,
+                    ShipGemExpulsion.MeasureHullRadius(em, target));
                 gemCarry = 0f;
             }
         }

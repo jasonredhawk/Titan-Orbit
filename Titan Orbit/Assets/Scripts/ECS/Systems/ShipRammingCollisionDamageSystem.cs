@@ -1440,7 +1440,8 @@ namespace TitanOrbit.ECS
                     expulsionIntensity,
                     salt: (uint)(shipEntity.Index * 73856093) ^ (uint)(now * 1000.0),
                     spawnServerTime,
-                    sourceNetworkId);
+                    sourceNetworkId,
+                    ShipGemExpulsion.MeasureHullRadius(state.EntityManager, shipEntity));
             }
         }
     }

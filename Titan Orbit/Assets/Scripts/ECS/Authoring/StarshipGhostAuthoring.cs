@@ -112,7 +112,7 @@ namespace TitanOrbit.ECS.Authoring
                 AddComponent(entity, new ShipPreCollisionVelocity());
                 // [TITAN-ORBIT] One positional trim per ship↔ship overlap (not ghosted).
                 AddComponent(entity, new ShipShipSlideLatch());
-                // [TITAN-ORBIT] Previous-tick asteroid contact normal for motor inward-reject (not ghosted).
+                // [TITAN-ORBIT] Previous-tick asteroid contact. The touching flag is ghosted to the owner.
                 AddComponent(entity, new ShipAsteroidContactState());
                 AddComponent(entity, new ShipWeaponConfig
                 {

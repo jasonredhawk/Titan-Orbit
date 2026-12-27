@@ -1624,7 +1624,8 @@ namespace TitanOrbit.ECS
         /// <param name="launchSpeedMul">
         /// Multiplies burst / nudge speed only (not <paramref name="addVelocity"/>).
         /// V-key dumps pass <see cref="GemEconomyConstants.VoluntaryGemExpelBurstSuppress"/>
-        /// so the random asteroid roll does not fight that throw.
+        /// so the random asteroid roll does not fight that throw. Damage spills pass the
+        /// hull-size ratio from <see cref="GemExplosionMath.DamageExpelHullSizeMul"/>.
         /// </param>
         public static void Spawn(
             EntityCommandBuffer ecb,
@@ -1753,6 +1754,10 @@ namespace TitanOrbit.ECS
         /// <see cref="GhostOwner.NetworkId"/> of the spilling ship — blocked from reclaim until
         /// <see cref="GemExplosionSettings.SelfPickupBlockSeconds"/> elapses.
         /// </param>
+        /// <param name="hullRadius">
+        /// World collider radius from <see cref="MeasureHullRadius"/>. Spill distance is
+        /// proportional to it. 0 = the source is not a ship (moon), authored power as is.
+        /// </param>
         public static void SpawnFromDamage(
             EntityCommandBuffer ecb,
             Entity gemPrefab,
@@ -1761,7 +1766,8 @@ namespace TitanOrbit.ECS
             float intensity,
             uint salt,
             float spawnServerTime,
-            int sourceShipNetworkId)
+            int sourceShipNetworkId,
+            float hullRadius)
         {
             if (gemPrefab == Entity.Null || gemValue < GemEconomyConstants.MinGemSpawnValue)
                 return;
@@ -1793,7 +1799,25 @@ namespace TitanOrbit.ECS
                 burstIntensity: math.saturate(intensity),
                 excludePickupNetworkId: excludeId,
                 excludePickupUntilServerTime: blockUntil,
+                launchSpeedMul: GemExplosionMath.DamageExpelHullSizeMul(
+                    hullRadius, settings.DamageExpelReferenceHullRadius),
                 damageExpelPower: true);
+        }
+
+        /// <summary>
+        /// World XZ radius of the ship's live covering collider (chassis, tier scale, and
+        /// attribute grow included). 0 when the entity has no transform.
+        /// </summary>
+        public static float MeasureHullRadius(EntityManager em, Entity ship)
+        {
+            if (!em.HasComponent<LocalTransform>(ship))
+                return 0f;
+
+            var transform = em.GetComponentData<LocalTransform>(ship);
+            var collider = em.HasComponent<PhysicsCollider>(ship)
+                ? em.GetComponentData<PhysicsCollider>(ship)
+                : default;
+            return ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(collider, transform);
         }
 
         /// <summary>

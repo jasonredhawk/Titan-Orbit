@@ -168,6 +168,16 @@ namespace TitanOrbit.ECS
             var kinematicsLookup = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false);
             var latchLookup = SystemAPI.GetComponentLookup<ShipShipSlideLatch>(false);
+            var wallColliderLookup = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
+            var hullShapeLookup = SystemAPI.GetComponentLookup<ShipHullColliderState>(true);
+            float mapW = 0f;
+            float mapH = 0f;
+            if (SystemAPI.TryGetSingleton<MapStateSingleton>(out var map))
+            {
+                mapW = map.MapWidth;
+                mapH = map.MapHeight;
+            }
+
             bool isClient = state.World.IsClient();
 
             EnsureSetCapacity(ref _shipShipTouched, math.max(16, pairs.Length * 2));
@@ -223,7 +233,8 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, restitution);
+                    float planetHit = ApplyWorldWallBounce(pair, ref _working, snapshotLookup, restitution);
+                    EaseOffWall(in pair, planetHit, transformLookup, wallColliderLookup, hullShapeLookup, mapW, mapH);
                 }
                 else if (pair.Kind == ShipPhysicsContactKind.Moon
                          || pair.Kind == ShipPhysicsContactKind.Shield)
@@ -254,7 +265,10 @@ namespace TitanOrbit.ECS
                         !inputLookup[pair.Ship].Thrust)
                         wallRestitution = 0f;
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, wallRestitution);
+                    float wallHit = ApplyWorldWallBounce(pair, ref _working, snapshotLookup, wallRestitution);
+                    // A friendly moon with thrust off is a landing. The dock owns that pose.
+                    if (wallRestitution > 0f)
+                        EaseOffWall(in pair, wallHit, transformLookup, wallColliderLookup, hullShapeLookup, mapW, mapH);
                 }
             }
 
@@ -1359,7 +1373,8 @@ namespace TitanOrbit.ECS
         /// pre-collision (or bounced) velocity so PhysX depenetration speed cannot launch
         /// the hull (solver MaxDynamicDepenetrationVelocity is 25).
         /// </summary>
-        static void ApplyWorldWallBounce(
+        /// <returns>0 for a push that rests on the wall, 1 for a full bounce, a ramp between.</returns>
+        static float ApplyWorldWallBounce(
             ShipPhysicsContactElement pair,
             ref NativeHashMap<Entity, float3> working,
             ComponentLookup<ShipPreCollisionVelocity> snapshots,
@@ -1367,9 +1382,68 @@ namespace TitanOrbit.ECS
         {
             Entity ship = pair.Ship;
             float3 vShip = GetWorkingOrSnapshot(ship, ref working, snapshots);
+            // A push into the wall rests on it. Reflecting every small touch buzzed the hull.
+            float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(
+                -math.dot(vShip, pair.NormalShipFromOther));
             ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(
-                ref vShip, pair.NormalShipFromOther, restitution);
+                ref vShip, pair.NormalShipFromOther, restitution * bounceScale);
             working[ship] = vShip;
+            return bounceScale;
+        }
+
+        /// <summary>
+        /// Slides a hull that is resting on a planet, moon, or hostile shield back to the
+        /// surface. Ships are kinematic to Unity Physics, so the solver reports the contact
+        /// but never separates the pair, and held thrust sank the hull a little every tick.
+        /// A real bounce already carries the hull out, so this fades as
+        /// <paramref name="bounceScale"/> rises. Every one of these walls is a sphere.
+        /// </summary>
+        static void EaseOffWall(
+            in ShipPhysicsContactElement pair,
+            float bounceScale,
+            ComponentLookup<LocalTransform> transforms,
+            ComponentLookup<PhysicsCollider> colliders,
+            ComponentLookup<ShipHullColliderState> hulls,
+            float mapW,
+            float mapH)
+        {
+            if (bounceScale >= 1f
+                || !ToroidalMapEcs.IsValidMapSize(mapW, mapH)
+                || !transforms.HasComponent(pair.Ship)
+                || !transforms.HasComponent(pair.Other)
+                || !hulls.HasComponent(pair.Ship)
+                || !colliders.HasComponent(pair.Other)
+                || !colliders[pair.Other].Value.IsCreated)
+                return;
+
+            LocalTransform ship = transforms[pair.Ship];
+            LocalTransform wall = transforms[pair.Other];
+            ShipHullColliderState hull = hulls[pair.Ship];
+            if (!GemCollectMath.TryMakeHullFootprint(
+                    hull.AppliedCoveringExtentX,
+                    hull.AppliedCoveringExtentY,
+                    hull.AppliedCoveringExtentZ,
+                    hull.AppliedCoveringCenterX,
+                    hull.AppliedCoveringCenterZ,
+                    ship.Scale,
+                    ShipHullColliderLogic.CoveringBoxBevelFraction,
+                    out GemCollectMath.HullCollectFootprint footprint))
+                return;
+
+            float radius = ShipToroidalWorldCollisionLogic.GetShipCollisionRadiusWorld(
+                colliders[pair.Other], wall.Scale);
+            if (!GemCollectMath.TryCircleOverlapsHull(
+                    wall.Position, radius, ship.Position, ship.Rotation, footprint,
+                    mapW, mapH, out float3 outward, out float penetration))
+                return;
+
+            float step = math.clamp(
+                penetration - ShipCollisionImpulseLogic.WallRestingOverlap,
+                0f,
+                ShipCollisionImpulseLogic.RestingSeparationStep);
+            ship.Position += outward * (step * (1f - bounceScale));
+            ship.Position.y = 0f;
+            transforms[pair.Ship] = ship;
         }
     }
 

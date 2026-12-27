@@ -160,9 +160,9 @@ namespace TitanOrbit.ECS
             bool resolveSameTile = false,
             float maxKeepOut = 0f)
         {
-            // --- Same tile: leave to Unity Physics + bounce/friction + drive inward-reject ---
+            // --- Same tile: leave to the tick solve, Unity Physics, and bounce/friction ---
             // [TITAN-ORBIT] Avoids double-bounce near the origin where Euclidean contacts already work.
-            // Progressive grind dig-in is stopped by ShipAsteroidContactState (motor cannot push into
+            // Progressive grind dig-in is stopped by ShipDeterministicTickSystem (the hull rests on
             // the rock). Do NOT sphere-push from AABB radii — compound hulls over-estimate and shove.
             // MEGA vs planet opts in (resolveSameTile) with an orbit-ring keep-out cap.
             if (!resolveSameTile && !NeedsToroidalResolve(shipPos, bodyPos, mapW, mapH))

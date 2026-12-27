@@ -95,17 +95,26 @@ namespace TitanOrbit.Data
         [Header("Damage expulsion power")]
         [Tooltip(
             "Launch speed in world units per second when cargo spills from the lightest hit " +
-            "(intensity 0: a grind chip). Heavier hits blend toward Damage Expulsion Power Max. " +
-            "Asteroid bursts and the V key do not use this.")]
+            "(intensity 0: a grind chip) on a hull of Damage Expel Reference Hull Radius. " +
+            "Bigger hulls throw proportionally farther. Heavier hits blend toward Damage " +
+            "Expulsion Power Max. Asteroid bursts and the V key do not use this.")]
         [Min(0f)]
         public float DamageExpelPowerMin = 0.4f;
 
         [Tooltip(
             "Launch speed in world units per second when cargo spills from the heaviest hit " +
-            "(intensity 1: a heavy ram). A bullet in the middle of the range lands halfway " +
-            "between Min and Max.")]
+            "(intensity 1: a heavy ram) on a hull of Damage Expel Reference Hull Radius. " +
+            "A bullet in the middle of the range lands halfway between Min and Max.")]
         [Min(0f)]
         public float DamageExpelPowerMax = 1.9f;
+
+        [Tooltip(
+            "Hull collider radius (world units) that launches at exactly Damage Expulsion Power " +
+            "Min / Max. Spill distance scales with hull radius / this, so a Titan three times as " +
+            "wide throws its cargo three times as far. 1 is a typical level-1 hull; Titans run " +
+            "about 2 to 5. Lower = every ship spills farther. 0 falls back to 1.")]
+        [Min(0f)]
+        public float DamageExpelReferenceHullRadius = 1f;
 
         [Header("Cargo dump power (V)")]
         [Tooltip(
@@ -163,6 +172,8 @@ namespace TitanOrbit.Data
 
             DamageExpelPowerMin = Mathf.Max(0f, DamageExpelPowerMin);
             DamageExpelPowerMax = Mathf.Max(DamageExpelPowerMin, DamageExpelPowerMax);
+            if (DamageExpelReferenceHullRadius <= 0f)
+                DamageExpelReferenceHullRadius = 1f;
             if (VoluntaryExpelPower <= 0f)
                 VoluntaryExpelPower = 8f;
             // Old assets omit this field and deserialize 0. 0 means the four-second window.

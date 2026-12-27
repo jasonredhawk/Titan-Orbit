@@ -157,7 +157,8 @@ namespace TitanOrbit.ECS
                 intensity: 0.5f,
                 salt,
                 spawnServerTime,
-                sourceShipNetworkId: 0);
+                sourceShipNetworkId: 0,
+                hullRadius: 0f);
         }
     }
 }

@@ -1,30 +1,35 @@
 using Unity.Mathematics;
 using Unity.Entities;
+using Unity.NetCode;
 
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Per-ship cache of the latest same-tile ship↔asteroid contact normal from Unity Physics
-    /// collision events. Written after Export by <see cref="ShipAsteroidContactFrictionSystem"/>;
-    /// read on the <b>next</b> fixed step by <see cref="ShipPhysicsDriveLogic"/> so the motor
-    /// cannot re-accelerate into the rock (progressive grind penetration).
+    /// Per-ship cache of the latest ship↔asteroid contact. Written after physics by
+    /// <see cref="ShipAsteroidContactFrictionSystem"/> and read on the <b>next</b> fixed step:
+    /// <see cref="ShipPhysicsDriveLogic"/> slows the turn, and the tick solve does not count a
+    /// grind as a new ram.
     /// <para>
-    /// [TITAN-ORBIT] Not ghosted — local predicted / server sim only. Asteroid fields are cleared
-    /// every physics tick before events run. Ship↔ship fields are written by the deterministic
+    /// [NETCODE] <see cref="InContact"/> changes the next tick, so it is sent to the owner with
+    /// the pose it belongs to. When it was not, every rollback replayed its first tick with the
+    /// newest flag instead of the old one, and a grinding ship snapped back. Any other field the
+    /// motor starts to read must be ghosted too. Asteroid fields are cleared
+    /// every physics tick before contacts are read. Ship↔ship fields are written by the deterministic
     /// tick and kept across that clear. Only <see cref="ShipRemoteMotorSystem"/> reads them,
     /// to keep a remote's position correction from stepping through the other hull.
-    /// The motor must not act on them: they are not restored on rollback, and the other
+    /// The motor must not act on them: they are not ghosted, and the other
     /// ship moves, so speed toward it is often correct. Unity Physics does not solve ship pairs.
     /// </para>
     /// </summary>
+    [GhostComponent(SendTypeOptimization = GhostSendType.OnlyPredictedClients)]
     public struct ShipAsteroidContactState : IComponentData
     {
         /// <summary>
         /// 1 when a ship↔asteroid collision event fired this physics step; 0 otherwise.
-        /// Drive reads the previous step's value (events run after drive) to reject
-        /// inward thrust and to slow yaw while the covering box is still touching.
+        /// Drive reads the previous step's value (events run after drive) to slow yaw
+        /// while the covering box is still touching. Ghosted to the owning client.
         /// </summary>
-        public byte InContact;
+        [GhostField] public byte InContact;
 
         /// <summary>
         /// 1 when the deterministic tick found a ship↔ship contact. Read by the client's
@@ -47,7 +52,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// 1 for the rest of this physics step when the ship is punching through an asteroid
         /// (remaining health &lt; collision damage). Set by bounce, read by friction so this
-        /// step does not stick the hull or arm next tick's inward-velocity reject.
+        /// step does not mark the hull as touching a rock it just destroyed.
         /// Cleared at the end of friction. Not ghosted.
         /// </summary>
         public byte PunchThrough;

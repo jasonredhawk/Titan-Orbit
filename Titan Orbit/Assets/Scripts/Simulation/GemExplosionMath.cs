@@ -169,6 +169,22 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
+        /// Launch-speed multiplier that makes damage-spill distance proportional to hull size.
+        /// Under linear damping a gem coasts speed / damping, so scaling speed by
+        /// radius / reference scales the distance by the same ratio. Without this a Titan's
+        /// spill stopped inside its own hull and was scooped again when the self-pickup
+        /// block ended.
+        /// </summary>
+        /// <param name="hullRadius">World XZ collider radius. 0 or less = not a ship, returns 1.</param>
+        /// <param name="referenceRadius">Hull radius that launches at the authored power.</param>
+        public static float DamageExpelHullSizeMul(float hullRadius, float referenceRadius)
+        {
+            if (hullRadius <= 0f || referenceRadius <= 0f)
+                return 1f;
+            return hullRadius / referenceRadius;
+        }
+
+        /// <summary>
         /// Keeps burst motion radially outward from the asteroid center on XZ.
         /// <para>
         /// [TITAN-ORBIT] Burst gems spawn on the center. Launch velocity is the outward

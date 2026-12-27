@@ -43,10 +43,10 @@ namespace TitanOrbit.ECS
     /// point is in front of the hull.
     /// Live subtractive mass tax (<see cref="ShipMobilityResolution"/>) converts untaxed motor
     /// baselines into MaxSpeed / accel / turn from current gems/people + ComponentSize.
+    /// Thrust into a rock is not blocked here. <see cref="ShipDeterministicTickSystem"/> stops the
+    /// hull on the surface in the same tick.
     /// While <see cref="ShipAsteroidContactState"/> reports contact from the previous physics
-    /// step, inward velocity into the rock is removed so continuous thrust cannot dig the hull in
-    /// (position shove from AABB spheres was tried and rejected — compound hulls over-estimate).
-    /// The same contact also slows yaw: the covering box is not a circle, so a free turn
+    /// step, yaw is slower: the covering box is not a circle, so a free turn
     /// sweeps the hull into the rock and the contact solve then shoves the pivot. Turn stays
     /// possible; it is just heavier until the hull separates. Ship↔ship contact does neither:
     /// the impulse solve in <see cref="ShipDeterministicTickSystem"/> alone owns that result.
@@ -96,8 +96,8 @@ namespace TitanOrbit.ECS
         /// <param name="orbitState">Replicated orbit ring context for HUD and people transports.</param>
         /// <param name="territoryLatch">Sticky friendly-triangle mult (client + server, not ghosted).</param>
         /// <param name="asteroidContact">
-        /// Previous physics step's ship↔asteroid contact (from collision events). When in contact,
-        /// inward velocity along the rock normal is removed so continuous thrust cannot dig in.
+        /// Previous physics step's ship↔asteroid contact (from collision events). While in contact
+        /// the hull turns slower.
         /// </param>
         /// <param name="planets">Main-thread planet snapshots shared by all ships this tick.</param>
         /// <param name="dt">Fixed prediction step delta time.</param>
@@ -325,8 +325,7 @@ namespace TitanOrbit.ECS
 
             float rotationSpeed = taxed.RotationSpeed;
             // [TITAN-ORBIT] Contact from the previous solve. Drive runs before this
-            // tick's bounce, so the flag is one step old — same delay as the inward
-            // velocity reject below. Free flight keeps the full taxed turn rate.
+            // tick's bounce, so the flag is one step old.
             rotationSpeed *= ContactTurnScale(in asteroidContact);
 
             // --- Yaw: dt-capped slerp toward aim (never snap to mouse in one frame) ---
@@ -558,16 +557,9 @@ namespace TitanOrbit.ECS
             // Moon shield is a kinematic PhysX sphere (PlanetGemMoonShieldColliderTag).
             // Friendly ships omit that layer + GroupIndex; enemy bounce is AfterPhysics.
 
-            // --- Asteroid contact: reject inward motor velocity (no position shove) ---
-            // [TITAN-ORBIT] Thrust into a rock used to fight the contact solve and sink
-            // the hull every tick. The normal is from the previous step. Only the
-            // into-surface component is removed, so a bounce, a slide, and orbit speed
-            // stay. Do NOT push LocalTransform here.
-            // [NETCODE] Never do this for another ship. A rock is static, so speed into it
-            // is always wrong. A ship moves, so a heavy rammer must keep the forward speed
-            // the impulse solve left it. The contact cache is also not ghosted, so rollback
-            // replay would apply the block before the hit and snap the owner back.
-            RejectInwardAsteroidVelocity(ref vel, in asteroidContact);
+            // [TITAN-ORBIT] Thrust into a rock is not removed here. The contact solve in
+            // ShipDeterministicTickSystem stops the hull on the surface the same tick. Blocking
+            // it from the previous step's normal let the hull drift off and fall back.
 
             vel.y = 0f;
             // Keep the bounced linear; only the motor delta above changed it.
@@ -672,34 +664,6 @@ namespace TitanOrbit.ECS
             if (contact.InContact == 0)
                 return 1f;
             return ContactTurnRateScale;
-        }
-
-        /// <summary>
-        /// Removes velocity into an asteroid contact normal so the motor cannot dig the hull deeper
-        /// while grinding. Leaves tangential slide and outward (separating) speed untouched.
-        /// </summary>
-        /// <param name="vel">Planar linear velocity — inward component written to zero when contacting.</param>
-        /// <param name="asteroidContact">Previous physics step contact cache (may be empty).</param>
-        public static void RejectInwardAsteroidVelocity(
-            ref float3 vel,
-            in ShipAsteroidContactState asteroidContact)
-        {
-            if (asteroidContact.InContact == 0)
-                return;
-
-            float3 n = asteroidContact.OutwardNormal;
-            n.y = 0f;
-            if (math.lengthsq(n) < 1e-8f)
-                return;
-            n = math.normalize(n);
-
-            // Negative vn = moving into the rock (opposite the outward normal).
-            float vn = math.dot(vel, n);
-            if (vn >= 0f)
-                return;
-
-            vel -= n * vn;
-            vel.y = 0f;
         }
 
         /// <summary>

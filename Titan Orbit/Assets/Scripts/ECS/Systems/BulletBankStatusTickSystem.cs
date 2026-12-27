@@ -163,7 +163,8 @@ namespace TitanOrbit.ECS
                             salt: (uint)(entity.Index * 19349663) ^ (uint)(elapsed * 1000.0),
                             PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(
                                 state.EntityManager, elapsed),
-                            sourceNetworkId);
+                            sourceNetworkId,
+                            ShipGemExpulsion.MeasureHullRadius(state.EntityManager, entity));
                     }
 
                     if (ship.IsDead)

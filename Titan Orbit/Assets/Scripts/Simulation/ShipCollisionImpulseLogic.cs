@@ -99,6 +99,22 @@ namespace TitanOrbit.Simulation
         public const float RestingSeparationStep = 0.15f;
 
         /// <summary>
+        /// Closing speed at or below this is a push, not a hit: a rock, planet, or moon
+        /// gives no rebound. One tick of thrust into a surface stays under it, so a hull
+        /// held against a rock rests there instead of bouncing many times a second.
+        /// </summary>
+        public const float WallRestingClosingSpeed = 0.5f;
+
+        /// <summary>Closing speed at or above this gets the full designer restitution.</summary>
+        public const float WallFullBounceClosingSpeed = 2.5f;
+
+        /// <summary>
+        /// Overlap a resting hull keeps with a rock or planet. Staying in touch means the next tick
+        /// still sees the contact, so the hull does not pop off the surface and fall back.
+        /// </summary>
+        public const float WallRestingOverlap = 0.02f;
+
+        /// <summary>
         /// Safety cap on one tick of stacked ship-vs-ship separation. Same slide as
         /// <see cref="ShipShipTickMaxSeparation"/>, so several contacts in one tick
         /// still cannot teleport a hull.
@@ -1365,10 +1381,22 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Move one body from the end of its step back onto the contact, plus its share of the skin.
-        /// A resting overlap moves along <paramref name="separationDir"/> by at most
-        /// <see cref="RestingSeparationStep"/>. Asteroid placement uses this so a bounce
-        /// does not also rewind the hull past the pose it started the tick from.
+        /// 0 for a push, 1 for a real hit, and a ramp between the two. Scales wall
+        /// restitution and the gap a hit leaves. A ramp, not a cut, so a speed that differs
+        /// slightly between client and server cannot pick opposite outcomes.
+        /// </summary>
+        public static float WallBounceScale(float closingSpeed)
+        {
+            return math.saturate(
+                (closingSpeed - WallRestingClosingSpeed)
+                / (WallFullBounceClosingSpeed - WallRestingClosingSpeed));
+        }
+
+        /// <summary>
+        /// Places a hull on the rock it hit. Only the motion into the rock is taken back,
+        /// so a hull sliding along the surface keeps its sideways step. An overlap that was
+        /// already there eases out by at most <see cref="RestingSeparationStep"/>. A hit
+        /// leaves the skin gap. A push leaves <see cref="WallRestingOverlap"/>.
         /// </summary>
         public static void SurfaceCorrection(
             float3 motion,
@@ -1376,7 +1404,7 @@ namespace TitanOrbit.Simulation
             float hitTime,
             bool startedInside,
             float endPenetration,
-            float massShare,
+            float bounceScale,
             out float3 deltaPosition)
         {
             float3 dir = separationDir;
@@ -1386,19 +1414,20 @@ namespace TitanOrbit.Simulation
             else
                 dir = math.normalize(dir);
 
-            float share = math.saturate(massShare);
+            float scale = math.saturate(bounceScale);
             if (startedInside)
             {
-                float ease = math.min(
-                    math.max(0f, endPenetration) + ShipShipDepenetrationSkin,
-                    RestingSeparationStep);
-                deltaPosition = dir * (ease * share);
+                float gap = math.lerp(-WallRestingOverlap, ShipShipDepenetrationSkin, scale);
+                deltaPosition = dir * math.clamp(
+                    math.max(0f, endPenetration) + gap, 0f, RestingSeparationStep);
             }
             else
             {
                 float3 step = motion;
                 step.y = 0f;
-                deltaPosition = step * (math.saturate(hitTime) - 1f) + dir * (ShipShipDepenetrationSkin * share);
+                float into = math.max(0f, -math.dot(step, dir));
+                deltaPosition = dir * (into * (1f - math.saturate(hitTime))
+                                       + ShipShipDepenetrationSkin * scale);
             }
 
             deltaPosition.y = 0f;
@@ -1411,6 +1440,7 @@ namespace TitanOrbit.Simulation
         /// and adds a rebound scaled by the rock's share of the two masses, so a
         /// gem-loaded hull leaves more softly instead of drilling back in. Restitution
         /// falls as damage approaches health, so a near-break hit yields instead of pinging.
+        /// It also fades out for a slow touch, so thrust into a rock rests on it.
         /// </summary>
         public static AsteroidContactResult ResolveAsteroidContact(
             float3 velocity,
@@ -1482,14 +1512,15 @@ namespace TitanOrbit.Simulation
             }
 
             float ratio = rockHealth > 0.01f ? math.saturate(impactDamage / rockHealth) : 1f;
-            float e = math.saturate(restitution) * (1f - ratio);
+            float bounceScale = WallBounceScale(closing);
+            float e = math.saturate(restitution) * (1f - ratio) * bounceScale;
             ApplyShipVsStaticMassiveImpulse(ref vel, normal, shipMass, rockMass, e);
             result.Velocity = vel;
             // Stop on the rock this tick. Coasting the rebound in the same step
             // yanked the hull back past the pose it started from, which read as a snap.
             // The bounced velocity leaves on the next motor step.
             SurfaceCorrection(
-                motion, normal, hitTime, startedInside, endPenetration, 1f, out float3 delta);
+                motion, normal, hitTime, startedInside, endPenetration, bounceScale, out float3 delta);
             result.DeltaPosition = delta;
             return result;
         }

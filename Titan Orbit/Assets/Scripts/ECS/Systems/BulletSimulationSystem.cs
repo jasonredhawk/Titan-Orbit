@@ -1784,7 +1784,8 @@ namespace TitanOrbit.ECS
                             intensity: 0.5f,
                             salt: (uint)(bestEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                             gemSpawnServerTime,
-                            sourceNetworkId);
+                            sourceNetworkId,
+                            ShipGemExpulsion.MeasureHullRadius(state.EntityManager, bestEntity));
                     }
 
                     if (!moonImmune && !ship.IsDead)

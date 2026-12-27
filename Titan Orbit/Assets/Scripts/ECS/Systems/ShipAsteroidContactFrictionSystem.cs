@@ -11,10 +11,10 @@ namespace TitanOrbit.ECS
     /// After Unity Physics exports contacts:
     /// <list type="number">
     /// <item>
-    /// Clears then writes <see cref="ShipAsteroidContactState"/> so the next drive tick can
-    /// reject inward motor velocity into asteroids. An overkill punch-through
-    /// (<see cref="ShipAsteroidContactState.PunchThrough"/>) skips that stick so the next
-    /// drive does not cancel the remaining into-rock speed. Ship↔ship sets
+    /// Clears then writes <see cref="ShipAsteroidContactState"/> so the next tick knows the hull
+    /// was on a rock. An overkill punch-through
+    /// (<see cref="ShipAsteroidContactState.PunchThrough"/>) is not marked as touching,
+    /// because that rock is gone. Ship↔ship sets
     /// <see cref="ShipAsteroidContactState.InContactHull"/>. Presentation copies the motor pose.
     /// </item>
     /// <item>
@@ -24,7 +24,7 @@ namespace TitanOrbit.ECS
     /// </item>
     /// </list>
     /// Consumes <see cref="ShipPhysicsContactElement"/> (one event walk per tick).
-    /// MEGA hulls skip this pass (plow asteroids — no grip, no inward motor reject).
+    /// MEGA hulls skip this pass (plow asteroids — no grip, no contact flag).
     /// Pipeline: Drive → Snapshot → PhysicsSimulation → Export → ContactCollect → Bounce →
     /// Friction/Contact (this) → Wrap → Planar → Kinematics.
     /// </summary>
@@ -104,8 +104,8 @@ namespace TitanOrbit.ECS
                         continue;
 
                     Entity ship = pair.Ship;
-                    // Punch-through already reduced into-rock speed. Do not grip or mark contact —
-                    // next drive would zero the speed this hit left on the hull.
+                    // Punch-through already reduced into-rock speed and the rock is gone.
+                    // Do not grip or mark contact.
                     if (contactLookup.HasComponent(ship) && contactLookup[ship].PunchThrough != 0)
                         continue;
                     Entity other = pair.Other;

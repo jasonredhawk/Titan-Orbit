@@ -1845,9 +1845,12 @@ namespace TitanOrbit.ECS
             float3 vel = _bodies[shipIndex].Velocity + _deltaV[shipIndex];
             vel.y = 0f;
             float3 bounced = vel;
-            if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(ref bounced, normal, restitution))
+            float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(-math.dot(vel, normal));
+            if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(
+                    ref bounced, normal, restitution * bounceScale))
                 _deltaV[shipIndex] += bounced - vel;
-            float depth = math.max(0f, reach - dist) + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
+            float depth = math.max(0f, reach - dist)
+                          + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin * bounceScale;
             depth = math.min(depth, ShipCollisionImpulseLogic.ShipShipTickMaxSeparation);
             _deltaP[shipIndex] += normal * depth;
         }

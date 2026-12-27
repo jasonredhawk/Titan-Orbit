@@ -707,6 +707,9 @@ namespace TitanOrbit.UI
                 for (int i = 0; i < _gemPlanetByTeam.Length; i++)
                     _gemPlanetByTeam[i] = 0;
                 _acknowledgedLandedPlanetId = 0;
+                // Nor the bot jobs a commander turned off. The team bar opens with every job on.
+                _armedBotFocus = (byte)TheatricalAiFocusRules.Classic;
+                _armedBotFocusSet = false;
             }
 
             // Still on the team-pick screen, or the ack has not arrived yet.
