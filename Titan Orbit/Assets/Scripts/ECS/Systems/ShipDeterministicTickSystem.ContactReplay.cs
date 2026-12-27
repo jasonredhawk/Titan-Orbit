@@ -40,6 +40,9 @@ namespace TitanOrbit.ECS
         /// <summary>Shapes of every remote hull near the replay. Poses are filled in per tick.</summary>
         NativeList<ShipTickBody> _replayShapes;
 
+        /// <summary>Rocks near the replay. Its own list, so a replay leaves the live rocks cached.</summary>
+        RockField _replayRocks;
+
         /// <summary>The local ship as each recent tick's solve first saw it. Slot is <c>Tick % Length</c>.</summary>
         NativeArray<LocalPastBody> _localPast;
 
@@ -68,6 +71,7 @@ namespace TitanOrbit.ECS
         {
             _replayHulls = new NativeList<ReplayHull>(16, Allocator.Persistent);
             _replayShapes = new NativeList<ShipTickBody>(32, Allocator.Persistent);
+            _replayRocks = RockField.Create(32);
             _localPast = new NativeArray<LocalPastBody>(
                 ShipRemoteMotorHistoryElement.Capacity, Allocator.Persistent);
         }
@@ -78,6 +82,7 @@ namespace TitanOrbit.ECS
                 _replayHulls.Dispose();
             if (_replayShapes.IsCreated)
                 _replayShapes.Dispose();
+            _replayRocks.Dispose();
             if (_localPast.IsCreated)
                 _localPast.Dispose();
         }
@@ -181,6 +186,7 @@ namespace TitanOrbit.ECS
                 ResetSolveScratch();
                 SolveNearbyPairs(mapW, mapH, dt);
                 SolveNearbyAsteroids(
+                    ref _replayRocks,
                     mapW, mapH, dt, rockSettings.BounceRestitution, rockSettings.CollisionMassPerSize,
                     megas, motorConfigs, ships, loadouts, territory, rockContacts);
                 SolveRemoteWorldWalls(ref state, mapW, mapH, rockSettings.BounceRestitution, at, ships);
@@ -333,7 +339,7 @@ namespace TitanOrbit.ECS
         void CollectReplayRocks(ref SystemState state, int longest, float dt, float mapW, float mapH)
         {
             float window = longest * dt * ReplayMaxClosingSpeed;
-            _rocks.Clear();
+            int count = 0;
             foreach (var (rockState, rockTransform, rockEntity) in SystemAPI
                          .Query<RefRO<AsteroidState>, RefRO<LocalTransform>>()
                          .WithAll<AsteroidTag>()
@@ -345,7 +351,7 @@ namespace TitanOrbit.ECS
                 float radius = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockTransform.ValueRO.Scale);
                 if (!NearReplay(rockTransform.ValueRO.Position, radius + window, mapW, mapH))
                     continue;
-                _rocks.Add(new AsteroidTickBody
+                _replayRocks.Set(count++, new AsteroidTickBody
                 {
                     Entity = rockEntity,
                     Position = rockTransform.ValueRO.Position,
@@ -354,6 +360,8 @@ namespace TitanOrbit.ECS
                     Size = rockState.ValueRO.Size,
                 });
             }
+
+            _replayRocks.Trim(count);
         }
 
         /// <summary>True when <paramref name="position"/> is within reach of any replayed hull's sample.</summary>

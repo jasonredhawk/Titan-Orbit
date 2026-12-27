@@ -50,7 +50,15 @@ namespace TitanOrbit.ECS
         NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact> _shipContacts;
         NativeList<ShipTickHoldElement> _holds;
         NativeList<ShipTickOverlapElement> _overlaps;
-        NativeList<AsteroidTickBody> _rocks;
+        /// <summary>Every live rock. Kept between ticks, see <see cref="RefreshLiveRocks"/>.</summary>
+        RockField _liveRocks;
+        EntityQuery _rockQuery;
+        /// <summary>Rock writes newer than this system version make <see cref="_liveRocks"/> stale.</summary>
+        uint _rockVersion;
+        /// <summary>Structural version of the rocks at the last gather (spawn, despawn, tag change).</summary>
+        int _rockOrderVersion;
+        /// <summary>False until the first gather.</summary>
+        bool _rocksGathered;
         NativeList<WorldWallBody> _walls;
         NativeList<ShipTickAsteroidContactElement> _asteroidContacts;
         NativeList<ShipTickAsteroidPoseElement> _asteroidPoses;
@@ -98,7 +106,11 @@ namespace TitanOrbit.ECS
             _shipContacts = new NativeList<ShipCollisionImpulseLogic.ShipShipRigidContact>(32, Allocator.Persistent);
             _holds = new NativeList<ShipTickHoldElement>(32, Allocator.Persistent);
             _overlaps = new NativeList<ShipTickOverlapElement>(32, Allocator.Persistent);
-            _rocks = new NativeList<AsteroidTickBody>(256, Allocator.Persistent);
+            _liveRocks = RockField.Create(256);
+            _rockQuery = SystemAPI.QueryBuilder()
+                .WithAll<AsteroidState, LocalTransform, AsteroidTag>()
+                .WithNone<Prefab>()
+                .Build();
             _walls = new NativeList<WorldWallBody>(32, Allocator.Persistent);
             _asteroidContacts = new NativeList<ShipTickAsteroidContactElement>(32, Allocator.Persistent);
             _asteroidPoses = new NativeList<ShipTickAsteroidPoseElement>(32, Allocator.Persistent);
@@ -152,8 +164,7 @@ namespace TitanOrbit.ECS
                 _holds.Dispose();
             if (_overlaps.IsCreated)
                 _overlaps.Dispose();
-            if (_rocks.IsCreated)
-                _rocks.Dispose();
+            _liveRocks.Dispose();
             if (_walls.IsCreated)
                 _walls.Dispose();
             if (_asteroidContacts.IsCreated)
@@ -380,28 +391,12 @@ namespace TitanOrbit.ECS
             ResetSolveScratch();
             SolveNearbyPairs(mapW, mapH, dt);
 
-            _rocks.Clear();
-            foreach (var (rockState, rockTransform, rockEntity) in SystemAPI
-                         .Query<RefRO<AsteroidState>, RefRO<LocalTransform>>()
-                         .WithAll<AsteroidTag>()
-                         .WithNone<Prefab>()
-                         .WithEntityAccess())
-            {
-                if (rockState.ValueRO.IsDestroyed || rockState.ValueRO.Health <= 0.01f)
-                    continue;
-                _rocks.Add(new AsteroidTickBody
-                {
-                    Entity = rockEntity,
-                    Position = rockTransform.ValueRO.Position,
-                    Radius = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockTransform.ValueRO.Scale),
-                    Health = rockState.ValueRO.Health,
-                    Size = rockState.ValueRO.Size,
-                });
-            }
+            RefreshLiveRocks(ref state);
 
             var rockSettings = AsteroidSettingsCache.ResolveOrDefault();
             rockSettings.ClampValues();
             SolveNearbyAsteroids(
+                ref _liveRocks,
                 mapW, mapH, dt, rockSettings.BounceRestitution, rockSettings.CollisionMassPerSize,
                 megaLookup, motorLookup, shipLookup,
                 loadoutLookup, territoryLookup, asteroidContactLookup);
@@ -1074,6 +1069,62 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Brings <see cref="_liveRocks"/> up to date. Rocks do not move, so most ticks (and
+        /// every replayed tick inside a frame) find nothing written and keep the list. A health
+        /// change refreshes the entries but keeps the bins, which depend only on place and radius.
+        /// </summary>
+        void RefreshLiveRocks(ref SystemState state)
+        {
+            // A job still writing a rock has not stamped its chunk yet.
+            _rockQuery.CompleteDependency();
+            int order = state.EntityManager.GetComponentOrderVersion<AsteroidTag>();
+            if (_rocksGathered && order == _rockOrderVersion && !RocksWrittenSince(ref state, _rockVersion))
+                return;
+
+            _rocksGathered = true;
+            _rockOrderVersion = order;
+            // One behind, so a write stamped with this same version still counts next tick.
+            _rockVersion = state.GlobalSystemVersion - 1;
+
+            int count = 0;
+            foreach (var (rockState, rockTransform, rockEntity) in SystemAPI
+                         .Query<RefRO<AsteroidState>, RefRO<LocalTransform>>()
+                         .WithAll<AsteroidTag>()
+                         .WithNone<Prefab>()
+                         .WithEntityAccess())
+            {
+                if (rockState.ValueRO.IsDestroyed || rockState.ValueRO.Health <= 0.01f)
+                    continue;
+                _liveRocks.Set(count++, new AsteroidTickBody
+                {
+                    Entity = rockEntity,
+                    Position = rockTransform.ValueRO.Position,
+                    Radius = BodyCollisionMath.GetAsteroidBodyRadiusWorld(rockTransform.ValueRO.Scale),
+                    Health = rockState.ValueRO.Health,
+                    Size = rockState.ValueRO.Size,
+                });
+            }
+
+            _liveRocks.Trim(count);
+        }
+
+        /// <summary>True when any rock chunk had its state or transform written after <paramref name="version"/>.</summary>
+        bool RocksWrittenSince(ref SystemState state, uint version)
+        {
+            var stateType = SystemAPI.GetComponentTypeHandle<AsteroidState>(true);
+            var transformType = SystemAPI.GetComponentTypeHandle<LocalTransform>(true);
+            using var chunks = _rockQuery.ToArchetypeChunkArray(Allocator.Temp);
+            for (int i = 0; i < chunks.Length; i++)
+            {
+                if (chunks[i].DidChange(ref stateType, version) ||
+                    chunks[i].DidChange(ref transformType, version))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
         /// Asteroid bounce on the same tick as ship-vs-ship. Rocks are binned once.
         /// A writable ship tests its cell and the eight toroidal neighbors. The rock
         /// does not move. Overlap is the yaw-aligned covering box, so a long Titan
@@ -1085,6 +1136,7 @@ namespace TitanOrbit.ECS
         /// on every peer. Hash-map walk order is not that order.
         /// </summary>
         void SolveNearbyAsteroids(
+            ref RockField rocks,
             float mapW,
             float mapH,
             float dt,
@@ -1098,7 +1150,7 @@ namespace TitanOrbit.ECS
             ComponentLookup<ShipAsteroidContactState> contacts)
         {
             int shipsN = _bodies.Length;
-            int rocksN = _rocks.Length;
+            int rocksN = rocks.Bodies.Length;
             _touchedRock.Clear();
             for (int i = 0; i < shipsN; i++)
                 _touchedRock.Add(0);
@@ -1108,24 +1160,11 @@ namespace TitanOrbit.ECS
             float maxReach = 8f;
             for (int i = 0; i < shipsN; i++)
                 maxReach = math.max(maxReach, _bodies[i].Radius);
-            for (int i = 0; i < rocksN; i++)
-                maxReach = math.max(maxReach, _rocks[i].Radius);
+            maxReach = math.max(maxReach, rocks.MaxRadius());
             float cell = math.max(8f, maxReach);
             int cellsX = math.max(1, (int)math.ceil(mapW / cell));
             int cellsZ = math.max(1, (int)math.ceil(mapH / cell));
-            if (rocksN > _binCapacity)
-            {
-                _bins.Dispose();
-                _binCapacity = rocksN * 2;
-                _bins = new NativeParallelMultiHashMap<int, int>(_binCapacity, Allocator.Persistent);
-            }
-
-            _bins.Clear();
-            for (int i = 0; i < rocksN; i++)
-            {
-                CellCoords(_rocks[i].Position, cell, cellsX, cellsZ, mapW, mapH, out int cx, out int cz);
-                _bins.Add(cz * cellsX + cx, i);
-            }
+            rocks.EnsureBins(cell, cellsX, cellsZ, mapW, mapH);
 
             for (int i = 0; i < shipsN; i++)
             {
@@ -1140,21 +1179,21 @@ namespace TitanOrbit.ECS
                     for (int dx = -1; dx <= 1; dx++)
                     {
                         int key = nz * cellsX + Mod(cx + dx, cellsX);
-                        if (!_bins.TryGetFirstValue(key, out int rockIndex, out var it))
+                        if (!rocks.Bins.TryGetFirstValue(key, out int rockIndex, out var it))
                             continue;
                         do
                         {
                             _asteroidOrder.Add(rockIndex);
                         }
-                        while (_bins.TryGetNextValue(out rockIndex, ref it));
+                        while (rocks.Bins.TryGetNextValue(out rockIndex, ref it));
                     }
                 }
 
-                SortAsteroidOrder(ref _asteroidOrder);
+                SortAsteroidOrder(ref _asteroidOrder, rocks.Bodies);
                 for (int n = 0; n < _asteroidOrder.Length; n++)
                 {
                     TryAsteroidPair(
-                        i, _asteroidOrder[n], mapW, mapH, dt, restitution, massPerSize,
+                        i, rocks.Bodies[_asteroidOrder[n]], mapW, mapH, dt, restitution, massPerSize,
                         megas, motors, ships, loadouts, territory, contacts);
                 }
             }
@@ -1165,13 +1204,13 @@ namespace TitanOrbit.ECS
         /// Each rock sees the shove the previous rock already wrote, so walk order
         /// is part of the result. Position matches across server and client.
         /// </summary>
-        void SortAsteroidOrder(ref NativeList<int> order)
+        void SortAsteroidOrder(ref NativeList<int> order, NativeList<AsteroidTickBody> rocks)
         {
             for (int i = 1; i < order.Length; i++)
             {
                 int index = order[i];
                 int j = i - 1;
-                while (j >= 0 && AsteroidIsBefore(_rocks[index], _rocks[order[j]]))
+                while (j >= 0 && AsteroidIsBefore(rocks[index], rocks[order[j]]))
                 {
                     order[j + 1] = order[j];
                     j--;
@@ -1199,7 +1238,7 @@ namespace TitanOrbit.ECS
 
         void TryAsteroidPair(
             int shipIndex,
-            int rockIndex,
+            AsteroidTickBody rock,
             float mapW,
             float mapH,
             float dt,
@@ -1213,7 +1252,6 @@ namespace TitanOrbit.ECS
             ComponentLookup<ShipAsteroidContactState> contacts)
         {
             ShipTickBody ship = _bodies[shipIndex];
-            AsteroidTickBody rock = _rocks[rockIndex];
             float3 shipPos = ship.Position + _deltaP[shipIndex];
             float3 offset = ToroidalMapEcs.ShortestOffsetXZ(rock.Position, shipPos, mapW, mapH);
             offset.y = 0f;
@@ -2005,6 +2043,102 @@ namespace TitanOrbit.ECS
             public float Radius;
             public float Health;
             public float Size;
+        }
+
+        /// <summary>
+        /// Rocks plus the cell bins that index them. The bins are rebuilt only after a rock's
+        /// place or radius changed, or the grid did.
+        /// </summary>
+        struct RockField
+        {
+            public NativeList<AsteroidTickBody> Bodies;
+            public NativeParallelMultiHashMap<int, int> Bins;
+            float _maxRadius;
+            float _cell;
+            float _mapW;
+            float _mapH;
+            bool _binned;
+            bool _measured;
+
+            public static RockField Create(int capacity)
+            {
+                return new RockField
+                {
+                    Bodies = new NativeList<AsteroidTickBody>(capacity, Allocator.Persistent),
+                    Bins = new NativeParallelMultiHashMap<int, int>(capacity, Allocator.Persistent),
+                };
+            }
+
+            public void Dispose()
+            {
+                if (Bodies.IsCreated)
+                    Bodies.Dispose();
+                if (Bins.IsCreated)
+                    Bins.Dispose();
+            }
+
+            /// <summary>Writes entry <paramref name="index"/>, which is at most one past the end.</summary>
+            public void Set(int index, in AsteroidTickBody rock)
+            {
+                if (index == Bodies.Length)
+                {
+                    Bodies.Add(rock);
+                    MarkMoved();
+                    return;
+                }
+
+                AsteroidTickBody old = Bodies[index];
+                if (!old.Position.Equals(rock.Position) || old.Radius != rock.Radius)
+                    MarkMoved();
+                Bodies[index] = rock;
+            }
+
+            /// <summary>Drops entries left over from a longer gather.</summary>
+            public void Trim(int count)
+            {
+                if (count == Bodies.Length)
+                    return;
+                Bodies.ResizeUninitialized(count);
+                MarkMoved();
+            }
+
+            void MarkMoved()
+            {
+                _binned = false;
+                _measured = false;
+            }
+
+            public float MaxRadius()
+            {
+                if (_measured)
+                    return _maxRadius;
+                _maxRadius = 0f;
+                for (int i = 0; i < Bodies.Length; i++)
+                    _maxRadius = math.max(_maxRadius, Bodies[i].Radius);
+                _measured = true;
+                return _maxRadius;
+            }
+
+            public void EnsureBins(float cell, int cellsX, int cellsZ, float mapW, float mapH)
+            {
+                if (_binned && _cell == cell && _mapW == mapW && _mapH == mapH)
+                    return;
+
+                int count = Bodies.Length;
+                Bins.Clear();
+                if (count > Bins.Capacity)
+                    Bins.Capacity = count * 2;
+                for (int i = 0; i < count; i++)
+                {
+                    CellCoords(Bodies[i].Position, cell, cellsX, cellsZ, mapW, mapH, out int cx, out int cz);
+                    Bins.Add(cz * cellsX + cx, i);
+                }
+
+                _cell = cell;
+                _mapW = mapW;
+                _mapH = mapH;
+                _binned = true;
+            }
         }
 
         struct WorldWallBody

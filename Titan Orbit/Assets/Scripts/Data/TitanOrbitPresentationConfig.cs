@@ -93,6 +93,20 @@ namespace TitanOrbit.Data
             return false;
         }
 
+#if UNITY_ANDROID && !UNITY_EDITOR
+        /// <summary>
+        /// Phones without Vulkan run on GLES3, where property-block meshes can disappear with the
+        /// SRP Batcher on (see WebGLGameplayRenderCompat). Those phones keep it off.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void DisableSrpBatcherOnGles()
+        {
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.OpenGLES3 &&
+                GraphicsSettings.currentRenderPipeline is UniversalRenderPipelineAsset urp)
+                urp.useSRPBatcher = false;
+        }
+#endif
+
 #if UNITY_EDITOR
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
