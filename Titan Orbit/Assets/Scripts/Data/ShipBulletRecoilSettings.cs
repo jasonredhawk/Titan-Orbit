@@ -3,9 +3,10 @@ using UnityEngine;
 namespace TitanOrbit.Data
 {
     /// <summary>
-    /// [UNITY] Designer-tunable bullet recoil. Each spawned shot shoves the firing hull
-    /// opposite that bullet's muzzle direction. Kick grows with the shot's damage and
-    /// shrinks with the ship's movement mass (hull bulk + cargo).
+    /// [UNITY] Designer-tunable bullet recoil and impact. Each spawned shot shoves the
+    /// firing hull opposite that bullet's muzzle direction, and the ship it hits along the
+    /// bullet's travel. Both grow with the shot's damage and shrink with the pushed ship's
+    /// movement mass (hull bulk + cargo).
     /// Sole asset: <c>Assets/Resources/ShipBulletRecoilSettings.asset</c>
     /// (Create via Assets → Create → Titan Orbit → Ship Bullet Recoil Settings).
     /// Loaded at play by <see cref="Game.ShipBulletRecoilSettingsLoader"/> via
@@ -21,7 +22,7 @@ namespace TitanOrbit.Data
         /// Master switch. Off leaves flight unchanged so designers can A/B the kick.
         /// </summary>
         [Header("Strength")]
-        [Tooltip("When off, bullets deal damage as usual and do not shove the firing ship.")]
+        [Tooltip("When off, bullets deal damage as usual and do not shove the firing ship or the ship they hit.")]
         public bool Enabled = true;
 
         /// <summary>
@@ -36,25 +37,39 @@ namespace TitanOrbit.Data
         public float ImpulsePerDamage = 0.25f;
 
         /// <summary>
+        /// Impact push on the ship a bullet hits, as a multiple of <see cref="ImpulsePerDamage"/>.
+        /// ImpulsePerDamage 3 with 2 here pushes the hit ship with 6 per damage point.
+        /// </summary>
+        [Tooltip(
+            "How hard a bullet pushes the ship it hits, as a multiple of Impulse Per Damage. " +
+            "2 means the hit ship takes twice the shove the shooter felt (3 recoil = 6 impact), " +
+            "before dividing by the hit ship's own mass. 0 turns off the impact push only.")]
+        [Min(0f)]
+        public float ImpactImpulseMultiplier = 2f;
+
+        /// <summary>
         /// Optional cap on one shot's speed change after the mass divide.
-        /// 0 = no cap (mass alone limits a huge sniper bolt).
+        /// 0 = no cap (mass alone limits a huge sniper bolt). The impact cap is this
+        /// value times <see cref="ImpactImpulseMultiplier"/>.
         /// </summary>
         [Tooltip(
             "Max speed change from one bullet after mass divide, in world units/sec. " +
             "0 = no cap. Raise ImpulsePerDamage first; use this only if a high-damage barrel " +
-            "launches a light hull.")]
+            "launches a light hull. The ship that gets hit is capped at this times " +
+            "Impact Impulse Multiplier.")]
         [Min(0f)]
         public float MaxDeltaVPerShot = 0f;
 
         /// <summary>
-        /// Keeps Inspector numbers legal after an edit. Impulse and cap stay free-range
-        /// above zero so 0 can mute recoil without a code change.
+        /// Keeps Inspector numbers legal after an edit. Impulse, impact multiplier, and cap
+        /// stay free-range above zero so 0 can mute a push without a code change.
         /// </summary>
         public void ClampValues()
         {
             // --- Sanitize designer fields ---
             // [TITAN-ORBIT] 0 is a legal mute. Negative values would pull the ship forward.
             ImpulsePerDamage = Mathf.Max(0f, ImpulsePerDamage);
+            ImpactImpulseMultiplier = Mathf.Max(0f, ImpactImpulseMultiplier);
             MaxDeltaVPerShot = Mathf.Max(0f, MaxDeltaVPerShot);
         }
 

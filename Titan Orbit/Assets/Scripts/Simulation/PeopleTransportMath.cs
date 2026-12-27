@@ -46,16 +46,16 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Fraction of <see cref="ComputeMaxHealth"/> restored each second while the
-        /// sphere is in an orbit ring owned by its team. From empty, that is about
-        /// four seconds, after <see cref="FriendlyOrbitHealthRegenDelaySeconds"/>.
+        /// sphere heals in an orbit ring. From empty, that is about four seconds,
+        /// after <see cref="OrbitHealthRegenDelaySeconds"/>.
         /// </summary>
-        public const float FriendlyOrbitHealthRegenFractionPerSecond = 0.25f;
+        public const float OrbitHealthRegenFractionPerSecond = 0.25f;
 
         /// <summary>
-        /// Seconds after the last hull-point drop before friendly-orbit regen runs.
+        /// Seconds after the last hull-point drop before orbit regen runs.
         /// A hit inside the ring does not heal on the same tick.
         /// </summary>
-        public const float FriendlyOrbitHealthRegenDelaySeconds = 1f;
+        public const float OrbitHealthRegenDelaySeconds = 1f;
         /// <summary>Legacy PeopleTransportProjectile amount → scale curve range.</summary>
         public const float PeopleAmountScaleMin = 1f;
         public const float PeopleAmountScaleMax = 36f;
@@ -1050,16 +1050,16 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Integer HP gained this tick at <see cref="FriendlyOrbitHealthRegenFractionPerSecond"/>
+        /// Integer HP gained this tick at <see cref="OrbitHealthRegenFractionPerSecond"/>
         /// of <paramref name="maxHp"/>, and at least 1 HP/s so a one-person sphere still moves.
         /// Clock edges (not a stored fraction) so a quiet period does not dump a catch-up burst.
         /// </summary>
-        public static int FriendlyOrbitRegenHpThisTick(double now, float dt, float maxHp)
+        public static int OrbitRegenHpThisTick(double now, float dt, float maxHp)
         {
             if (dt <= 0f || maxHp <= 1f)
                 return 0;
 
-            double perSecond = math.max(1d, (double)maxHp * FriendlyOrbitHealthRegenFractionPerSecond);
+            double perSecond = math.max(1d, (double)maxHp * OrbitHealthRegenFractionPerSecond);
             double prev = math.max(0d, now - dt);
             long stepsNow = (long)math.floor(now * perSecond);
             long stepsPrev = (long)math.floor(prev * perSecond);
@@ -1074,13 +1074,15 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// One regen step. A drop versus the previous sample restarts the quiet period.
         /// The first sample of an already-hurt sphere does too, so a hit we have not
-        /// seen yet cannot heal on the tick we notice it. <paramref name="inFriendlyOrbit"/>
-        /// false still updates the clock — damage outside the ring counts.
+        /// seen yet cannot heal on the tick we notice it. <paramref name="inHealingOrbit"/>
+        /// false still updates the clock — damage outside the ring counts. The caller
+        /// decides which rings heal: any ring for a seat riding a ship, the team's own
+        /// rings for a sphere in flight.
         /// </summary>
-        public static float StepFriendlyOrbitRegen(
+        public static float StepOrbitRegen(
             float health,
             float maxHealth,
-            bool inFriendlyOrbit,
+            bool inHealingOrbit,
             double now,
             float dt,
             ref TroopHealthRegenClock clock)
@@ -1091,10 +1093,10 @@ namespace TitanOrbit.Simulation
             if (fell || firstHurt)
                 clock.LastDamageTime = now;
 
-            bool quietOver = now >= clock.LastDamageTime + FriendlyOrbitHealthRegenDelaySeconds;
-            if (inFriendlyOrbit && quietOver && health < maxHp - 0.01f && health > 0.01f)
+            bool quietOver = now >= clock.LastDamageTime + OrbitHealthRegenDelaySeconds;
+            if (inHealingOrbit && quietOver && health < maxHp - 0.01f && health > 0.01f)
             {
-                int steps = FriendlyOrbitRegenHpThisTick(now, dt, maxHp);
+                int steps = OrbitRegenHpThisTick(now, dt, maxHp);
                 if (steps > 0)
                     health = math.min(maxHp, health + steps);
             }

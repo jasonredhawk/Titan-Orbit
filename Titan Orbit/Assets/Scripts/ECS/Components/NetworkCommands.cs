@@ -690,6 +690,7 @@ namespace TitanOrbit.ECS
     /// Wire size is 60 bytes — do not add fields (SizeInChunk mismatch aborts the whole
     /// RpcSystem ECB and breaks asteroid occupancy / ram). Troop HP rides unused
     /// asteroid/PD slots when those hits are idle: see <see cref="UnpackTroop"/>.
+    /// A ship hit's push rides the same slots: see <see cref="TryUnpackShipPush"/>.
     /// </summary>
     public struct BulletHitRpc : IRpcCommand
     {
@@ -819,6 +820,58 @@ namespace TitanOrbit.ECS
                 AsteroidLayoutSlot = -1 - (int)troopSequence;
                 PlanetaryDefenseHealthAfter = troopHealthAfter;
             }
+        }
+
+        /// <summary>
+        /// Packs the velocity a ship hit added into the unused asteroid/PD slots.
+        /// A negative <see cref="PlanetaryDefensePlanetId"/> marks it. No-op when the slots
+        /// already carry an asteroid, PD, or troop hit.
+        /// </summary>
+        /// <param name="shipNetworkId">Hull that was pushed.</param>
+        /// <param name="push">Planar velocity the server added.</param>
+        /// <param name="firstTick">First server tick whose flight step starts with the push.</param>
+        public void PackShipPush(int shipNetworkId, float3 push, uint firstTick)
+        {
+            float speed = math.length(push.xz);
+            if (shipNetworkId <= 0 || speed <= 1e-4f)
+                return;
+            if (AsteroidHealthAfter >= 0f || PlanetaryDefensePlanetId != 0 || AsteroidLayoutSlot != -1)
+                return;
+
+            PlanetaryDefensePlanetId = -shipNetworkId;
+            PlanetaryDefenseSlotIndex = (byte)firstTick;
+            PlanetaryDefenseHealthAfter = math.atan2(push.x, push.z);
+            // Stays below zero, which every reader takes as "not an asteroid".
+            AsteroidHealthAfter = -1f - speed;
+        }
+
+        /// <summary>
+        /// Reads a push stored by <see cref="PackShipPush"/> and puts the borrowed slots back
+        /// to "unused", so the rest of the hit handling sees a plain ship hit.
+        /// </summary>
+        /// <param name="firstTickLow">
+        /// Low byte of the first pushed tick. The caller knows the current tick, and a hit
+        /// is never 128 ticks away from it.
+        /// </param>
+        public bool TryUnpackShipPush(out int shipNetworkId, out float3 push, out byte firstTickLow)
+        {
+            shipNetworkId = 0;
+            push = float3.zero;
+            firstTickLow = 0;
+            if (PlanetaryDefensePlanetId >= 0)
+                return false;
+
+            shipNetworkId = -PlanetaryDefensePlanetId;
+            firstTickLow = PlanetaryDefenseSlotIndex;
+            float speed = math.max(0f, -1f - AsteroidHealthAfter);
+            math.sincos(PlanetaryDefenseHealthAfter, out float x, out float z);
+            push = new float3(x * speed, 0f, z * speed);
+
+            PlanetaryDefensePlanetId = 0;
+            PlanetaryDefenseSlotIndex = 0;
+            PlanetaryDefenseHealthAfter = -1f;
+            AsteroidHealthAfter = -1f;
+            return math.all(math.isfinite(push));
         }
     }
 

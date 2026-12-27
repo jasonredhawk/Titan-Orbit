@@ -43,6 +43,13 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Hull points in the form <see cref="PeopleEscortVitalElement.Health"/> stores.
+        /// A living seat keeps at least 1 so rounding cannot empty it.
+        /// </summary>
+        public static ushort PackSeatHealth(float health) =>
+            (ushort)math.clamp((int)math.round(health), 1, ushort.MaxValue);
+
+        /// <summary>
         /// Rebuild parked seats so they pack <paramref name="cargoPeople"/>. In-flight
         /// reservations (load hops still flying) are kept. Health ratio is preserved
         /// when a seat's amount changes.
@@ -99,7 +106,7 @@ namespace TitanOrbit.ECS
                     float ratio = v.Health / math.max(1f, PeopleTransportMath.ComputeMaxHealth(oldAmt));
                     v.Amount = (byte)math.clamp(amount, 1, 255);
                     float newMax = PeopleTransportMath.ComputeMaxHealth(v.Amount);
-                    v.Health = (byte)math.clamp((int)math.round(newMax * math.saturate(ratio)), 1, 255);
+                    v.Health = PackSeatHealth(newMax * math.saturate(ratio));
                     buf[parkedIndex] = v;
                     continue;
                 }
@@ -111,7 +118,7 @@ namespace TitanOrbit.ECS
                 {
                     SeatId = seat,
                     Amount = (byte)math.clamp(amount, 1, 255),
-                    Health = (byte)math.clamp((int)math.round(hp), 1, 255),
+                    Health = PackSeatHealth(hp),
                     InFlight = 0,
                 });
                 parkedCount++;
@@ -414,7 +421,7 @@ namespace TitanOrbit.ECS
             {
                 SeatId = seatId,
                 Amount = (byte)math.clamp(amount, 1, 255),
-                Health = (byte)math.clamp((int)math.round(hp), 1, 255),
+                Health = PackSeatHealth(hp),
                 InFlight = 1,
             });
             return true;
@@ -517,7 +524,7 @@ namespace TitanOrbit.ECS
                     return 0f;
                 }
 
-                v.Health = (byte)math.clamp((int)math.round(hp), 1, 255);
+                v.Health = PackSeatHealth(hp);
                 buf[i] = v;
                 return v.Health;
             }
@@ -885,7 +892,7 @@ namespace TitanOrbit.ECS
 
             var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
             byte amt = (byte)math.clamp(amount, 1, 255);
-            byte hp = (byte)math.clamp((int)math.round(math.max(1f, health)), 1, 255);
+            ushort hp = PackSeatHealth(health);
             for (int i = 0; i < buf.Length; i++)
             {
                 if (buf[i].SeatId != seatId)

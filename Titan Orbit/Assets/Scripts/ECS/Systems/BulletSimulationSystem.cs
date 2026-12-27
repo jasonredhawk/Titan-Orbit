@@ -46,7 +46,8 @@ namespace TitanOrbit.ECS
     /// Broadcasts <see cref="BulletSpawnRpc"/> / <see cref="BulletHitRpc"/> via
     /// <see cref="BulletNetNotify"/>. Damage is server-only. Not Burst-compiled — managed notify.
     /// Each spawned projectile also shoves the firing hull opposite that bolt's
-    /// muzzle via <see cref="ShipBulletRecoilApply"/> (damage / movement mass).
+    /// muzzle via <see cref="ShipBulletRecoilApply"/> (damage / movement mass), and any
+    /// bullet that hits a ship pushes that hull along the bullet's travel.
     /// </summary>
     // [ECS/DOTS] ShipPhysicsDriveSystem lives in PredictedFixedStepSimulationSystemGroup — cannot
     // UpdateAfter that sibling type from SimulationSystemGroup (Unity warns and ignores the attribute).
@@ -87,6 +88,16 @@ namespace TitanOrbit.ECS
         static byte s_TroopSeatId;
         static float s_TroopHealthAfter = -1f;
         static uint s_TroopSequence;
+
+        /// <summary>Hull the last resolved hit pushed (0 = none), for the hit packet.</summary>
+        static int s_ShipPushNetworkId;
+        /// <summary>Velocity that push added.</summary>
+        static float3 s_ShipPush;
+        /// <summary>
+        /// First tick that flies with a push made this tick. Bullets run after the flight
+        /// step, so that is the next one.
+        /// </summary>
+        static uint s_ShipPushTick;
 
         /// <summary>Throttles expensive shield-sphere rebuilds.</summary>
         static int s_DroneHitRebuildCounter;
@@ -209,6 +220,13 @@ namespace TitanOrbit.ECS
             double moonElapsed = SystemAPI.TryGetSingleton<NetworkTime>(out var networkTime)
                 ? PlanetGemMoonOrbitClock.GetElapsedSeconds(networkTime, hz, includeTickFraction: false)
                 : serverElapsed;
+            s_ShipPushTick = 0;
+            if (networkTime.ServerTick.IsValid)
+            {
+                NetworkTick pushTick = networkTime.ServerTick;
+                pushTick.Increment();
+                s_ShipPushTick = pushTick.TickIndexForValidTick;
+            }
 
             // [TITAN-ORBIT] Map size for toroidal unwrap during swept collision tests.
             // Missing size = skip this tick (do not invent 1000×1000).
@@ -1099,7 +1117,8 @@ namespace TitanOrbit.ECS
                     ref ecb, hitReport, spawnHitPoint, spawnAsteroidHealthAfter,
                     spawnPdPlanetId, spawnPdSlotIndex, spawnPdHealthAfter,
                     mountIdx, spawnAsteroidLayoutSlot,
-                    s_TroopShipNetworkId, s_TroopSeatId, s_TroopHealthAfter, s_TroopSequence);
+                    s_TroopShipNetworkId, s_TroopSeatId, s_TroopHealthAfter, s_TroopSequence,
+                    s_ShipPushNetworkId, s_ShipPush, s_ShipPushTick);
             }
             else
             {
@@ -1267,7 +1286,10 @@ namespace TitanOrbit.ECS
                             troopShipNetworkId: s_TroopShipNetworkId,
                             troopSeatId: s_TroopSeatId,
                             troopHealthAfter: s_TroopHealthAfter,
-                            troopSequence: s_TroopSequence);
+                            troopSequence: s_TroopSequence,
+                            shipPushNetworkId: s_ShipPushNetworkId,
+                            shipPush: s_ShipPush,
+                            shipPushTick: s_ShipPushTick);
                         bullets = state.EntityManager.GetBuffer<BulletElement>(bulletEntity);
                         bullets.RemoveAtSwapBack(i);
                     }
@@ -1415,6 +1437,8 @@ namespace TitanOrbit.ECS
             s_TroopSeatId = 0;
             s_TroopHealthAfter = -1f;
             s_TroopSequence = 0;
+            s_ShipPushNetworkId = 0;
+            s_ShipPush = float3.zero;
 
             // --- Planets + gem-moon shields ---
             foreach (var (planetState, planetTransform, moonState, planetEntity) in SystemAPI
@@ -1790,6 +1814,16 @@ namespace TitanOrbit.ECS
 
                     if (!moonImmune && !ship.IsDead)
                     {
+                        // --- Impact: push the hit hull along the bullet's travel ---
+                        // [TITAN-ORBIT] b.Damage is the number the shooter's recoil used, so
+                        // ImpactImpulseMultiplier is exactly "times the recoil". The vs-ship
+                        // bonus in hitDamage changes HP only.
+                        s_ShipPush = ShipBulletRecoilApply.ApplyImpact(
+                            state.EntityManager, bestEntity, b.Velocity, b.Damage);
+                        if (state.EntityManager.HasComponent<GhostOwner>(bestEntity))
+                            s_ShipPushNetworkId =
+                                state.EntityManager.GetComponentData<GhostOwner>(bestEntity).NetworkId;
+
                         float3 shipPosForFx = state.EntityManager.HasComponent<LocalTransform>(bestEntity)
                             ? state.EntityManager.GetComponentData<LocalTransform>(bestEntity).Position
                             : hitPoint;

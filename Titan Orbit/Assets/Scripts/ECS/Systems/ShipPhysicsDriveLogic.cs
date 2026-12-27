@@ -56,6 +56,12 @@ namespace TitanOrbit.ECS
     public static class ShipPhysicsDriveLogic
     {
         /// <summary>
+        /// Hard speed limit as a multiple of the current MaxSpeed. Recoil, bullet hits, and
+        /// rams can exceed MaxSpeed, never this.
+        /// </summary>
+        internal const float ExplosiveCeilingMul = 3f;
+
+        /// <summary>
         /// Raw PIT mult must exceed this to count as "inside" (avoids float noise around 1.0).
         /// </summary>
         const float TerritoryBoostInsideEpsilon = 1.001f;
@@ -753,7 +759,6 @@ namespace TitanOrbit.ECS
 
             // Safety only — real rams can exceed 1.35×; do not clip those down to cruise.
             float mag = math.length(vel);
-            const float ExplosiveCeilingMul = 3f;
             if (mag > maxSpeed * ExplosiveCeilingMul)
                 vel *= (maxSpeed * ExplosiveCeilingMul) / mag;
         }

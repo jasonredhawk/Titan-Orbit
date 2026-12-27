@@ -6,7 +6,7 @@ namespace TitanOrbit.Data
     /// Runtime pointer to the active <see cref="ShipBulletRecoilSettings"/> ScriptableObject.
     /// Set by <see cref="Game.ShipBulletRecoilSettingsLoader"/> at boot; read by fire recoil
     /// so the server shove and the predicting client use the same Inspector numbers.
-    /// Null → Resources.Load, then code defaults (Enabled, ImpulsePerDamage 0.25).
+    /// Null → Resources.Load, then code defaults (Enabled, ImpulsePerDamage 0.25, impact 2×).
     /// </summary>
     public static class ShipBulletRecoilSettingsCache
     {
@@ -37,6 +37,7 @@ namespace TitanOrbit.Data
             fallback.hideFlags = HideFlags.HideAndDontSave;
             fallback.Enabled = true;
             fallback.ImpulsePerDamage = 0.25f;
+            fallback.ImpactImpulseMultiplier = 2f;
             fallback.MaxDeltaVPerShot = 0f;
             Settings = fallback;
             return Settings;

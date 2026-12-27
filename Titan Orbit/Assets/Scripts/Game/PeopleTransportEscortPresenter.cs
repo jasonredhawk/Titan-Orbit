@@ -448,6 +448,10 @@ namespace TitanOrbit.Game
                         int amount = PeopleTransportMath.GetEscortSlotAmount(people, chunk, i);
                         if (amount <= seat.Amount)
                             continue;
+                        // The bar divides by the max for this amount. Grow HP by the same
+                        // step (the server keeps the ratio too), or a healthy seat reads hurt.
+                        seat.Health *= PeopleTransportMath.ComputeMaxHealth(amount) /
+                                       PeopleTransportMath.ComputeMaxHealth(seat.Amount);
                         seat.Amount = amount;
                         _seatsScratch[i] = seat;
                     }

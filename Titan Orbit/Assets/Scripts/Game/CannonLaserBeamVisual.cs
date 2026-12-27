@@ -532,6 +532,8 @@ namespace TitanOrbit.Game
             if (slice <= 0.01f)
                 return;
 
+            // Any ship's beam moves the bar. The number below is local shots only.
+            AsteroidHealthBarDriver.NotifyLaserSlice(em, shooter, target, slice);
             EcsFloatingCountPresenter.TryNotifyLaserBeamSlice(
                 shooter, target, slice, ownerTeam, impactDisplayPos);
         }

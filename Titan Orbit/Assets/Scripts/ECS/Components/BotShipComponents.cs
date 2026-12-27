@@ -1,5 +1,6 @@
 using TitanOrbit;
 using TitanOrbit.Core;
+using TitanOrbit.Simulation;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
@@ -445,6 +446,12 @@ namespace TitanOrbit.ECS
         /// Not ghosted.
         /// </summary>
         public byte TheatricalHunt;
+        /// <summary>
+        /// Drift, loop, and throttle memory for <see cref="ShipSteeringLogic"/>. It is what
+        /// stops a hull from circling its goal. Cleared while parked, landed, or docking.
+        /// Not ghosted.
+        /// </summary>
+        public ShipSteeringMemory Steering;
 
         /// <summary>
         /// Fresh task memory that still remembers the level-6 hull this ship is unlocking

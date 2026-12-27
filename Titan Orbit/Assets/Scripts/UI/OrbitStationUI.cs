@@ -467,7 +467,11 @@ namespace TitanOrbit.UI
         private RectTransform moonDockCenterGearHost;
         private ScrollRect moonDockGearScroll;
         private RectTransform moonDockCenterShipsHost;
+        /// <summary>Right edge of the sidebar + center panel, as a fraction of screen width. The × lines up with it.</summary>
+        const float MoonDockPanelRight = 0.96f;
         private Button moonDockCloseButton;
+        /// <summary>The × glyph. Scales with the button on touch play.</summary>
+        TextMeshProUGUI _moonDockCloseLabel;
         private Transform _moonDockSavedSlotPanelParent;
         private int _moonDockSavedSlotPanelSibling;
         private Transform _moonDockSavedEquipmentPanelParent;
@@ -8591,7 +8595,7 @@ namespace TitanOrbit.UI
             moonDockSplitRow = new GameObject("MoonDockSplitRow").AddComponent<RectTransform>();
             moonDockSplitRow.SetParent(moonDockCenterBackdrop.transform, false);
             moonDockSplitRow.anchorMin = new Vector2(0.04f, 0.06f);
-            moonDockSplitRow.anchorMax = new Vector2(0.96f, 0.94f);
+            moonDockSplitRow.anchorMax = new Vector2(MoonDockPanelRight, 0.94f);
             moonDockSplitRow.offsetMin = moonDockSplitRow.offsetMax = Vector2.zero;
             var splitHlg = moonDockSplitRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             splitHlg.spacing = 10f;
@@ -8773,12 +8777,7 @@ namespace TitanOrbit.UI
 
             var go = new GameObject("MoonDockClose");
             go.transform.SetParent(moonDockCenterBackdrop.transform, false);
-            var rt = go.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-14f, -12f);
-            rt.sizeDelta = new Vector2(44f, 44f);
+            go.AddComponent<RectTransform>();
             var img = go.AddComponent<Image>();
             img.color = new Color(0.12f, 0.14f, 0.2f, 0.94f);
             if (buttonSprite != null) { img.sprite = buttonSprite; img.type = Image.Type.Sliced; }
@@ -8796,12 +8795,52 @@ namespace TitanOrbit.UI
             tr.offsetMax = Vector2.zero;
             var tmp = textGo.AddComponent<TextMeshProUGUI>();
             tmp.text = "\u00d7";
-            tmp.fontSize = 28f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.92f, 0.94f, 0.98f, 1f);
             tmp.raycastTarget = false;
             if (fontAsset != null) tmp.font = fontAsset;
+            _moonDockCloseLabel = tmp;
+            ApplyMoonDockCloseButtonLayout();
+        }
+
+        /// <summary>
+        /// Places the × just inside the panel's right edge instead of in the screen corner,
+        /// where a thumb cannot reach it. Touch play also gets a larger button and a hit pad
+        /// that runs past the artwork into the empty strip around it.
+        /// Runs on every open because the safe area flips when the phone is turned around.
+        /// </summary>
+        void ApplyMoonDockCloseButtonLayout()
+        {
+            if (moonDockCloseButton == null)
+                return;
+
+            bool touch = TitanOrbit.Shared.TitanOrbitTouchPlay.IsActive;
+
+            // --- Anchor: panel edge, or the notch / rounded corner if that reaches further in ---
+            Rect safe = Screen.safeArea;
+            float safeRight = Mathf.Clamp01(safe.xMax / Mathf.Max(1f, Screen.width));
+            float safeTop = Mathf.Clamp01(safe.yMax / Mathf.Max(1f, Screen.height));
+            var corner = new Vector2(Mathf.Min(MoonDockPanelRight, safeRight), safeTop);
+
+            // [TITAN-ORBIT] The top MEGA card starts about 93 units below the screen top on
+            // the widest phones. Touch top + height must stay under that or × covers the card.
+            var rt = (RectTransform)moonDockCloseButton.transform;
+            rt.anchorMin = corner;
+            rt.anchorMax = corner;
+            rt.pivot = new Vector2(1f, 1f);
+            rt.anchoredPosition = new Vector2(-12f, touch ? -14f : -12f);
+            rt.sizeDelta = touch ? new Vector2(96f, 76f) : new Vector2(44f, 44f);
+
+            // [UNITY] raycastPadding is left, bottom, right, top. Negative grows the hit area.
+            // Bottom stays 0 so the pad never steals a tap from the card underneath.
+            if (moonDockCloseButton.targetGraphic != null)
+                moonDockCloseButton.targetGraphic.raycastPadding = touch
+                    ? new Vector4(-20f, 0f, -28f, -14f)
+                    : Vector4.zero;
+
+            if (_moonDockCloseLabel != null)
+                _moonDockCloseLabel.fontSize = touch ? 52f : 28f;
         }
 
         private void EnterMoonDockLayout()
@@ -9649,6 +9688,7 @@ namespace TitanOrbit.UI
             if (gear && moonDockGearScroll != null) moonDockGearScroll.verticalNormalizedPosition = 1f;
             if (moonDockCenterBackdrop != null) moonDockCenterBackdrop.transform.SetAsLastSibling();
             if (moonDockCloseButton != null) moonDockCloseButton.transform.SetAsLastSibling();
+            ApplyMoonDockCloseButtonLayout();
             ApplyMoonDockShipTreeRowLayout();
             // --- Hover trays + STAT TELEMETRY overlay ---
             // [UNITY] Canvas.ForceUpdateCanvases rebuilds every canvas in the game

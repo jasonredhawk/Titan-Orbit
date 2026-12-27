@@ -235,7 +235,14 @@ namespace TitanOrbit.ECS
     public struct PeopleEscortVitalElement : IBufferElementData
     {
         [GhostField] public byte SeatId;
-        [GhostField] public byte Health;
+
+        /// <summary>
+        /// Combat hull points. Full is 4 per person, so a Titan seat of 115 people holds
+        /// 460. This was a byte once: every seat past 63 people stuck at 255 and its bar
+        /// could never fill. Write it through <c>PeopleTransportEscortLogic.PackSeatHealth</c>.
+        /// </summary>
+        [GhostField] public ushort Health;
+
         [GhostField] public byte Amount;
         [GhostField] public byte InFlight;
     }

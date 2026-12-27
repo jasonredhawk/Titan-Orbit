@@ -50,6 +50,8 @@ namespace TitanOrbit.ECS
                 var r = rpc.ValueRO;
                 float3 hit = r.HitPosition;
                 hit.y = 0f;
+                // ShipImpactPushClientSystem already read the push. This clears the slots it borrowed.
+                r.TryUnpackShipPush(out _, out _, out _);
                 r.UnpackTroop(
                     out int troopShipNetworkId,
                     out byte troopSeatId,

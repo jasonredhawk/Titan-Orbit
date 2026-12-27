@@ -163,6 +163,16 @@ namespace TitanOrbit.ECS
         /// weave change reads as a turn instead of a left-right shake.
         /// </summary>
         const float CombatAimTurnRate = 1.4f;
+        /// <summary>
+        /// The same limit while coming about after a pass, with the nose far off the heading.
+        /// Fast hulls would otherwise fly well out of range before they face the enemy again.
+        /// </summary>
+        const float CombatComeAboutRate = 2.8f;
+        /// <summary>
+        /// Heading error (radians, about 40 degrees) where <see cref="CombatComeAboutRate"/>
+        /// starts to blend in. Outside the shot cone, so a weave change never uses it.
+        /// </summary>
+        const float CombatComeAboutAngle = 0.7f;
         /// <summary>Radians per second the weave offset may grow or shrink.</summary>
         const float CombatWeaveBiasRate = 0.55f;
         /// <summary>
@@ -184,6 +194,19 @@ namespace TitanOrbit.ECS
         const float CombatWeaveJinkMin = 0.42f;
         /// <summary>Largest jink off the lead. About 36 degrees, still inside the Point-mode shot.</summary>
         const float CombatWeaveJinkMax = 0.62f;
+        /// <summary>Share of the hold distance where an attack pass veers off.</summary>
+        const float CombatBreakScale = 0.5f;
+        /// <summary>
+        /// Share of the detect range where a hull that broke away turns back in. Under 1, so
+        /// flying clear never reaches the range that drops the fight.
+        /// </summary>
+        const float CombatReturnScale = 0.55f;
+        /// <summary>Most the nose leans off the enemy on the way in, in radians. About 63 degrees.</summary>
+        const float CombatFarLean = 1.1f;
+        /// <summary>The same once regular guns are in range. Inside <see cref="CombatPointFireDot"/>.</summary>
+        const float CombatNearLean = 0.6f;
+        /// <summary>Shortest look ahead for obstacles while breaking away.</summary>
+        const float CombatBreakLook = 14f;
         /// <summary>
         /// Nose must keep the lead this far forward (dot) before a Point-mode
         /// fight shot. About 39 degrees, so the hull has to turn back in after a jink.
@@ -293,6 +316,8 @@ namespace TitanOrbit.ECS
         /// Scooping uses <see cref="CollectResumeGap"/> instead.
         /// </summary>
         const float CruiseResumeGap = 7f;
+        /// <summary>Braking distances that must fit before a coasting hull thrusts again.</summary>
+        const float CruiseResumeBrakes = 2.5f;
         /// <summary>
         /// Afterburn (Shift) only while the toroidal run to the goal is at least this long.
         /// Shorter hops stay at cruise so the arrive brake is unchanged.
@@ -1026,14 +1051,25 @@ namespace TitanOrbit.ECS
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
                     !spawnedBot, (byte)focus, isTitan,
-                    out bool titanGunAim, out float3 titanGunPoint);
+                    out bool titanGunAim, out float3 titanGunPoint, out bool fighting);
                 brain.AppliedTheatricalFocus = (byte)focus;
+                float2 openAim = input.AimPlanarDir;
+                bool openThrust = input.Thrust;
                 // Map size is the same MapStateSingleton read at the top of OnUpdate.
                 SteerAroundAsteroids(
                     ref input, ref brain, pos, rotation, velocity, shipTransform.Scale,
                     landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
                     ship.CurrentEnergy, shotCost, now, ship.Team, orbitElapsed,
                     planets.AsArray(), em, ref titanGunAim, ref titanGunPoint);
+                // Steering picked the path. This turns it into a nose heading and a
+                // throttle that close on the goal instead of orbiting it.
+                ShipMotorConfig motor = em.HasComponent<ShipMotorConfig>(shipEntity)
+                    ? em.GetComponentData<ShipMotorConfig>(shipEntity)
+                    : default;
+                HoldFlightLine(
+                    ref input, ref brain, motor, ship, openAim, openThrust, fighting, titanGunAim, isTitan,
+                    landed, docking, inOrbit, pos, rotation, velocity, planets.AsArray(), ships.AsArray(),
+                    gunRange, orbitElapsed, now, mapW, mapH);
                 // Fight headings are eased after asteroid steering, so a rock tangent
                 // cannot snap the nose off the ship being shot. A push through a
                 // blocked field keeps the nose on that rock until the lane opens.
@@ -3506,6 +3542,8 @@ namespace TitanOrbit.ECS
         /// range, <paramref name="titanGunAim"/> is set and <paramref name="titanGunPoint"/>
         /// is the lead. The caller copies the flight heading aside and aims the
         /// turrets at that point in any direction.
+        /// <paramref name="fighting"/> is true while the heading is a fight weave around
+        /// a live ship, so the throttle follows that ship instead of the task goal.
         /// </summary>
         static ShipInput BuildInput(
             ref BotShipBrain brain,
@@ -3541,10 +3579,12 @@ namespace TitanOrbit.ECS
             byte focusByte,
             bool titanTurrets,
             out bool titanGunAim,
-            out float3 titanGunPoint)
+            out float3 titanGunPoint,
+            out bool fighting)
         {
             titanGunAim = false;
             titanGunPoint = default;
+            fighting = false;
             // Heading and thrust are separate, same as a player. AimPlanarDir is the
             // direction to face. ShipPhysicsDriveLogic turns the hull toward it at the
             // ship's rotation speed, then thrust accelerates along that facing.
@@ -3731,14 +3771,17 @@ namespace TitanOrbit.ECS
                             aim = HoldOutsideRing(pos, orbiting, mapW, mapH);
                         else
                         {
+                            fighting = true;
                             sbyte side = evading ? evadeSide : brain.ApproachSide;
                             aim = CombatFlightAim(
-                                ref brain, networkId, now, dt, pos, lead, dist, hold, detectRange,
+                                ref brain, networkId, now, dt, pos, rotation, velocity, lead, dist, hold, detectRange,
                                 side, evading, titanTurrets, mapW, mapH);
                         }
 
                         // Keep thrusting through the fight. Braking at the hold band
                         // parked the hull on the lead and left it sitting still.
+                        // HoldFlightLine only takes thrust away while the hull is moving
+                        // sideways or overrunning, so neither ship is carried into a circle.
                         thrust = true;
                         brain.ThrustHeld = 1;
 
@@ -3771,8 +3814,9 @@ namespace TitanOrbit.ECS
                             ref brain, ships, pos, ship.Team, networkId, mapW, mapH, now, out ShipSnap hostile);
                         if (fightingShip)
                         {
-                            // Circle the hull. The intercept sits ahead of a moving
+                            // Weave on the hull. The intercept sits ahead of a moving
                             // ship and is the wrong place to fly at or to stop.
+                            fighting = true;
                             cruise = hostile.Position;
                             float3 defendLead = LeadAim(
                                 pos, velocity, hostile.Position, hostile.Velocity,
@@ -3781,7 +3825,7 @@ namespace TitanOrbit.ECS
                             float shotDist = ToroidalMapEcs.ToroidalDistance(
                                 pos, hostile.Position, mapW, mapH);
                             aim = CombatFlightAim(
-                                ref brain, networkId, now, dt, pos, defendLead, shotDist, hold,
+                                ref brain, networkId, now, dt, pos, rotation, velocity, defendLead, shotDist, hold,
                                 AttackDetectRange(gunRange),
                                 brain.ApproachSide, false, titanTurrets, mapW, mapH);
                             bool inRange = !inOrbit && shotDist <= gunRange;
@@ -3918,11 +3962,12 @@ namespace TitanOrbit.ECS
                     float threatDist = ToroidalMapEcs.ToroidalDistance(
                         pos, threat.Position, mapW, mapH);
                     aim = CombatFlightAim(
-                        ref brain, networkId, now, dt, pos, threatLead, threatDist,
+                        ref brain, networkId, now, dt, pos, rotation, velocity, threatLead, threatDist,
                         CombatHoldDistance(AttackDetectRange(gunRange)), AttackDetectRange(gunRange),
                         brain.ApproachSide, false,
                         false, mapW, mapH);
                     shootShip = true;
+                    fighting = true;
                     thrust = true;
                     releaseThrust = false;
                     brain.ThrustHeld = 1;
@@ -4529,6 +4574,171 @@ namespace TitanOrbit.ECS
                 return goalDist <= math.max(2f, brain.GoalRadius) + MineShotReach + 4f;
 
             return false;
+        }
+
+        /// <summary>
+        /// Turns the path into a nose heading and a throttle that arrive. Thrust is only along
+        /// the nose, so a hull that faces its goal and holds thrust orbits it, and two ships
+        /// doing that to each other circle for good. <see cref="ShipSteeringLogic"/> leans the
+        /// nose against that drift and lets go of thrust while the goal is inside the turning
+        /// circle. <paramref name="openAim"/> and <paramref name="openThrust"/> are what the
+        /// task asked for before obstacle avoidance. A detour keeps its own heading. Map width
+        /// and height come from <see cref="MapStateSingleton"/> via
+        /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// </summary>
+        static void HoldFlightLine(
+            ref ShipInput input,
+            ref BotShipBrain brain,
+            in ShipMotorConfig motor,
+            in ShipState ship,
+            float2 openAim,
+            bool openThrust,
+            bool fighting,
+            bool titanGunAim,
+            bool isTitan,
+            bool landed,
+            bool docking,
+            bool inOrbit,
+            float3 pos,
+            quaternion rotation,
+            float3 velocity,
+            NativeArray<PlanetSnap> planets,
+            NativeArray<ShipSnap> ships,
+            float gunRange,
+            double orbitElapsed,
+            float now,
+            float mapW,
+            float mapH)
+        {
+            if (landed || docking ||
+                brain.Task == BotTaskKind.None ||
+                brain.AsteroidPushThrough != 0 ||
+                motor.MaxSpeed <= 0.01f ||
+                math.lengthsq(openAim) < 0.01f ||
+                InDestinationDockZone(in brain, input.AimDistance, planets))
+            {
+                brain.Steering = default;
+                return;
+            }
+
+            // Same live cargo tax the motor flies with. A full hold turns wider.
+            ShipMobilityResolution.TaxedMotorStats live = ShipMobilityResolution.ResolveLiveMotorStats(
+                motor.MaxSpeed, motor.EngineThrust, motor.RotationSpeed,
+                ship.CurrentGems, ship.CurrentPeople,
+                motor.HullMassReference > 0f ? motor.HullMassReference : ShipMassLogic.HullMassScale,
+                motor.SkipMassTax != 0);
+            var hull = new ShipSteeringHull
+            {
+                Nose = HullForward(rotation),
+                Velocity = new float2(velocity.x, velocity.z),
+                MaxSpeed = live.MaxSpeed,
+                Acceleration = live.EngineThrust,
+                TurnRate = math.radians(live.RotationSpeed),
+                Brake = ShipMassLogic.ResolveBrakeDeceleration(),
+            };
+
+            bool detour = openThrust != input.Thrust ||
+                          math.dot(math.normalizesafe(input.AimPlanarDir), math.normalizesafe(openAim)) < 0.985f;
+            float2 toGoal = math.normalizesafe(openAim) * input.AimDistance;
+            float arrive;
+            float resume = CruiseResumeGap;
+            switch (brain.Task)
+            {
+                case BotTaskKind.Deposit:
+                case BotTaskKind.Upgrade:
+                    arrive = 2f;
+                    if (TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap moonPlanet))
+                    {
+                        float3 moonVel = PlanetOrbitMath.GetMoonOrbitalVelocity(
+                            moonPlanet.Scale, moonPlanet.Level, moonPlanet.PlanetId, orbitElapsed);
+                        hull.Velocity -= new float2(moonVel.x, moonVel.z);
+                        arrive = 0.8f * PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(
+                            moonPlanet.Scale, moonPlanet.IsHome != 0, DockShipRadius, DockZoneMultiplier);
+                    }
+                    break;
+                case BotTaskKind.FundTurret:
+                    arrive = 1.2f;
+                    resume = 0.5f;
+                    break;
+                case BotTaskKind.Collect:
+                    arrive = CollectArrive;
+                    resume = CollectResumeGap;
+                    break;
+                case BotTaskKind.LoadTroops:
+                case BotTaskKind.UnloadTroops:
+                    arrive = 2f;
+                    break;
+                case BotTaskKind.Mine:
+                    arrive = math.max(2f, brain.GoalRadius);
+                    break;
+                case BotTaskKind.Follow:
+                    arrive = FollowDistance;
+                    if (TryShip(ships, brain.GoalNetworkId, out ShipSnap leader))
+                        hull.Velocity -= new float2(leader.Velocity.x, leader.Velocity.z);
+                    break;
+                default:
+                    arrive = HoldDistance;
+                    break;
+            }
+
+            bool ringTask = brain.Task == BotTaskKind.LoadTroops || brain.Task == BotTaskKind.UnloadTroops;
+            bool moonTask = brain.Task == BotTaskKind.Deposit || brain.Task == BotTaskKind.Upgrade;
+            float2 heading = input.AimPlanarDir;
+            bool thrust;
+            if (fighting && TryShip(ships, brain.GoalNetworkId, out ShipSnap enemy))
+            {
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, enemy.Position, mapW, mapH);
+                toGoal = new float2(off.x, off.z);
+                float2 ownVelocity = hull.Velocity;
+                hull.Velocity -= new float2(enemy.Velocity.x, enemy.Velocity.z);
+                float dist = math.length(toGoal);
+                if (detour || inOrbit || dist < 0.05f)
+                {
+                    brain.Steering.Thrusting = (byte)(input.Thrust ? 1 : 0);
+                    return;
+                }
+
+                heading = ShipSteeringLogic.FightLean(
+                    in brain.Steering, in hull, ownVelocity, toGoal / dist, math.normalizesafe(heading),
+                    dist > gunRange || isTitan ? CombatFarLean : CombatNearLean);
+                thrust = input.Thrust && ShipSteeringLogic.FightThrust(
+                    ref brain.Steering, in hull, toGoal / dist, dist,
+                    CombatHoldDistance(AttackDetectRange(gunRange)),
+                    heading, ownVelocity, now);
+            }
+            else
+            {
+                float dist = math.length(toGoal);
+                var leg = new ShipSteeringLeg
+                {
+                    ToGoal = toGoal,
+                    Heading = math.normalizesafe(heading),
+                    ArriveRadius = arrive,
+                    WantThrust = input.Thrust,
+                    Detour = detour,
+                    InOrbitRing = inOrbit,
+                    RingInTheWay = !ringTask && !moonTask && dist > arrive + resume,
+                    NeverCoast = ringTask || brain.Task == BotTaskKind.Attack,
+                };
+                thrust = ShipSteeringLogic.Travel(ref brain.Steering, in hull, in leg, out heading);
+            }
+
+            input.Thrust = thrust;
+            if (thrust)
+                input.WantDepositGems = false;
+            else
+                input.Overdrive = false;
+
+            // A mining burst is aimed with AimPlanarDir. Lean only the hull, so the guns stay
+            // on the rock. Nose guns cannot be split from the hull, so they do not lean.
+            if (input.Fire.IsSet && !titanGunAim && !fighting)
+            {
+                if (isTitan || TitanOrbitDebugFlags.RegularShipGunsPoint)
+                    input.MovePlanarDir = heading;
+                return;
+            }
+
+            input.AimPlanarDir = heading;
         }
 
         /// <summary>Distance the current aim point sits along <see cref="ShipInput.AimPlanarDir"/>.</summary>
@@ -5379,19 +5589,22 @@ namespace TitanOrbit.ECS
         /// Player-style arrive: thrust stays on until space-brakes can finish the stop,
         /// then stays off until the hull is <see cref="CruiseResumeGap"/> past the hold.
         /// A raw <c>dist &gt; hold</c> test flips every tick as the hull crosses the line.
+        /// It also stays off until the brakes have bled enough speed to stop well short of
+        /// the hold. With a small gap or weak brakes, the resume line sits inside the
+        /// braking distance, and thrust would switch back on one tick after it let go.
         /// </summary>
         static bool CruiseToward(float dist, float hold, float speed, ref byte held, float resumeGap = CruiseResumeGap)
         {
             bool thrusting = held != 0;
+            // Live space-brake asset — arrive distance matches the player stop.
+            float brake = ShipMassLogic.ResolveBrakeDeceleration();
+            float brakeDist = math.min(36f, (speed * speed) / (2f * brake));
             if (thrusting)
             {
-                // Live space-brake asset — arrive distance matches the player stop.
-                float brake = ShipMassLogic.ResolveBrakeDeceleration();
-                float brakeDist = math.min(36f, (speed * speed) / (2f * brake));
                 if (dist <= hold + brakeDist)
                     thrusting = false;
             }
-            else if (dist > hold + resumeGap)
+            else if (dist > hold + math.max(resumeGap, brakeDist * CruiseResumeBrakes))
                 thrusting = true;
 
             held = (byte)(thrusting ? 1 : 0);
@@ -6128,6 +6341,8 @@ namespace TitanOrbit.ECS
 
         static void ClearCombatWeave(ref BotShipBrain brain)
         {
+            brain.Steering.FightBearing = float2.zero;
+            brain.Steering.FightSweep = 0f;
             brain.CombatWeaveUntil = 0f;
             brain.CombatWeaveBias = 0f;
             brain.CombatWeaveBiasNow = 0f;
@@ -6172,7 +6387,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Flight point for a live ship fight. Outside gun range the hull still
         /// closes on the lead. Inside it, the nose weaves off the lead, then
-        /// turns back so the guns can fire. Map width and height come from
+        /// turns back so the guns can fire. Close in, the hull flies straight past and
+        /// comes back around (<see cref="ShipSteeringLogic.FightPass"/>). Map width and height come from
         /// <see cref="MapStateSingleton"/>.
         /// </summary>
         static float3 CombatFlightAim(
@@ -6181,6 +6397,8 @@ namespace TitanOrbit.ECS
             float now,
             float dt,
             float3 pos,
+            quaternion rotation,
+            float3 velocity,
             float3 lead,
             float dist,
             float hold,
@@ -6193,18 +6411,29 @@ namespace TitanOrbit.ECS
         {
             if (side == 0)
                 side = 1;
-            if (dist > gunRange)
-                return FocusEngageAim(pos, lead, side, evading, mapW, mapH);
-
-            TickCombatWeave(ref brain, networkId, now);
-            if (!evading)
-                side = brain.ApproachSide != 0 ? brain.ApproachSide : side;
 
             float3 toLead = ToroidalMapEcs.ShortestOffsetXZ(pos, lead, mapW, mapH);
             toLead.y = 0f;
             float len = math.length(toLead);
             if (len < 0.05f)
                 return lead;
+
+            // Fly passes instead of a circle. The way out goes through obstacle avoidance
+            // like any other heading, so it cannot run the hull into a rock. Out of gun range
+            // still counts, because a chase can circle too.
+            float2 dir = new float2(toLead.x, toLead.z) / len;
+            if (dist <= gunRange)
+                TickCombatWeave(ref brain, networkId, now);
+            sbyte passSide = brain.ApproachSide;
+            if (ShipSteeringLogic.FightPass(
+                    ref brain.Steering, HullForward(rotation), new float2(velocity.x, velocity.z), dir, dist,
+                    hold * CombatBreakScale, gunRange * CombatReturnScale, now, dt, ref passSide, out float2 wayOut))
+                return pos + new float3(wayOut.x, 0f, wayOut.y) * math.max(len, CombatBreakLook);
+            brain.ApproachSide = passSide;
+            if (!evading)
+                side = passSide;
+            if (dist > gunRange)
+                return FocusEngageAim(pos, lead, side, evading, mapW, mapH);
 
             float bias = brain.CombatWeaveBias;
             if (bias < CombatWeaveTrackMin)
@@ -6229,7 +6458,6 @@ namespace TitanOrbit.ECS
                 brain.CombatWeaveBiasNow = math.max(bias, brain.CombatWeaveBiasNow - step);
             bias = brain.CombatWeaveBiasNow;
 
-            float2 dir = new float2(toLead.x, toLead.z) / len;
             float sign = side >= 0 ? 1f : -1f;
             float2 perp = new float2(-dir.y, dir.x) * sign;
             float2 aimDir = math.normalizesafe(dir * math.cos(bias) + perp * math.sin(bias), dir);
@@ -6321,7 +6549,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Pulls the fight aim toward the nose's next step so a new lead, a dodge,
         /// or a rock tangent cannot reverse the command in one tick. The motor still
-        /// yaws at the hull's own rotation speed, up to <see cref="CombatAimTurnRate"/>.
+        /// yaws at the hull's own rotation speed, up to <see cref="CombatAimTurnRate"/>, or
+        /// <see cref="CombatComeAboutRate"/> while turning back in after a pass.
         /// A titan copies this eased heading into its flight vector afterward, so
         /// the turret point is not pulled back onto the nose.
         /// </summary>
@@ -6333,7 +6562,10 @@ namespace TitanOrbit.ECS
 
             desired = math.normalizesafe(desired);
             float2 nose = HullForward(rotation);
-            float maxStep = CombatAimTurnRate * math.clamp(dt, 0f, 0.05f);
+            float off = math.acos(math.clamp(math.dot(nose, desired), -1f, 1f));
+            float comeAbout = math.saturate((off - CombatComeAboutAngle) / CombatComeAboutAngle);
+            float maxStep = math.lerp(CombatAimTurnRate, CombatComeAboutRate, comeAbout) *
+                            math.clamp(dt, 0f, 0.05f);
             input.AimPlanarDir = RotateToward(nose, desired, maxStep);
         }
 

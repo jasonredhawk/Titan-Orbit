@@ -5,9 +5,12 @@ using Unity.Mathematics;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Writes one bullet's recoil onto <see cref="ShipKinematics.Velocity"/>.
-    /// Server fire calls this when a shot spawns. Client owner prediction calls
-    /// the same helper so the local hull kicks before the snapshot arrives.
+    /// Writes one bullet's recoil or impact onto <see cref="ShipKinematics.Velocity"/>.
+    /// Server fire calls <see cref="ApplyShot"/> when a shot spawns. Client owner prediction
+    /// calls the same helper so the local hull kicks before the snapshot arrives.
+    /// <see cref="ApplyImpact"/> is server-only. The hit packet carries the push so other
+    /// screens move the hull at once (<see cref="ShipImpactPushClientSystem"/>). The hit
+    /// player's own hull takes it through the normal prediction correction.
     /// Mass is <see cref="ShipMassLogic.ComputeMovementMass"/> (hull + cargo).
     /// MEGA hulls keep that movement mass — the 220 collision floor is for bounce,
     /// not for this shove.
@@ -28,22 +31,63 @@ namespace TitanOrbit.ECS
             float3 fireForward,
             float damage)
         {
-            if (ship == Entity.Null || !em.Exists(ship))
-                return;
-            if (!em.HasComponent<ShipKinematics>(ship) || !em.HasComponent<ShipState>(ship))
-                return;
-
-            var shipState = em.GetComponentData<ShipState>(ship);
-            if (shipState.IsDead || shipState.AwaitingTeamSelection)
-                return;
-
             if (!ShipBulletRecoilLogic.TryResolveTuning(
                     out float impulsePerDamage, out float maxDeltaVPerShot))
                 return;
+            if (!TryGetPushableMass(em, ship, out float mass))
+                return;
 
-            float mass = ResolveMovementMass(em, ship, in shipState);
-            float3 deltaV = ShipBulletRecoilLogic.ComputeDeltaV(
-                fireForward, damage, mass, impulsePerDamage, maxDeltaVPerShot);
+            AddVelocity(em, ship, ShipBulletRecoilLogic.ComputeDeltaV(
+                fireForward, damage, mass, impulsePerDamage, maxDeltaVPerShot));
+        }
+
+        /// <summary>
+        /// Pushes the ship a bullet hit along that bullet's travel. Same impulse as the
+        /// shooter's recoil times ImpactImpulseMultiplier, divided by the hit ship's own mass.
+        /// </summary>
+        /// <param name="em">Server world that owns <paramref name="ship"/>.</param>
+        /// <param name="ship">Hull that was hit.</param>
+        /// <param name="bulletVelocity">World velocity of the bullet at impact.</param>
+        /// <param name="damage">The shot's live damage, the same number its recoil used.</param>
+        /// <returns>Velocity added, or zero. The hit packet carries it to the clients.</returns>
+        public static float3 ApplyImpact(
+            EntityManager em,
+            Entity ship,
+            float3 bulletVelocity,
+            float damage)
+        {
+            if (!ShipBulletRecoilLogic.TryResolveImpactTuning(
+                    out float impulsePerDamage, out float maxDeltaVPerHit))
+                return float3.zero;
+            if (!TryGetPushableMass(em, ship, out float mass))
+                return float3.zero;
+
+            float3 push = ShipBulletRecoilLogic.ComputePushDeltaV(
+                bulletVelocity, damage, mass, impulsePerDamage, maxDeltaVPerHit);
+            AddVelocity(em, ship, push);
+            return push;
+        }
+
+        /// <summary>False for a missing, dead, or team-picking hull. Those do not move.</summary>
+        static bool TryGetPushableMass(EntityManager em, Entity ship, out float mass)
+        {
+            mass = ShipMassLogic.MinMass;
+            if (ship == Entity.Null || !em.Exists(ship))
+                return false;
+            if (!em.HasComponent<ShipKinematics>(ship) || !em.HasComponent<ShipState>(ship))
+                return false;
+
+            var shipState = em.GetComponentData<ShipState>(ship);
+            if (shipState.IsDead || shipState.AwaitingTeamSelection)
+                return false;
+
+            mass = ResolveMovementMass(em, ship, in shipState);
+            return true;
+        }
+
+        /// <summary>Adds a planar push to the ghosted flight velocity.</summary>
+        static void AddVelocity(EntityManager em, Entity ship, float3 deltaV)
+        {
             if (math.lengthsq(deltaV) < 1e-10f)
                 return;
 

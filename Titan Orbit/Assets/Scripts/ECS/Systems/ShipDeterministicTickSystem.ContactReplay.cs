@@ -166,6 +166,7 @@ namespace TitanOrbit.ECS
                         : default;
                     if (rock.PunchThrough != 0)
                         rock.InContact = 0;
+                    ShipRemoteMotorSystem.AddRecordedPush(ref hull.Motor, histories[hull.Entity], q);
                     ShipRemoteMotorSystem.Advance(ref hull.Motor, in hull.Input, in hull.Hull, in step, at, in rock);
                     hull.Motor.IntegratedTick = q;
                     ShipRemoteMotorSystem.RecordHistory(histories[hull.Entity], in hull.Motor, writeApplied: true);

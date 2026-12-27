@@ -499,9 +499,10 @@ namespace TitanOrbit.ECS
                 var input = flight.ToFlightInput();
                 for (int s = 0; s < steps; s++)
                 {
-                    Advance(ref motor, in input, in hull, in step, elapsed, in asteroid);
                     var integrated = new NetworkTick(motor.IntegratedTick);
                     integrated.Add(1);
+                    AddRecordedPush(ref motor, history, integrated.TickIndexForValidTick);
+                    Advance(ref motor, in input, in hull, in step, elapsed, in asteroid);
                     motor.IntegratedTick = integrated.TickIndexForValidTick;
                     RecordHistory(history, in motor, writeApplied: true);
                 }
@@ -603,6 +604,123 @@ namespace TitanOrbit.ECS
             float3 pendingVel = velError - appliedVel;
             pendingVel.y = 0f;
             motor.PendingVelError = pendingVel;
+        }
+
+        /// <summary>
+        /// Takes a bullet push the server reported, on the tick the server flew it. The live
+        /// hull gets the whole velocity now, and every history slot from that tick on is
+        /// rewritten as if the motor had known. Samples from before the push still match the
+        /// old slots and samples from after it match the new ones, so neither pulls the hull
+        /// back. The short distance the server hull has already covered is left to the
+        /// position correction, which respects contacts.
+        /// </summary>
+        /// <param name="tick">First server tick whose flight step starts with the push.</param>
+        /// <param name="push">Planar velocity the server added.</param>
+        internal static void ReceiveServerPush(
+            ref ShipRemoteMotorState motor,
+            DynamicBuffer<ShipRemoteMotorHistoryElement> history,
+            uint tick,
+            float3 push)
+        {
+            push.y = 0f;
+            float speed = math.length(push);
+            int capacity = ShipRemoteMotorHistoryElement.Capacity;
+            if (motor.Valid == 0 || motor.Holding != 0 || speed <= 1e-4f || history.Length != capacity)
+                return;
+
+            var pushTick = new NetworkTick(tick);
+            int ticksFlown = new NetworkTick(motor.IntegratedTick).TicksSince(pushTick);
+            // Older than the ring: the samples already carry it.
+            if (ticksFlown >= capacity || ticksFlown <= -capacity)
+                return;
+
+            // Kept on its tick so a contact replay from an older sample lands it again.
+            int slot = (int)(tick % (uint)capacity);
+            ShipRemoteMotorHistoryElement pushed = history[slot];
+            if (pushed.Tick != tick)
+                pushed = new ShipRemoteMotorHistoryElement { Tick = tick };
+            pushed.PushVX += push.x;
+            pushed.PushVZ += push.z;
+            history[slot] = pushed;
+
+            // Not flown yet. The step that reaches this tick adds it.
+            if (ticksFlown < 0)
+                return;
+
+            // The flight step cuts speed at a ceiling. Rewrite with the same cut, or a hit
+            // past it reads as extra speed the server never had and gets blended back out.
+            float ceiling = motor.Territory.LastAppliedMaxSpeed * ShipPhysicsDriveLogic.ExplosiveCeilingMul;
+            NetworkTick at = pushTick;
+            for (int i = 0; i <= ticksFlown; i++, at.Increment())
+            {
+                uint atTick = at.TickIndexForValidTick;
+                int atSlot = (int)(atTick % (uint)capacity);
+                ShipRemoteMotorHistoryElement entry = history[atSlot];
+                if (entry.Valid == 0 || entry.Tick != atTick)
+                    continue;
+                push = AddUnderCeiling(new float3(entry.VX, 0f, entry.VZ), push, ceiling);
+                entry.VX += push.x;
+                entry.VZ += push.z;
+                history[atSlot] = entry;
+            }
+
+            motor.Velocity += AddUnderCeiling(motor.Velocity, push, ceiling);
+            speed = math.length(push);
+            if (speed <= 1e-4f || IsBefore(motor.SampleTick, tick))
+                return;
+
+            // --- A sample with the push in it was scored first ---
+            // Its velocity error already held this push and has started to blend in. Take
+            // the push out of what is pending, and take back the part that was blended, or
+            // the hull would fly with both.
+            float3 dir = push / speed;
+            motor.PendingVelError -= push;
+            float blended = math.clamp(math.dot(motor.PendingVelError, dir), -speed, 0f);
+            float3 takeBack = dir * blended;
+            motor.PendingVelError -= takeBack;
+            motor.Velocity += takeBack;
+
+            int live = (int)(motor.IntegratedTick % (uint)capacity);
+            ShipRemoteMotorHistoryElement current = history[live];
+            if (current.Valid == 0 || current.Tick != motor.IntegratedTick)
+                return;
+            current.VX += takeBack.x;
+            current.VZ += takeBack.z;
+            current.AppliedVX += takeBack.x;
+            current.AppliedVZ += takeBack.z;
+            history[live] = current;
+        }
+
+        /// <summary>
+        /// The part of <paramref name="push"/> that is left once the total speed is held to
+        /// <paramref name="ceiling"/>. A ceiling of 0 (no step flown yet) leaves it whole.
+        /// </summary>
+        static float3 AddUnderCeiling(float3 velocity, float3 push, float ceiling)
+        {
+            float3 total = velocity + push;
+            float speed = math.length(total);
+            if (ceiling <= 0f || speed <= ceiling)
+                return push;
+            return total * (ceiling / speed) - velocity;
+        }
+
+        /// <summary>
+        /// Adds a push stored for <paramref name="tick"/> before the motor steps to it, the
+        /// way the server hull starts that tick.
+        /// </summary>
+        internal static void AddRecordedPush(
+            ref ShipRemoteMotorState motor,
+            DynamicBuffer<ShipRemoteMotorHistoryElement> history,
+            uint tick)
+        {
+            int capacity = ShipRemoteMotorHistoryElement.Capacity;
+            if (history.Length != capacity)
+                return;
+            ShipRemoteMotorHistoryElement entry = history[(int)(tick % (uint)capacity)];
+            if (entry.Tick != tick)
+                return;
+            motor.Velocity.x += entry.PushVX;
+            motor.Velocity.z += entry.PushVZ;
         }
 
         /// <summary>
@@ -728,6 +846,8 @@ namespace TitanOrbit.ECS
                 appliedVz = previous.AppliedVZ;
             }
 
+            // A server push belongs to its tick, not to the pose. Every rewrite keeps it.
+            bool sameTick = previous.Tick == motor.IntegratedTick;
             history[slot] = new ShipRemoteMotorHistoryElement
             {
                 Valid = 1,
@@ -743,6 +863,8 @@ namespace TitanOrbit.ECS
                 AppliedYaw = appliedYaw,
                 AppliedVX = appliedVx,
                 AppliedVZ = appliedVz,
+                PushVX = sameTick ? previous.PushVX : 0f,
+                PushVZ = sameTick ? previous.PushVZ : 0f,
             };
         }
 
@@ -1165,6 +1287,15 @@ namespace TitanOrbit.ECS
 
         /// <summary>Velocity correction blended in on the step that arrived at <see cref="Tick"/>, Z.</summary>
         public float AppliedVZ;
+
+        /// <summary>
+        /// Velocity a bullet hit added on the server at the start of <see cref="Tick"/>, X.
+        /// Set even when <see cref="Valid"/> is 0, for a tick the motor has not reached.
+        /// </summary>
+        public float PushVX;
+
+        /// <summary>Velocity a bullet hit added on the server at the start of <see cref="Tick"/>, Z.</summary>
+        public float PushVZ;
     }
 
     /// <summary>

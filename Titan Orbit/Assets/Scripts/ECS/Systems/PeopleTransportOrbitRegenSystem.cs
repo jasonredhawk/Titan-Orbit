@@ -9,15 +9,17 @@ using Unity.Transforms;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Server: injured troop transports regain hull points while they are in an
-    /// orbit ring owned by their team. Enemy and neutral rings do not heal.
+    /// Server: injured troop transports regain hull points in an orbit ring.
+    /// Escorts parked around a ship heal whenever that ship is in a ring, whoever
+    /// owns the planet. A sphere in flight heals only in a ring owned by its team,
+    /// so a landing under enemy fire does not repair itself on the way down.
     /// A hit restarts a one-second quiet period so fire in the ring is not
     /// healed on the same tick.
     /// <para>
     /// Parked escorts use the ship's <see cref="ShipOrbitState"/> (the motor
     /// already tested the annulus). In-flight spheres use their own wrapped
     /// position. <c>mapW</c> / <c>mapH</c> come from <see cref="MapStateSingleton"/>.
-    /// Parked HP is the ghosted seat byte, so the nameplate follows without a
+    /// Parked HP is the ghosted seat value, so the nameplate follows without a
     /// pose RPC. In-flight HP stays on the server entity until the sphere parks
     /// or the next bullet hit reports it.
     /// </para>
@@ -31,7 +33,6 @@ namespace TitanOrbit.ECS
     {
         struct PlanetOrbitSample
         {
-            public int PlanetId;
             public float3 Position;
             public float Scale;
             public int Level;
@@ -54,7 +55,7 @@ namespace TitanOrbit.ECS
                 _planets.Dispose();
         }
 
-        /// <summary>Heal parked seats and in-flight spheres that are in a friendly ring.</summary>
+        /// <summary>Heal parked seats in any ring and in-flight spheres in a friendly one.</summary>
         public void OnUpdate(ref SystemState state)
         {
             float dt = SystemAPI.Time.DeltaTime;
@@ -75,7 +76,6 @@ namespace TitanOrbit.ECS
             {
                 _planets.Add(new PlanetOrbitSample
                 {
-                    PlanetId = planet.ValueRO.PlanetId,
                     Position = transform.ValueRO.Position,
                     Scale = transform.ValueRO.Scale,
                     Level = planet.ValueRO.PlanetLevel,
@@ -106,17 +106,15 @@ namespace TitanOrbit.ECS
 
                 var vitals = em.GetBuffer<PeopleEscortVitalElement>(entity);
                 var samples = em.GetBuffer<PeopleEscortRegenSample>(entity);
-                bool friendly = IsShipInFriendlyOrbit(ship.ValueRO, orbit.ValueRO);
+                bool inRing = orbit.ValueRO.InOrbitRing && orbit.ValueRO.OrbitPlanetId != 0;
                 for (int i = 0; i < vitals.Length; i++)
                 {
                     var vital = vitals[i];
                     if (vital.Amount <= 0)
                         continue;
 
-                    // The byte is the combat HP. Caps above 255 cannot be stored.
-                    float maxHp = math.min(
-                        255f,
-                        math.round(PeopleTransportMath.ComputeMaxHealth(vital.Amount)));
+                    // Same max the nameplate divides by, so a healed seat reads as full.
+                    float maxHp = PeopleTransportMath.ComputeMaxHealth(vital.Amount);
                     int sampleIndex = FindSample(samples, vital.SeatId);
                     if (sampleIndex < 0)
                     {
@@ -132,8 +130,8 @@ namespace TitanOrbit.ECS
                         HasSample = sample.HasSample,
                     };
                     // In-flight rows are load reservations. The flying sphere has its own HP.
-                    bool heal = friendly && vital.InFlight == 0 && vital.Health > 0;
-                    float hp = PeopleTransportMath.StepFriendlyOrbitRegen(
+                    bool heal = inRing && vital.InFlight == 0 && vital.Health > 0;
+                    float hp = PeopleTransportMath.StepOrbitRegen(
                         vital.Health, maxHp, heal, now, dt, ref clock);
                     sample.LastDamageTime = clock.LastDamageTime;
                     sample.HealthAtLastPass = clock.HealthAtLastPass;
@@ -142,7 +140,7 @@ namespace TitanOrbit.ECS
 
                     if (!heal)
                         continue;
-                    byte next = (byte)math.clamp((int)math.round(hp), 1, (int)maxHp);
+                    ushort next = PeopleTransportEscortLogic.PackSeatHealth(hp);
                     if (next == vital.Health)
                         continue;
                     vital.Health = next;
@@ -176,7 +174,7 @@ namespace TitanOrbit.ECS
                     HealthAtLastPass = hop.HealthAtLastRegenPass,
                     HasSample = hop.HasHealthRegenSample,
                 };
-                hop.Health = PeopleTransportMath.StepFriendlyOrbitRegen(
+                hop.Health = PeopleTransportMath.StepOrbitRegen(
                     hop.Health,
                     PeopleTransportMath.ComputeMaxHealth(hop.Amount),
                     friendly,
@@ -187,21 +185,6 @@ namespace TitanOrbit.ECS
                 hop.HealthAtLastRegenPass = clock.HealthAtLastPass;
                 hop.HasHealthRegenSample = clock.HasSample;
             }
-        }
-
-        bool IsShipInFriendlyOrbit(in ShipState ship, in ShipOrbitState orbit)
-        {
-            if (ship.Team == TeamId.None || !orbit.InOrbitRing || orbit.OrbitPlanetId == 0)
-                return false;
-
-            for (int i = 0; i < _planets.Length; i++)
-            {
-                if (_planets[i].PlanetId != orbit.OrbitPlanetId)
-                    continue;
-                return (TeamId)_planets[i].Ownership == ship.Team;
-            }
-
-            return false;
         }
 
         bool IsPositionInFriendlyOrbit(float3 position, TeamId team, float mapW, float mapH)
