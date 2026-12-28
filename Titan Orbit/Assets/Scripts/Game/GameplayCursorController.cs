@@ -10,14 +10,19 @@ using UnityEngine.UI;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Client-only combat mouse pointer. Hides the OS arrow while flying and draws a
+    /// Client-only mouse pointer. Hides the OS pointer while flying and draws a
     /// screen-space reticle that follows the mouse: general crosshair, MEGA reticle, or
-    /// MEGA+Shift manual-aim. Menus, death, match-end, and touch UI restore the OS arrow.
+    /// MEGA+Shift manual-aim. Menus, loading, death, and match-end show the custom menu
+    /// pointer instead. Touch UI leaves the OS default alone.
     /// <para>
     /// [TITAN-ORBIT] We do <em>not</em> use <c>Cursor.SetCursor</c> for the combat look.
-    /// Windows hardware cursors are capped at 32×32 (thin line art vanishes) and the Editor
-    /// Game view often keeps the OS arrow anyway. A UI Image is the pointer the player
-    /// actually sees. Aim still uses the OS mouse position via <see cref="PlayerInputHandler"/>.
+    /// Windows hardware cursors are capped at 32×32 (thin line art vanishes), so a UI Image
+    /// is the reticle the player sees. Aim still uses the OS mouse position via
+    /// <see cref="PlayerInputHandler"/>.
+    /// </para>
+    /// <para>
+    /// The menu pointer <em>is</em> a hardware cursor. Its art is drawn at 32×32 for that
+    /// cap, and a hardware cursor keeps moving while loading stalls the frame rate.
     /// </para>
     /// Presentation only — no ECS writes, no ghosts, no RPCs. Lives on NceGameRoot.
     /// Dedicated-server processes disable immediately.
@@ -33,7 +38,7 @@ namespace TitanOrbit.Game
         /// </summary>
         enum GameplayCursorMode
         {
-            /// <summary>OS arrow — menus, death, match-end, touch, or no local ship.</summary>
+            /// <summary>Plain OS pointer — touch play only.</summary>
             SystemDefault = 0,
 
             /// <summary>Flying a normal L1–L6 family hull.</summary>
@@ -44,6 +49,9 @@ namespace TitanOrbit.Game
 
             /// <summary>MEGA with Shift held: hull heading locked, guns aimed at the cursor.</summary>
             MegaManual = 3,
+
+            /// <summary>Custom arrow — menus, loading, death, match-end, or no local ship.</summary>
+            Menu = 4,
         }
 
         /// <summary>
@@ -58,8 +66,17 @@ namespace TitanOrbit.Game
         /// <summary>MEGA+Shift manual-aim reticle path. See <see cref="GeneralCursorAssetPath"/>.</summary>
         public const string MegaManualCursorAssetPath = "Assets/Art/Cursors/cursor_mega_manual.png";
 
-        /// <summary>On-screen reticle size in overlay pixels. Large enough that thin line art stays readable.</summary>
-        const float CursorSizePixels = 80f;
+        /// <summary>
+        /// Menu pointer path under a Resources folder. Loaded by name so player builds get
+        /// it without a scene reference.
+        /// </summary>
+        const string MenuCursorResourcePath = "UI/cursor_menu";
+
+        /// <summary>Click point in the menu pointer texture: the arrow tip, in pixels from the top-left.</summary>
+        static readonly Vector2 MenuCursorHotspot = new Vector2(2f, 2f);
+
+        /// <summary>On-screen size of every aim reticle in overlay pixels. The menu pointer has its own size.</summary>
+        const float CursorSizePixels = 40f;
 
         /// <summary>Ice-cyan tint so white pack icons read as HUD chrome on the dark map.</summary>
         static readonly Color ReticleColor = new Color(0.45f, 0.92f, 1f, 1f);
@@ -79,6 +96,12 @@ namespace TitanOrbit.Game
 
         /// <summary>Tighter lock / bullseye while MEGA Shift manual-aim is held.</summary>
         [SerializeField] Texture2D megaManualCursor;
+
+        /// <summary>
+        /// Optional override for the menu pointer. Empty uses <see cref="MenuCursorResourcePath"/>.
+        /// Must be a readable 32×32 Cursor-type texture.
+        /// </summary>
+        [SerializeField] Texture2D menuCursor;
 
         /// <summary>
         /// Last mode we applied. Starts as an unused sentinel so the first LateUpdate
@@ -130,7 +153,9 @@ namespace TitanOrbit.Game
         /// </summary>
         void Awake()
         {
-#if UNITY_SERVER
+            // [EDITOR] Unity also defines UNITY_SERVER in the Editor while the build target is
+            // Dedicated Server. Play Mode there still has a player, so only strip real servers.
+#if UNITY_SERVER && !UNITY_EDITOR
             enabled = false;
             return;
 #endif
@@ -202,20 +227,24 @@ namespace TitanOrbit.Game
         /// <returns>Mode to show. Overlays and "no ship" always win over combat reticles.</returns>
         GameplayCursorMode ResolveMode()
         {
-            // --- Overlay / no-pointer gates ---
-            // [TITAN-ORBIT] We do NOT restore the arrow on every HUD hover. Upgrade-bar
-            // raycasts would flicker the cursor every time the mouse crossed a chip.
-            if (UsesSystemCursorOverlay())
+            // --- Touch play ---
+            // Touch UI has no hardware pointer — leave the OS default (often hidden on device).
+            // [TITAN-ORBIT] Do not test MobileInputHandler.Instance.TouchUiActive here.
+            // MobileControls wires itself in Awake on every platform, so that flag is true on
+            // desktop too, and it used to pin the OS arrow for the whole session.
+            // TitanOrbitTouchPlay covers phones, phone browsers, and Force Mobile.
+            if (TitanOrbitTouchPlay.IsActive)
                 return GameplayCursorMode.SystemDefault;
 
-            // Touch UI has no hardware pointer — leave the OS default (often hidden on device).
-            MobileInputHandler mobile = MobileInputHandler.Instance;
-            if (mobile != null && mobile.TouchUiActive)
-                return GameplayCursorMode.SystemDefault;
+            // --- Menus / overlays ---
+            // [TITAN-ORBIT] We do NOT switch to the menu pointer on every HUD hover. Upgrade-bar
+            // raycasts would flicker the cursor every time the mouse crossed a chip.
+            if (UsesMenuCursorOverlay())
+                return GameplayCursorMode.Menu;
 
             // No local hull (Main Menu, connecting, join warmup without a ship).
             if (!EcsGameBridge.HasLocalPlayerShip() && !ShipDisplayPose.HasLocalPose)
-                return GameplayCursorMode.SystemDefault;
+                return GameplayCursorMode.Menu;
 
             // --- Combat reticles ---
             // Shift locks MEGA heading only. Regular hulls keep the general cursor
@@ -228,10 +257,10 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True when a full-screen / modal overlay should show the OS arrow so buttons
+        /// True when a full-screen / modal overlay should show the menu pointer so buttons
         /// feel like UI, not combat aim.
         /// </summary>
-        bool UsesSystemCursorOverlay()
+        bool UsesMenuCursorOverlay()
         {
             // --- In-match command / store / plaques ---
             // These can sit on top of a live ship, so they always win.
@@ -251,7 +280,7 @@ namespace TitanOrbit.Game
             // --- Title / join ---
             // Ignore leftover Main Menu / Join Game flags once we already have a live hull
             // in a match. Those overlays should be off; a stuck activeInHierarchy must not
-            // pin the OS arrow for the whole flight.
+            // pin the menu pointer for the whole flight.
             bool inMatchWithShip = EcsGameBridge.IsNetworkInGame() &&
                                    (EcsGameBridge.HasLocalPlayerShip() || ShipDisplayPose.HasLocalPose);
             if (inMatchWithShip)
@@ -266,7 +295,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Shows or hides the HUD reticle and toggles the OS arrow. Called only on mode change.
+        /// Shows or hides the HUD reticle and swaps the hardware pointer. Called only on mode change.
         /// </summary>
         /// <param name="mode">Mode resolved this frame.</param>
         void ApplyMode(GameplayCursorMode mode)
@@ -278,18 +307,21 @@ namespace TitanOrbit.Game
                 return;
             }
 
-            Sprite sprite = SpriteForMode(mode);
+            // A combat reticle that never loaded falls back to the menu pointer.
+            Sprite sprite = mode == GameplayCursorMode.Menu ? null : SpriteForMode(mode);
             if (sprite == null)
             {
-                RestoreSystemCursor();
+                ShowMenuCursor();
                 HideReticle();
                 return;
             }
 
             // --- Combat pointer ---
             // Hide the OS arrow so the player sees one reticle, not two stacked pointers.
+            // [UNITY] Never call Cursor.SetCursor here. On WebGL it writes the canvas CSS
+            // cursor directly, and Unity still thinks the pointer is hidden, so later
+            // Cursor.visible = false calls are skipped and the pointer stays on screen.
             Cursor.visible = false;
-            Cursor.SetCursor(null, Vector2.zero, UnityEngine.CursorMode.Auto);
 
             if (_shadowImage != null)
                 _shadowImage.sprite = sprite;
@@ -313,7 +345,21 @@ namespace TitanOrbit.Game
             }
         }
 
-        /// <summary>Hands the OS pointer back and makes it visible again.</summary>
+        /// <summary>
+        /// Shows the custom menu pointer. <c>visible</c> must be set first: on WebGL it
+        /// resets the canvas to the plain arrow, which would wipe a cursor set before it.
+        /// A missing texture passes null, which is the plain OS arrow.
+        /// </summary>
+        void ShowMenuCursor()
+        {
+            Cursor.visible = true;
+            Cursor.SetCursor(menuCursor, MenuCursorHotspot, UnityEngine.CursorMode.Auto);
+        }
+
+        /// <summary>
+        /// Hands back the plain OS pointer. Safe to pass null here only because the pointer
+        /// is made visible first — see the WebGL note in <see cref="ApplyMode"/>.
+        /// </summary>
         static void RestoreSystemCursor()
         {
             Cursor.visible = true;
@@ -371,7 +417,7 @@ namespace TitanOrbit.Game
             _cursorRoot.anchorMax = new Vector2(0f, 0f);
             _cursorRoot.sizeDelta = new Vector2(CursorSizePixels, CursorSizePixels);
 
-            _shadowImage = CreateLayer(rootGo.transform, "Shadow", CursorSizePixels + 4f, ShadowColor);
+            _shadowImage = CreateLayer(rootGo.transform, "Shadow", CursorSizePixels + 2f, ShadowColor);
             _reticleImage = CreateLayer(rootGo.transform, "Icon", CursorSizePixels, ReticleColor);
         }
 
@@ -431,12 +477,18 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Fills empty Inspector slots from the known Art/Cursors paths.
-        /// [EDITOR] Player builds rely on scene-serialized refs from NetCodeGameSetup;
-        /// AssetDatabase is stripped from those binaries.
+        /// Fills empty Inspector slots: the menu pointer from Resources, the combat reticles
+        /// from the known Art/Cursors paths.
+        /// [EDITOR] For the reticles, player builds rely on scene-serialized refs from
+        /// NetCodeGameSetup; AssetDatabase is stripped from those binaries.
         /// </summary>
         void TryLoadDefaultTexturesIfMissing()
         {
+            if (menuCursor == null)
+                menuCursor = Resources.Load<Texture2D>(MenuCursorResourcePath);
+            if (menuCursor == null)
+                Debug.LogWarning("[GameplayCursor] Missing Resources/" + MenuCursorResourcePath + ". Menus will show the OS arrow.");
+
 #if UNITY_EDITOR
             if (generalCursor == null)
                 generalCursor = UnityEditor.AssetDatabase.LoadAssetAtPath<Texture2D>(GeneralCursorAssetPath);

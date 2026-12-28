@@ -21,8 +21,8 @@ namespace TitanOrbit.Entities
         private float endLengthFactor = DefaultEndLengthFactor;
 
         /// <summary>
-        /// Shrinks stretch length when the shot is a mini tracer (drone <c>ScaleMultiplier</c> &lt; 1).
-        /// Ship / turret shots stay at authored length.
+        /// Shrinks stretch length when the shot is a mini tracer (<c>ScaleMultiplier</c> &lt; 1).
+        /// Larger shots stay at authored length.
         /// </summary>
         public static void ApplyShotScale(float scaleMultiplier, ref float startFactor, ref float endFactor)
         {

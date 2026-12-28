@@ -218,9 +218,6 @@ namespace TitanOrbit.Entities
         /// </summary>
         public const int NoWeaponMountReproject = -1;
 
-        /// <summary>Visual scale of drone-fired bullets (tracer / impact size only).</summary>
-        public const float DroneBulletVisualScale = 0.58f;
-
         /// <summary>
         /// Gameplay strength of drone shots vs the same authored bullet type on a ship.
         /// Applies to burn DPS, heal amount, pull/push force, pull radius, and blast
@@ -228,7 +225,8 @@ namespace TitanOrbit.Entities
         /// Extra Level formula, so unique effects are not shrunk a second time.
         /// Does <b>not</b> scale bank multipliers (e.g. 1.25 fire power stays 1.25) or
         /// time fields (burn duration, tick interval, shock / gravity lifetime).
-        /// The tracer mesh stays smaller (<see cref="DroneBulletVisualScale"/>).
+        /// Tracer size is separate: it follows shot damage like a ship gun
+        /// (<c>BulletVisualScale.ComputeGunShotScale</c>).
         /// </summary>
         public const float DroneFirePowerScale = 1f;
 

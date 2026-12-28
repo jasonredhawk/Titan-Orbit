@@ -2,8 +2,10 @@ using TitanOrbit.Core;
 using TitanOrbit.Data;
 using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.NetCode;
 using Unity.Physics;
@@ -58,6 +60,8 @@ namespace TitanOrbit.ECS
             public float DrawnYaw;
             public uint TrustTick;
             public uint ShipContactTick;
+            /// <summary>Rock contact as the replay rebuilds it. Starts empty: the old flags belong to the guess being replaced.</summary>
+            public ShipAsteroidContactState RockContact;
         }
 
         struct LocalPastBody
@@ -133,88 +137,172 @@ namespace TitanOrbit.ECS
 
             CollectReplayShapes(ref state, longest, dt, mapW, mapH, mobility);
             CollectReplayRocks(ref state, longest, dt, mapW, mapH);
+            CollectWallPlanets(ref state);
 
-            var histories = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false);
-            var rockContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
-            var ships = SystemAPI.GetComponentLookup<ShipState>(true);
-            var megas = SystemAPI.GetComponentLookup<MegaShipState>(true);
-            var motorConfigs = SystemAPI.GetComponentLookup<ShipMotorConfig>(true);
-            var loadouts = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
-            var territory = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
             var rockSettings = AsteroidSettingsCache.ResolveOrDefault();
             rockSettings.ClampValues();
 
-            for (int h = 0; h < _replayHulls.Length; h++)
+            var step = ShipRemoteMotorStepContext.Create(ref state, dt, mapW, mapH, elapsed);
+            try
             {
-                ReplayHull hull = _replayHulls[h];
-                // The contact flags belong to the guess being replaced.
-                if (rockContacts.HasComponent(hull.Entity))
-                    rockContacts[hull.Entity] = default;
-                ShipRemoteMotorSystem.RecordHistory(histories[hull.Entity], in hull.Motor, writeApplied: true);
+                new ReplayContactsJob
+                {
+                    Solver = MakeSolver(in _replayRocks),
+                    Hulls = _replayHulls,
+                    Shapes = _replayShapes,
+                    LocalPast = _localPast,
+                    Histories = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false),
+                    Step = step,
+                    Now = now,
+                    Longest = longest,
+                    Elapsed = elapsed,
+                    Restitution = rockSettings.BounceRestitution,
+                    MassPerSize = rockSettings.CollisionMassPerSize,
+                }.Run();
+            }
+            finally
+            {
+                step.Dispose();
             }
 
-            var step = ShipRemoteMotorStepContext.Create(ref state, dt, mapW, mapH, elapsed);
-            for (int back = longest - 1; back >= 0; back--)
-            {
-                NetworkTick replayTick = now;
-                replayTick.Subtract((uint)back);
-                uint q = replayTick.TickIndexForValidTick;
-                double at = elapsed - back * (double)dt;
+            WriteReplayHulls(ref state, mapW, mapH);
+        }
 
-                for (int h = 0; h < _replayHulls.Length; h++)
+        /// <summary>
+        /// Steps the replayed hulls from their samples to now, contacts included. One thread:
+        /// each tick starts from the poses the tick before it left.
+        /// </summary>
+        [BurstCompile]
+        struct ReplayContactsJob : IJob
+        {
+            public ContactSolver Solver;
+            public NativeList<ReplayHull> Hulls;
+            [ReadOnly] public NativeList<ShipTickBody> Shapes;
+            [ReadOnly] public NativeArray<LocalPastBody> LocalPast;
+            public BufferLookup<ShipRemoteMotorHistoryElement> Histories;
+            public ShipRemoteMotorStepContext Step;
+            public NetworkTick Now;
+            /// <summary>Ticks between the oldest sample and <see cref="Now"/>.</summary>
+            public int Longest;
+            /// <summary>Moon orbit time at <see cref="Now"/>.</summary>
+            public double Elapsed;
+            public float Restitution;
+            public float MassPerSize;
+
+            public void Execute()
+            {
+                float dt = Step.Dt;
+                float mapW = Step.MapW;
+                float mapH = Step.MapH;
+                for (int h = 0; h < Hulls.Length; h++)
                 {
-                    ReplayHull hull = _replayHulls[h];
-                    if (replayTick.TicksSince(new NetworkTick(hull.SampleTick)) <= 0)
-                        continue;
-                    ShipAsteroidContactState rock = rockContacts.HasComponent(hull.Entity)
-                        ? rockContacts[hull.Entity]
-                        : default;
-                    if (rock.PunchThrough != 0)
-                        rock.InContact = 0;
-                    ShipRemoteMotorSystem.AddRecordedPush(ref hull.Motor, histories[hull.Entity], q);
-                    ShipRemoteMotorSystem.Advance(ref hull.Motor, in hull.Input, in hull.Hull, in step, at, in rock);
-                    hull.Motor.IntegratedTick = q;
-                    ShipRemoteMotorSystem.RecordHistory(histories[hull.Entity], in hull.Motor, writeApplied: true);
-                    _replayHulls[h] = hull;
+                    ReplayHull hull = Hulls[h];
+                    ShipRemoteMotorSystem.RecordHistory(Histories[hull.Entity], in hull.Motor, writeApplied: true);
                 }
 
-                if (back == 0)
-                    break;
-
-                _simTick = q;
-                GatherReplayBodies(histories, replayTick, dt, mapW, mapH);
-                ResetSolveScratch();
-                SolveNearbyPairs(mapW, mapH, dt);
-                SolveNearbyAsteroids(
-                    ref _replayRocks,
-                    mapW, mapH, dt, rockSettings.BounceRestitution, rockSettings.CollisionMassPerSize,
-                    megas, motorConfigs, ships, loadouts, territory, rockContacts);
-                SolveRemoteWorldWalls(ref state, mapW, mapH, rockSettings.BounceRestitution, at, ships);
-
-                for (int i = 0; i < _bodies.Length; i++)
+                for (int back = Longest - 1; back >= 0; back--)
                 {
-                    int h = _bodies[i].Replay - 1;
-                    if (h < 0)
-                        continue;
-                    if (ReadSolvedPose(i, dt, mapW, mapH, out float3 pos, out float3 vel, out float yaw))
+                    NetworkTick replayTick = Now;
+                    replayTick.Subtract((uint)back);
+                    uint q = replayTick.TickIndexForValidTick;
+                    double at = Elapsed - back * (double)dt;
+
+                    for (int h = 0; h < Hulls.Length; h++)
                     {
-                        ReplayHull hull = _replayHulls[h];
-                        ApplyRemoteHit(ref hull.Motor, i, pos, vel, yaw, mapW, mapH);
-                        PatchRemoteHistory(histories[hull.Entity], in hull.Motor);
-                        _replayHulls[h] = hull;
+                        ReplayHull hull = Hulls[h];
+                        if (replayTick.TicksSince(new NetworkTick(hull.SampleTick)) <= 0)
+                            continue;
+                        ShipAsteroidContactState rock = hull.RockContact;
+                        if (rock.PunchThrough != 0)
+                            rock.InContact = 0;
+                        ShipRemoteMotorSystem.AddRecordedPush(ref hull.Motor, Histories[hull.Entity], q);
+                        ShipRemoteMotorSystem.Advance(ref hull.Motor, in hull.Input, in hull.Hull, in Step, at, in rock);
+                        hull.Motor.IntegratedTick = q;
+                        ShipRemoteMotorSystem.RecordHistory(Histories[hull.Entity], in hull.Motor, writeApplied: true);
+                        Hulls[h] = hull;
                     }
 
-                    PublishRemoteAsteroidContact(i, _bodies[i].Entity, rockContacts);
-                }
+                    if (back == 0)
+                        break;
 
-                // Hits from an earlier tick were already reported when they happened.
-                _overlaps.Clear();
-                _asteroidContacts.Clear();
+                    Solver.SimTick = q;
+                    GatherBodies(replayTick, dt, mapW, mapH);
+                    Solver.ResetSolveScratch();
+                    Solver.SolveNearbyPairs(mapW, mapH, dt);
+                    Solver.SolveNearbyAsteroids(mapW, mapH, dt, Restitution, MassPerSize);
+                    Solver.SolveRemoteWorldWalls(mapW, mapH, Restitution, at);
+
+                    for (int i = 0; i < Solver.Bodies.Length; i++)
+                    {
+                        ShipTickBody body = Solver.Bodies[i];
+                        int h = body.Replay - 1;
+                        if (h < 0)
+                            continue;
+                        ReplayHull hull = Hulls[h];
+                        if (Solver.ReadSolvedPose(i, dt, mapW, mapH, out float3 pos, out float3 vel, out float yaw))
+                        {
+                            Solver.ApplyRemoteHit(ref hull.Motor, i, pos, vel, yaw, mapW, mapH);
+                            PatchRemoteHistory(Histories[hull.Entity], in hull.Motor);
+                        }
+
+                        if (body.HasRockContact != 0)
+                        {
+                            hull.RockContact.PunchThrough = body.PunchThrough;
+                            hull.RockContact = Solver.RemoteRockContact(i, hull.RockContact);
+                        }
+
+                        Hulls[h] = hull;
+                    }
+
+                    // Hits from an earlier tick were already reported when they happened.
+                    Solver.Overlaps.Clear();
+                    Solver.AsteroidContacts.Clear();
+                }
             }
 
-            step.Dispose();
-            _simTick = tick;
-            WriteReplayHulls(ref state, mapW, mapH);
+            /// <summary>
+            /// Bodies for one replayed tick. Replayed hulls use the pose just stepped. Other remotes
+            /// and the local ship use the pose they had, and are not written.
+            /// </summary>
+            void GatherBodies(NetworkTick tick, float dt, float mapW, float mapH)
+            {
+                uint q = tick.TickIndexForValidTick;
+                Solver.Bodies.Clear();
+                for (int i = 0; i < Shapes.Length; i++)
+                {
+                    ShipTickBody body = Shapes[i];
+                    int h = body.Replay - 1;
+                    if (h >= 0 && tick.TicksSince(new NetworkTick(Hulls[h].SampleTick)) > 0)
+                    {
+                        ReplayHull hull = Hulls[h];
+                        body.Position = hull.Motor.Position;
+                        body.Velocity = hull.Motor.Velocity;
+                        body.Rotation = hull.Motor.Rotation;
+                        body.InRockContact = hull.RockContact.InContact;
+                        body.PunchThrough = hull.RockContact.PunchThrough;
+                    }
+                    else
+                    {
+                        if (!TryReplayRemotePose(
+                                Histories, body.Entity, q, dt, mapW, mapH,
+                                ref body.Position, ref body.Velocity, ref body.Rotation))
+                            continue;
+                        body.Write = 0;
+                        body.Replay = 0;
+                    }
+
+                    body.PrePosition = ToroidalMapEcs.Wrap(body.Position - body.Velocity * dt, mapW, mapH);
+                    Solver.Bodies.Add(body);
+                }
+
+                LocalPastBody local = LocalPast[(int)(q % (uint)LocalPast.Length)];
+                if (local.Valid != 0 && local.Tick == q)
+                {
+                    local.Body.Write = 0;
+                    Solver.Bodies.Add(local.Body);
+                    SortByNetworkId(Solver.Bodies);
+                }
+            }
         }
 
         /// <summary>Puts each flagged hull on its server sample.</summary>
@@ -295,6 +383,10 @@ namespace TitanOrbit.ECS
             var radii = SystemAPI.GetComponentLookup<ShipPlanarHullRadius>(true);
             var colliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
             var hulls = SystemAPI.GetComponentLookup<ShipHullColliderState>(true);
+            var megas = SystemAPI.GetComponentLookup<MegaShipState>(true);
+            var loadouts = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
+            var territory = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
+            var rockContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
 
             float window = longest * dt * ReplayMaxClosingSpeed;
             _bodies.Clear();
@@ -325,6 +417,8 @@ namespace TitanOrbit.ECS
                 int last = _bodies.Length - 1;
                 ShipTickBody shape = _bodies[last];
                 shape.Replay = replay;
+                if (replay != 0)
+                    ReadSolveInputs(ref shape, megas, motorConfigs, ships, loadouts, territory, rockContacts);
                 _bodies[last] = shape;
                 if (replay == 0 && !NearReplay(shape.Position, shape.Radius + window, mapW, mapH))
                     _bodies.RemoveAt(last);
@@ -380,59 +474,13 @@ namespace TitanOrbit.ECS
             return false;
         }
 
-        /// <summary>
-        /// Bodies for one replayed tick. Replayed hulls use the pose just stepped. Other remotes
-        /// and the local ship use the pose they had, and are not written.
-        /// </summary>
-        void GatherReplayBodies(
-            BufferLookup<ShipRemoteMotorHistoryElement> histories,
-            NetworkTick tick,
-            float dt,
-            float mapW,
-            float mapH)
-        {
-            uint q = tick.TickIndexForValidTick;
-            _bodies.Clear();
-            for (int i = 0; i < _replayShapes.Length; i++)
-            {
-                ShipTickBody body = _replayShapes[i];
-                int h = body.Replay - 1;
-                if (h >= 0 && tick.TicksSince(new NetworkTick(_replayHulls[h].SampleTick)) > 0)
-                {
-                    ShipRemoteMotorState motor = _replayHulls[h].Motor;
-                    body.Position = motor.Position;
-                    body.Velocity = motor.Velocity;
-                    body.Rotation = motor.Rotation;
-                }
-                else
-                {
-                    if (!TryReplayRemotePose(
-                            histories, body.Entity, q, dt, mapW, mapH,
-                            ref body.Position, ref body.Velocity, ref body.Rotation))
-                        continue;
-                    body.Write = 0;
-                    body.Replay = 0;
-                }
-
-                body.PrePosition = ToroidalMapEcs.Wrap(body.Position - body.Velocity * dt, mapW, mapH);
-                _bodies.Add(body);
-            }
-
-            LocalPastBody local = _localPast[(int)(q % (uint)_localPast.Length)];
-            if (local.Valid != 0 && local.Tick == q)
-            {
-                local.Body.Write = 0;
-                _bodies.Add(local.Body);
-                SortByNetworkId(_bodies);
-            }
-        }
-
         /// <summary>Publishes the replayed hulls. The drawn pose stays put and eases over.</summary>
         void WriteReplayHulls(ref SystemState state, float mapW, float mapH)
         {
             var motors = SystemAPI.GetComponentLookup<ShipRemoteMotorState>(false);
             var transforms = SystemAPI.GetComponentLookup<LocalTransform>(false);
             var kinematics = SystemAPI.GetComponentLookup<ShipKinematics>(false);
+            var rockContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             for (int h = 0; h < _replayHulls.Length; h++)
             {
                 ReplayHull hull = _replayHulls[h];
@@ -452,6 +500,8 @@ namespace TitanOrbit.ECS
                 ShipRemoteMotorSystem.ApplyPose(ref transform, ref motor, ref kinematics, hull.Entity);
                 transforms[hull.Entity] = transform;
                 motors[hull.Entity] = motor;
+                if (rockContacts.HasComponent(hull.Entity))
+                    rockContacts[hull.Entity] = hull.RockContact;
             }
         }
     }

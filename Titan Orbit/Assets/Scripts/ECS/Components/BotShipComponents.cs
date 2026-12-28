@@ -357,12 +357,22 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte InvestBaselineLevel;
         /// <summary>
-        /// 1 while this ship must not start a new capture. Home is still below this
-        /// ship's comfort level, a captured world is not settled yet, or the hull is
-        /// two levels behind a moon that can sell the next one. An unload already in
-        /// the ring still finishes. A single heavy haul does not set this.
+        /// 1 while this ship is upgrading and must not start a new capture. 0 once the
+        /// brain has put it on one, or when there is nothing left to upgrade. An unload
+        /// already in the ring still finishes.
         /// </summary>
         public byte FundBeforeCapture;
+        /// <summary>
+        /// World time before this ship may start another capture while it still has
+        /// upgrades to pay for. Pushed forward while a capture runs, so the wait begins
+        /// when the capture ends. Kept across death. Not ghosted.
+        /// </summary>
+        public float CaptureRestUntil;
+        /// <summary>
+        /// World time this ship joined its current capture. A capture that drags on
+        /// hands the ship back to upgrading. Unused when it is not capturing. Not ghosted.
+        /// </summary>
+        public float CaptureStartedAt;
         /// <summary>
         /// 1 after this haul already finished its pad visit. Cleared when the hold is
         /// empty so the next haul can raise a turret again.
@@ -432,6 +442,11 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte AsteroidPushThrough;
         /// <summary>
+        /// 1 while a parked hull is getting out of the way of a friendly moon. Stays set until
+        /// the hull is well clear of the moon's path, so the nose does not flip back and forth.
+        /// </summary>
+        public byte ClearingMoon;
+        /// <summary>
         /// Last <see cref="TheatricalAiFocus"/> mask applied to this hull.
         /// The theatrical panel writes the live value on <see cref="ShipInput.TheatricalFocus"/>
         /// every tick. A difference retasks immediately instead of waiting out the
@@ -466,6 +481,7 @@ namespace TitanOrbit.ECS
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
                 InvestPlanetId = InvestPlanetId,
                 InvestBaselineLevel = InvestBaselineLevel,
+                CaptureRestUntil = CaptureRestUntil,
                 WantsHealthRank = WantsHealthRank,
                 WantsEnergyRegen = WantsEnergyRegen,
                 WantsOffenseRank = WantsOffenseRank,

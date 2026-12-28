@@ -636,19 +636,37 @@ namespace TitanOrbit.ECS
             float territoryLatchedMult,
             float bankRammingMultiplier)
         {
+            ResolveAsteroidRamInputs(
+                in ship, in motor, territoryLatchedMult, bankRammingMultiplier,
+                out float ramRating, out float baseCruise);
+            return ShipComponentRammingSuggestions.ComputeImpactDamage(
+                ramRating, currentPlanarSpeed, baseCruise);
+        }
+
+        /// <summary>
+        /// The part of <see cref="ComputeAsteroidImpactDamage"/> that does not depend on speed.
+        /// The Burst contact solve gets these two numbers, because the balance assets behind
+        /// them are managed objects.
+        /// </summary>
+        public static void ResolveAsteroidRamInputs(
+            in ShipState ship,
+            in ShipMotorConfig motor,
+            float territoryLatchedMult,
+            float bankRammingMultiplier,
+            out float ramRating,
+            out float baseCruise)
+        {
             ResolveMobilityRamInputs(
                 in ship, in motor, out _, out _, out _, out float taxedBaseCruise);
             float familyRam = motor.RammingPower > 0.001f
                 ? motor.RammingPower
                 : ShipFamilyDefaultFallbackStats.CreateBaseline().rammingPower;
             familyRam *= math.max(0f, bankRammingMultiplier);
-            float ramRating = ShipComponentRammingSuggestions.ComputeDamageRatingFromFamilyPower(familyRam);
-            float baseCruise = taxedBaseCruise;
+            ramRating = ShipComponentRammingSuggestions.ComputeDamageRatingFromFamilyPower(familyRam);
+            baseCruise = taxedBaseCruise;
             if (territoryLatchedMult > 1f)
                 baseCruise *= territoryLatchedMult;
             baseCruise = math.max(0.01f, baseCruise);
-            return ShipComponentRammingSuggestions.ComputeImpactDamage(
-                ramRating, currentPlanarSpeed, baseCruise);
         }
 
         /// <summary>

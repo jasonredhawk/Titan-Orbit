@@ -420,6 +420,8 @@ namespace TitanOrbit.ECS
                         continue;
                     aimDir = math.normalize(aimDir);
 
+                    // Size comes from damage before the bullet-type multiplier, same as a ship gun.
+                    float visualScale = BulletVisualScale.ComputeGunShotScale(damage);
                     float fireRateForMods = fireRate;
                     float shotMax = maxDist;
                     float shotLife = lifetime;
@@ -439,9 +441,9 @@ namespace TitanOrbit.ECS
                         OwnerTeam = ownerTeam,
                         Sequence = sequence,
                         BankIndex = math.max(0, bankIndex),
-                        // Mini tracer (0.58) is visual only. StrengthScale is 1 so burn,
-                        // pull, and blast match the scale-1 gun this shot copied.
-                        ScaleMultiplier = DroneSwarmLogic.DroneBulletVisualScale,
+                        // Same size as a ship bullet of this damage. StrengthScale is 1 so
+                        // burn, pull, and blast match the scale-1 gun this shot copied.
+                        ScaleMultiplier = visualScale,
                         DamageFilter = damageFilter,
                         FirePowerExtraLevels = firePowerExtras,
                         StrengthScale = DroneSwarmLogic.DroneFirePowerScale,

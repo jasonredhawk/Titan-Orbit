@@ -21,7 +21,14 @@ namespace TitanOrbit.Game
     /// (adds this component) and <see cref="PlanetPopulationMath"/> for cap formulas.
     /// During idle theatrical camera, <see cref="TitanOrbit.UI.TheatricalWorldSpaceLabelRotation"/>
     /// billboards this stack toward the lens so it stays readable off the top-down plane.
+    /// <para>
+    /// [TITAN-ORBIT] Runs after the body sync (<see cref="EcsWorldVisualizer"/>, 66000) and
+    /// <see cref="CameraFollowEcs"/> (67001). At the default order the billboard used last
+    /// frame's camera, so the text trailed the shot by one uneven frame step. The label sits
+    /// between the planet and the lens, so a close orbit magnified that into a visible shake.
+    /// </para>
     /// </summary>
+    [DefaultExecutionOrder(67002)]
     public class PlanetWorldStatsLabel : MonoBehaviour
     {
         /// <summary>Last painted population — skip TMP writes when unchanged.</summary>

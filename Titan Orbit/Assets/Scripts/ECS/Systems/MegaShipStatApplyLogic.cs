@@ -419,6 +419,11 @@ namespace TitanOrbit.ECS
                 AppliedShipLevel = 7,
                 AppliedBranchIndex = mega.MegaSlotIndex,
                 AppliedShipFamilyConfigIndex = (byte)familyIndex,
+                // ShipStatApplySystem compares this with the live stamp. Left at 0, every
+                // Titan from a non-Laserbolt planet looked changed and re-applied each tick.
+                AppliedHullBulletBankIndex = em.HasComponent<ShipState>(shipEntity)
+                    ? em.GetComponentData<ShipState>(shipEntity).HullBulletBankIndex
+                    : PlanetShipFamilyAssignment.DefaultBulletBankIndex,
                 AppliedAttributeSum = 0,
                 // Must match ShipStatApplySystem's local-owner poll. Writing 0 here made
                 // every client tick dirty (empty loadout hash is never 0) and re-apply
@@ -816,8 +821,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Restores the previous L6 hull after MEGA death: frees the planet slot (idempotent),
-        /// clears MEGA flags, writes the parked ability purchases back onto the live bar,
-        /// and reapplies regular chassis stats so those levels affect the old hull.
+        /// clears MEGA flags, puts the old hull's own gun back, writes the parked ability
+        /// purchases back onto the live bar, and reapplies regular chassis stats so those
+        /// levels affect the old hull.
         /// </summary>
         public static void RestorePreviousHull(EntityManager em, Entity shipEntity)
         {
@@ -834,6 +840,8 @@ namespace TitanOrbit.ECS
             int prevLevel = math.max(1, mega.PreviousLevel);
             int prevBranch = math.max(0, mega.PreviousBranch);
             byte prevFamily = mega.PreviousFamilyIndex;
+            byte prevHullBank = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
+                mega.PreviousHullBulletBankIndex);
 
             mega.IsMega = false;
             mega.CatalogIndex = 0;
@@ -846,7 +854,19 @@ namespace TitanOrbit.ECS
             ship.ShipLevel = prevLevel;
             ship.BranchIndex = prevBranch;
             ship.ShipFamilyConfigIndex = prevFamily;
+            ship.HullBulletBankIndex = prevHullBank;
             em.SetComponentData(shipEntity, ship);
+
+            // --- Hull gun from before this Titan ---
+            // [TITAN-ORBIT] The selected bank is still the Titan's (usually catalog
+            // "Bullets"). ApplyToShip keeps a selection the hull still owns, so a bought
+            // gun of that same type would leave the L6 on it. Select the hull gun here.
+            if (em.HasComponent<ShipLoadoutState>(shipEntity))
+            {
+                var loadout = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                loadout.RuntimeBulletIndex = prevHullBank;
+                em.SetComponentData(shipEntity, loadout);
+            }
 
             // --- Ability bar from before this Titan ---
             // [TITAN-ORBIT] Purchase zeroed the ghosted bar because Titans do not

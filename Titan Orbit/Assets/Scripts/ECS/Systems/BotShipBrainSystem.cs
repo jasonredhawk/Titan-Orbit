@@ -24,17 +24,23 @@ namespace TitanOrbit.ECS
     /// twice a second, then writes
     /// <see cref="ShipInput"/> every tick so the existing motor, guns, moon dock,
     /// deposit, and troop systems do the work. Every spawned ship, and the player's
-    /// autopilot, keep mining for the home world until that world is level 6, its gem
+    /// autopilot, upgrade first. Home and this hull both have to reach
+    /// <see cref="ExpandLevel"/> before a capture is considered. From then on the team
+    /// takes one world at a time with only as many ships as it needs, and everyone
+    /// else keeps upgrading. A ship that just took a world upgrades for
+    /// <see cref="CaptureRestSeconds"/> before it starts another. See
+    /// <see cref="TryExpandCapture"/>.
+    /// Upgrading means the home world until it is level 6, its gem
     /// bar is full, and every defense turret is at the cap that bar allows — crown
     /// level 7 once the bar is full. That full bar is also what unlocks a titan.
-    /// Other worlds wait. Each time the planet reaches a level, this hull is bought
+    /// Funding any other world waits. Each time the planet reaches a level, this hull is bought
     /// up to that same level before any pad is raised — a level-4 home sells a
     /// level-4 ship, then level-4 turrets, then the next gem bar. Cargo goes to the
     /// moon for that hull, and only then to the pads. A level-6 hull buys the titan its ladder
     /// unlocks once the bar is full, then crown turrets are raised to level 7.
     /// A world just taken is funded only after
     /// home is finished: raised at least two levels (and at least to level 4) and
-    /// garrisoned before the next one. On a home landing the ship buys the next hull
+    /// garrisoned. On a home landing the ship buys the next hull
     /// the home moon can sell, then one rank each of gem capacity, firepower, move
     /// speed, and energy regen, leaving one deposit chunk for the planet. Each bot rolls
     /// one level-6 branch and the titan that branch unlocks, and buys them at home.
@@ -72,8 +78,9 @@ namespace TitanOrbit.ECS
     /// toward the goal and taking the one that stays clear the longest. A rock
     /// on that line that is quicker to destroy than to go around is shot, which
     /// opens the lane. Planets and moons are solid: the hull goes around them.
-    /// An enemy moon with its shield up is avoided at the shield shell; a
-    /// friendly moon is avoided at the body. The moon this hull is docking on
+    /// An enemy moon with its shield up is avoided at the shield shell. A
+    /// friendly moon is avoided at its dock zone, because touching that zone
+    /// starts a landing. The moon this hull is docking on
     /// stays off that list so the landing can reach the dock zone. When every
     /// heading is blocked and the hull has been sitting still for
     /// <see cref="AsteroidPushIdleSeconds"/>, it aims at the rock on the goal
@@ -276,6 +283,27 @@ namespace TitanOrbit.ECS
         /// </summary>
         const float CaptureNearbyRange = 180f;
         /// <summary>
+        /// Level home and the hull must both reach before an upgrading ship also
+        /// captures. Below it the ship only upgrades. Homes start at level 3
+        /// (MapGenerationSettings.homePlanetLevel), so a team raises its home once and
+        /// matches its hulls before it expands. Finishing every home upgrade
+        /// first costs over 30,000 gems, so waiting for that meant never capturing.
+        /// Raise this to make AI teams build up for longer, lower it to expand sooner.
+        /// </summary>
+        const int ExpandLevel = 4;
+        /// <summary>
+        /// Seconds a ship upgrades after a capture before it starts another one.
+        /// Half a full refill, which is how long a planet needs to grow its spare
+        /// troops back from the 50% reserve. Joining a teammate skips this wait.
+        /// </summary>
+        const float CaptureRestSeconds = PlanetPopulationMath.FullRefillSeconds * 0.5f;
+        /// <summary>
+        /// Longest one capture may hold an upgrading ship. Past this, a ship with an
+        /// empty hold goes back to upgrading instead of reloading for a world that
+        /// regrows faster than this team can empty it.
+        /// </summary>
+        const float CaptureGiveUpSeconds = 180f;
+        /// <summary>
         /// Attack seek for a spawned bot. Same toroidal reach as
         /// <see cref="CaptureNearbyRange"/>: the next ships over, not a march
         /// across the torus. Theatrical Attack still hunts the whole map.
@@ -294,6 +322,26 @@ namespace TitanOrbit.ECS
         static uint _upgradeRoll = 0xC001D00Du;
         const float DockShipRadius = 0.8f;
         const float DockZoneMultiplier = 1.05f;
+        /// <summary>
+        /// A ring or hold point stays this far past a moon's dock zone. Wider than
+        /// <see cref="WorldAvoidWidePad"/>, so the point is never inside the keep-out.
+        /// </summary>
+        const float MoonGoalGap = 2f;
+        /// <summary>
+        /// Radians. A point dead ahead of or barely in front of the moon steps back behind it.
+        /// The moon is moving away from that side.
+        /// </summary>
+        const float MoonTrailBias = 0.05f;
+        /// <summary>A hull this close to a dock zone leaves, even off a shot or a pad.</summary>
+        const float MoonGrabGap = 0.35f;
+        /// <summary>A parked hull gets out of the way when a moon will reach it within this many seconds.</summary>
+        const float MoonSweepSeconds = 3.5f;
+        /// <summary>Once clearing a moon's path, look this much further ahead before stopping again.</summary>
+        const float MoonClearSeconds = 6f;
+        /// <summary>Extra room off the moon's path before a clearing hull stops again.</summary>
+        const float MoonClearGap = 1f;
+        /// <summary>Fastest a moon travels along its ring (world units/s). Pads the braking distance.</summary>
+        const float MoonDriftSpeed = 1.2f;
         /// <summary>Gap past the drawn rock so the hull sits close without touching it.</summary>
         const float MineSurfaceGap = 1.75f;
         /// <summary>Open fire once the rock surface is within this distance. Bullet range is ~30.</summary>
@@ -403,6 +451,12 @@ namespace TitanOrbit.ECS
             public float3 Position;
             public float KeepOut;
             public float Solid;
+            /// <summary>Ship-center distance that touches this body, or that starts a landing on it.</summary>
+            public float Grab;
+            /// <summary>A friendly moon this hull is not flying to. Entering its zone lands the ship.</summary>
+            public bool Docks;
+            /// <summary>Moon velocity along its ring. Zero for a planet.</summary>
+            public float2 Velocity;
         }
 
         /// <summary>Nearest circle on a heading, either a hashed asteroid or a <see cref="NavBody"/>.</summary>
@@ -414,6 +468,8 @@ namespace TitanOrbit.ECS
             public float3 Position;
             public float Clearance;
             public float Solid;
+            /// <summary>Ship-center distance that touches this body, or that starts a landing on it.</summary>
+            public float Grab;
             public float2 To;
             public float Dist;
             public float Enter;
@@ -736,17 +792,14 @@ namespace TitanOrbit.ECS
                                 (OrderNeedsRetask(liveOrder, brain) ||
                                  CommanderTaskDone(liveOrder, brain, ship, planets.AsArray()));
                 // A level-6 hull still owes its titan while home has a free slot.
-                // Home — level, gem bar, and turrets — must finish before another capture.
-                // An unload already in the ring still finishes. Transport orders are the exception.
+                // A load that is no longer this ship's job is dropped on this tick. An
+                // unload already in the ring still finishes. Transport orders are the exception.
                 bool oweTitan = ShipOwesTitan(em, shipEntity, ship, planets.AsArray());
                 bool transportOrder = liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
                                       liveOrder.Task == BotTaskKind.Transport;
                 bool pullLoad = !transportOrder &&
                                 brain.Task == BotTaskKind.LoadTroops &&
-                                (oweTitan ||
-                                 brain.FundBeforeCapture != 0 ||
-                                 (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
-                                  HomeStillNeedsWork(em, planets.AsArray(), ship.Team)));
+                                brain.FundBeforeCapture != 0;
                 // A funding landing empties the hold. An attack or a capture keeps the
                 // health reserve, and that reserve is not a reason to stay docked.
                 NoteGemBuffer(ref brain, em, planets.AsArray(), ship.Team, focus);
@@ -925,7 +978,12 @@ namespace TitanOrbit.ECS
                     int orderedPlanetId = transport
                         ? CaptureOrderPlanetId(liveOrder, planets.AsArray(), mapW, mapH)
                         : 0;
-                    if (!AdvanceTroops(
+                    // A world that is already ours ends this capture. The program below
+                    // decides what is next, so one capture does not chain into another
+                    // without the upgrades in between.
+                    bool settled = !transport && CaptureSettled(brain, ship, planets.AsArray());
+                    if (settled ||
+                        !AdvanceTroops(
                             ref brain, ship, networkId, pos, planets.AsArray(), ships.AsArray(),
                             mapW, mapH, inbound,
                             transport, orderedPlanetId))
@@ -1024,6 +1082,11 @@ namespace TitanOrbit.ECS
                     allowOverdrive = false;
                     isTitan = true;
                 }
+                // Any part of a titan inside the moon shell starts its landing.
+                float titanReach = 0f;
+                if (isTitan && MegaShipCombatAim.TryGetOverlapBoxWorld(
+                        em, shipEntity, shipTransform, out float3 hullCenter, out float2 hullHalf, out _))
+                    titanReach = math.length(hullHalf) + math.distance(hullCenter.xz, pos.xz);
                 float energyRegen = 5f;
                 float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
                 if (em.HasComponent<ShipVitalsConfig>(shipEntity))
@@ -1050,24 +1113,25 @@ namespace TitanOrbit.ECS
                     mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, dt, hasBullets, liveBullets, em,
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
-                    !spawnedBot, (byte)focus, isTitan,
+                    !spawnedBot, (byte)focus, isTitan, titanReach,
                     out bool titanGunAim, out float3 titanGunPoint, out bool fighting);
                 brain.AppliedTheatricalFocus = (byte)focus;
                 float2 openAim = input.AimPlanarDir;
                 bool openThrust = input.Thrust;
                 // Map size is the same MapStateSingleton read at the top of OnUpdate.
                 SteerAroundAsteroids(
-                    ref input, ref brain, pos, rotation, velocity, shipTransform.Scale,
+                    ref input, ref brain, pos, rotation, velocity, shipTransform.Scale, titanReach,
                     landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
                     ship.CurrentEnergy, shotCost, now, ship.Team, orbitElapsed,
-                    planets.AsArray(), em, ref titanGunAim, ref titanGunPoint);
+                    planets.AsArray(), em, ref titanGunAim, ref titanGunPoint, out bool slidingIntoMoon);
                 // Steering picked the path. This turns it into a nose heading and a
                 // throttle that close on the goal instead of orbiting it.
                 ShipMotorConfig motor = em.HasComponent<ShipMotorConfig>(shipEntity)
                     ? em.GetComponentData<ShipMotorConfig>(shipEntity)
                     : default;
                 HoldFlightLine(
-                    ref input, ref brain, motor, ship, openAim, openThrust, fighting, titanGunAim, isTitan,
+                    ref input, ref brain, motor, ship, openAim, openThrust, slidingIntoMoon,
+                    fighting, titanGunAim, isTitan,
                     landed, docking, inOrbit, pos, rotation, velocity, planets.AsArray(), ships.AsArray(),
                     gunRange, orbitElapsed, now, mapW, mapH);
                 // Fight headings are eased after asteroid steering, so a rock tangent
@@ -1331,9 +1395,10 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // Home is raised to level 6, filled, and its turrets are finished before
-            // another world. A level-6 hull buys its titan from that home moon.
-            // A capture waits until that work is done.
+            // Upgrade first, then mix captures in once home and this hull reach
+            // ExpandLevel. Home is raised to level 6, filled, and its turrets are
+            // finished before any other world is funded. A level-6 hull buys its
+            // titan from that home moon.
             if (TryPlanetInvestment(
                     ref brain, shipEntity, ship, networkId, pos, inbound, planets, ships,
                     rocks, in gems, nearby, seen, mapW, mapH, em, claimNow, now,
@@ -1471,7 +1536,7 @@ namespace TitanOrbit.ECS
                 ApplyDefendFocus(ref brain, ship, pos, planets, ships, mapW, mapH))
                 return true;
 
-            // Fund home or a weak capture, buy the next hull, then capture.
+            // Upgrade home and the hull, with captures mixed in once both reach ExpandLevel.
             // Upgrade alone does not go find a rock. Mine does.
             if (TryPlanetInvestment(
                     ref brain, shipEntity, ship, networkId, pos, inbound, planets, ships,
@@ -1851,10 +1916,14 @@ namespace TitanOrbit.ECS
             TeamId team,
             TheatricalAiFocus focus)
         {
-            bool funding = brain.FundBeforeCapture != 0 ||
-                           brain.InvestPlanetId != 0 ||
-                           (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
-                            HomeStillNeedsWork(em, planets, team));
+            // A capture that is running is not a funding trip, even though home still
+            // has upgrades left to pay for.
+            bool capturing = brain.SeekTroops != 0 && brain.FundBeforeCapture == 0;
+            bool funding = !capturing &&
+                           (brain.FundBeforeCapture != 0 ||
+                            brain.InvestPlanetId != 0 ||
+                            (TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade) &&
+                             HomeStillNeedsWork(em, planets, team)));
             bool captureOuting = TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Capture) && !funding;
             bool attackOuting = TheatricalAiFocusRules.AllowsAttack(focus) &&
                                 brain.Task == BotTaskKind.Attack;
@@ -2023,7 +2092,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Finish a drop already underway. Home comes next: the hull is bought up
+        /// Finish a drop already underway. Once home and this hull reach
+        /// <see cref="ExpandLevel"/>, a capture this ship is needed for comes next.
+        /// Then home: the hull is bought up
         /// to the planet's level, pads are raised to that level, then the gem bar,
         /// the titan this hull can buy, then crown turrets. Other worlds are funded
         /// only after that. <paramref name="allowInvest"/> is the Upgrade bit.
@@ -2060,7 +2131,13 @@ namespace TitanOrbit.ECS
             if ((brain.Task == BotTaskKind.UnloadTroops || brain.DeliverTroops != 0) &&
                 AdvanceTroops(
                     ref brain, ship, networkId, pos, planets, ships, mapW, mapH, inbound, false, 0))
+            {
+                // The rest between captures counts from the moment the world falls.
+                if (TryPlanet(planets, brain.CapturePlanetId, out PlanetSnap falling) &&
+                    falling.Ownership != ship.Team)
+                    brain.CaptureRestUntil = now + CaptureRestSeconds;
                 return true;
+            }
 
             bool homeProject = allowInvest &&
                                HomeStillNeedsWork(em, planets, ship.Team);
@@ -2070,8 +2147,16 @@ namespace TitanOrbit.ECS
             if (allowInvest && (spawnedBot || !homeProject))
                 NoteSecureAfterCapture(ref brain, ship, planets);
 
-            // Home before every other world: the hull matches the planet, then defense
-            // turrets, then level 6, a full gem bar, and this hull's titan.
+            // Built up enough to expand. The upgrades below never really run out, so a
+            // capture this ship is needed for goes ahead of them. With Upgrade off this
+            // is skipped, and the capture at the end of this method runs instead.
+            if (allowInvest && allowCapture &&
+                TryExpandCapture(
+                    ref brain, ship, networkId, pos, inbound, planets, ships, mapW, mapH, now))
+                return true;
+
+            // Home before funding any other world: the hull matches the planet, then
+            // defense turrets, then level 6, a full gem bar, and this hull's titan.
             // Captured moons and their stores wait.
             if (allowInvest && TryHome(planets, ship.Team, out PlanetSnap home))
             {
@@ -2197,8 +2282,158 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Remember a world this ship just flipped, so the next haul raises it before
-        /// another capture. Home feeders skip this and keep filling home instead.
+        /// Capture step for a ship that is also upgrading. Returns false while the ship
+        /// should upgrade instead, and true once <paramref name="brain"/> has a load or
+        /// an unload to fly.
+        /// <para>
+        /// The team works on one world at a time. The first ready ship with nothing to
+        /// bank starts it, and teammates join only while the holds already committed
+        /// cannot empty that world. Everyone else keeps upgrading. A capture with no
+        /// spare troops to load, or one that ran past <see cref="CaptureGiveUpSeconds"/>,
+        /// hands the ship back to upgrading.
+        /// </para>
+        /// Map width and height come from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static bool TryExpandCapture(
+            ref BotShipBrain brain,
+            in ShipState ship,
+            int networkId,
+            float3 pos,
+            int inbound,
+            NativeArray<PlanetSnap> planets,
+            NativeArray<ShipSnap> ships,
+            float mapW,
+            float mapH,
+            float now)
+        {
+            if (ship.PeopleCapacity <= 0 || ship.ShipLevel < ExpandLevel)
+                return false;
+            // A team that lost its home has nothing left to raise there.
+            int homeLevel = ExpandLevel;
+            if (TryHome(planets, ship.Team, out PlanetSnap home))
+                homeLevel = home.Level;
+            if (homeLevel < ExpandLevel)
+                return false;
+
+            bool emptyHold = ship.CurrentPeople <= 0 && inbound <= 0;
+            int surplus = FriendlySurplus(planets, ship.Team);
+            bool underway = brain.SeekTroops != 0 &&
+                            brain.CapturePlanetId != 0 &&
+                            TryPlanet(planets, brain.CapturePlanetId, out PlanetSnap current) &&
+                            current.Ownership != ship.Team;
+            if (underway)
+            {
+                // Nobody left to board, or this world is not falling. Upgrade instead
+                // of sitting in a friendly ring.
+                if (emptyHold &&
+                    (surplus <= 0 || now - brain.CaptureStartedAt > CaptureGiveUpSeconds))
+                    return false;
+            }
+            else
+            {
+                // Gems on the way to a moon or a pad land first.
+                bool nearFull = ship.GemCapacity > 1f &&
+                                ship.CurrentGems >= ship.GemCapacity * DepositFill;
+                bool banking = (brain.Task == BotTaskKind.Deposit ||
+                                brain.Task == BotTaskKind.FundTurret) &&
+                               CargoBanks(ship, brain);
+                if (nearFull || banking)
+                    return false;
+
+                // One full sphere to pick up, so the trip to a friendly ring is worth it.
+                int firstLoad = math.min(
+                    ship.PeopleCapacity,
+                    PeopleTransportMath.GetTransferChunk(ship.ShipLevel, homeLevel));
+                if (emptyHold && surplus < firstLoad)
+                    return false;
+
+                if (TryTeamCapturePlanet(
+                        planets, ships, ship.Team, networkId, inbound, surplus, out PlanetSnap shared))
+                {
+                    if (CommittedHolds(ships, ship.Team, shared.PlanetId, networkId) >= shared.Population + 2)
+                        return false;
+                }
+                else if (now < brain.CaptureRestUntil)
+                    return false;
+
+                ClearCapture(ref brain);
+                brain.CaptureStartedAt = now;
+            }
+
+            brain.FundBeforeCapture = 0;
+            if (!AdvanceTroops(
+                    ref brain, ship, networkId, pos, planets, ships, mapW, mapH, inbound, false, 0))
+            {
+                brain.FundBeforeCapture = 1;
+                return false;
+            }
+
+            brain.CaptureRestUntil = now + CaptureRestSeconds;
+            WriteCaptureClaim(ships, networkId, brain.CapturePlanetId);
+            return true;
+        }
+
+        /// <summary>
+        /// Troop room on teammates already capturing <paramref name="planetId"/>. At or
+        /// above that world's population, another ship is not needed.
+        /// </summary>
+        static int CommittedHolds(NativeArray<ShipSnap> ships, TeamId team, int planetId, int selfId)
+        {
+            int sum = 0;
+            for (int i = 0; i < ships.Length; i++)
+            {
+                ShipSnap mate = ships[i];
+                if (mate.NetworkId == selfId || mate.Dead != 0 || mate.Team != team)
+                    continue;
+                if (mate.Commandable == 0 || mate.CapturePlanetId != planetId)
+                    continue;
+                sum += math.max(0, mate.PeopleCapacity);
+            }
+
+            return sum;
+        }
+
+        /// <summary>
+        /// Stamp this hull's capture into the ship list gathered at the start of the
+        /// tick, so the next brain in the same scan joins it or stays home instead of
+        /// starting a second one.
+        /// </summary>
+        static void WriteCaptureClaim(NativeArray<ShipSnap> ships, int selfId, int planetId)
+        {
+            for (int i = 0; i < ships.Length; i++)
+            {
+                if (ships[i].NetworkId != selfId)
+                    continue;
+                ShipSnap snap = ships[i];
+                snap.CapturePlanetId = planetId;
+                ships[i] = snap;
+                return;
+            }
+        }
+
+        /// <summary>
+        /// True when the world this ship was capturing now belongs to its team and the
+        /// garrison drop is over. False while people aboard still top it up to 49%.
+        /// </summary>
+        static bool CaptureSettled(
+            in BotShipBrain brain,
+            in ShipState ship,
+            NativeArray<PlanetSnap> planets)
+        {
+            if (brain.CapturePlanetId == 0 ||
+                !TryPlanet(planets, brain.CapturePlanetId, out PlanetSnap target) ||
+                target.Ownership != ship.Team)
+                return false;
+            bool garrisoning = brain.Task == BotTaskKind.UnloadTroops &&
+                               ship.CurrentPeople > 0 &&
+                               PlanetPopulationMath.NeedsFriendlyGarrison(
+                                   target.Population, target.MaxPopulation);
+            return !garrisoning;
+        }
+
+        /// <summary>
+        /// Remember a world this ship just flipped, so it is raised once home is
+        /// finished. Home feeders skip this and keep filling home instead.
         /// </summary>
         static void NoteSecureAfterCapture(
             ref BotShipBrain brain,
@@ -3542,6 +3777,8 @@ namespace TitanOrbit.ECS
         /// range, <paramref name="titanGunAim"/> is set and <paramref name="titanGunPoint"/>
         /// is the lead. The caller copies the flight heading aside and aims the
         /// turrets at that point in any direction.
+        /// <paramref name="titanReach"/> is how far a titan's hull box reaches from its
+        /// center, and 0 for a regular ship. It widens the gap kept from a moon.
         /// <paramref name="fighting"/> is true while the heading is a fight weave around
         /// a live ship, so the throttle follows that ship instead of the task goal.
         /// </summary>
@@ -3578,6 +3815,7 @@ namespace TitanOrbit.ECS
             bool keepAutopilotCommand,
             byte focusByte,
             bool titanTurrets,
+            float titanReach,
             out bool titanGunAim,
             out float3 titanGunPoint,
             out bool fighting)
@@ -3701,7 +3939,7 @@ namespace TitanOrbit.ECS
                             break;
                         }
 
-                        aim = RingPoint(pos, orbitPlanet, mapW, mapH);
+                        aim = RingPoint(pos, orbitPlanet, titanReach, orbitElapsed, mapW, mapH);
                         // Thrust in the ring ends the dwell. Stay on a load until the hold
                         // is full or this planet can no longer pack a full sphere. Stay on
                         // an unload until the hold is empty or the planet is captured. The
@@ -3746,7 +3984,7 @@ namespace TitanOrbit.ECS
                         {
                             brain.EngagePhase = BotEngagePhase.Acquire;
                             if (inOrbit && TryPlanet(planets, orbitPlanetId, out PlanetSnap ring))
-                                aim = HoldOutsideRing(pos, ring, mapW, mapH);
+                                aim = HoldOutsideRing(pos, ring, titanReach, orbitElapsed, mapW, mapH);
                             thrust = inOrbit || CruiseToward(dist, 10f, speed, ref brain.ThrustHeld);
                             fire = false;
                             break;
@@ -3768,7 +4006,7 @@ namespace TitanOrbit.ECS
                         float detectRange = AttackDetectRange(gunRange);
                         float hold = CombatHoldDistance(detectRange);
                         if (leavingRing)
-                            aim = HoldOutsideRing(pos, orbiting, mapW, mapH);
+                            aim = HoldOutsideRing(pos, orbiting, titanReach, orbitElapsed, mapW, mapH);
                         else
                         {
                             fighting = true;
@@ -3804,7 +4042,7 @@ namespace TitanOrbit.ECS
                     break;
                 case BotTaskKind.Defend:
                     if (brain.GoalPlanetId != 0 && TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap holdPlanet))
-                        aim = HoldOutsideRing(pos, holdPlanet, mapW, mapH);
+                        aim = HoldOutsideRing(pos, holdPlanet, titanReach, orbitElapsed, mapW, mapH);
                     else
                         aim = brain.Goal;
                     {
@@ -3869,7 +4107,7 @@ namespace TitanOrbit.ECS
                     break;
                 default:
                     if (brain.GoalPlanetId != 0 && TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap holdHome))
-                        aim = HoldOutsideRing(pos, holdHome, mapW, mapH);
+                        aim = HoldOutsideRing(pos, holdHome, titanReach, orbitElapsed, mapW, mapH);
                     else
                         aim = brain.Goal;
                     thrust = CruiseToward(
@@ -4126,6 +4364,11 @@ namespace TitanOrbit.ECS
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
         /// Nearby rocks come from the asteroid hash built on the decision scan.
         /// Planets and moons are a linear scan: few bodies, and moons orbit.
+        /// A friendly moon lands any hull that enters its dock zone, so that zone is
+        /// the obstacle. A goal inside the zone is waited for at the edge until the
+        /// moon moves off it. <paramref name="titanReach"/> is the titan hull box, or 0.
+        /// <paramref name="slidingIntoMoon"/> is true when the hull's speed still carries it
+        /// into such a zone, so <see cref="HoldFlightLine"/> leans the nose against that slide.
         /// </summary>
         void SteerAroundAsteroids(
             ref ShipInput input,
@@ -4134,6 +4377,7 @@ namespace TitanOrbit.ECS
             quaternion rotation,
             float3 velocity,
             float shipScale,
+            float titanReach,
             bool landed,
             bool docking,
             bool inOrbit,
@@ -4149,17 +4393,17 @@ namespace TitanOrbit.ECS
             NativeArray<PlanetSnap> planets,
             EntityManager em,
             ref bool titanGunAim,
-            ref float3 titanGunPoint)
+            ref float3 titanGunPoint,
+            out bool slidingIntoMoon)
         {
+            slidingIntoMoon = false;
+            bool clearingMoon = brain.ClearingMoon != 0;
+            brain.ClearingMoon = 0;
             // Thrust inside the dock zone cancels landing. Leave the moon aim alone
             // once the hull is already in that zone. A pad sit must stay still —
-            // a dodge thrust resets the turret deposit timer.
-            if (brain.Task == BotTaskKind.FundTurret && !input.Thrust)
-            {
-                brain.AvoidSide = 0;
-                ClearAsteroidPush(ref brain);
-                return;
-            }
+            // a dodge thrust resets the turret deposit timer. The one thing it moves
+            // for is a friendly moon about to land it, checked once the moons are known.
+            bool padSit = brain.Task == BotTaskKind.FundTurret && !input.Thrust;
 
             if (landed || docking || InDestinationDockZone(in brain, input.AimDistance, planets))
             {
@@ -4193,7 +4437,60 @@ namespace TitanOrbit.ECS
             // so a crystal sitting beside a rock can still be scooped.
             float relax = math.saturate((goalDist - 3.5f) / 12f);
 
-            FillNavBodies(planets, team, in brain, pos, shipR, relax, look, orbitElapsed, mapW, mapH);
+            FillNavBodies(
+                planets, team, in brain, pos, shipR, titanReach, relax, look, orbitElapsed, mapW, mapH);
+            bool idle = speed < AsteroidIdleSpeed;
+            // Parked where a moon is about to pass. A hull coasting in the ring moves with
+            // the moon, so it is never in the way.
+            bool swept = false;
+            SteerBlock dockMoon = default;
+            if ((idle || clearingMoon) && !(inOrbit && !input.Thrust))
+            {
+                float moonSpan = MoonDriftSpeed * (clearingMoon ? MoonClearSeconds : MoonSweepSeconds);
+                swept = TryDockCourse(
+                    pos, float2.zero, moonSpan, clearingMoon ? MoonClearGap : 0f, mapW, mapH, out dockMoon);
+                brain.ClearingMoon = (byte)(swept ? 1 : 0);
+            }
+
+            // Moving, and the speed it has now ends on a moon.
+            bool sliding = !swept && !idle &&
+                           TryDockCourse(pos, velFlat, look, 0f, mapW, mapH, out dockMoon);
+            if (padSit && !swept && !sliding)
+            {
+                brain.AvoidSide = 0;
+                ClearAsteroidPush(ref brain);
+                return;
+            }
+
+            // Too close to brake before the zone. Going around is the only way left.
+            float brakeDist = speed * speed / (2f * ShipMassLogic.ResolveBrakeDeceleration());
+            bool mustSkirt = sliding && dockMoon.Enter <= brakeDist;
+            // Already coasting, and the brakes stop it short of the zone. Leave it to them:
+            // a dodge thrust here carries a hull that was parking into the moon.
+            bool coastStops = sliding && !input.Thrust && dockMoon.Enter > DockStopDistance(speed);
+            // Guns measure to the real goal. Steering may stop short of it below.
+            float shotDist = goalDist;
+            // A ship fight aims at a moving hull and never parks, so it skirts instead.
+            bool shipFight = brain.GoalNetworkId != 0 && brain.Task != BotTaskKind.Follow;
+            if (!shipFight && !mustSkirt && !swept &&
+                GoalInDockZone(pos, goalDir, goalDist, mapW, mapH, out float rimDist))
+            {
+                if (rimDist > 0f && rimDist <= DockStopDistance(speed))
+                {
+                    // At the edge. The moon keeps moving, so the goal comes clear.
+                    brain.AvoidSide = 0;
+                    ClearAsteroidPush(ref brain);
+                    input.Thrust = false;
+                    input.Overdrive = false;
+                    input.WantDepositGems = false;
+                    return;
+                }
+
+                // Fly straight up to the edge. A path that ends there does not
+                // count the zone as a body in the way.
+                goalDist = math.max(0.5f, math.min(goalDist, rimDist - 1f));
+            }
+
             // The siege aim points at a pad inside this world's keep-out. Leaving
             // that circle in the steer list turns the nose off the turret, so the
             // guns never fire. Far approaches still walk around the body.
@@ -4230,7 +4527,7 @@ namespace TitanOrbit.ECS
                 float clearance = AsteroidClearance(rock.Radius, shipR, relax);
                 NoteCircle(
                     ref inside, ref block0, ref block1, ref velBlock,
-                    to, clearance, rock.Radius, true, rock.Entity, rock.Position,
+                    to, clearance, rock.Radius, rock.Radius + shipR, true, rock.Entity, rock.Position,
                     goalDir, velDir, goalDist, look, speed);
             }
 
@@ -4241,11 +4538,15 @@ namespace TitanOrbit.ECS
                 float2 to = new float2(off.x, off.z);
                 NoteCircle(
                     ref inside, ref block0, ref block1, ref velBlock,
-                    to, body.KeepOut, body.Solid, false, Entity.Null, body.Position,
+                    to, body.KeepOut, body.Solid, body.Grab, false, Entity.Null, body.Position,
                     goalDir, velDir, goalDist, look, speed);
             }
 
-            if (!inside.Valid && !block0.Valid && !velBlock.Valid)
+            // Leave a moon's path the same way as leaving its zone.
+            if (swept)
+                inside = dockMoon;
+
+            if (!inside.Valid && !block0.Valid && !velBlock.Valid && !sliding)
             {
                 brain.AvoidSide = 0;
                 ClearAsteroidPush(ref brain);
@@ -4266,7 +4567,9 @@ namespace TitanOrbit.ECS
             // still turns. Orbit rings keep the passive motor unless the hull is inside one.
             // A live ship fight ignores bodies that are not about to hit. Turning off
             // the target to skirt a distant asteroid is the snap this engagement avoids.
-            bool imminent = inside.Valid || travelClear < math.max(8f, speed * 0.55f);
+            // A dock zone needs a longer warning: the hull has to turn its speed, not its nose.
+            bool dockSoon = sliding && !coastStops && dockMoon.Enter <= math.max(8f, speed * 2f);
+            bool imminent = inside.Valid || dockSoon || travelClear < math.max(8f, speed * 0.55f);
             bool fighting = brain.Task == BotTaskKind.Attack && brain.GoalNetworkId != 0;
             if (fighting && !inside.Valid && !imminent)
             {
@@ -4274,9 +4577,16 @@ namespace TitanOrbit.ECS
                 ClearAsteroidPush(ref brain);
                 return;
             }
+            // The pad reaches past the collider. Overlap is the hull in the solid,
+            // not a neighbor sitting beside the shot. A friendly moon counts from its
+            // dock zone, because that is where it takes the hull.
+            bool wedged = inside.Valid && (swept || inside.Dist <= inside.Grab + MoonGrabGap);
+            // The moon rides the same ring at the same speed. A hull coasting there
+            // beside the zone keeps its gap, and thrust would end the troop dwell.
+            bool ridingRing = inOrbit && !input.Thrust && inside.Valid && !inside.Rock && !wedged;
             // A push already committed keeps thrusting. These coasts are a hold or an
             // orbit dwell, not a hull boxed in by a body.
-            if (!inside.Valid && brain.AsteroidPushThrough == 0)
+            if ((!inside.Valid || ridingRing) && brain.AsteroidPushThrough == 0)
             {
                 if (!input.Thrust && !imminent)
                 {
@@ -4290,18 +4600,21 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            bool idle = speed < AsteroidIdleSpeed;
             // Closest rock, already close enough that a bullet can reach it.
             // Steering must not trade that aim for a skirt: the shot is what
             // clears the body sitting on the line.
             bool mineInRange = brain.Task == BotTaskKind.Mine &&
                                brain.GoalNetworkId == 0 &&
-                               MineTargetInRange(goalDist, brain.GoalRadius, gunRange);
+                               MineTargetInRange(shotDist, brain.GoalRadius, gunRange) &&
+                               !mustSkirt &&
+                               !DockMoonOnLine(goalDir, shotDist, solid: true, pos, mapW, mapH);
             bool holdingShot = mineInRange || HoldingTargetAim(
-                in brain, goalDist, gunRange, input.AimDistance, input.Fire.IsSet);
-            // The pad reaches past the collider. Overlap is the hull in the solid,
-            // not a neighbor sitting beside the shot.
-            bool wedged = inside.Valid && inside.Dist <= inside.Solid + shipR + 0.35f;
+                in brain, shotDist, gunRange, input.AimDistance, input.Fire.IsSet);
+            // A shot passes over a friendly moon's dock zone. The hull does not. Mining
+            // stops short of it, so it needs the braking distance. A fight goes around.
+            float dockLook = mineInRange ? DockStopDistance(speed) : math.max(8f, speed * 1.2f);
+            bool dockAhead = dockSoon ||
+                             DockMoonOnLine(goalDir, math.min(dockLook, shotDist), solid: false, pos, mapW, mapH);
 
             // Pad overlap still pushes a ship that is only traveling. A lined-up shot
             // stays on its target until the hull is actually in the collider.
@@ -4327,8 +4640,9 @@ namespace TitanOrbit.ECS
                     return;
                 }
 
+                slidingIntoMoon = sliding;
                 PushOutOfRock(
-                    ref input, ref brain, inside.To, goalDir, goalDist, look, relax, shipR,
+                    ref input, ref brain, inside.To, inside.Rock, goalDir, goalDist, look, relax, shipR,
                     pos, mapW, mapH, entries, titanGunAim);
                 return;
             }
@@ -4341,6 +4655,14 @@ namespace TitanOrbit.ECS
             {
                 brain.AvoidSide = 0;
                 ClearAsteroidPush(ref brain);
+                if (dockAhead)
+                {
+                    // Close enough to shoot. Stop here instead of landing on the moon.
+                    input.Thrust = false;
+                    input.Overdrive = false;
+                    input.WantDepositGems = false;
+                }
+
                 if (inside.Valid && speed > AsteroidIdleSpeed)
                 {
                     float2 nose = HullForward(rotation);
@@ -4359,9 +4681,9 @@ namespace TitanOrbit.ECS
             // guns fire at that aim point, so the burst went past the target. The
             // avoidance pad is wider than a bullet: while the shot still reaches the
             // target, keep the nose there. A rock actually on that line still skirts.
-            if (holdingShot && brain.AsteroidPushThrough == 0 &&
+            if (holdingShot && !dockAhead && brain.AsteroidPushThrough == 0 &&
                 ShotsClearAlong(
-                    goalDir, ShotHorizon(input.AimDistance, goalDist),
+                    goalDir, ShotHorizon(input.AimDistance, shotDist),
                     pos, mapW, mapH, in brain, entries))
             {
                 brain.AvoidSide = 0;
@@ -4395,21 +4717,21 @@ namespace TitanOrbit.ECS
             if (block0.Valid)
             {
                 AddRockTangents(
-                    block0.To, block0.Clearance, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    block0.To, TangentRadius(block0), lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
                     mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
             }
 
             if (block1.Valid)
             {
                 AddRockTangents(
-                    block1.To, block1.Clearance, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    block1.To, TangentRadius(block1), lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
                     mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
             }
 
             if (velBlock.Valid && !SameBlock(velBlock, block0) && !SameBlock(velBlock, block1))
             {
                 AddRockTangents(
-                    velBlock.To, velBlock.Clearance, lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
+                    velBlock.To, TangentRadius(velBlock), lead, goalDir, goalDist, look, relax, shipR, pos, brain.AvoidSide,
                     mapW, mapH, brain, entries, ref bestScore, ref bestDir, ref bestSide, ref pathClear);
             }
 
@@ -4419,7 +4741,7 @@ namespace TitanOrbit.ECS
             bool goalOpen = math.dot(bestDir, goalDir) > 0.985f &&
                             pathClear >= math.min(goalDist, look) - 1.25f;
             bool travelOpen = travelClear >= math.max(10f, speed * 0.55f);
-            if (goalOpen && travelOpen)
+            if (goalOpen && travelOpen && !dockSoon)
             {
                 brain.AvoidSide = 0;
                 ClearAsteroidPush(ref brain);
@@ -4467,12 +4789,21 @@ namespace TitanOrbit.ECS
 
             brain.AvoidSide = bestSide;
             input.AimPlanarDir = bestDir;
+            slidingIntoMoon = sliding;
             float face = math.dot(forward, bestDir);
             // Thrust is along the nose. A rock still in front of that nose means the
             // hull should brake and yaw onto the open heading before it adds speed.
             bool noseIntoRock = face < 0.9f && travelClear < math.max(8f, speed * 0.5f);
             bool closingFast = pathClear < math.max(6.5f, speed * 0.38f);
-            if (noseIntoRock || closingFast)
+            if (mustSkirt && !inOrbit)
+            {
+                // The engines turn this slide faster than the brakes stop it.
+                // HoldFlightLine waits for the nose before it lets this thrust through.
+                input.Thrust = true;
+                input.Overdrive = false;
+                input.WantDepositGems = false;
+            }
+            else if (noseIntoRock || closingFast)
             {
                 // Thrust is along the nose. Braking lets the hull yaw off the rock
                 // before more speed is added into it.
@@ -4480,7 +4811,7 @@ namespace TitanOrbit.ECS
                 input.Overdrive = false;
                 input.WantDepositGems = false;
             }
-            else if (!input.Thrust && imminent && face > 0.72f && !inOrbit)
+            else if (!input.Thrust && imminent && face > 0.72f && !inOrbit && !coastStops)
             {
                 input.Thrust = true;
                 input.WantDepositGems = false;
@@ -4507,6 +4838,7 @@ namespace TitanOrbit.ECS
             ref ShipInput input,
             ref BotShipBrain brain,
             float2 toRock,
+            bool rock,
             float2 goalDir,
             float goalDist,
             float look,
@@ -4529,10 +4861,15 @@ namespace TitanOrbit.ECS
                 right, goalDist, look, relax, shipR, pos, mapW, mapH, brain, entries);
             sbyte sideL = (sbyte)(goalDir.x * left.y - goalDir.y * left.x >= 0f ? 1 : -1);
             sbyte sideR = (sbyte)(goalDir.x * right.y - goalDir.y * right.x >= 0f ? 1 : -1);
-            bool keepLeft = brain.AvoidSide != 0 && math.abs(clearL - clearR) < 1.5f &&
-                            (sideL == brain.AvoidSide || sideR == brain.AvoidSide)
-                ? brain.AvoidSide == sideL
-                : clearL >= clearR;
+            bool even = math.abs(clearL - clearR) < 1.5f;
+            bool keepLeft;
+            if (even && brain.AvoidSide != 0 && (sideL == brain.AvoidSide || sideR == brain.AvoidSide))
+                keepLeft = brain.AvoidSide == sideL;
+            else if (even && !rock)
+                // Both ways off a moon are as open. Leave on the side the goal is on.
+                keepLeft = math.dot(left, goalDir) >= math.dot(right, goalDir);
+            else
+                keepLeft = clearL >= clearR;
             float2 steered = keepLeft ? left : right;
             brain.AvoidSide = keepLeft ? sideL : sideR;
             input.AimPlanarDir = steered;
@@ -4582,7 +4919,8 @@ namespace TitanOrbit.ECS
         /// doing that to each other circle for good. <see cref="ShipSteeringLogic"/> leans the
         /// nose against that drift and lets go of thrust while the goal is inside the turning
         /// circle. <paramref name="openAim"/> and <paramref name="openThrust"/> are what the
-        /// task asked for before obstacle avoidance. A detour keeps its own heading. Map width
+        /// task asked for before obstacle avoidance. A detour keeps its own heading, unless
+        /// <paramref name="slidingIntoMoon"/> says the hull's speed still ends on a moon. Map width
         /// and height come from <see cref="MapStateSingleton"/> via
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
         /// </summary>
@@ -4593,6 +4931,7 @@ namespace TitanOrbit.ECS
             in ShipState ship,
             float2 openAim,
             bool openThrust,
+            bool slidingIntoMoon,
             bool fighting,
             bool titanGunAim,
             bool isTitan,
@@ -4636,6 +4975,18 @@ namespace TitanOrbit.ECS
                 TurnRate = math.radians(live.RotationSpeed),
                 Brake = ShipMassLogic.ResolveBrakeDeceleration(),
             };
+            // Pointing past the moon is not enough while the hull still drifts at it.
+            if (slidingIntoMoon)
+            {
+                input.AimPlanarDir = ShipSteeringLogic.LeanAgainstDrift(
+                    in hull, math.normalizesafe(input.AimPlanarDir, hull.Nose));
+                // Thrust while the nose is still on the moon only adds to the slide.
+                if (math.dot(hull.Nose, input.AimPlanarDir) < 0.25f)
+                {
+                    input.Thrust = false;
+                    input.Overdrive = false;
+                }
+            }
 
             bool detour = openThrust != input.Thrust ||
                           math.dot(math.normalizesafe(input.AimPlanarDir), math.normalizesafe(openAim)) < 0.985f;
@@ -4752,7 +5103,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Planet body and gem moon for every world near <paramref name="pos"/>.
         /// The moon a deposit or upgrade is flying to is left out so the dock zone stays reachable.
-        /// Hostile shields use the shell; friendly and neutral moons use the body.
+        /// Hostile shields use the shell and neutral moons use the body. A friendly moon
+        /// uses its dock zone: <see cref="ShipMoonDockSystem"/> lands any hull that enters it.
         /// Planet keep-out stays inside the orbit-ring inner edge.
         /// Map width and height come from <see cref="MapStateSingleton"/> via
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
@@ -4763,6 +5115,7 @@ namespace TitanOrbit.ECS
             in BotShipBrain brain,
             float3 pos,
             float shipR,
+            float titanReach,
             float relax,
             float look,
             double orbitElapsed,
@@ -4794,6 +5147,7 @@ namespace TitanOrbit.ECS
                         Position = planet.Position,
                         KeepOut = keep,
                         Solid = body,
+                        Grab = body + shipR,
                     });
                 }
 
@@ -4808,7 +5162,9 @@ namespace TitanOrbit.ECS
                                      planet.Ownership != TeamId.None &&
                                      planet.Ownership != team;
                 float solid = hostileShield ? shield : moonBody;
-                float moonKeep = solid + shipR + pad;
+                bool friendly = team != TeamId.None && planet.Ownership == team;
+                float grab = friendly ? MoonDockReach(planet, titanReach) : solid + shipR;
+                float moonKeep = grab + pad;
                 float3 moon = ToroidalMapEcs.Wrap(
                     PlanetOrbitMath.GetMoonWorldPositionNear(
                         pos, planet.Position, scale, planet.Level, planet.PlanetId,
@@ -4824,8 +5180,111 @@ namespace TitanOrbit.ECS
                     Position = moon,
                     KeepOut = moonKeep,
                     Solid = solid,
+                    Grab = grab,
+                    Docks = friendly,
+                    Velocity = PlanetOrbitMath.GetMoonOrbitalVelocity(
+                        scale, planet.Level, planet.PlanetId, orbitElapsed).xz,
                 });
             }
+        }
+
+        /// <summary>
+        /// Ship-center distance at which a friendly moon starts landing this hull. Same
+        /// zones as <see cref="ShipMoonDockSystem"/>: the padded dock zone for a regular
+        /// ship, and the drawn shell plus the hull box for a titan.
+        /// </summary>
+        static float MoonDockReach(in PlanetSnap planet, float titanReach)
+        {
+            float scale = math.max(0.25f, planet.Scale);
+            bool home = planet.IsHome != 0;
+            return titanReach > 0f
+                ? PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld(scale, home) + titanReach
+                : PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(scale, home, DockShipRadius, DockZoneMultiplier);
+        }
+
+        /// <summary>
+        /// Room this hull needs to stop short of a dock zone, with a little to spare. The moon
+        /// can be coming the other way for as long as the brakes take.
+        /// </summary>
+        static float DockStopDistance(float speed)
+        {
+            float brake = ShipMassLogic.ResolveBrakeDeceleration();
+            return speed * speed / (2f * brake) + speed / brake * MoonDriftSpeed + 1.5f;
+        }
+
+        /// <summary>
+        /// Friendly moon this hull lands on if nothing changes. Motion is measured against the
+        /// moon, so a zero <paramref name="velocity"/> finds a moon coming at a parked hull.
+        /// Looks <paramref name="reach"/> units along that motion, with <paramref name="extraGap"/>
+        /// added around the zone.
+        /// </summary>
+        bool TryDockCourse(
+            float3 pos, float2 velocity, float reach, float extraGap, float mapW, float mapH, out SteerBlock moon)
+        {
+            moon = default;
+            for (int b = 0; b < _navBodies.Length; b++)
+            {
+                NavBody body = _navBodies[b];
+                if (!body.Docks)
+                    continue;
+                float2 closing = velocity - body.Velocity;
+                float closingSpeed = math.length(closing);
+                if (closingSpeed < 0.3f)
+                    continue;
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, body.Position, mapW, mapH);
+                float2 to = new float2(off.x, off.z);
+                float radius = body.Grab + MoonGrabGap + extraGap;
+                if (!RayEnter(to, closing / closingSpeed, radius, reach, out float enter) ||
+                    (moon.Valid && enter >= moon.Enter))
+                    continue;
+                moon = MakeBlock(
+                    math.length(to), body.KeepOut, body.Solid, body.Grab, to, false, Entity.Null, body.Position, enter);
+            }
+
+            return moon.Valid;
+        }
+
+        /// <summary>
+        /// True when the goal is inside a friendly moon's keep-out. <paramref name="rimDist"/>
+        /// is how far this hull is from that edge, and negative inside it.
+        /// </summary>
+        bool GoalInDockZone(
+            float3 pos, float2 goalDir, float goalDist, float mapW, float mapH, out float rimDist)
+        {
+            rimDist = 0f;
+            for (int b = 0; b < _navBodies.Length; b++)
+            {
+                NavBody body = _navBodies[b];
+                if (!body.Docks)
+                    continue;
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, body.Position, mapW, mapH);
+                float2 to = new float2(off.x, off.z);
+                if (math.distance(to, goalDir * goalDist) >= body.KeepOut)
+                    continue;
+                rimDist = math.length(to) - body.KeepOut;
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// True when <paramref name="dir"/> meets a friendly moon within <paramref name="reach"/>.
+        /// <paramref name="solid"/> tests the body a bullet hits instead of the dock zone.
+        /// </summary>
+        bool DockMoonOnLine(float2 dir, float reach, bool solid, float3 pos, float mapW, float mapH)
+        {
+            for (int b = 0; b < _navBodies.Length; b++)
+            {
+                NavBody body = _navBodies[b];
+                if (!body.Docks)
+                    continue;
+                float3 off = ToroidalMapEcs.ShortestOffsetXZ(pos, body.Position, mapW, mapH);
+                if (RayEnter(new float2(off.x, off.z), dir, solid ? body.Solid : body.KeepOut, reach, out _))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>
@@ -4882,6 +5341,7 @@ namespace TitanOrbit.ECS
             float2 to,
             float clearance,
             float solid,
+            float grab,
             bool rock,
             Entity entity,
             float3 position,
@@ -4894,20 +5354,20 @@ namespace TitanOrbit.ECS
             float dist = math.length(to);
             if (dist < clearance)
             {
-                ConsiderInside(ref inside, dist, clearance, solid, to, rock, entity, position);
+                ConsiderInside(ref inside, dist, clearance, solid, grab, to, rock, entity, position);
             }
 
             if (RayEnter(to, goalDir, clearance, look, out float goalEnter) &&
                 goalEnter <= goalDist + 0.8f)
             {
-                ConsiderAhead(ref first, ref second, goalEnter, dist, clearance, solid, to, rock, entity, position);
+                ConsiderAhead(ref first, ref second, goalEnter, dist, clearance, solid, grab, to, rock, entity, position);
             }
 
             if (speed > 2f &&
                 RayEnter(to, velDir, clearance, look, out float velEnter))
             {
                 SteerBlock ignored = default;
-                ConsiderAhead(ref velocity, ref ignored, velEnter, dist, clearance, solid, to, rock, entity, position);
+                ConsiderAhead(ref velocity, ref ignored, velEnter, dist, clearance, solid, grab, to, rock, entity, position);
             }
         }
 
@@ -4916,6 +5376,7 @@ namespace TitanOrbit.ECS
             float dist,
             float clearance,
             float solid,
+            float grab,
             float2 to,
             bool rock,
             Entity entity,
@@ -4923,21 +5384,21 @@ namespace TitanOrbit.ECS
         {
             if (!inside.Valid)
             {
-                inside = MakeBlock(dist, clearance, solid, to, rock, entity, position, 0f);
+                inside = MakeBlock(dist, clearance, solid, grab, to, rock, entity, position, 0f);
                 return;
             }
 
             if (rock && inside.Rock)
             {
                 if (dist < inside.Dist)
-                    inside = MakeBlock(dist, clearance, solid, to, rock, entity, position, 0f);
+                    inside = MakeBlock(dist, clearance, solid, grab, to, rock, entity, position, 0f);
                 return;
             }
 
             float pen = clearance - dist;
             float kept = inside.Clearance - inside.Dist;
             if (pen > kept)
-                inside = MakeBlock(dist, clearance, solid, to, rock, entity, position, 0f);
+                inside = MakeBlock(dist, clearance, solid, grab, to, rock, entity, position, 0f);
         }
 
         static void ConsiderAhead(
@@ -4947,12 +5408,13 @@ namespace TitanOrbit.ECS
             float dist,
             float clearance,
             float solid,
+            float grab,
             float2 to,
             bool rock,
             Entity entity,
             float3 position)
         {
-            SteerBlock block = MakeBlock(dist, clearance, solid, to, rock, entity, position, enter);
+            SteerBlock block = MakeBlock(dist, clearance, solid, grab, to, rock, entity, position, enter);
             if (!first.Valid || enter < first.Enter)
             {
                 second = first;
@@ -4968,6 +5430,7 @@ namespace TitanOrbit.ECS
             float dist,
             float clearance,
             float solid,
+            float grab,
             float2 to,
             bool rock,
             Entity entity,
@@ -4982,6 +5445,7 @@ namespace TitanOrbit.ECS
                 Position = position,
                 Clearance = clearance,
                 Solid = solid,
+                Grab = grab,
                 To = to,
                 Dist = dist,
                 Enter = enter,
@@ -5255,6 +5719,13 @@ namespace TitanOrbit.ECS
             bestSide = side;
             bestClear = clear;
         }
+
+        /// <summary>
+        /// Radius to graze. A planet or moon is a hair wider than its keep-out, so rounding
+        /// cannot call its own tangent blocked.
+        /// </summary>
+        static float TangentRadius(in SteerBlock block) =>
+            block.Rock ? block.Clearance : block.Clearance + 0.02f;
 
         /// <summary>
         /// Left and right grazes of one rock, widened by <paramref name="lead"/> while
@@ -5786,7 +6257,12 @@ namespace TitanOrbit.ECS
                 near, planet.Position, math.max(0.25f, planet.Scale), planet.Level, planet.PlanetId,
                 elapsed, mapW, mapH);
 
-        static float3 RingPoint(float3 shipPos, in PlanetSnap planet, float mapW, float mapH)
+        /// <summary>
+        /// Nearest point of the orbit ring that the gem moon is not covering. The moon rides
+        /// this same ring, so the nearest point alone can be inside its dock zone.
+        /// </summary>
+        static float3 RingPoint(
+            float3 shipPos, in PlanetSnap planet, float titanReach, double orbitElapsed, float mapW, float mapH)
         {
             PlanetOrbitMath.GetRingRadiiWorld(math.max(0.25f, planet.Scale), planet.Level, out _, out _, out float center);
             float3 planetNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
@@ -5794,12 +6270,12 @@ namespace TitanOrbit.ECS
             fromPlanet.y = 0f;
             float radial = math.length(fromPlanet);
             float3 radialDir = radial > 0.05f ? fromPlanet / radial : new float3(1f, 0f, 0f);
-            float3 point = planetNear + radialDir * center;
-            point.y = 0f;
-            return point;
+            return StepOffMoon(
+                shipPos, planetNear, radialDir * center, planet, titanReach, orbitElapsed, mapW, mapH);
         }
 
-        static float3 HoldOutsideRing(float3 shipPos, in PlanetSnap planet, float mapW, float mapH)
+        static float3 HoldOutsideRing(
+            float3 shipPos, in PlanetSnap planet, float titanReach, double orbitElapsed, float mapW, float mapH)
         {
             PlanetOrbitMath.GetRingRadiiWorld(
                 math.max(0.25f, planet.Scale), planet.Level, out _, out float outer, out _);
@@ -5808,7 +6284,47 @@ namespace TitanOrbit.ECS
             fromPlanet.y = 0f;
             float radial = math.length(fromPlanet);
             float3 radialDir = radial > 0.05f ? fromPlanet / radial : new float3(1f, 0f, 0f);
-            float3 point = planetNear + radialDir * (outer + 4f);
+            return StepOffMoon(
+                shipPos, planetNear, radialDir * (outer + 4f), planet, titanReach, orbitElapsed, mapW, mapH);
+        }
+
+        /// <summary>
+        /// Slides a point around the planet until it is clear of the moon's dock zone. The
+        /// distance from the planet does not change. An enemy or neutral moon uses the same
+        /// gap, because a capture can turn it friendly while the ship is still unloading.
+        /// <paramref name="fromPlanet"/> is the point's offset from <paramref name="planetNear"/>.
+        /// </summary>
+        static float3 StepOffMoon(
+            float3 shipPos,
+            float3 planetNear,
+            float3 fromPlanet,
+            in PlanetSnap planet,
+            float titanReach,
+            double orbitElapsed,
+            float mapW,
+            float mapH)
+        {
+            float3 moonOff = MoonPosition(shipPos, planet, orbitElapsed, mapW, mapH) - planetNear;
+            float2 toPoint = fromPlanet.xz;
+            float2 toMoon = moonOff.xz;
+            float pointR = math.length(toPoint);
+            float moonR = math.length(toMoon);
+            if (pointR > 0.05f && moonR > 0.05f)
+            {
+                float clear = MoonDockReach(planet, titanReach) + MoonGoalGap;
+                float cosGap = (pointR * pointR + moonR * moonR - clear * clear) / (2f * pointR * moonR);
+                float gap = math.acos(math.clamp(cosGap, -1f, 1f));
+                // Positive is behind the moon, which orbits clockwise.
+                float ahead = math.atan2(
+                    toMoon.x * toPoint.y - toMoon.y * toPoint.x, math.dot(toMoon, toPoint));
+                if (math.abs(ahead) < gap)
+                {
+                    float2 dir = Rotate(toMoon / moonR, ahead >= -MoonTrailBias ? gap : -gap);
+                    fromPlanet = new float3(dir.x, 0f, dir.y) * pointR;
+                }
+            }
+
+            float3 point = planetNear + fromPlanet;
             point.y = 0f;
             return point;
         }
@@ -7573,9 +8089,8 @@ namespace TitanOrbit.ECS
             if (forcedPlanetId != 0)
                 return BeginOrderedUnload(ref brain, ship, planets, forcedPlanetId);
 
-            // Home is still climbing, or the world this ship just took still needs a
-            // level. Do not start another capture. A commander transport names a planet
-            // and is allowed through.
+            // The program has this ship upgrading. Do not start another capture. A
+            // commander transport names a planet and is allowed through.
             if (brain.FundBeforeCapture != 0 && forcedPlanetId == 0)
                 return false;
 
@@ -8008,14 +8523,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Home-planet sell cap. Ships still under it are mining for a hull and do not
-        /// join a capture unless they are already hauling to <paramref name="planetId"/>.
+        /// Hull level a teammate needs before its hold counts toward a shared capture.
+        /// That is <see cref="ExpandLevel"/>, the level where <see cref="TryExpandCapture"/>
+        /// lets it join, or home's level while home is still lower.
         /// </summary>
         static int ReadyLevelCap(NativeArray<PlanetSnap> planets, TeamId team)
         {
             if (!TryHome(planets, team, out PlanetSnap origin))
-                return MaxShipLevel;
-            return math.min(MaxShipLevel, math.max(1, origin.Level));
+                return ExpandLevel;
+            return math.min(ExpandLevel, math.max(1, origin.Level));
         }
 
         /// <summary>

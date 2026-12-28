@@ -30,6 +30,16 @@ namespace TitanOrbit.Game
         /// <see cref="GameplayCursorController"/> uses this to restore the OS arrow.
         /// </summary>
         public bool IsMainMenuVisible => mainMenuPanel != null && mainMenuPanel.activeInHierarchy;
+
+        /// <summary>
+        /// True only while the Main Menu or the Join Game browser is on screen and no match is
+        /// running. The starfield uses this to drift with the mouse. The in-game check means a
+        /// leftover menu panel can never turn that drift on during a match.
+        /// </summary>
+        public bool IsMainMenuOrJoinBrowserVisible =>
+            (IsMainMenuVisible || (_joinBrowser != null && _joinBrowser.IsVisible)) &&
+            !EcsGameBridge.IsNetworkInGame();
+
         /// <summary>Optional intermediate lobby (browser / relay) before team select.</summary>
         [SerializeField] GameObject lobbyPanel;
         /// <summary>Five-team picker shown after successful connect.</summary>

@@ -4,6 +4,7 @@ using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
+using Unity.Jobs;
 using Unity.Mathematics;
 using Unity.NetCode;
 using Unity.Physics;
@@ -59,13 +60,13 @@ namespace TitanOrbit.ECS
         int _rockOrderVersion;
         /// <summary>False until the first gather.</summary>
         bool _rocksGathered;
+        NativeList<WallPlanet> _wallPlanets;
         NativeList<WorldWallBody> _walls;
         NativeList<ShipTickAsteroidContactElement> _asteroidContacts;
         NativeList<ShipTickAsteroidPoseElement> _asteroidPoses;
         NativeList<byte> _touchedRock;
         NativeList<int> _asteroidOrder;
         NativeParallelMultiHashMap<int, int> _bins;
-        int _binCapacity;
 
         /// <summary>
         /// Client-only. Tick when a killing ram already bled this rock's resistance.
@@ -111,13 +112,13 @@ namespace TitanOrbit.ECS
                 .WithAll<AsteroidState, LocalTransform, AsteroidTag>()
                 .WithNone<Prefab>()
                 .Build();
+            _wallPlanets = new NativeList<WallPlanet>(16, Allocator.Persistent);
             _walls = new NativeList<WorldWallBody>(32, Allocator.Persistent);
             _asteroidContacts = new NativeList<ShipTickAsteroidContactElement>(32, Allocator.Persistent);
             _asteroidPoses = new NativeList<ShipTickAsteroidPoseElement>(32, Allocator.Persistent);
             _touchedRock = new NativeList<byte>(32, Allocator.Persistent);
             _asteroidOrder = new NativeList<int>(32, Allocator.Persistent);
             _bins = new NativeParallelMultiHashMap<int, int>(128, Allocator.Persistent);
-            _binCapacity = 128;
             _clientBrokenRocks = new NativeHashMap<Entity, uint>(32, Allocator.Persistent);
             _clientBrokenDrop = new NativeList<Entity>(8, Allocator.Persistent);
             CreateReplayScratch();
@@ -165,6 +166,8 @@ namespace TitanOrbit.ECS
             if (_overlaps.IsCreated)
                 _overlaps.Dispose();
             _liveRocks.Dispose();
+            if (_wallPlanets.IsCreated)
+                _wallPlanets.Dispose();
             if (_walls.IsCreated)
                 _walls.Dispose();
             if (_asteroidContacts.IsCreated)
@@ -386,23 +389,28 @@ namespace TitanOrbit.ECS
             }
             }
 
-            SortByNetworkId(_bodies);
             int count = _bodies.Length;
-            ResetSolveScratch();
-            SolveNearbyPairs(mapW, mapH, dt);
+            bool anyRemote = false;
+            for (int i = 0; i < count; i++)
+            {
+                ShipTickBody body = _bodies[i];
+                if (body.Write == 0)
+                    continue;
+                ReadSolveInputs(
+                    ref body, megaLookup, motorLookup, shipLookup,
+                    loadoutLookup, territoryLookup, asteroidContactLookup);
+                _bodies[i] = body;
+                anyRemote |= body.Remote != 0;
+            }
 
             RefreshLiveRocks(ref state);
 
             var rockSettings = AsteroidSettingsCache.ResolveOrDefault();
             rockSettings.ClampValues();
-            SolveNearbyAsteroids(
-                ref _liveRocks,
-                mapW, mapH, dt, rockSettings.BounceRestitution, rockSettings.CollisionMassPerSize,
-                megaLookup, motorLookup, shipLookup,
-                loadoutLookup, territoryLookup, asteroidContactLookup);
-            if (isClient)
+            double elapsed = SystemAPI.Time.ElapsedTime;
+            _wallPlanets.Clear();
+            if (isClient && anyRemote)
             {
-                double elapsed = SystemAPI.Time.ElapsedTime;
                 if (SystemAPI.TryGetSingleton(out NetworkTime networkTime))
                 {
                     int hz = 0;
@@ -411,7 +419,30 @@ namespace TitanOrbit.ECS
                     elapsed = PlanetGemMoonOrbitClock.GetElapsedSeconds(networkTime, hz, includeTickFraction: false);
                 }
 
-                SolveRemoteWorldWalls(ref state, mapW, mapH, rockSettings.BounceRestitution, elapsed, shipLookup);
+                CollectWallPlanets(ref state);
+            }
+
+            // Run, not Schedule: the write-back below needs the result on this thread.
+            ContactSolver solver = MakeSolver(in _liveRocks);
+            new SolveContactsJob
+            {
+                Solver = solver,
+                Dt = dt,
+                MapW = mapW,
+                MapH = mapH,
+                Restitution = rockSettings.BounceRestitution,
+                MassPerSize = rockSettings.CollisionMassPerSize,
+                Elapsed = elapsed,
+            }.Run();
+
+            for (int i = 0; i < count; i++)
+            {
+                ShipTickBody body = _bodies[i];
+                if (body.HasRockContact == 0 || body.PunchThrough == 0)
+                    continue;
+                ShipAsteroidContactState contact = asteroidContactLookup[body.Entity];
+                contact.PunchThrough = 1;
+                asteroidContactLookup[body.Entity] = contact;
             }
 
             for (int i = 0; i < count; i++)
@@ -425,12 +456,12 @@ namespace TitanOrbit.ECS
                 if (body.Remote == 0 && !velocityLookup.HasComponent(body.Entity))
                     continue;
 
-                bool separated = ReadSolvedPose(
+                bool separated = solver.ReadSolvedPose(
                     i, dt, mapW, mapH, out float3 pos, out float3 vel, out float yaw);
                 // Free-flight remotes keep the motor pose. Only a real hit overwrites it.
                 if (body.Remote != 0 && !separated)
                 {
-                    PublishRemoteAsteroidContact(i, body.Entity, asteroidContactLookup);
+                    PublishRemoteAsteroidContact(in solver, i, body.Entity, asteroidContactLookup);
                     continue;
                 }
 
@@ -455,14 +486,14 @@ namespace TitanOrbit.ECS
                 if (body.Remote != 0 && remoteMotorLookup.HasComponent(body.Entity))
                 {
                     ShipRemoteMotorState remoteMotor = remoteMotorLookup[body.Entity];
-                    ApplyRemoteHit(ref remoteMotor, i, pos, vel, yaw, mapW, mapH);
+                    solver.ApplyRemoteHit(ref remoteMotor, i, pos, vel, yaw, mapW, mapH);
                     remoteMotorLookup[body.Entity] = remoteMotor;
                     if (remoteHistoryLookup.HasBuffer(body.Entity))
                         PatchRemoteHistory(remoteHistoryLookup[body.Entity], remoteMotor);
                 }
 
                 if (body.Remote != 0)
-                    PublishRemoteAsteroidContact(i, body.Entity, asteroidContactLookup);
+                    PublishRemoteAsteroidContact(in solver, i, body.Entity, asteroidContactLookup);
 
                 _holds.Add(new ShipTickHoldElement
                 {
@@ -494,141 +525,120 @@ namespace TitanOrbit.ECS
             FlushScratch(ref state);
         }
 
-        /// <summary>One zeroed solver slot per gathered body, starting from that body's velocity.</summary>
-        void ResetSolveScratch()
+        /// <summary>This tick's scratch, handed to the Burst solve. The lists are shared, not copied.</summary>
+        ContactSolver MakeSolver(in RockField rocks)
         {
-            int count = _bodies.Length;
-            while (_deltaV.Length < count)
+            return new ContactSolver
             {
-                _deltaV.Add(float3.zero);
-                _deltaP.Add(float3.zero);
-                _solveV.Add(float3.zero);
-                _solveYaw.Add(0f);
-                _shipContactCount.Add(0);
-                _freshP.Add(float3.zero);
-                _freshT.Add(2f);
-                _overlapP.Add(float3.zero);
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                _deltaV[i] = float3.zero;
-                _deltaP[i] = float3.zero;
-                _solveV[i] = _bodies[i].Velocity;
-                _solveYaw[i] = 0f;
-                _shipContactCount[i] = 0;
-                _freshP[i] = float3.zero;
-                _freshT[i] = 2f;
-                _overlapP[i] = float3.zero;
-            }
+                Bodies = _bodies,
+                DeltaV = _deltaV,
+                DeltaP = _deltaP,
+                SolveV = _solveV,
+                SolveYaw = _solveYaw,
+                ShipContactCount = _shipContactCount,
+                FreshP = _freshP,
+                FreshT = _freshT,
+                OverlapP = _overlapP,
+                ShipContacts = _shipContacts,
+                Overlaps = _overlaps,
+                Rocks = rocks,
+                AsteroidContacts = _asteroidContacts,
+                TouchedRock = _touchedRock,
+                AsteroidOrder = _asteroidOrder,
+                Bins = _bins,
+                WallPlanets = _wallPlanets,
+                Walls = _walls,
+                BrokenRocks = _clientBrokenRocks,
+                BreaksActive = _clientBreaksActive,
+                SimTick = _simTick,
+            };
         }
 
         /// <summary>
-        /// Pose, velocity, and twist the solve left on one body. False when nothing touched
-        /// it this tick. Map size is the caller's resolved torus.
+        /// Puts what the solve needs about a writable hull on its body. Ram strength comes from
+        /// the weapon bank and balance assets, which Burst cannot read.
         /// </summary>
-        bool ReadSolvedPose(
-            int index,
-            float dt,
-            float mapW,
-            float mapH,
-            out float3 pos,
-            out float3 vel,
-            out float yaw)
+        static void ReadSolveInputs(
+            ref ShipTickBody body,
+            ComponentLookup<MegaShipState> megas,
+            ComponentLookup<ShipMotorConfig> motors,
+            ComponentLookup<ShipState> ships,
+            ComponentLookup<ShipLoadoutState> loadouts,
+            ComponentLookup<ShipTerritoryBoostLatch> territory,
+            ComponentLookup<ShipAsteroidContactState> contacts)
         {
-            ShipTickBody body = _bodies[index];
-            float3 dp = _deltaP[index];
-            dp.y = 0f;
-            float dpLen = math.length(dp);
-            // A fresh hit may rewind the whole step back to the surface. That rewind
-            // is this tick's travel, which can exceed the planet separation cap.
-            // Planet shoves still fit under the cap when the step was short.
-            float3 traveled = ToroidalMapEcs.ShortestOffsetXZ(body.PrePosition, body.Position, mapW, mapH);
-            traveled.y = 0f;
-            float separationCap = math.length(traveled)
-                + ShipCollisionImpulseLogic.ShipShipTickMaxSeparation
-                + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin;
-            // Ship overlap uses the same small slide as planets. The bounce is the
-            // velocity change. A multi-unit position shove is what snapped back.
-            if (dpLen > separationCap)
-                dp *= separationCap / dpLen;
-
-            pos = body.Position + dp;
-            pos.y = 0f;
-            pos = ToroidalMapEcs.Wrap(pos, mapW, mapH);
-
-            vel = body.Velocity + _deltaV[index];
-            vel.y = 0f;
-
-            // The yaw rate was clamped per contact during the solve. Apply it once
-            // here. The next drive slews the nose back toward the cursor.
-            yaw = 0f;
-            if (_shipContactCount[index] > 0)
+            Entity ship = body.Entity;
+            if (contacts.HasComponent(ship))
             {
-                // One tick of yaw, even when several hulls hit at once. Scaling
-                // the cap by contact count spun the nose through a pileup.
-                float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees);
-                yaw = math.clamp(_solveYaw[index] * dt, -yawCap, yawCap);
+                ShipAsteroidContactState contact = contacts[ship];
+                body.HasRockContact = 1;
+                body.InRockContact = contact.InContact;
+                body.PunchThrough = contact.PunchThrough;
             }
 
-            return math.lengthsq(dp) > 1e-8f
-                || math.lengthsq(_deltaV[index]) > 1e-6f
-                || math.abs(yaw) > 1e-5f;
+            body.PlowsRocks = MegaShipCatalog.PlowsAsteroids && megas.HasComponent(ship) && megas[ship].IsMega
+                ? (byte)1
+                : (byte)0;
+            if (!ships.HasComponent(ship))
+                return;
+            body.Team = ships[ship].Team;
+            if (body.PlowsRocks != 0 || !motors.HasComponent(ship))
+                return;
+
+            float bankMul = 1f;
+            if (loadouts.HasComponent(ship))
+            {
+                int bank = BulletBankFireResolve.ResolveFireBankIndex(loadouts[ship]);
+                bankMul = BulletBankCombatLogic.GetRammingPowerMultiplier(bank);
+            }
+
+            float territoryMult = 1f;
+            if (territory.HasComponent(ship) && territory[ship].LatchedMult > 1f)
+                territoryMult = territory[ship].LatchedMult;
+
+            ShipRammingCollisionDamageSystem.ResolveAsteroidRamInputs(
+                ships[ship], motors[ship], territoryMult, bankMul,
+                out body.RamRating, out body.RamCruise);
+            body.CanRam = 1;
         }
 
-        /// <summary>
-        /// Puts a solved hit on a remote motor, so the next motor step continues from the
-        /// bounce. The live tick and a contact replay both land here.
-        /// </summary>
-        void ApplyRemoteHit(
-            ref ShipRemoteMotorState motor,
-            int index,
-            float3 pos,
-            float3 vel,
-            float yaw,
-            float mapW,
-            float mapH)
+        /// <summary>Planets and moons a remote hull can hit. The solve places each moon for its own tick.</summary>
+        /// <param name="state">Required so this helper's planet query can complete its dependency.</param>
+        void CollectWallPlanets(ref SystemState state)
         {
-            motor.Position = pos;
-            motor.Velocity = vel;
-            // The motor has to hold the twist too. Twisting only the drawn pose
-            // put the nose back on the next motor step.
-            if (math.abs(yaw) > 1e-5f)
-                motor.Rotation = math.mul(quaternion.RotateY(yaw), motor.Rotation);
-            ShipRemoteMotorSystem.PublishDisplay(ref motor, mapW, mapH);
-            motor.CorrectionVelocity = float3.zero;
-            motor.StepPosX = 0f;
-            motor.StepPosZ = 0f;
-            motor.StepYaw = 0f;
-            motor.StepVelX = 0f;
-            motor.StepVelZ = 0f;
-            bool transferred = math.lengthsq(_deltaV[index]) > 1e-6f;
-            if (transferred)
+            _ = state.EntityManager;
+            _wallPlanets.Clear();
+            foreach (var (planet, transform, moon) in SystemAPI
+                         .Query<RefRO<PlanetState>, RefRO<LocalTransform>, RefRO<PlanetGemMoonState>>()
+                         .WithAll<PlanetTag>())
             {
-                // The impulse is the motor velocity now. Drop the stale speed
-                // blend so it cannot put the pre-hit velocity back. Drop the
-                // cruise error too: that offset still points at the path from
-                // before the hit, and flying it out is the forward catch-up.
-                motor.PendingPosError = float3.zero;
-                motor.PendingYawError = 0f;
+                float planetSize = math.max(0.25f, transform.ValueRO.Scale);
+                bool home = planet.ValueRO.IsHomePlanet;
+                _wallPlanets.Add(new WallPlanet
+                {
+                    Position = transform.ValueRO.Position,
+                    Size = planetSize,
+                    Level = planet.ValueRO.PlanetLevel,
+                    PlanetId = planet.ValueRO.PlanetId,
+                    Home = home ? (byte)1 : (byte)0,
+                    Owner = planet.ValueRO.Ownership,
+                    PlanetRadius = BodyCollisionMath.GetPlanetBodyRadiusWorld(planetSize),
+                    MoonRadius = PlanetGemMoonMath.GetMoonBodyRadiusWorld(planetSize, home),
+                    MoonShieldRadius = moon.ValueRO.CurrentShield > 0.001f
+                        ? PlanetGemMoonMath.GetMoonShieldOuterRadiusWorld(planetSize, home)
+                        : 0f,
+                });
             }
-            else
-            {
-                // Overlap slide only. Keep the same server point, shifted by the slide,
-                // so the cruise step does not push the hull back into the other ship.
-                float3 target = ToroidalMapEcs.Wrap(
-                    _bodies[index].Position + motor.PendingPosError, mapW, mapH);
-                float3 remain = ToroidalMapEcs.ShortestOffsetXZ(pos, target, mapW, mapH);
-                remain.y = 0f;
-                motor.PendingPosError = remain;
-            }
+        }
 
-            // Velocity or slide. A pre-contact sample must not blend the old
-            // direction back through the shove. A newer sample still flies a real gap.
-            motor.PendingVelError = float3.zero;
-            motor.CorrectionTrustTick = motor.IntegratedTick;
-            if (_shipContactCount[index] > 0)
-                motor.ShipContactTick = motor.IntegratedTick;
+        static void PublishRemoteAsteroidContact(
+            in ContactSolver solver,
+            int shipIndex,
+            Entity ship,
+            ComponentLookup<ShipAsteroidContactState> contacts)
+        {
+            if (contacts.HasComponent(ship))
+                contacts[ship] = solver.RemoteRockContact(shipIndex, contacts[ship]);
         }
 
         /// <summary>
@@ -733,342 +743,6 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Ship-ship shove only for hulls that can touch. Bins are one diameter wide, so a
-        /// ship checks its own cell and the eight neighbors (wrapped on the torus). Far
-        /// pairs never reach the impulse.
-        /// </summary>
-        void SolveNearbyPairs(float mapW, float mapH, float dt)
-        {
-            _shipContacts.Clear();
-            int count = _bodies.Length;
-            if (count < 2)
-                return;
-
-            float maxR = 0.5f;
-            for (int i = 0; i < count; i++)
-                maxR = math.max(maxR, _bodies[i].Radius);
-
-            float cell = math.max(8f, maxR * 2f);
-            int cellsX = math.max(1, (int)math.ceil(mapW / cell));
-            int cellsZ = math.max(1, (int)math.ceil(mapH / cell));
-            if (count > _binCapacity)
-            {
-                _bins.Dispose();
-                _binCapacity = count * 2;
-                _bins = new NativeParallelMultiHashMap<int, int>(_binCapacity, Allocator.Persistent);
-            }
-            _bins.Clear();
-
-            for (int i = 0; i < count; i++)
-            {
-                CellCoords(_bodies[i].Position, cell, cellsX, cellsZ, mapW, mapH, out int cx, out int cz);
-                _bins.Add(cz * cellsX + cx, i);
-            }
-
-            for (int i = 0; i < count; i++)
-            {
-                CellCoords(_bodies[i].Position, cell, cellsX, cellsZ, mapW, mapH, out int cx, out int cz);
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    int nz = Mod(cz + dz, cellsZ);
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int key = nz * cellsX + Mod(cx + dx, cellsX);
-                        if (!_bins.TryGetFirstValue(key, out int j, out var it))
-                            continue;
-                        do
-                        {
-                            if (j > i)
-                                TryCollectShipContact(i, j, mapW, mapH);
-                        }
-                        while (_bins.TryGetNextValue(out j, ref it));
-                    }
-                }
-            }
-
-            SolveShipContacts(dt);
-        }
-
-        /// <summary>
-        /// Record the contact. Velocity is solved afterwards so every pair sees the
-        /// same approach speed, then four passes share the result. Index order is
-        /// fixed after the gather so hash-bucket walk order cannot change the bounce.
-        /// </summary>
-        void TryCollectShipContact(int i, int j, float mapW, float mapH)
-        {
-            ShipTickBody a = _bodies[i];
-            ShipTickBody b = _bodies[j];
-            if (a.Write == 0 && b.Write == 0)
-                return;
-
-            float3 endA = a.Position + _deltaP[i];
-            float3 endB = b.Position + _deltaP[j];
-            endA.y = 0f;
-            endB.y = 0f;
-            // Rounded covering box, swept across this step. A circle of the long
-            // axis put the normal through the centers, so a flank hit shoved the
-            // other hull aft. The circle remains only when a box is not baked.
-            if (!ShipCollisionImpulseLogic.TryShipShipTimeOfImpact(
-                    a.PrePosition, endA, a.Rotation, a.HasHullFootprint != 0, FootprintOf(a), a.Radius,
-                    b.PrePosition, endB, b.Rotation, b.HasHullFootprint != 0, FootprintOf(b), b.Radius,
-                    mapW, mapH,
-                    out float hitTime, out float3 normal, out bool startedInside, out float endPenetration,
-                    out float3 contactPoint, out float3 centerA, out float3 centerB))
-                return;
-
-            float3 motionA = ToroidalMapEcs.ShortestOffsetXZ(a.PrePosition, endA, mapW, mapH);
-            float3 motionB = ToroidalMapEcs.ShortestOffsetXZ(b.PrePosition, endB, mapW, mapH);
-            float3 velA = _solveV[i];
-            float3 velB = _solveV[j];
-            velA.y = 0f;
-            velB.y = 0f;
-            normal.y = 0f;
-            float vn = math.lengthsq(normal) > 1e-8f
-                ? math.dot(velA - velB, math.normalize(normal))
-                : 0f;
-
-            _shipContacts.Add(new ShipCollisionImpulseLogic.ShipShipRigidContact
-            {
-                IndexA = i,
-                IndexB = j,
-                NormalAFromB = normal,
-                ContactPoint = contactPoint,
-                CenterA = centerA,
-                CenterB = centerB,
-                MotionA = motionA,
-                MotionB = motionB,
-                HitTime = hitTime,
-                Penetration = endPenetration,
-                InitialNormalSpeed = vn,
-                AccumulatedNormal = 0f,
-                AccumulatedTangent = 0f,
-                StartedInside = startedInside ? (byte)1 : (byte)0,
-            });
-            _shipContactCount[i] += 1;
-            _shipContactCount[j] += 1;
-
-            _overlaps.Add(new ShipTickOverlapElement
-            {
-                Ship = a.Entity,
-                Other = b.Entity,
-                NormalShipFromOther = normal,
-                ClosingSpeed = math.max(0f, -vn),
-            });
-        }
-
-        /// <summary>
-        /// Four velocity passes, then one position pass. Scratch velocity and yaw
-        /// update for both hulls so a non-writable remote still takes its half of
-        /// the split. Only a writable hull is published later.
-        /// </summary>
-        void SolveShipContacts(float dt)
-        {
-            int contacts = _shipContacts.Length;
-            if (contacts == 0)
-                return;
-
-            SortShipContacts();
-            int passes = ShipCollisionImpulseLogic.ShipShipVelocityIterations;
-            for (int pass = 0; pass < passes; pass++)
-            {
-                for (int c = 0; c < contacts; c++)
-                {
-                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                    int ia = contact.IndexA;
-                    int ib = contact.IndexB;
-                    float3 vA = _solveV[ia];
-                    float3 vB = _solveV[ib];
-                    ShipTickBody a = _bodies[ia];
-                    ShipTickBody b = _bodies[ib];
-                    ShipCollisionImpulseLogic.ApplyShipShipRigidImpulse(
-                        ref vA, ref vB, ref contact,
-                        a.Mass, b.Mass);
-                    _solveV[ia] = vA;
-                    _solveV[ib] = vB;
-                    _shipContacts[c] = contact;
-                }
-            }
-
-            for (int i = 0; i < _bodies.Length; i++)
-                _solveYaw[i] = 0f;
-
-            for (int c = 0; c < contacts; c++)
-            {
-                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                ShipTickBody a = _bodies[contact.IndexA];
-                ShipTickBody b = _bodies[contact.IndexB];
-                float yawA = _solveYaw[contact.IndexA];
-                float yawB = _solveYaw[contact.IndexB];
-                // [NETCODE] Remote pairs included. The server twists both hulls, so skipping
-                // it here left the local nose wrong until the next snapshot corrected it.
-                ShipCollisionImpulseLogic.AccumulateYawKick(
-                    contact,
-                    ShipCollisionImpulseLogic.PlanarHullInertia(a.Mass, HalfExtentX(a), HalfExtentZ(a)),
-                    ShipCollisionImpulseLogic.PlanarHullInertia(b.Mass, HalfExtentX(b), HalfExtentZ(b)),
-                    ref yawA, ref yawB);
-                _solveYaw[contact.IndexA] = yawA;
-                _solveYaw[contact.IndexB] = yawB;
-            }
-
-            for (int i = 0; i < _bodies.Length; i++)
-                ClampSolveYaw(i, dt);
-
-            for (int c = 0; c < contacts; c++)
-            {
-                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                ShipTickBody a = _bodies[contact.IndexA];
-                ShipTickBody b = _bodies[contact.IndexB];
-                // Same mass split as the server. A remote that keeps the motor pose
-                // is behind the snapshot, and the cruise correction then sprints it
-                // forward to catch that point. Rollback remotes stay unwritable.
-                ShipCollisionImpulseLogic.ComputeShipShipPosition(
-                    _solveV[contact.IndexA], _solveV[contact.IndexB], contact,
-                    a.Mass, b.Mass, dt,
-                    out float3 dPa, out float3 dPb);
-                bool fresh = contact.StartedInside == 0;
-                if (a.Write != 0)
-                    AccumulateShipCorrection(contact.IndexA, fresh, contact.HitTime, dPa);
-                if (b.Write != 0)
-                    AccumulateShipCorrection(contact.IndexB, fresh, contact.HitTime, dPb);
-            }
-
-            int count = _bodies.Length;
-            for (int i = 0; i < count; i++)
-            {
-                float3 delta = _solveV[i] - _bodies[i].Velocity;
-                delta.y = 0f;
-                _deltaV[i] = delta;
-
-                // One earliest departure, or one bounce coast. Summing every contact
-                // rewound the same step several times and snapped the hull.
-                if (_freshT[i] < 2f)
-                {
-                    _deltaP[i] += _freshP[i];
-                    continue;
-                }
-
-                if (_shipContactCount[i] > 0
-                    && math.lengthsq(delta) > 1e-4f
-                    && OverlapIsSeparating(i))
-                {
-                    // The step was integrated on the approach speed. Swap in the bounce
-                    // so this tick already leaves, instead of stalling and snapping
-                    // forward on the next motor step.
-                    float3 coast = delta * dt;
-                    coast.y = 0f;
-                    _deltaP[i] += coast;
-                    continue;
-                }
-
-                float3 overlap = _overlapP[i];
-                overlap.y = 0f;
-                float overlapLen = math.length(overlap);
-                float overlapCap = ShipCollisionImpulseLogic.RestingSeparationStep;
-                if (overlapLen > overlapCap)
-                    overlap *= overlapCap / overlapLen;
-                _deltaP[i] += overlap;
-            }
-        }
-
-        /// <summary>
-        /// True when every overlap on this hull is already separating after the bounce.
-        /// A resting contact still needs the small slide.
-        /// </summary>
-        bool OverlapIsSeparating(int index)
-        {
-            bool any = false;
-            for (int c = 0; c < _shipContacts.Length; c++)
-            {
-                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
-                if (contact.IndexA != index && contact.IndexB != index)
-                    continue;
-                if (contact.StartedInside == 0)
-                    return false;
-                float3 n = contact.NormalAFromB;
-                n.y = 0f;
-                if (math.lengthsq(n) < 1e-8f)
-                    continue;
-                n = math.normalize(n);
-                float vn = math.dot(_solveV[contact.IndexA] - _solveV[contact.IndexB], n);
-                if (vn <= ShipCollisionImpulseLogic.ShipShipTickRestEpsilon)
-                    return false;
-                any = true;
-            }
-
-            return any;
-        }
-
-        /// <summary>
-        /// Keep the earliest fresh departure. Overlap slides add, then the solve caps the sum.
-        /// </summary>
-        void AccumulateShipCorrection(int index, bool fresh, float hitTime, float3 delta)
-        {
-            delta.y = 0f;
-            if (fresh)
-            {
-                if (hitTime < _freshT[index])
-                {
-                    _freshT[index] = hitTime;
-                    _freshP[index] = delta;
-                }
-
-                return;
-            }
-
-            _overlapP[index] += delta;
-        }
-
-        void ClampSolveYaw(int index, float dt)
-        {
-            if (_shipContactCount[index] <= 0)
-            {
-                _solveYaw[index] = 0f;
-                return;
-            }
-
-            float maxRate = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees)
-                            / math.max(dt, 1e-5f);
-            _solveYaw[index] = math.clamp(_solveYaw[index], -maxRate, maxRate);
-        }
-
-        void SortShipContacts()
-        {
-            for (int i = 1; i < _shipContacts.Length; i++)
-            {
-                ShipCollisionImpulseLogic.ShipShipRigidContact key = _shipContacts[i];
-                int j = i - 1;
-                while (j >= 0 && CompareShipContact(_shipContacts[j], key) > 0)
-                {
-                    _shipContacts[j + 1] = _shipContacts[j];
-                    j--;
-                }
-
-                _shipContacts[j + 1] = key;
-            }
-        }
-
-        static int CompareShipContact(
-            in ShipCollisionImpulseLogic.ShipShipRigidContact a,
-            in ShipCollisionImpulseLogic.ShipShipRigidContact b)
-        {
-            if (a.IndexA != b.IndexA)
-                return a.IndexA < b.IndexA ? -1 : 1;
-            if (a.IndexB != b.IndexB)
-                return a.IndexB < b.IndexB ? -1 : 1;
-            return 0;
-        }
-
-        static float HalfExtentX(in ShipTickBody body)
-        {
-            return body.HasHullFootprint != 0 ? body.HullHalfExtents.x : body.Radius;
-        }
-
-        static float HalfExtentZ(in ShipTickBody body)
-        {
-            return body.HasHullFootprint != 0 ? body.HullHalfExtents.y : body.Radius;
-        }
-
-        /// <summary>
         /// Brings <see cref="_liveRocks"/> up to date. Rocks do not move, so most ticks (and
         /// every replayed tick inside a frame) find nothing written and keep the list. A health
         /// change refreshes the entries but keeps the bins, which depend only on place and radius.
@@ -1125,336 +799,6 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Asteroid bounce on the same tick as ship-vs-ship. Rocks are binned once.
-        /// A writable ship tests its cell and the eight toroidal neighbors. The rock
-        /// does not move. Overlap is the yaw-aligned covering box, so a long Titan
-        /// does not plow rocks that sit beside the hull. MEGA plows: no bounce, and a
-        /// one-tick sweep still counts when the end pose has already cleared the rock.
-        /// A killing blow reduces into-rock speed and keeps the path. A surviving rock
-        /// stops on the surface and bounces with ship mass against Size × mass-per-size.
-        /// Neighbor rocks are applied in canonical XZ order so a multi-rock tick matches
-        /// on every peer. Hash-map walk order is not that order.
-        /// </summary>
-        void SolveNearbyAsteroids(
-            ref RockField rocks,
-            float mapW,
-            float mapH,
-            float dt,
-            float restitution,
-            float massPerSize,
-            ComponentLookup<MegaShipState> megas,
-            ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> ships,
-            ComponentLookup<ShipLoadoutState> loadouts,
-            ComponentLookup<ShipTerritoryBoostLatch> territory,
-            ComponentLookup<ShipAsteroidContactState> contacts)
-        {
-            int shipsN = _bodies.Length;
-            int rocksN = rocks.Bodies.Length;
-            _touchedRock.Clear();
-            for (int i = 0; i < shipsN; i++)
-                _touchedRock.Add(0);
-            if (shipsN == 0 || rocksN == 0)
-                return;
-
-            float maxReach = 8f;
-            for (int i = 0; i < shipsN; i++)
-                maxReach = math.max(maxReach, _bodies[i].Radius);
-            maxReach = math.max(maxReach, rocks.MaxRadius());
-            float cell = math.max(8f, maxReach);
-            int cellsX = math.max(1, (int)math.ceil(mapW / cell));
-            int cellsZ = math.max(1, (int)math.ceil(mapH / cell));
-            rocks.EnsureBins(cell, cellsX, cellsZ, mapW, mapH);
-
-            for (int i = 0; i < shipsN; i++)
-            {
-                if (_bodies[i].Write == 0)
-                    continue;
-                float3 shipPos = _bodies[i].Position + _deltaP[i];
-                CellCoords(shipPos, cell, cellsX, cellsZ, mapW, mapH, out int cx, out int cz);
-                _asteroidOrder.Clear();
-                for (int dz = -1; dz <= 1; dz++)
-                {
-                    int nz = Mod(cz + dz, cellsZ);
-                    for (int dx = -1; dx <= 1; dx++)
-                    {
-                        int key = nz * cellsX + Mod(cx + dx, cellsX);
-                        if (!rocks.Bins.TryGetFirstValue(key, out int rockIndex, out var it))
-                            continue;
-                        do
-                        {
-                            _asteroidOrder.Add(rockIndex);
-                        }
-                        while (rocks.Bins.TryGetNextValue(out rockIndex, ref it));
-                    }
-                }
-
-                SortAsteroidOrder(ref _asteroidOrder, rocks.Bodies);
-                for (int n = 0; n < _asteroidOrder.Length; n++)
-                {
-                    TryAsteroidPair(
-                        i, rocks.Bodies[_asteroidOrder[n]], mapW, mapH, dt, restitution, massPerSize,
-                        megas, motors, ships, loadouts, territory, contacts);
-                }
-            }
-        }
-
-        /// <summary>
-        /// Orders this ship's neighbor rocks by canonical XZ before separation.
-        /// Each rock sees the shove the previous rock already wrote, so walk order
-        /// is part of the result. Position matches across server and client.
-        /// </summary>
-        void SortAsteroidOrder(ref NativeList<int> order, NativeList<AsteroidTickBody> rocks)
-        {
-            for (int i = 1; i < order.Length; i++)
-            {
-                int index = order[i];
-                int j = i - 1;
-                while (j >= 0 && AsteroidIsBefore(rocks[index], rocks[order[j]]))
-                {
-                    order[j + 1] = order[j];
-                    j--;
-                }
-
-                order[j + 1] = index;
-            }
-        }
-
-        static bool AsteroidIsBefore(in AsteroidTickBody a, in AsteroidTickBody b)
-        {
-            const float Epsilon = 0.001f;
-            if (a.Position.x < b.Position.x - Epsilon)
-                return true;
-            if (a.Position.x > b.Position.x + Epsilon)
-                return false;
-            if (a.Position.z < b.Position.z - Epsilon)
-                return true;
-            if (a.Position.z > b.Position.z + Epsilon)
-                return false;
-            if (a.Entity.Index != b.Entity.Index)
-                return a.Entity.Index < b.Entity.Index;
-            return a.Entity.Version < b.Entity.Version;
-        }
-
-        void TryAsteroidPair(
-            int shipIndex,
-            AsteroidTickBody rock,
-            float mapW,
-            float mapH,
-            float dt,
-            float restitution,
-            float massPerSize,
-            ComponentLookup<MegaShipState> megas,
-            ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> ships,
-            ComponentLookup<ShipLoadoutState> loadouts,
-            ComponentLookup<ShipTerritoryBoostLatch> territory,
-            ComponentLookup<ShipAsteroidContactState> contacts)
-        {
-            ShipTickBody ship = _bodies[shipIndex];
-            float3 shipPos = ship.Position + _deltaP[shipIndex];
-            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(rock.Position, shipPos, mapW, mapH);
-            offset.y = 0f;
-            // Broadphase only. The hit itself is the covering box, so a rock beside a
-            // long hull (inside the nose-radius circle, outside the collider) is skipped.
-            float broad = rock.Radius;
-            if (ship.HasHullFootprint != 0)
-                broad += math.length(ship.HullHalfExtents);
-            else
-                broad += ship.Radius;
-            float distSq = offset.x * offset.x + offset.z * offset.z;
-            bool mega = MegaShipCatalog.PlowsAsteroids
-                        && megas.HasComponent(ship.Entity)
-                        && megas[ship.Entity].IsMega;
-            bool endNear = broad > 0f && distSq < broad * broad;
-            // A fast step can clear a rock before the end pose. The sweep still counts
-            // so a regular hull stops on the surface instead of tunneling.
-            if (!endNear &&
-                !SegmentPassesNear(ship.PrePosition, shipPos, rock.Position, broad, mapW, mapH))
-                return;
-
-            // This rock's resistance was already taken on an earlier tick. The server
-            // destroys it in that ram. The client copy lives until HitRpc, so a second
-            // bleed here is the jerk back onto the server velocity.
-            if (_clientBreaksActive && ClientRockBrokenOnEarlierTick(rock.Entity))
-                return;
-
-            float3 vel = ship.Velocity + _deltaV[shipIndex];
-            vel.y = 0f;
-
-            if (!mega)
-            {
-                var footprint = new GemCollectMath.HullCollectFootprint
-                {
-                    HalfExtents = ship.HullHalfExtents,
-                    Bevel = ship.HullBevel,
-                    LocalCenter = ship.HullLocalCenter,
-                };
-                bool wasInContact = contacts.HasComponent(ship.Entity)
-                                    && contacts[ship.Entity].InContact != 0;
-                float damage = AsteroidImpactDamage(
-                    ship.Entity, math.length(vel), motors, ships, loadouts, territory);
-                float rockMass = ShipCollisionImpulseLogic.ComputeAsteroidCollisionMass(rock.Size, massPerSize);
-                ShipCollisionImpulseLogic.AsteroidContactResult resolved =
-                    ShipCollisionImpulseLogic.ResolveAsteroidContact(
-                        vel, ship.PrePosition, shipPos, rock.Position, rock.Radius, ship.Radius,
-                        ship.HasHullFootprint != 0, footprint, ship.Rotation,
-                        ship.Mass, rockMass, restitution, damage, rock.Health,
-                        !wasInContact,
-                        ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed,
-                        mapW, mapH, dt);
-                if (!resolved.Hit)
-                    return;
-
-                // A remote punch-through that has not cleared the rock yet must not reflect.
-                // Predicted hulls clear this flag in the friction pass; remotes do not.
-                if (ship.Remote != 0
-                    && contacts.HasComponent(ship.Entity)
-                    && contacts[ship.Entity].PunchThrough != 0)
-                {
-                    _touchedRock[shipIndex] = 1;
-                    return;
-                }
-
-                _deltaV[shipIndex] += resolved.Velocity - vel;
-                if (resolved.PunchThrough)
-                {
-                    if (contacts.HasComponent(ship.Entity))
-                    {
-                        ShipAsteroidContactState contact = contacts[ship.Entity];
-                        contact.PunchThrough = 1;
-                        contacts[ship.Entity] = contact;
-                    }
-
-                    // The server ram measures speed after this bleed. Consume the rock on the
-                    // client only when that slower hit still destroys it, so the one
-                    // health/damage slowdown is the whole resistance on both sides.
-                    if (_clientBreaksActive
-                        && TryAsteroidOverkill(
-                            ship.Entity, rock.Health, math.length(resolved.Velocity),
-                            motors, ships, loadouts, territory, out _))
-                        NoteClientAsteroidBreak(rock.Entity, _simTick);
-                }
-                else
-                {
-                    _deltaP[shipIndex] += resolved.DeltaPosition;
-                }
-
-                _touchedRock[shipIndex] = 1;
-                _asteroidContacts.Add(new ShipTickAsteroidContactElement
-                {
-                    Ship = ship.Entity,
-                    Asteroid = rock.Entity,
-                    NormalShipFromOther = resolved.NormalShipFromRock,
-                    ClosingSpeed = resolved.ClosingSpeed,
-                });
-                return;
-            }
-
-            float3 normal;
-            bool sweptOnly = false;
-            if (ship.HasHullFootprint != 0)
-            {
-                var footprint = new GemCollectMath.HullCollectFootprint
-                {
-                    HalfExtents = ship.HullHalfExtents,
-                    Bevel = ship.HullBevel,
-                    LocalCenter = ship.HullLocalCenter,
-                };
-                if (!GemCollectMath.TryCircleOverlapsHull(
-                        rock.Position, rock.Radius, shipPos, ship.Rotation, footprint,
-                        mapW, mapH, out normal, out _))
-                {
-                    if (!GemCollectMath.HullReachesGem(
-                            rock.Position, shipPos, ship.PrePosition, ship.Rotation, footprint,
-                            rock.Radius, mapW, mapH))
-                        return;
-                    sweptOnly = true;
-                    normal = new float3(0f, 0f, 1f);
-                }
-            }
-            else
-            {
-                float dist = math.sqrt(math.max(distSq, 0f));
-                float reach = ship.Radius + rock.Radius;
-                if (dist >= reach)
-                {
-                    if (!GemCollectMath.SegmentReachesPoint(
-                            rock.Position, ship.PrePosition, shipPos, reach, mapW, mapH))
-                        return;
-                    sweptOnly = true;
-                    normal = new float3(0f, 0f, 1f);
-                }
-                else
-                {
-                    normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-                }
-            }
-
-            if (sweptOnly)
-            {
-                float3 approachDir = vel;
-                approachDir.y = 0f;
-                if (math.lengthsq(approachDir) < 1e-8f)
-                    return;
-                normal = -math.normalize(approachDir);
-            }
-
-            // A remote punch-through that has not cleared the rock yet must not reflect.
-            if (ship.Remote != 0
-                && contacts.HasComponent(ship.Entity)
-                && contacts[ship.Entity].PunchThrough != 0)
-            {
-                _touchedRock[shipIndex] = 1;
-                return;
-            }
-
-            float closing = math.max(0f, -math.dot(vel, normal));
-            // Once the center is past the rock the normal points along the velocity and
-            // closing reads 0. Ram still needs the ship's own speed or the pass is a miss.
-            if (closing < ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
-            {
-                float speed = math.length(new float2(vel.x, vel.z));
-                if (speed >= ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed)
-                    closing = speed;
-            }
-
-            _touchedRock[shipIndex] = 1;
-            _asteroidContacts.Add(new ShipTickAsteroidContactElement
-            {
-                Ship = ship.Entity,
-                Asteroid = rock.Entity,
-                NormalShipFromOther = normal,
-                ClosingSpeed = closing,
-            });
-        }
-
-        /// <summary>
-        /// True when <paramref name="point"/> comes within <paramref name="reach"/> of the
-        /// segment from <paramref name="from"/> to <paramref name="to"/> on the torus.
-        /// Used so a Titan that has already cleared a rock still counts the pass.
-        /// </summary>
-        static bool SegmentPassesNear(
-            float3 from,
-            float3 to,
-            float3 point,
-            float reach,
-            float mapW,
-            float mapH)
-        {
-            if (reach <= 0f)
-                return false;
-            float3 seg = ToroidalMapEcs.ShortestOffsetXZ(from, to, mapW, mapH);
-            seg.y = 0f;
-            float3 toPoint = ToroidalMapEcs.ShortestOffsetXZ(from, point, mapW, mapH);
-            toPoint.y = 0f;
-            float segLenSq = math.lengthsq(seg);
-            float t = segLenSq > 1e-8f ? math.saturate(math.dot(toPoint, seg) / segLenSq) : 0f;
-            float3 miss = toPoint - seg * t;
-            return math.lengthsq(miss) < reach * reach;
-        }
-
-        /// <summary>
         /// Drops break records when prediction rewinds, and forgets rocks that despawned.
         /// A rewind must replay the killing tick; records from the discarded future would
         /// skip that blow.
@@ -1482,89 +826,6 @@ namespace TitanOrbit.ECS
 
             for (int i = 0; i < _clientBrokenDrop.Length; i++)
                 _clientBrokenRocks.Remove(_clientBrokenDrop[i]);
-        }
-
-        /// <summary>True when this rock's killing ram was already applied on an earlier tick.</summary>
-        bool ClientRockBrokenOnEarlierTick(Entity rock)
-        {
-            if (!_clientBrokenRocks.TryGetValue(rock, out uint brokenTick))
-                return false;
-            return new NetworkTick(_simTick).TicksSince(new NetworkTick(brokenTick)) > 0;
-        }
-
-        /// <summary>Remembers the earliest tick that bled this rock. A later replay keeps that tick.</summary>
-        void NoteClientAsteroidBreak(Entity rock, uint tick)
-        {
-            if (_clientBrokenRocks.TryGetValue(rock, out uint existing)
-                && new NetworkTick(tick).TicksSince(new NetworkTick(existing)) >= 0)
-                return;
-
-            if (_clientBrokenRocks.Count + 1 > _clientBrokenRocks.Capacity)
-            {
-                var grown = new NativeHashMap<Entity, uint>(
-                    math.max(8, _clientBrokenRocks.Capacity * 2), Allocator.Persistent);
-                foreach (var kv in _clientBrokenRocks)
-                    grown.TryAdd(kv.Key, kv.Value);
-                _clientBrokenRocks.Dispose();
-                _clientBrokenRocks = grown;
-            }
-
-            _clientBrokenRocks[rock] = tick;
-        }
-
-        /// <summary>
-        /// Ram damage this hull would deal at <paramref name="currentSpeed"/>.
-        /// Zero when the motor or ship state is missing. Used both to decide a
-        /// punch-through and to scale how hard a surviving rock yields.
-        /// </summary>
-        static float AsteroidImpactDamage(
-            Entity ship,
-            float currentSpeed,
-            ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> ships,
-            ComponentLookup<ShipLoadoutState> loadouts,
-            ComponentLookup<ShipTerritoryBoostLatch> territory)
-        {
-            if (!motors.HasComponent(ship) || !ships.HasComponent(ship))
-                return 0f;
-
-            float bankMul = 1f;
-            if (loadouts.HasComponent(ship))
-            {
-                int bank = BulletBankFireResolve.ResolveFireBankIndex(loadouts[ship]);
-                bankMul = BulletBankCombatLogic.GetRammingPowerMultiplier(bank);
-            }
-
-            float territoryMult = 1f;
-            if (territory.HasComponent(ship) && territory[ship].LatchedMult > 1f)
-                territoryMult = territory[ship].LatchedMult;
-
-            return ShipRammingCollisionDamageSystem.ComputeAsteroidImpactDamage(
-                ships[ship], motors[ship], currentSpeed, territoryMult, bankMul);
-        }
-
-        /// <summary>
-        /// True when this first contact's ram damage exceeds the rock's health.
-        /// Later ticks of the same push bounce instead, matching the old contact-enter rule.
-        /// </summary>
-        static bool TryAsteroidOverkill(
-            Entity ship,
-            float asteroidHealth,
-            float currentSpeed,
-            ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> ships,
-            ComponentLookup<ShipLoadoutState> loadouts,
-            ComponentLookup<ShipTerritoryBoostLatch> territory,
-            out float speedReduction)
-        {
-            speedReduction = 0f;
-            float damage = AsteroidImpactDamage(
-                ship, currentSpeed, motors, ships, loadouts, territory);
-            if (!(damage > 0.01f) || !(asteroidHealth < damage))
-                return false;
-
-            speedReduction = asteroidHealth / damage;
-            return true;
         }
 
         static void CellCoords(
@@ -1785,158 +1046,6 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Planet and moon circles for remote hulls. Unity Physics does not move those
-        /// kinematic ghosts, so the same wall reflect the predicted hull gets from the
-        /// contact stream is applied here. Map size is the caller's resolved torus.
-        /// </summary>
-        /// <param name="state">Required so this helper's planet query can complete its dependency.</param>
-        void SolveRemoteWorldWalls(
-            ref SystemState state,
-            float mapW,
-            float mapH,
-            float restitution,
-            double elapsed,
-            ComponentLookup<ShipState> ships)
-        {
-            _ = state.EntityManager;
-            bool anyRemote = false;
-            for (int i = 0; i < _bodies.Length; i++)
-            {
-                if (_bodies[i].Remote != 0 && _bodies[i].Write != 0)
-                {
-                    anyRemote = true;
-                    break;
-                }
-            }
-
-            if (!anyRemote)
-                return;
-
-            _walls.Clear();
-            foreach (var (planet, transform, moon) in SystemAPI
-                         .Query<RefRO<PlanetState>, RefRO<LocalTransform>, RefRO<PlanetGemMoonState>>()
-                         .WithAll<PlanetTag>())
-            {
-                float planetSize = math.max(0.25f, transform.ValueRO.Scale);
-                bool home = planet.ValueRO.IsHomePlanet;
-                float3 planetPos = transform.ValueRO.Position;
-                _walls.Add(new WorldWallBody
-                {
-                    Position = planetPos,
-                    BodyRadius = BodyCollisionMath.GetPlanetBodyRadiusWorld(planetSize),
-                    ShieldRadius = 0f,
-                    Owner = TeamId.None,
-                });
-
-                float shield = moon.ValueRO.CurrentShield > 0.001f
-                    ? PlanetGemMoonMath.GetMoonShieldOuterRadiusWorld(planetSize, home)
-                    : 0f;
-                _walls.Add(new WorldWallBody
-                {
-                    Position = planetPos + PlanetGemMoonMath.GetMoonOrbitOffset(
-                        planetSize,
-                        planet.ValueRO.PlanetLevel,
-                        home,
-                        planet.ValueRO.PlanetId,
-                        elapsed),
-                    BodyRadius = PlanetGemMoonMath.GetMoonBodyRadiusWorld(planetSize, home),
-                    ShieldRadius = shield,
-                    Owner = planet.ValueRO.Ownership,
-                });
-            }
-
-            for (int i = 0; i < _bodies.Length; i++)
-            {
-                if (_bodies[i].Remote == 0 || _bodies[i].Write == 0)
-                    continue;
-
-                TeamId team = ships.HasComponent(_bodies[i].Entity)
-                    ? ships[_bodies[i].Entity].Team
-                    : TeamId.None;
-                for (int w = 0; w < _walls.Length; w++)
-                    TryWorldWall(i, _walls[w], team, mapW, mapH, restitution);
-            }
-        }
-
-        void TryWorldWall(
-            int shipIndex,
-            in WorldWallBody wall,
-            TeamId team,
-            float mapW,
-            float mapH,
-            float restitution)
-        {
-            bool hostileShield = wall.ShieldRadius > wall.BodyRadius
-                                 && wall.Owner != TeamId.None
-                                 && wall.Owner != team;
-            float radius = hostileShield ? wall.ShieldRadius : wall.BodyRadius;
-            float3 shipPos = _bodies[shipIndex].Position + _deltaP[shipIndex];
-            float3 offset = ToroidalMapEcs.ShortestOffsetXZ(wall.Position, shipPos, mapW, mapH);
-            offset.y = 0f;
-            float reach = _bodies[shipIndex].Radius + radius;
-            float distSq = offset.x * offset.x + offset.z * offset.z;
-            if (distSq >= reach * reach || reach <= 0f)
-                return;
-
-            float dist = math.sqrt(distSq);
-            float3 normal = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-            float3 vel = _bodies[shipIndex].Velocity + _deltaV[shipIndex];
-            vel.y = 0f;
-            float3 bounced = vel;
-            float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(-math.dot(vel, normal));
-            if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(
-                    ref bounced, normal, restitution * bounceScale))
-                _deltaV[shipIndex] += bounced - vel;
-            float depth = math.max(0f, reach - dist)
-                          + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin * bounceScale;
-            depth = math.min(depth, ShipCollisionImpulseLogic.ShipShipTickMaxSeparation);
-            _deltaP[shipIndex] += normal * depth;
-        }
-
-        /// <summary>
-        /// Remotes are not in the Simulate friction pass, so the next motor step would
-        /// never see the rock normal. Punch-through stays clear of that stick until the
-        /// hull leaves the rock.
-        /// </summary>
-        void PublishRemoteAsteroidContact(
-            int shipIndex,
-            Entity ship,
-            ComponentLookup<ShipAsteroidContactState> contacts)
-        {
-            if (!contacts.HasComponent(ship))
-                return;
-
-            ShipAsteroidContactState contact = contacts[ship];
-            bool touched = shipIndex < _touchedRock.Length && _touchedRock[shipIndex] != 0;
-            if (!touched)
-            {
-                contacts[ship] = default;
-                return;
-            }
-
-            if (contact.PunchThrough != 0)
-            {
-                contact.InContact = 0;
-                contacts[ship] = contact;
-                return;
-            }
-
-            float3 normal = new float3(0f, 0f, 1f);
-            for (int c = _asteroidContacts.Length - 1; c >= 0; c--)
-            {
-                if (_asteroidContacts[c].Ship != ship)
-                    continue;
-                normal = _asteroidContacts[c].NormalShipFromOther;
-                break;
-            }
-
-            normal.y = 0f;
-            contact.InContact = 1;
-            contact.OutwardNormal = math.lengthsq(normal) > 1e-8f ? math.normalize(normal) : new float3(0f, 0f, 1f);
-            contacts[ship] = contact;
-        }
-
-        /// <summary>
         /// Pose a remote hull had at the start of <paramref name="tick"/>, before that
         /// tick's bounce. History keeps the post-bounce pose, so this steps forward one
         /// tick from the previous slot. Map size is the caller's resolved torus.
@@ -2034,6 +1143,21 @@ namespace TitanOrbit.ECS
             public byte HasHullFootprint;
             /// <summary>Contact replay only: 1-based index into the replayed hulls. 0 for any other body.</summary>
             public int Replay;
+
+            // --- Writable hulls only, see ReadSolveInputs ---
+            public TeamId Team;
+            /// <summary>1 for a MEGA, which plows rocks instead of bouncing off them.</summary>
+            public byte PlowsRocks;
+            /// <summary>1 when <see cref="RamRating"/> and <see cref="RamCruise"/> are filled in.</summary>
+            public byte CanRam;
+            public float RamRating;
+            public float RamCruise;
+            /// <summary>1 when the hull has a <see cref="ShipAsteroidContactState"/>.</summary>
+            public byte HasRockContact;
+            /// <summary>Its InContact at the start of this tick.</summary>
+            public byte InRockContact;
+            /// <summary>Its PunchThrough. The solve sets it, and the caller writes it back.</summary>
+            public byte PunchThrough;
         }
 
         struct AsteroidTickBody
@@ -2053,12 +1177,8 @@ namespace TitanOrbit.ECS
         {
             public NativeList<AsteroidTickBody> Bodies;
             public NativeParallelMultiHashMap<int, int> Bins;
-            float _maxRadius;
-            float _cell;
-            float _mapW;
-            float _mapH;
-            bool _binned;
-            bool _measured;
+            /// <summary>Shared memory, not a plain field: a job works on a copy of this struct.</summary>
+            NativeReference<RockGrid> _grid;
 
             public static RockField Create(int capacity)
             {
@@ -2066,6 +1186,7 @@ namespace TitanOrbit.ECS
                 {
                     Bodies = new NativeList<AsteroidTickBody>(capacity, Allocator.Persistent),
                     Bins = new NativeParallelMultiHashMap<int, int>(capacity, Allocator.Persistent),
+                    _grid = new NativeReference<RockGrid>(Allocator.Persistent),
                 };
             }
 
@@ -2075,6 +1196,8 @@ namespace TitanOrbit.ECS
                     Bodies.Dispose();
                 if (Bins.IsCreated)
                     Bins.Dispose();
+                if (_grid.IsCreated)
+                    _grid.Dispose();
             }
 
             /// <summary>Writes entry <paramref name="index"/>, which is at most one past the end.</summary>
@@ -2104,24 +1227,26 @@ namespace TitanOrbit.ECS
 
             void MarkMoved()
             {
-                _binned = false;
-                _measured = false;
+                _grid.Value = default;
             }
 
             public float MaxRadius()
             {
-                if (_measured)
-                    return _maxRadius;
-                _maxRadius = 0f;
+                RockGrid grid = _grid.Value;
+                if (grid.Measured != 0)
+                    return grid.MaxRadius;
+                grid.MaxRadius = 0f;
                 for (int i = 0; i < Bodies.Length; i++)
-                    _maxRadius = math.max(_maxRadius, Bodies[i].Radius);
-                _measured = true;
-                return _maxRadius;
+                    grid.MaxRadius = math.max(grid.MaxRadius, Bodies[i].Radius);
+                grid.Measured = 1;
+                _grid.Value = grid;
+                return grid.MaxRadius;
             }
 
             public void EnsureBins(float cell, int cellsX, int cellsZ, float mapW, float mapH)
             {
-                if (_binned && _cell == cell && _mapW == mapW && _mapH == mapH)
+                RockGrid grid = _grid.Value;
+                if (grid.Binned != 0 && grid.Cell == cell && grid.MapW == mapW && grid.MapH == mapH)
                     return;
 
                 int count = Bodies.Length;
@@ -2134,11 +1259,37 @@ namespace TitanOrbit.ECS
                     Bins.Add(cz * cellsX + cx, i);
                 }
 
-                _cell = cell;
-                _mapW = mapW;
-                _mapH = mapH;
-                _binned = true;
+                grid.Cell = cell;
+                grid.MapW = mapW;
+                grid.MapH = mapH;
+                grid.Binned = 1;
+                _grid.Value = grid;
             }
+        }
+
+        /// <summary>What <see cref="RockField"/> knows about its bins. All zero means rebuild.</summary>
+        struct RockGrid
+        {
+            public float MaxRadius;
+            public float Cell;
+            public float MapW;
+            public float MapH;
+            public byte Binned;
+            public byte Measured;
+        }
+
+        struct WallPlanet
+        {
+            public float3 Position;
+            public float Size;
+            public int Level;
+            public int PlanetId;
+            public byte Home;
+            public TeamId Owner;
+            public float PlanetRadius;
+            public float MoonRadius;
+            /// <summary>0 while the moon's shield is down.</summary>
+            public float MoonShieldRadius;
         }
 
         struct WorldWallBody

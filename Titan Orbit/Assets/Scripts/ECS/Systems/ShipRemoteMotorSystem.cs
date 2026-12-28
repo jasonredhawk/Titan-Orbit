@@ -2,6 +2,7 @@ using TitanOrbit;
 using TitanOrbit.Data;
 using TitanOrbit.Generation;
 using TitanOrbit.Simulation;
+using Unity.Burst;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -302,20 +303,7 @@ namespace TitanOrbit.ECS
 
             float now = UnityEngine.Time.unscaledTime;
 
-            var step = ShipRemoteMotorStepContext.Create(ref state, dt, mapW, mapH, elapsed);
-            var colliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
-            var moons = SystemAPI.GetComponentLookup<ShipMoonDockState>(true);
-            var orbits = SystemAPI.GetComponentLookup<ShipOrbitState>(true);
-            var shocks = SystemAPI.GetComponentLookup<ShipElectricShockState>(true);
-            var turrets = SystemAPI.GetComponentLookup<ShipTurretControlState>(true);
-            var motorConfigs = SystemAPI.GetComponentLookup<ShipMotorConfig>(true);
-            var megas = SystemAPI.GetComponentLookup<MegaShipState>(true);
-            var localPlayers = SystemAPI.GetComponentLookup<LocalPlayerShipTag>(true);
-            var localOwners = SystemAPI.GetComponentLookup<GhostOwnerIsLocal>(true);
-            var kinematics = SystemAPI.GetComponentLookup<ShipKinematics>(false);
-            var asteroidContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(true);
-
-            // --- Finish NetCode's ShipInput write before this main-thread read ---
+            // --- Finish NetCode's ShipInput write before the job reads it ---
             // [NETCODE] ApplyCurrentInputBufferElementToInputDataSystem schedules
             // ApplyInputDataFromBufferJob (it writes ShipInput) immediately before
             // this prediction group, and it does not wait. This system is OrderFirst,
@@ -327,48 +315,108 @@ namespace TitanOrbit.ECS
             state.CompleteDependency();
             _inputs.Update(ref state);
 
+            var step = ShipRemoteMotorStepContext.Create(ref state, dt, mapW, mapH, elapsed);
             try
             {
-            foreach (var (sample, transform, motorState, shipState, history, entity) in SystemAPI
-                         .Query<RefRO<ShipRemoteFlightSample>, RefRW<LocalTransform>, RefRW<ShipRemoteMotorState>, RefRO<ShipState>, DynamicBuffer<ShipRemoteMotorHistoryElement>>()
-                         .WithAll<ShipTag>()
-                         .WithNone<Prefab>()
-                         .WithEntityAccess())
+                // Run, not Schedule: the collision tick reads these poses next on this thread.
+                new StepRemotesJob
+                {
+                    ServerTick = networkTime.ServerTick,
+                    Elapsed = elapsed,
+                    Now = now,
+                    Step = step,
+                    Inputs = _inputs,
+                    Colliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
+                    Moons = SystemAPI.GetComponentLookup<ShipMoonDockState>(true),
+                    Orbits = SystemAPI.GetComponentLookup<ShipOrbitState>(true),
+                    Shocks = SystemAPI.GetComponentLookup<ShipElectricShockState>(true),
+                    Turrets = SystemAPI.GetComponentLookup<ShipTurretControlState>(true),
+                    MotorConfigs = SystemAPI.GetComponentLookup<ShipMotorConfig>(true),
+                    Megas = SystemAPI.GetComponentLookup<MegaShipState>(true),
+                    LocalPlayers = SystemAPI.GetComponentLookup<LocalPlayerShipTag>(true),
+                    LocalOwners = SystemAPI.GetComponentLookup<GhostOwnerIsLocal>(true),
+                    AsteroidContacts = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(true),
+                    Kinematics = SystemAPI.GetComponentLookup<ShipKinematics>(false),
+                }.Run();
+            }
+            finally
             {
+                step.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// Scores this tick's sample and steps one remote hull. Always <c>Run</c>: scheduling
+        /// jobs over fresh ship archetypes has crashed while a player was joining.
+        /// </summary>
+        [BurstCompile]
+        [WithAll(typeof(ShipTag))]
+        partial struct StepRemotesJob : IJobEntity
+        {
+            public NetworkTick ServerTick;
+            public double Elapsed;
+            /// <summary>Unscaled time of this frame.</summary>
+            public float Now;
+            public ShipRemoteMotorStepContext Step;
+            [ReadOnly] public ComponentLookup<ShipInput> Inputs;
+            [ReadOnly] public ComponentLookup<PhysicsCollider> Colliders;
+            [ReadOnly] public ComponentLookup<ShipMoonDockState> Moons;
+            [ReadOnly] public ComponentLookup<ShipOrbitState> Orbits;
+            [ReadOnly] public ComponentLookup<ShipElectricShockState> Shocks;
+            [ReadOnly] public ComponentLookup<ShipTurretControlState> Turrets;
+            [ReadOnly] public ComponentLookup<ShipMotorConfig> MotorConfigs;
+            [ReadOnly] public ComponentLookup<MegaShipState> Megas;
+            [ReadOnly] public ComponentLookup<LocalPlayerShipTag> LocalPlayers;
+            [ReadOnly] public ComponentLookup<GhostOwnerIsLocal> LocalOwners;
+            [ReadOnly] public ComponentLookup<ShipAsteroidContactState> AsteroidContacts;
+            public ComponentLookup<ShipKinematics> Kinematics;
+
+            void Execute(
+                in ShipRemoteFlightSample sample,
+                ref LocalTransform transform,
+                ref ShipRemoteMotorState motorState,
+                in ShipState shipState,
+                DynamicBuffer<ShipRemoteMotorHistoryElement> history,
+                Entity entity)
+            {
+                float dt = Step.Dt;
+                float mapW = Step.MapW;
+                float mapH = Step.MapH;
+
                 // Predicted owner, unless idle theatrical is letting the server fly.
                 // That tick follows the flight sample the same way a bot does.
-                bool theatricalAutopilot = _inputs.HasComponent(entity) && _inputs[entity].TheatricalAutopilot;
-                if (IsLocalOwner(localPlayers, localOwners, entity) && !theatricalAutopilot)
-                    continue;
-                if (!sample.ValueRO.HasSample)
-                    continue;
+                bool theatricalAutopilot = Inputs.HasComponent(entity) && Inputs[entity].TheatricalAutopilot;
+                if (IsLocalOwner(LocalPlayers, LocalOwners, entity) && !theatricalAutopilot)
+                    return;
+                if (!sample.HasSample)
+                    return;
 
-                var flight = sample.ValueRO;
-                var motor = motorState.ValueRO;
-                var moon = moons.HasComponent(entity) ? moons[entity] : default;
-                var orbit = orbits.HasComponent(entity) ? orbits[entity] : default;
-                var shock = shocks.HasComponent(entity) ? shocks[entity] : default;
-                var turret = turrets.HasComponent(entity) ? turrets[entity] : default;
+                var flight = sample;
+                var motor = motorState;
+                var moon = Moons.HasComponent(entity) ? Moons[entity] : default;
+                var orbit = Orbits.HasComponent(entity) ? Orbits[entity] : default;
+                var shock = Shocks.HasComponent(entity) ? Shocks[entity] : default;
+                var turret = Turrets.HasComponent(entity) ? Turrets[entity] : default;
                 var hull = new ShipRemoteMotorHull
                 {
-                    Config = motorConfigs.HasComponent(entity) ? motorConfigs[entity] : default,
+                    Config = MotorConfigs.HasComponent(entity) ? MotorConfigs[entity] : default,
                     Shock = shock,
                     Turret = turret,
-                    Scale = transform.ValueRO.Scale,
-                    Radius = colliders.HasComponent(entity)
-                        ? ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(colliders[entity], transform.ValueRO)
+                    Scale = transform.Scale,
+                    Radius = Colliders.HasComponent(entity)
+                        ? ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(Colliders[entity], transform)
                         : -1f,
-                    IsMega = megas.HasComponent(entity) && megas[entity].IsMega,
+                    IsMega = Megas.HasComponent(entity) && Megas[entity].IsMega,
                 };
                 motor.ReplayContact = 0;
 
-                int gap = networkTime.ServerTick.TicksSince(new NetworkTick(flight.Tick));
-                bool dead = shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection;
+                int gap = ServerTick.TicksSince(new NetworkTick(flight.Tick));
+                bool dead = shipState.IsDead || shipState.AwaitingTeamSelection;
                 bool acquire = motor.Valid == 0;
                 bool newSample = acquire || motor.SampleTick != flight.Tick;
                 int steps = 0;
-                var asteroid = asteroidContacts.HasComponent(entity)
-                    ? asteroidContacts[entity]
+                var asteroid = AsteroidContacts.HasComponent(entity)
+                    ? AsteroidContacts[entity]
                     : default;
                 // Punch-through keeps the remaining into-rock speed. Contact stick would cancel it.
                 if (asteroid.PunchThrough != 0)
@@ -383,19 +431,19 @@ namespace TitanOrbit.ECS
                 {
                     // First sample, or a wreck: sit on the snapshot. A live hull must
                     // not take this path or a late sample rewinds the whole tile.
-                    AssignSamplePose(ref motor, in flight, shipState.ValueRO, in moon, in orbit);
+                    AssignSamplePose(ref motor, in flight, shipState, in moon, in orbit);
                     ClearHistory(history);
                     if (acquire && !dead && gap > 0)
                         steps = math.min(gap, MaxReplayTicks);
                 }
                 else if (wokeFromDeath)
                 {
-                    AssignSamplePose(ref motor, in flight, shipState.ValueRO, in moon, in orbit);
+                    AssignSamplePose(ref motor, in flight, shipState, in moon, in orbit);
                     if (gap > 0)
                     {
                         motor.Position = ToroidalMapEcs.Wrap(
                             flight.Position + flight.Velocity * (gap * dt), mapW, mapH);
-                        motor.IntegratedTick = networkTime.ServerTick.TickIndexForValidTick;
+                        motor.IntegratedTick = ServerTick.TickIndexForValidTick;
                     }
 
                     ClearHistory(history);
@@ -403,7 +451,7 @@ namespace TitanOrbit.ECS
                 }
                 else
                 {
-                    int behind = networkTime.ServerTick.TicksSince(new NetworkTick(motor.IntegratedTick));
+                    int behind = ServerTick.TicksSince(new NetworkTick(motor.IntegratedTick));
                     if (behind < 0)
                         behind = 0;
                     steps = math.min(behind, MaxCatchUpSteps);
@@ -413,7 +461,7 @@ namespace TitanOrbit.ECS
                     if (newSample && gap >= 0)
                     {
                         motor.SampleTick = flight.Tick;
-                        motor.Ship = shipState.ValueRO;
+                        motor.Ship = shipState;
                         motor.MoonDock = moon;
                         motor.Orbit = orbit;
 
@@ -443,14 +491,14 @@ namespace TitanOrbit.ECS
                             // residual. The deterministic tick writes the overlap.
                             if (math.length(err) > SnapDistance)
                             {
-                                AssignSamplePose(ref motor, in flight, shipState.ValueRO, in moon, in orbit);
+                                AssignSamplePose(ref motor, in flight, shipState, in moon, in orbit);
                                 if (gap > 0)
                                 {
                                     motor.Position = ToroidalMapEcs.Wrap(
                                         flight.Position + flight.Velocity * (gap * dt), mapW, mapH);
                                 }
 
-                                motor.IntegratedTick = networkTime.ServerTick.TickIndexForValidTick;
+                                motor.IntegratedTick = ServerTick.TickIndexForValidTick;
                                 ClearHistory(history);
                                 steps = 0;
                             }
@@ -470,9 +518,9 @@ namespace TitanOrbit.ECS
                             float missLen = math.length(miss);
                             if (missLen > SnapDistance)
                             {
-                                AssignSamplePose(ref motor, in flight, shipState.ValueRO, in moon, in orbit);
+                                AssignSamplePose(ref motor, in flight, shipState, in moon, in orbit);
                                 motor.Position = expected;
-                                motor.IntegratedTick = networkTime.ServerTick.TickIndexForValidTick;
+                                motor.IntegratedTick = ServerTick.TickIndexForValidTick;
                                 ClearHistory(history);
                                 steps = 0;
                             }
@@ -502,25 +550,20 @@ namespace TitanOrbit.ECS
                     var integrated = new NetworkTick(motor.IntegratedTick);
                     integrated.Add(1);
                     AddRecordedPush(ref motor, history, integrated.TickIndexForValidTick);
-                    Advance(ref motor, in input, in hull, in step, elapsed, in asteroid);
+                    Advance(ref motor, in input, in hull, in Step, Elapsed, in asteroid);
                     motor.IntegratedTick = integrated.TickIndexForValidTick;
                     RecordHistory(history, in motor, writeApplied: true);
                 }
 
                 motor.Holding = (byte)(dead ? 1 : 0);
-                motor.IntegratedUnscaledTime = now;
+                motor.IntegratedUnscaledTime = Now;
                 EaseDisplay(ref motor, dt);
                 PublishDisplay(ref motor, mapW, mapH);
                 motor.Valid = 1;
-                var posed = transform.ValueRO;
-                ApplyPose(ref posed, ref motor, ref kinematics, entity);
-                transform.ValueRW = posed;
-                motorState.ValueRW = motor;
-            }
-            }
-            finally
-            {
-                step.Dispose();
+                var posed = transform;
+                ApplyPose(ref posed, ref motor, ref Kinematics, entity);
+                transform = posed;
+                motorState = motor;
             }
         }
 
@@ -907,10 +950,9 @@ namespace TitanOrbit.ECS
             var territoryLatch = motor.Territory;
             var ship = motor.Ship;
 
-            NativeArray<PlanetMotorSnapshot> planets = step.Planets.AsArray();
+            NativeArray<PlanetMotorSnapshot> planets = step.Planets;
             NativeArray<PlanetConnectionGraphLogic.RuntimeTriangle> territory = step.Territory;
             NativeArray<int> homeLevels = step.HomeLevels;
-            ShipCargoMobilitySettings mobility = step.Mobility;
             float dt = step.Dt;
             float mapW = step.MapW;
             float mapH = step.MapH;
@@ -932,15 +974,15 @@ namespace TitanOrbit.ECS
                 elapsed,
                 in territory,
                 in homeLevels,
-                mobility.massPerGem,
-                mobility.massPerPerson,
-                mobility.massPerComponentSize,
-                mobility.speedWeightPerMass,
-                mobility.accelWeightPerMass,
-                mobility.turnWeightPerMass,
-                mobility.minSpeed,
-                mobility.minAccel,
-                mobility.minTurn,
+                step.MassPerGem,
+                step.MassPerPerson,
+                step.MassPerComponentSize,
+                step.SpeedWeightPerMass,
+                step.AccelWeightPerMass,
+                step.TurnWeightPerMass,
+                step.MinSpeed,
+                step.MinAccel,
+                step.MinTurn,
                 step.BrakeDeceleration,
                 skipMassTax: hull.Config.SkipMassTax != 0,
                 isMegaShip: hull.IsMega,
@@ -1178,11 +1220,20 @@ namespace TitanOrbit.ECS
     /// </summary>
     internal struct ShipRemoteMotorStepContext : System.IDisposable
     {
-        public NativeList<PlanetMotorSnapshot> Planets;
+        [ReadOnly] public NativeArray<PlanetMotorSnapshot> Planets;
         /// <summary>Owned by <see cref="PlanetConnectionGraphCache"/>. Not disposed here.</summary>
-        public NativeArray<PlanetConnectionGraphLogic.RuntimeTriangle> Territory;
-        public NativeArray<int> HomeLevels;
-        public ShipCargoMobilitySettings Mobility;
+        [ReadOnly] public NativeArray<PlanetConnectionGraphLogic.RuntimeTriangle> Territory;
+        [ReadOnly] public NativeArray<int> HomeLevels;
+        // --- Subtractive mass tax, copied because Burst cannot read ShipCargoMobilitySettings ---
+        public float MassPerGem;
+        public float MassPerPerson;
+        public float MassPerComponentSize;
+        public float SpeedWeightPerMass;
+        public float AccelWeightPerMass;
+        public float TurnWeightPerMass;
+        public float MinSpeed;
+        public float MinAccel;
+        public float MinTurn;
         public float BrakeDeceleration;
         public bool PointGuns;
         public float Dt;
@@ -1205,14 +1256,26 @@ namespace TitanOrbit.ECS
                 PlanetConnectionGraphSide.Client,
                 planets.AsArray(),
                 elapsed);
-            var homeLevels = new NativeArray<int>(6, Allocator.Temp);
+            // TempJob: a job cannot take Allocator.Temp containers, not even with Run.
+            var homeLevels = new NativeArray<int>(6, Allocator.TempJob);
             PlanetConnectionGraphCache.CopyHomeLevels(PlanetConnectionGraphSide.Client, ref homeLevels);
+            NativeArray<PlanetMotorSnapshot> planetArray = planets.ToArray(Allocator.TempJob);
+            planets.Dispose();
+            ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
             return new ShipRemoteMotorStepContext
             {
-                Planets = planets,
+                Planets = planetArray,
                 Territory = territory,
                 HomeLevels = homeLevels,
-                Mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault(),
+                MassPerGem = mobility.massPerGem,
+                MassPerPerson = mobility.massPerPerson,
+                MassPerComponentSize = mobility.massPerComponentSize,
+                SpeedWeightPerMass = mobility.speedWeightPerMass,
+                AccelWeightPerMass = mobility.accelWeightPerMass,
+                TurnWeightPerMass = mobility.turnWeightPerMass,
+                MinSpeed = mobility.minSpeed,
+                MinAccel = mobility.minAccel,
+                MinTurn = mobility.minTurn,
                 // Live space-brake asset — remotes must match owner prediction / server drive.
                 BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration(),
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint,

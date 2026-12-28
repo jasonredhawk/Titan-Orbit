@@ -264,6 +264,15 @@ namespace TitanOrbit.ECS
                     // put the Titan's zeroed live bar back on top of that restore.
                     MegaShipStatApplyLogic.RestorePreviousHull(em, ship);
                     restoredPreviousHull = true;
+
+                    // Same rule for the selected gun: the saved loadout still points at the
+                    // Titan's bullets. Copy only this field so rockets and mines stay as saved.
+                    if (snapshot.HasLoadout && em.HasComponent<ShipLoadoutState>(ship))
+                    {
+                        snapshot.Loadout.RuntimeBulletIndex =
+                            em.GetComponentData<ShipLoadoutState>(ship).RuntimeBulletIndex;
+                    }
+
                     if (em.HasComponent<ShipAttributeUpgradeState>(ship))
                     {
                         snapshot.HasAttributes = true;

@@ -813,6 +813,8 @@ namespace TitanOrbit.ECS
                 byte prevFamily = ship.ShipFamilyConfigIndex;
                 int prevLevel = math.max(1, ship.ShipLevel);
                 int prevBranch = math.max(0, ship.BranchIndex);
+                // Read before the Titan stamp below replaces it with this planet's gun.
+                byte prevHullBank = ship.HullBulletBankIndex;
                 if (em.HasComponent<MegaShipState>(shipEntity))
                 {
                     var existingMega = em.GetComponentData<MegaShipState>(shipEntity);
@@ -824,6 +826,7 @@ namespace TitanOrbit.ECS
                         prevFamily = existingMega.PreviousFamilyIndex;
                         prevLevel = math.max(1, existingMega.PreviousLevel);
                         prevBranch = math.max(0, existingMega.PreviousBranch);
+                        prevHullBank = existingMega.PreviousHullBulletBankIndex;
                     }
                     else
                     {
@@ -842,6 +845,7 @@ namespace TitanOrbit.ECS
                         PreviousFamilyIndex = prevFamily,
                         PreviousLevel = prevLevel,
                         PreviousBranch = prevBranch,
+                        PreviousHullBulletBankIndex = prevHullBank,
                     });
                 }
 

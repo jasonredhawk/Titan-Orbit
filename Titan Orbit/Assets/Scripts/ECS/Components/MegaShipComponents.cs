@@ -30,7 +30,7 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Ghosted MEGA identity on a ship. When <see cref="IsMega"/> is true the hull is a static
     /// endgame ship: no attribute upgrades, gem cargo from cockpit / wing / cargo, auto-fire guns, unique occupancy.
-    /// Previous L6 family/level/branch are stored so death can restore that chassis.
+    /// Previous L6 family/level/branch and hull gun are stored so death can restore that chassis.
     /// The ten ability purchases from that hull live on <see cref="PreTitanAttributeSnapshot"/>
     /// (server only) and come back with the chassis.
     /// <para>
@@ -59,6 +59,14 @@ namespace TitanOrbit.ECS
 
         /// <summary>Branch to restore on the previous level.</summary>
         [GhostField] public int PreviousBranch;
+
+        /// <summary>
+        /// <see cref="ShipState.HullBulletBankIndex"/> of the pre-Titan hull. The purchase
+        /// overwrites the live stamp with the Titan planet's gun, so without this copy the
+        /// restored L6 came back firing that planet's bullets instead of its own.
+        /// Server only (not a GhostField): clients read the restored stamp on ShipState.
+        /// </summary>
+        public byte PreviousHullBulletBankIndex;
 
         /// <summary>
         /// Cannon lasers went inactive. Cleared only when the pool is strictly
