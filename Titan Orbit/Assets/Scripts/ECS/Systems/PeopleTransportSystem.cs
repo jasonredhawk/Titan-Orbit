@@ -61,7 +61,7 @@ namespace TitanOrbit.ECS
         /// that overlaps the pod takes the people onto its own troop capacity.
         /// The pod still self-destructs at <see cref="TroopDropLifetimeSeconds"/>.
         /// </summary>
-        public const float TroopDropTeamBoundSeconds = 15f;
+        public const float TroopDropTeamBoundSeconds = 10f;
 
         /// <summary>
         /// Seconds a space-dropped pod stays in the world, measured on the hop clock

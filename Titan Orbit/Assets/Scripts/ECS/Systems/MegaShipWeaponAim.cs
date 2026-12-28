@@ -189,11 +189,59 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Squared <see cref="ShipInput.MovePlanarDir"/> length above which the hull
+        /// has its own flight heading. Same cutoff as <see cref="ShipPhysicsDriveLogic"/>.
+        /// </summary>
+        const float FlightHeadingMinSq = 0.01f;
+
+        /// <summary>
+        /// A player is holding Shift on a titan: the hull heading is locked and every
+        /// gun picks its own target. Players never write
+        /// <see cref="ShipInput.MovePlanarDir"/>, which is what separates this from
+        /// <see cref="IsBrainPointAim"/>. Callers check that the hull is a MEGA.
+        /// </summary>
+        public static bool IsShiftAutoAim(in ShipInput input) =>
+            input.Overdrive && math.lengthsq(input.MovePlanarDir) <= FlightHeadingMinSq;
+
+        /// <summary>
+        /// An AI titan is aiming its turrets at the point its brain chose
+        /// (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>),
+        /// through a full circle, while the hull flies
+        /// <see cref="ShipInput.MovePlanarDir"/>. Shares the Shift bit with players.
+        /// </summary>
+        public static bool IsBrainPointAim(in ShipInput input) =>
+            input.Overdrive && math.lengthsq(input.MovePlanarDir) > FlightHeadingMinSq;
+
+        /// <summary>
+        /// Points a client copy of a mount along the heading the server last ghosted
+        /// for it: world yaw while tracking a lock, hull-local yaw while parked.
+        /// The client has no <see cref="MegaShipAutoFireSystem"/>, so its own
+        /// <see cref="ShipWeaponMountElement.LocalRotation"/> never follows an auto-lock.
+        /// </summary>
+        public static void ApplyGhostedHeading(
+            in LocalTransform hull,
+            in MegaShipGunnerSlotElement slot,
+            ref ShipWeaponMountElement mount)
+        {
+            if (!math.isfinite(slot.CurrentYawDeg))
+                return;
+            if (IsTrackingAim(in slot))
+            {
+                RotateMountTowardWorldDir(
+                    in hull, ref mount, WorldDirFromYawDeg(slot.CurrentYawDeg), 0f);
+                return;
+            }
+
+            mount.LocalRotation = quaternion.AxisAngle(
+                math.up(), math.radians(slot.CurrentYawDeg));
+        }
+
+        /// <summary>
         /// Titan projectile guns aim at the cursor when Shift is up, the cursor
         /// sample is usable, and that point sits in front of the nose, while
         /// thrusting and while gliding. Cannon lasers do not use this — they
-        /// auto-aim until Shift is held. A point behind the nose stays forward.
-        /// Shift heading-lock returns false here so it can still aim behind the hull.
+        /// always auto-aim. A point behind the nose stays forward.
+        /// Returns false while Shift is held: those guns pick their own targets.
         /// </summary>
         public static bool TryGetIdleMouseAimPoint(
             in LocalTransform hull,
@@ -238,7 +286,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Owner Shift mouse point in the same unbounded space as the hull
+        /// Owner aim point (cursor, or an AI ship's target) in the same unbounded space as the hull
         /// (<c>hull + AimPlanarDir × AimDistance</c>).
         /// </summary>
         public static bool TryGetOwnerMouseAimPoint(

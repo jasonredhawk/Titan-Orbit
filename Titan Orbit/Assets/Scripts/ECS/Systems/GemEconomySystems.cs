@@ -1755,7 +1755,7 @@ namespace TitanOrbit.ECS
         /// <see cref="GemExplosionSettings.SelfPickupBlockSeconds"/> elapses.
         /// </param>
         /// <param name="hullRadius">
-        /// World collider radius from <see cref="MeasureHullRadius"/>. Spill distance is
+        /// Hull radius from <see cref="ResolveSpillHullRadius"/>. Spill distance is
         /// proportional to it. 0 = the source is not a ship (moon), authored power as is.
         /// </param>
         public static void SpawnFromDamage(
@@ -1805,11 +1805,24 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// World XZ radius of the ship's live covering collider (chassis, tier scale, and
-        /// attribute grow included). 0 when the entity has no transform.
+        /// Hull radius that sizes a ship's damage spill. Ladder ships (levels 1 to 6) use the
+        /// world XZ radius of the live covering collider (chassis, tier scale, and attribute
+        /// grow included). 0 when the entity has no transform.
+        /// <para>
+        /// [TITAN-ORBIT] Titans use the authored
+        /// <see cref="GemExplosionSettings.DamageExpelTitanHullRadius"/> (a level-7 step). Their
+        /// real colliders run up to three times a level-6 hull and threw cargo across the screen.
+        /// </para>
         /// </summary>
-        public static float MeasureHullRadius(EntityManager em, Entity ship)
+        public static float ResolveSpillHullRadius(EntityManager em, Entity ship)
         {
+            if (em.HasComponent<MegaShipState>(ship) && em.GetComponentData<MegaShipState>(ship).IsMega)
+            {
+                var settings = GemExplosionSettingsCache.ResolveOrDefault();
+                settings.ClampCounts();
+                return settings.DamageExpelTitanHullRadius;
+            }
+
             if (!em.HasComponent<LocalTransform>(ship))
                 return 0f;
 

@@ -383,7 +383,7 @@ namespace TitanOrbit.ECS
                     salt: (uint)(shipEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                     credit.GemSpawnServerTime,
                     sourceNetworkId,
-                    ShipGemExpulsion.MeasureHullRadius(em, shipEntity));
+                    ShipGemExpulsion.ResolveSpillHullRadius(em, shipEntity));
             }
 
             if (moonImmune || ship.IsDead)

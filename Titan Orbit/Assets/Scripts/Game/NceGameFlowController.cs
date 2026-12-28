@@ -1189,6 +1189,70 @@ namespace TitanOrbit.Game
             group.blocksRaycasts = true;
         }
 
+        /// <summary>How long to wait for the server to answer before showing the ordinary team screen.</summary>
+        const float ReconnectAnswerSeconds = 12f;
+
+        /// <summary>How long to wait for the hull after the server said yes.</summary>
+        const float ReconnectShipSeconds = 20f;
+
+        /// <summary>Gap between two requests. The first can arrive before the server knows who we are.</summary>
+        const float ReconnectAskSeconds = 2f;
+
+        /// <summary>True once this reconnect has restarted the menu and graphics warmup.</summary>
+        bool _reconnectWarmupReset;
+
+        /// <summary>Realtime when the current wait began. Negative while there is none.</summary>
+        float _reconnectWaitSince = -1f;
+
+        /// <summary>Realtime of the last request. Negative before the first.</summary>
+        float _reconnectAskedAt = -1f;
+
+        ClientReconnectFlow.Phase _reconnectPhaseSeen;
+
+        /// <summary>
+        /// Last part of an automatic reconnect: once the map is in, ask the server for the ship
+        /// and hold the overlay until it arrives. When the server has no answer in time, the
+        /// ordinary screens take over, including the saved-ship card.
+        /// </summary>
+        /// <returns>True while the loading overlay should stay up.</returns>
+        bool TickReconnectShip(bool mapReady, bool hasShip)
+        {
+            var phase = ClientReconnectFlow.Current;
+            if (phase != _reconnectPhaseSeen)
+            {
+                _reconnectPhaseSeen = phase;
+                _reconnectWaitSince = -1f;
+                _reconnectAskedAt = -1f;
+            }
+
+            if (phase == ClientReconnectFlow.Phase.None)
+                return false;
+            if (phase == ClientReconnectFlow.Phase.Linking || !mapReady)
+                return true;
+
+            float now = Time.realtimeSinceStartup;
+            if (_reconnectWaitSince < 0f)
+                _reconnectWaitSince = now;
+
+            float limit = phase == ClientReconnectFlow.Phase.ShipGranted ? ReconnectShipSeconds : ReconnectAnswerSeconds;
+            if (hasShip || now - _reconnectWaitSince > limit)
+            {
+                Debug.Log("[NceGameFlow] Reconnect finished. ship=" + hasShip + " phase=" + phase + ".");
+                ClientReconnectFlow.End();
+                return false;
+            }
+
+            if (phase == ClientReconnectFlow.Phase.ResumingShip &&
+                (_reconnectAskedAt < 0f || now - _reconnectAskedAt >= ReconnectAskSeconds))
+            {
+                _reconnectAskedAt = now;
+                if (TitanOrbitSessionManager.Instance != null)
+                    TitanOrbitSessionManager.Instance.RequestReconnectShip();
+            }
+
+            return true;
+        }
+
         void RefreshUi()
         {
             if (TitanOrbitPlayModeUtility.IsMppmAdditionalEditorInstance() && IsInGameFlow() && _mppmConnectedSince < 0f)
@@ -1214,7 +1278,14 @@ namespace TitanOrbit.Game
                 PresentationJoinWarmupGate.Tick();
             if (TitanOrbitSessionManager.IsDedicatedOnlineClient && connected && _dedicatedConnectedAt < 0f)
                 _dedicatedConnectedAt = Time.time;
-            if (!connected && !connecting)
+            // An automatic reconnect never shows the menu, so it needs the same clean start here.
+            // The leave above already threw away what the last warmup built.
+            bool startReconnect = !connected &&
+                                  ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking &&
+                                  !_reconnectWarmupReset;
+            _reconnectWarmupReset = ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking &&
+                                    (_reconnectWarmupReset || startReconnect);
+            if ((!connected && !connecting) || startReconnect)
             {
                 _dedicatedConnectedAt = -1f;
                 _sharedUiCanvasRestoreDone = false;
@@ -1283,7 +1354,11 @@ namespace TitanOrbit.Game
                 _latchedHasShipThisSession = true;
             hasShip = hasShipLive || _latchedHasShipThisSession;
 
-            bool showRejoinChoice = connected && mapReady && hasRejoinableShip &&
+            // --- Automatic reconnect ---
+            // The overlay stays up until the ship is back, so none of the choices below apply.
+            bool reconnecting = TickReconnectShip(mapReady, hasShip);
+
+            bool showRejoinChoice = connected && mapReady && hasRejoinableShip && !reconnecting &&
                                     ClientTeamFlowState.IsRejoinChoicePending &&
                                     !teamConfirmed && !ClientTeamFlowState.HasRequestedTeamPick;
             bool allowTeamPick = ClientTeamFlowState.ChoseStartFreshShip ||
@@ -1293,12 +1368,13 @@ namespace TitanOrbit.Game
             bool showLoading = connected && !mapReady &&
                                !ClientTeamFlowState.TeamChoiceConfirmed &&
                                !ClientTeamFlowState.HasRequestedTeamPick;
+            allowTeamPick &= !reconnecting;
             bool showTeamCountWait = connected && mapReady && allowTeamPick && !hasShip && !teamConfirmed &&
                                      !teamPickInFlight && !knowsTeamCount;
             bool showTeam = connected && mapReady && allowTeamPick && !hasShip && !teamConfirmed &&
                             !teamPickInFlight && knowsTeamCount && !showRejoinChoice;
             // Do not re-enter spawn-wait lobby after we already had a ship (would flash dark overlay).
-            bool showSpawnWait = connected && (teamConfirmed || teamPickInFlight) && !hasShip &&
+            bool showSpawnWait = connected && (teamConfirmed || teamPickInFlight) && !hasShip && !reconnecting &&
                                  !showRejoinChoice && !_latchedHasShipThisSession;
 
             if (TitanOrbitPlayModeUtility.IsMppmAdditionalEditorInstance() && connected && !mapReady && !_loggedWaitingForMap)
@@ -1325,6 +1401,7 @@ namespace TitanOrbit.Game
             bool showLoadingOverlay =
                 _holdLoadingOverlay ||
                 joinHandoff ||
+                reconnecting ||
                 (connecting && !connected) ||
                 (EcsGameBridge.HasClientNetworkId() &&
                  !joinPresentationReady &&
@@ -1364,7 +1441,9 @@ namespace TitanOrbit.Game
             if (statusText != null)
             {
                 if (!connected || showLoading || showRejoinChoice || showTeam || showTeamCountWait || showSpawnWait || connecting)
-                    statusText.text = connecting && !connected
+                    statusText.text = reconnecting
+                        ? "Reconnecting to your match..."
+                        : connecting && !connected
                         ? (TitanOrbitSessionManager.IsDedicatedJoinConnecting
                             ? "Connecting to dedicated server..."
                             : "Connecting...")

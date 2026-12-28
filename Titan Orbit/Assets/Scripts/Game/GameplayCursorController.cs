@@ -12,7 +12,7 @@ namespace TitanOrbit.Game
     /// <summary>
     /// Client-only mouse pointer. Hides the OS pointer while flying and draws a
     /// screen-space reticle that follows the mouse: general crosshair, MEGA reticle, or
-    /// MEGA+Shift manual-aim. Menus, loading, death, and match-end show the custom menu
+    /// MEGA+Shift auto-target. Menus, loading, death, and match-end show the custom menu
     /// pointer instead. Touch UI leaves the OS default alone.
     /// <para>
     /// [TITAN-ORBIT] We do <em>not</em> use <c>Cursor.SetCursor</c> for the combat look.
@@ -44,11 +44,11 @@ namespace TitanOrbit.Game
             /// <summary>Flying a normal L1–L6 family hull.</summary>
             General = 1,
 
-            /// <summary>Flying a MEGA with Shift up (sticky auto-aim).</summary>
+            /// <summary>Flying a MEGA with Shift up (guns follow the cursor).</summary>
             Mega = 2,
 
-            /// <summary>MEGA with Shift held: hull heading locked, guns aimed at the cursor.</summary>
-            MegaManual = 3,
+            /// <summary>MEGA with Shift held: hull heading locked, guns auto-target.</summary>
+            MegaShift = 3,
 
             /// <summary>Custom arrow — menus, loading, death, match-end, or no local ship.</summary>
             Menu = 4,
@@ -60,10 +60,10 @@ namespace TitanOrbit.Game
         /// </summary>
         public const string GeneralCursorAssetPath = "Assets/Art/Cursors/cursor_general.png";
 
-        /// <summary>MEGA auto-aim reticle path. See <see cref="GeneralCursorAssetPath"/>.</summary>
+        /// <summary>MEGA reticle path. See <see cref="GeneralCursorAssetPath"/>.</summary>
         public const string MegaCursorAssetPath = "Assets/Art/Cursors/cursor_mega.png";
 
-        /// <summary>MEGA+Shift manual-aim reticle path. See <see cref="GeneralCursorAssetPath"/>.</summary>
+        /// <summary>MEGA+Shift auto-target reticle path (the file kept its old name). See <see cref="GeneralCursorAssetPath"/>.</summary>
         public const string MegaManualCursorAssetPath = "Assets/Art/Cursors/cursor_mega_manual.png";
 
         /// <summary>
@@ -82,7 +82,7 @@ namespace TitanOrbit.Game
         static readonly Color ReticleColor = new Color(0.45f, 0.92f, 1f, 1f);
 
         /// <summary>Near-black duplicate behind the reticle so it stays visible over bright planets.</summary>
-        static readonly Color ShadowColor = new Color(0.02f, 0.04f, 0.08f, 0.9f);
+        internal static readonly Color ShadowColor = new Color(0.02f, 0.04f, 0.08f, 0.9f);
 
         [Header("Cursor textures")]
         /// <summary>
@@ -94,7 +94,7 @@ namespace TitanOrbit.Game
         /// <summary>Heavier capital-ship reticle while flying a MEGA without Shift.</summary>
         [SerializeField] Texture2D megaCursor;
 
-        /// <summary>Tighter lock / bullseye while MEGA Shift manual-aim is held.</summary>
+        /// <summary>Tighter lock / bullseye while MEGA Shift auto-target is held.</summary>
         [SerializeField] Texture2D megaManualCursor;
 
         /// <summary>
@@ -129,6 +129,9 @@ namespace TitanOrbit.Game
 
         /// <summary>Tinted combat reticle the player sees.</summary>
         Image _reticleImage;
+
+        /// <summary>One small reticle per titan gun, shown on its auto-target while Shift is held.</summary>
+        MegaShipTargetReticles _targetReticles;
 
         Sprite _generalSprite;
         Sprite _megaSprite;
@@ -178,6 +181,11 @@ namespace TitanOrbit.Game
             BuildSprites();
             EnsureCursorUi();
             HideReticle();
+
+            _targetReticles = GetComponent<MegaShipTargetReticles>();
+            if (_targetReticles == null)
+                _targetReticles = gameObject.AddComponent<MegaShipTargetReticles>();
+            _targetReticles.SetSprite(_megaManualSprite);
         }
 
         /// <summary>
@@ -196,8 +204,36 @@ namespace TitanOrbit.Game
             // --- Follow the mouse ---
             // Screen Space Overlay world position is the pixel. Pivot is centred so the
             // reticle sits on the same point PlayerInputHandler unprojects for aim.
-            if (next != GameplayCursorMode.SystemDefault && TryReadMouseScreen(out Vector2 screen))
+            bool haveMouse = TryReadMouseScreen(out Vector2 screen);
+            if (next != GameplayCursorMode.SystemDefault && haveMouse)
                 _cursorRoot.position = screen;
+
+            // --- Per-gun target reticles ---
+            // They leave from this cursor. Touch play has none, so they leave from the ship.
+            if (_targetReticles != null)
+            {
+                _targetReticles.SetShown(
+                    ShouldShowTargetReticles(next),
+                    haveMouse && next == GameplayCursorMode.MegaShift,
+                    screen);
+            }
+        }
+
+        /// <summary>
+        /// True while the local titan is auto-targeting: Shift on desktop, or the BOOST
+        /// hold on touch, where <see cref="ResolveMode"/> never leaves the default pointer.
+        /// </summary>
+        bool ShouldShowTargetReticles(GameplayCursorMode mode)
+        {
+            if (mode == GameplayCursorMode.MegaShift)
+                return true;
+            if (mode != GameplayCursorMode.SystemDefault)
+                return false;
+            return _input != null
+                && _input.OverdriveHeld
+                && !UsesMenuCursorOverlay()
+                && EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega)
+                && mega.IsMega;
         }
 
         /// <summary>
@@ -208,6 +244,8 @@ namespace TitanOrbit.Game
         {
             RestoreSystemCursor();
             HideReticle();
+            if (_targetReticles != null)
+                _targetReticles.SetShown(false, false, default);
             _appliedMode = (GameplayCursorMode)(-1);
         }
 
@@ -251,7 +289,7 @@ namespace TitanOrbit.Game
             // and still yaw toward the mouse.
             bool shiftHeld = _input != null && _input.OverdriveHeld;
             if (EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega) && mega.IsMega)
-                return shiftHeld ? GameplayCursorMode.MegaManual : GameplayCursorMode.Mega;
+                return shiftHeld ? GameplayCursorMode.MegaShift : GameplayCursorMode.Mega;
 
             return GameplayCursorMode.General;
         }
@@ -338,7 +376,7 @@ namespace TitanOrbit.Game
             {
                 case GameplayCursorMode.Mega:
                     return _megaSprite;
-                case GameplayCursorMode.MegaManual:
+                case GameplayCursorMode.MegaShift:
                     return _megaManualSprite;
                 default:
                     return _generalSprite;
@@ -425,7 +463,7 @@ namespace TitanOrbit.Game
         /// Adds a full-stretch Image under <paramref name="parent"/>.
         /// <c>raycastTarget</c> stays false so the pointer never blocks HUD clicks.
         /// </summary>
-        static Image CreateLayer(Transform parent, string name, float size, Color color)
+        internal static Image CreateLayer(Transform parent, string name, float size, Color color)
         {
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);

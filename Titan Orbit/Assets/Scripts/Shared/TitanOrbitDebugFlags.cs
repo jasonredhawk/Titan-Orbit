@@ -84,16 +84,15 @@ namespace TitanOrbit
         /// <summary>
         /// When true, Titan projectile mounts auto-aim and fire on living asteroids (damage mode
         /// only, after ships / pads / moon shields). Published from GameManager on the Editor
-        /// host and on the dedicated server. Ignored unless <see cref="MegaShipProjectileAutoAim"/>
-        /// is also on. Cannon lasers acquire rocks even when this is false.
+        /// host and on the dedicated server. Used while a player holds Shift to auto-target.
+        /// Cannon lasers acquire rocks even when this is false.
         /// </summary>
         public static bool MegaShipsAutoFireAsteroids;
 
         /// <summary>
         /// Titan gun, missile, and sniper mounts aim at the cursor in front of the
-        /// nose while moving and while stopped. This flag no longer replaces that
-        /// with auto-aim while the move button is held. Cannon lasers always
-        /// auto-aim, including while stopped, and mouse-aim only while Shift is held.
+        /// nose while moving and while stopped, and auto-target while Shift is held.
+        /// This flag changes neither on a flown hull. Cannon lasers always auto-aim.
         /// Written by GameManager (<c>Mega Ships — Guns</c>). Honored on the dedicated server.
         /// </summary>
         public static bool MegaShipProjectileAutoAim;

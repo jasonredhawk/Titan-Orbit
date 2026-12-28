@@ -574,18 +574,20 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// MEGA Phase B: same <see cref="ResolveFirePose"/> + <see cref="SpawnAndCollideShipBullet"/>
         /// as regular hulls (barrel origin + barrel forward). Only the MEGA owner may fire.
-        /// Owner Shift aims each muzzle at the mouse point here — not only in
-        /// <see cref="MegaShipAutoFireSystem"/> — so tracers and damage stay on the
-        /// same ray when auto-aim is isolated. With Shift up, projectile shots do
-        /// the same while thrusting and while gliding when the cursor is in front
-        /// of the nose; a shot that would leave backward falls back to the mount.
+        /// With Shift up, each projectile muzzle is aimed at the mouse point here —
+        /// not only in <see cref="MegaShipAutoFireSystem"/> — so tracers and damage
+        /// stay on the same ray when auto-aim is isolated. That holds while thrusting
+        /// and while gliding when the cursor is in front of the nose; a shot that
+        /// would leave backward falls back to the mount. While a player holds Shift,
+        /// shots leave along the barrel auto-aim already turned. An AI titan's
+        /// shots go to the point its brain chose, behind the nose included.
         /// Cannon lasers are not retargeted here. The mouse yaw
         /// is applied to a spawn copy only (mount pose stays independent). A full pool walks gun,
         /// laser, missile, sniper and fires every ready projectile on its own
         /// rate. A short pool still burns lasers, but only the cursor
         /// projectile may shoot, then the cursor steps.
         /// Lead intercept distance from <see cref="MegaShipAutoAimSlotElement"/> (or
-        /// muzzle→mouse while Shift is held) grows <c>MaxDistance</c> so shots are
+        /// muzzle→aim point when a point is steering) grows <c>MaxDistance</c> so shots are
         /// not culled early.
         /// </summary>
         void FireMegaReadyMountsAlongBarrel(
@@ -744,11 +746,11 @@ namespace TitanOrbit.ECS
                 return;
 
             int megaOwnerNet = ghostOwner.NetworkId;
-            bool shiftMouseAim = input.Overdrive;
-            bool idleMouseAim = !shiftMouseAim
-                && MegaShipWeaponAim.TryGetIdleMouseAimPoint(
-                    in transform, in input, mapW, mapH, out _);
-            bool mouseAimShots = shiftMouseAim || idleMouseAim;
+            // Player Shift leaves both false: auto-aim already turned the mounts.
+            bool brainPointAim = MegaShipWeaponAim.IsBrainPointAim(in input);
+            bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
+                in transform, in input, mapW, mapH, out _);
+            bool mouseAimShots = brainPointAim || idleMouseAim;
 
             var aims = state.EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega)
                 ? state.EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega)
@@ -771,7 +773,7 @@ namespace TitanOrbit.ECS
                     ? vfxBankForScale.GetCategoryUpgradeVisualScaleMultiplier(mountBank)
                     : 1f;
 
-                // [TITAN-ORBIT] Presentation overlays Shift mouse-aim on a local copy.
+                // [TITAN-ORBIT] Presentation overlays mouse-aim on a local copy.
                 // AutoFire may be isolated (DisableMegaShipAutoFire) and then bake
                 // LocalRotation stays hull-forward — tracers hit the cursor, sim does not.
                 // Aim on a spawn copy only — do not persist that yaw onto the mount or a
@@ -806,7 +808,7 @@ namespace TitanOrbit.ECS
                         || ShipBulletFireAim.ShotLeavesForward(in transform, fireForward));
 
                 float interceptDistance = 0f;
-                if ((shiftMouseAim || aimedAtCursor)
+                if ((brainPointAim || aimedAtCursor)
                     && MegaShipWeaponAim.TryGetOwnerMouseAimPoint(
                         in transform, in input, out float3 mousePoint))
                 {
@@ -1809,7 +1811,7 @@ namespace TitanOrbit.ECS
                             salt: (uint)(bestEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                             gemSpawnServerTime,
                             sourceNetworkId,
-                            ShipGemExpulsion.MeasureHullRadius(state.EntityManager, bestEntity));
+                            ShipGemExpulsion.ResolveSpillHullRadius(state.EntityManager, bestEntity));
                     }
 
                     if (!moonImmune && !ship.IsDead)

@@ -164,7 +164,7 @@ namespace TitanOrbit.ECS
                             PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(
                                 state.EntityManager, elapsed),
                             sourceNetworkId,
-                            ShipGemExpulsion.MeasureHullRadius(state.EntityManager, entity));
+                            ShipGemExpulsion.ResolveSpillHullRadius(state.EntityManager, entity));
                     }
 
                     if (ship.IsDead)

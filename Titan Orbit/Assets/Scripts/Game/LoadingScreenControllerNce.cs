@@ -1,5 +1,7 @@
 using System.Collections.Generic;
+using TitanOrbit.Core;
 using TitanOrbit.ECS;
+using TitanOrbit.NetCode;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -133,6 +135,10 @@ namespace TitanOrbit.Game
         ProgressBarUi _loadBar;
         TextMeshProUGUI _howToText;
         TextMeshProUGUI _titleText;
+
+        /// <summary>Way out of an automatic reconnect. Hidden during an ordinary join.</summary>
+        GameObject _backToMenu;
+
         RectTransform _instructionsRow;
         readonly List<StepColumn> _columns = new List<StepColumn>();
         readonly Dictionary<string, Sprite> _spriteCache = new Dictionary<string, Sprite>();
@@ -302,7 +308,48 @@ namespace TitanOrbit.Game
             else
                 status = EcsGameBridge.GetJoinLoadStatusLabel();
 
+            // --- Automatic reconnect ---
+            // The same bar covers the way back. Say what it is, and offer the menu.
+            bool reconnecting = ClientReconnectFlow.IsActive;
+            if (reconnecting)
+            {
+                if (ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking && !EcsGameBridge.HasClientNetworkId())
+                {
+                    status = ClientReconnectFlow.Attempt > 1
+                        ? "Finding your match, try " + ClientReconnectFlow.Attempt
+                        : "Finding your match";
+                    mapHint = null;
+                }
+                else if (mapDone && menuDone && gfxDone)
+                    status = "Getting your ship back";
+            }
+
+            SetReconnectChrome(reconnecting);
             ApplyBar(_loadBar, combined, status, graphicsTail ? null : mapHint);
+        }
+
+        void SetReconnectChrome(bool reconnecting)
+        {
+            if (_backToMenu == null || _backToMenu.activeSelf == reconnecting)
+                return;
+            _backToMenu.SetActive(reconnecting);
+            _titleText.text = reconnecting ? "RECONNECTING" : "BUILDING GALAXY";
+        }
+
+        /// <summary>[UNITY] Button callback. Ends the reconnect and shows the main menu.</summary>
+        async void OnBackToMenuClicked()
+        {
+            var session = TitanOrbitSessionManager.Instance;
+            if (session == null)
+                return;
+            try
+            {
+                await session.ReturnToMainMenuAsync();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+            }
         }
 
         /// <summary>
@@ -437,7 +484,36 @@ namespace TitanOrbit.Game
                 "LoadBar",
                 new Color(0.28f, 0.62f, 0.98f, 1f));
 
+            BuildBackToMenu();
             _uiBuilt = true;
+        }
+
+        /// <summary>Top-left button, clear of the centered cards. Sized for a thumb.</summary>
+        void BuildBackToMenu()
+        {
+            var rect = CreateRect("BackToMenu", _panelRoot);
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(32f, -24f);
+            rect.sizeDelta = new Vector2(220f, 64f);
+
+            var plate = rect.gameObject.AddComponent<Image>();
+            plate.sprite = WhiteSprite;
+            plate.color = new Color(0.08f, 0.12f, 0.2f, 0.95f);
+
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            button.onClick.AddListener(OnBackToMenuClicked);
+
+            var label = CreateText(rect, "Label", "MAIN MENU", 20, FontStyles.Bold);
+            StretchFill(label.rectTransform);
+            label.alignment = TextAlignmentOptions.Center;
+            label.verticalAlignment = VerticalAlignmentOptions.Middle;
+            label.color = new Color(0.85f, 0.92f, 1f, 1f);
+
+            _backToMenu = rect.gameObject;
+            _backToMenu.SetActive(false);
         }
 
         /// <summary>

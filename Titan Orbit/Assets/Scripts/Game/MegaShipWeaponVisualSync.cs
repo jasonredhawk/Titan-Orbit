@@ -359,7 +359,8 @@ namespace TitanOrbit.Game
                     && (!isCannon || !localIdle))
                 {
                     // Projectile guns track the cursor while moving and while stopped.
-                    // Lasers do that only while Shift is held (localIdle is false then).
+                    // A player holding Shift never gets here: those barrels follow the
+                    // server's locks below. Lasers do that with Shift up as well.
                     desiredBarrelWorld = Quaternion.LookRotation(ownerMouseDir, Vector3.up);
                     binding.RememberWorldYaw(i, PlanarYaw(ownerMouseDir));
                 }
@@ -560,11 +561,11 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Local MEGA owner: direction from this muzzle to the mouse world point
-        /// so barrels converge. Shift aims even behind the nose, including lasers.
-        /// With Shift up, projectile guns use this while thrusting and while
-        /// gliding, when the point is in front. Callers keep lasers off this path
-        /// unless Shift is held. A shared hull-center dir is only the Shift
-        /// fallback when distance is missing.
+        /// so barrels converge. With Shift up, projectile guns use this while
+        /// thrusting and while gliding, when the point is in front. False while a
+        /// player holds Shift — the guns pick their own targets. AI point aim
+        /// works behind the nose too, including lasers, and falls back to a shared
+        /// hull-center dir when distance is missing.
         /// </summary>
         static bool TryGetLocalOwnerMouseWorldDir(
             EntityManager em,
@@ -579,7 +580,9 @@ namespace TitanOrbit.Game
                 return false;
 
             var input = em.GetComponentData<ShipInput>(shipEntity);
-            bool shiftAim = input.Overdrive;
+            if (MegaShipWeaponAim.IsShiftAutoAim(in input))
+                return false;
+            bool brainAim = MegaShipWeaponAim.IsBrainPointAim(in input);
 
             var hull = em.GetComponentData<LocalTransform>(shipEntity);
             float mapW = 0f;
@@ -589,7 +592,7 @@ namespace TitanOrbit.Game
                 && MegaShipWeaponVisualTargets.TryGetTiledPoint(
                     aimPoint.x, aimPoint.z, muzzleDisplay, out Vector3 tiled))
             {
-                if (!shiftAim && !MegaShipWeaponAim.IsInFrontOfHull(in hull, aimPoint, mapW, mapH))
+                if (!brainAim && !MegaShipWeaponAim.IsInFrontOfHull(in hull, aimPoint, mapW, mapH))
                     return false;
 
                 Vector3 toPoint = Flatten(tiled - muzzleDisplay);
@@ -600,7 +603,7 @@ namespace TitanOrbit.Game
                 }
             }
 
-            if (!shiftAim)
+            if (!brainAim)
                 return false;
 
             Vector3 dir = Flatten(new Vector3(input.AimPlanarDir.x, 0f, input.AimPlanarDir.y));

@@ -64,7 +64,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Resolves a random interior-ring spawn for <paramref name="team"/>: live home planet first,
-        /// then baked <see cref="MapLayoutEntryElement"/> fallback, then origin.
+        /// then (home captured) the owned planet closest to the old home, then the baked
+        /// <see cref="MapLayoutEntryElement"/> slot, then origin.
         /// <para>
         /// [TITAN-ORBIT] Server uses <see cref="HomePlanetTag"/>. Client ghosts do <b>not</b> have
         /// that tag — they must use replicated <see cref="PlanetState.IsHomePlanet"/> (same trap as
@@ -121,8 +122,9 @@ namespace TitanOrbit.ECS
             float planetSize = 0f;
             int planetId = 0;
             int planetLevel = 1;
-            bool found = TryFindLiveHomePlanet(
+            bool liveHome = TryFindLiveHomePlanet(
                 em, team, out homePos, out planetSize, out planetId, out planetLevel);
+            bool found = liveHome;
 
             // --- Fallback: baked map layout buffer on MapStateSingleton ---
             // [TITAN-ORBIT] EntityKind 1 = home planet slot written during map generation.
@@ -153,6 +155,19 @@ namespace TitanOrbit.ECS
                     }
                 }
             }
+
+            // --- Home captured: use the owned world closest to it ---
+            // [TITAN-ORBIT] The layout slot keeps its original team after a capture, so on its
+            // own it would drop the hull inside an enemy capital. It still stands in for a home
+            // that has not spawned yet, when the team owns nothing and this finds no planet.
+            var world = em.World;
+            bool skipPlanetScan = world != null && world.IsClient()
+                && ClientJoinSettleCache.ShouldSkipMapBodyQueries;
+            if (!liveHome && !skipPlanetScan
+                && ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH)
+                && TryFindClosestFriendlyPlanet(em, team, homePos, mapW, mapH, out int friendlyId)
+                && TryFindPlanetSpawnPosition(em, friendlyId, elapsedSeconds, spawnSalt, out spawnPos))
+                return true;
 
             if (!found)
                 return false;

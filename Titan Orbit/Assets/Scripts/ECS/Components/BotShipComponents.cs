@@ -215,6 +215,20 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// Where a troop drop on a world with living turrets has got to. Rewritten every tick
+    /// of the unload. Server-only.
+    /// </summary>
+    public enum BotDropPhase : byte
+    {
+        /// <summary>Flying to the drop spot, or not dropping on a defended world.</summary>
+        None = 0,
+        /// <summary><see cref="BotShipBrain.TurretSlot"/> covers the drop spot and has to go first.</summary>
+        ClearingTurret = 1,
+        /// <summary>In the ring at an open spot, launching.</summary>
+        Dropping = 2,
+    }
+
+    /// <summary>
     /// Server-only task memory for one AI ship. Re-decided about twice a second.
     /// Steering reads <see cref="Goal"/> every tick.
     /// </summary>
@@ -386,6 +400,17 @@ namespace TitanOrbit.ECS
         public byte TurretSlot;
         /// <summary>Turret level on <see cref="TurretSlot"/> when the sit began. A higher level ends the sit.</summary>
         public byte TurretLevelAtSit;
+        /// <summary>Defended world <see cref="DropAngle"/> was picked for. 0 when there is no drop spot.</summary>
+        public int DropPlanetId;
+        /// <summary>
+        /// Radians around <see cref="DropPlanetId"/> where this hull means to unload. Fixed on
+        /// the planet, so flying round to shoot one turret does not move the drop.
+        /// </summary>
+        public float DropAngle;
+        /// <summary>World time <see cref="DropAngle"/> is next compared with other spots.</summary>
+        public float DropPlanNext;
+        /// <summary>Progress of that drop.</summary>
+        public BotDropPhase DropPhase;
         /// <summary>
         /// 1 when bots on this team may buy a titan. Every human on the team already
         /// flies one, or the team has no human. Recomputed each tick from the ship

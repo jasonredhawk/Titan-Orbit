@@ -11,8 +11,8 @@ namespace TitanOrbit.UI
     /// Small signal icon in the top-right, just left of the team leaderboard, plus a
     /// top banner when the match link is actually failing. Three bars: green when the
     /// link is healthy, amber when it is late, one red bar when snapshots have stopped.
-    /// It never sends gameplay RPCs. After a few seconds with no new snapshot it asks
-    /// <see cref="TitanOrbitSessionManager"/> to return to the menu.
+    /// It never sends gameplay RPCs. After several seconds with no new snapshot it asks
+    /// <see cref="TitanOrbitSessionManager"/> to drop the link and join the same match again.
     /// <para>
     /// A dead Relay socket often never raises <see cref="ConnectionState.State.Disconnected"/>.
     /// <see cref="TitanOrbitSessionManager.IsClientGameplayReady"/> stays true, so the
@@ -70,12 +70,24 @@ namespace TitanOrbit.UI
         const float LostSilenceSeconds = 2f;
 
         /// <summary>
-        /// How long <see cref="LinkFeel.Lost"/> must hold before we leave the match.
-        /// Two seconds of silence raises the banner; four more seconds returns to the
-        /// menu. Waiting for the transport's ~30s disconnect left the ship flying a
-        /// frozen world with no obvious notice.
+        /// How long <see cref="LinkFeel.Lost"/> must hold before we reconnect.
+        /// Two seconds of silence raises the banner and seven more starts the reconnect.
+        /// A phone network can stall that long and still come back by itself. Relay forgets a
+        /// silent player after about ten seconds, so waiting past that only delays the return.
         /// </summary>
-        const float LostHoldBeforeResetSeconds = 4f;
+        const float LostHoldBeforeResetSeconds = 7f;
+
+        /// <summary>
+        /// Page hidden at least this long: the link is probably already dead. A live one sends
+        /// a snapshot within <see cref="LostSilenceSeconds"/>, so no further wait is needed.
+        /// </summary>
+        const float LongHiddenSeconds = 5f;
+
+        /// <summary>
+        /// A gap this long between two samples means the page or the game was frozen.
+        /// We were not listening, so the gap is not the server's silence.
+        /// </summary>
+        const float FrozenGapSeconds = 1f;
 
         /// <summary>
         /// Unacknowledged command age, in simulation ticks, that means the server
@@ -152,6 +164,9 @@ namespace TitanOrbit.UI
 
         /// <summary>Unscaled time of the next NetCode read.</summary>
         float _nextSampleTime;
+
+        /// <summary>Unscaled time of the last NetCode read. 0 before the first.</summary>
+        float _lastSampleTime;
 
         /// <summary>True after this match has had a gameplay-ready connection. Used to notice the entity vanishing.</summary>
         bool _wasReady;
@@ -243,16 +258,35 @@ namespace TitanOrbit.UI
             if (Time.unscaledTime < _nextSampleTime)
                 return;
             _nextSampleTime = Time.unscaledTime + SampleIntervalSeconds;
+            SkipFrozenTime(Time.unscaledTime);
             SampleLink();
 #endif
+        }
+
+        /// <summary>
+        /// Moves the silence clocks past a stretch where the page did not run at all. Without
+        /// this, coming back from another app would count the whole absence as a dead server
+        /// and reconnect before the first packet had been read.
+        /// </summary>
+        void SkipFrozenTime(float now)
+        {
+            float gap = _lastSampleTime > 0f ? now - _lastSampleTime : 0f;
+            _lastSampleTime = now;
+            if (gap < FrozenGapSeconds)
+                return;
+
+            if (_seenSnapshot)
+                _lastSnapshotAdvanceTime += gap;
+            if (_lostSince > 0f)
+                _lostSince += gap;
         }
 
         /// <summary>
         /// One read of the client connection, the snapshot clock, and command age.
         /// Shows LAG while packets are late, LINK STALLED when the server stops
         /// acknowledging commands, and LINK LOST once snapshots stop. A lost link
-        /// that holds starts the menu reset. A stall does not — snapshots are
-        /// still moving, and kicking the player would be the disconnect itself.
+        /// that holds starts a reconnect. A stall does not — snapshots are
+        /// still moving, and dropping the player would be the disconnect itself.
         /// </summary>
         void SampleLink()
         {
@@ -273,7 +307,7 @@ namespace TitanOrbit.UI
                 _wasReady = true;
 
             // Connection entity gone after we had one. This is a real NetCode drop
-            // (the 90-frame menu reset has not run yet). Say so immediately.
+            // (the 90-frame drop watcher has not run yet). Say so immediately.
             if (_wasReady && !ready)
             {
                 _lagStreak = 0;
@@ -410,7 +444,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Starts the menu reset once a dead link has held long enough to skip a hitch.
+        /// Starts a reconnect once a dead link has held long enough to skip a hitch.
         /// A command stall does not call this. Snapshots are still arriving, and
         /// ending the session would disconnect a player the server is still talking to.
         /// </summary>
@@ -423,11 +457,12 @@ namespace TitanOrbit.UI
             float now = Time.unscaledTime;
             if (_lostSince <= 0f)
                 _lostSince = now;
-            if (now - _lostSince < LostHoldBeforeResetSeconds)
+            bool pageWasAsleep = session.RecentPageHiddenSeconds >= LongHiddenSeconds;
+            if (!pageWasAsleep && now - _lostSince < LostHoldBeforeResetSeconds)
                 return;
 
             _resetRequested = true;
-            session.NotifyDedicatedLinkUnrecoverable();
+            session.NotifyDedicatedLinkUnrecoverable(_seenSnapshot ? now - _lastSnapshotAdvanceTime : 0f);
         }
 
         /// <summary>Forgets snapshot memory when the match ends so the next join starts clean.</summary>
@@ -551,7 +586,7 @@ namespace TitanOrbit.UI
             _alertRail.color = LostLit;
             _alertTitle.text = "LINK LOST";
             _alertBody.text = _resetRequested
-                ? "RETURNING TO THE MENU — JOIN THE MATCH AGAIN"
+                ? "RECONNECTING TO YOUR MATCH"
                 : "MATCH SERVER STOPPED ANSWERING";
         }
 

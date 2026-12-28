@@ -45,7 +45,7 @@ namespace TitanOrbit.ECS
             if (!_idRpcs.IsEmpty)
                 ConsumeIdRpcs(ref state, em);
 
-            if (MatchPlayerShipStore.SnapshotCount == 0)
+            if (MatchPlayerShipStore.SnapshotCount == 0 && !MatchPlayerShipStore.AnyHeld())
                 return;
 
             SendOffers(ref state, em);
@@ -82,6 +82,7 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < networkIds.Length; i++)
             {
                 ApplyBind(em, networkIds[i], playerIds[i]);
+                PlayerShipHold.KeepForReturningPlayer(em, networkIds[i], SystemAPI.Time.ElapsedTime);
                 // The gift list uses this same id. If it is an admin who already
                 // said they are signed in, the gift button can appear now.
                 OrbitUnlockedGiftServerSystem.NotifyPlayerBound(em, networkIds[i]);
@@ -139,7 +140,7 @@ namespace TitanOrbit.ECS
                     continue;
                 if (!ShouldSendOffer(em, connection, now))
                     continue;
-                if (!TryCopyOffer(networkId, out ShipState summary))
+                if (!TryCopyOffer(em, networkId, out ShipState summary))
                     continue;
 
                 pending.Add(connection);
@@ -171,10 +172,18 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Reads the saved summary without removing it. False when the id is not bound.
+        /// A hull still waiting in the world is newer than any snapshot, so it wins.
         /// </summary>
-        static bool TryCopyOffer(int networkId, out ShipState summary)
+        static bool TryCopyOffer(EntityManager em, int networkId, out ShipState summary)
         {
             summary = default;
+            if (PlayerShipHold.TryFindForPlayer(em, networkId, out Entity held, out _) &&
+                em.HasComponent<ShipState>(held))
+            {
+                summary = em.GetComponentData<ShipState>(held);
+                return summary.Team != TeamId.None && !summary.AwaitingTeamSelection;
+            }
+
             if (!MatchPlayerShipStore.TryTake(networkId, out MatchPlayerShipSnapshot snapshot, out string playerId))
                 return false;
 

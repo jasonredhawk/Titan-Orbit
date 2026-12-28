@@ -23,6 +23,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Spawns a fresh level-1 hull at the team home rings and points input at it.
+        /// A team whose home was captured spawns at a planet it still owns.
         /// Caller overwrites vitals when restoring a saved ship.
         /// </summary>
         public static bool TrySpawn(

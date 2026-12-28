@@ -14,7 +14,8 @@ namespace TitanOrbit.ECS
     /// spawns a player. A living bot is left alone. It is destroyed only when a human takes
     /// the slot, or when AI ships are turned off. Death sends it to the closest friendly
     /// planet in place — it is not replaced with a new ghost. Home is only the fallback
-    /// when the map size is missing.
+    /// when the map size is missing. A team that lost its homeworld keeps its bots for as
+    /// long as it owns any planet, the same rule <see cref="ShipRespawnSystem"/> eliminates on.
     /// Runs on the dedicated server (WebGL clients only render the ghosts).
     /// Map width and height come from <see cref="MapStateSingleton"/>.
     /// </summary>
@@ -87,7 +88,9 @@ namespace TitanOrbit.ECS
                 var team = (TeamId)teamIndex;
                 if (roster.ActiveTeamCount > 0 && teamIndex > roster.ActiveTeamCount)
                     continue;
-                if (!TeamHasHome(em, team))
+                // Any owned world will do. Asking for the homeworld here left every dead bot
+                // dead once the capital was captured, even with other planets to come back to.
+                if (!ShipHomeSpawnLogic.TeamOwnsAnyPlanet(em, team))
                     continue;
 
                 int humans = HumanCount(roster, team);
@@ -143,21 +146,6 @@ namespace TitanOrbit.ECS
             }
 
             return -1;
-        }
-
-        static bool TeamHasHome(EntityManager em, TeamId team)
-        {
-            using var query = em.CreateEntityQuery(
-                ComponentType.ReadOnly<PlanetTag>(),
-                ComponentType.ReadOnly<PlanetState>());
-            using var planets = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            for (int i = 0; i < planets.Length; i++)
-            {
-                if (planets[i].IsHomePlanet && planets[i].Ownership == team)
-                    return true;
-            }
-
-            return false;
         }
 
         static void DestroyAll(EntityManager em)

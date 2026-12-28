@@ -338,7 +338,7 @@ namespace TitanOrbit.ECS
                         salt: mine.Sequence ^ (uint)(serverElapsed * 1000.0),
                         PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(em, serverElapsed),
                         sourceNetworkId,
-                        ShipGemExpulsion.MeasureHullRadius(em, contactShip));
+                        ShipGemExpulsion.ResolveSpillHullRadius(em, contactShip));
                 }
 
                 if (em.HasComponent<LocalTransform>(contactShip))

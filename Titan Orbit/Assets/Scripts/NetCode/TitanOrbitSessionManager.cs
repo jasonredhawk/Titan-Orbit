@@ -9,6 +9,7 @@ using TitanOrbit.Data;
 using TitanOrbit.Diagnostics;
 using TitanOrbit.ECS;
 using TitanOrbit.Services;
+using TitanOrbit.Shared;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.NetCode;
@@ -93,9 +94,12 @@ namespace TitanOrbit.NetCode
         /// <summary>
         /// Dedicated Relay join, or Local Host boot coroutine still running.
         /// Keeps the loading overlay up before NetworkId / recipe exist.
+        /// An automatic reconnect counts for its whole length. The dedicated flag drops between
+        /// two tries, and the main menu would flash through each gap.
         /// </summary>
         public static bool IsJoinConnecting =>
             IsDedicatedJoinConnecting ||
+            ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking ||
             (Instance != null && Instance._localBootRunning);
 
         /// <summary>[UNITY] Editor-only: local ServerWorld sim suspended while joining dedicated online.</summary>
@@ -184,6 +188,8 @@ namespace TitanOrbit.NetCode
         /// </summary>
         void Update()
         {
+            WatchPageState();
+
             // --- Dedicated online frame pace ---
             // [UNITY] vSyncCount = 1 → wait for vertical blank before presenting. When VSync is
             // on, Application.targetFrameRate is ignored; the panel Hz becomes the present rate.
@@ -203,19 +209,52 @@ namespace TitanOrbit.NetCode
 #endif
 
         /// <summary>
-        /// Dedicated client lost Relay or gameplay-ready. Reset the driver and map latch so Join
-        /// works on the same page. A browser refresh used to be the only way past the stuck socket.
+        /// Keeps a phone screen lit during a match, and notes when the page comes back from the
+        /// background. Both end the same way without this: the page freezes and Relay drops us.
+        /// </summary>
+        void WatchPageState()
+        {
+            TitanOrbitPageState.SetKeepAwake(IsInGame || IsJoinConnecting);
+            if (TitanOrbitPageState.TryConsumeReturn(out float hiddenSeconds))
+            {
+                _pageHiddenSeconds = hiddenSeconds;
+                _pageReturnedRealtime = Time.realtimeSinceStartup;
+                if (IsDedicatedOnlineClient)
+                    Debug.Log("[TitanOrbitSessionManager] Page was hidden for " + hiddenSeconds.ToString("0.0") + "s.");
+            }
+        }
+
+        /// <summary>
+        /// How long the page had been hidden, for a short while after it comes back. 0 otherwise.
+        /// A link that dies in that window died because the page was asleep.
+        /// </summary>
+        public float RecentPageHiddenSeconds =>
+            _pageHiddenSeconds > 0f && Time.realtimeSinceStartup - _pageReturnedRealtime < PageReturnWindowSeconds
+                ? _pageHiddenSeconds
+                : 0f;
+
+        /// <summary>
+        /// Dedicated client lost Relay or gameplay-ready. Reset the driver and map latch, then
+        /// join the same match again. A browser refresh used to be the only way past the stuck socket.
         /// </summary>
         void WatchDedicatedClientDrop()
         {
             bool relayDead = TitanOrbitRelayAllocationSignal.ConsumeClientInvalid();
-            if (_returningToMenu || _unexpectedDisconnectResetRunning)
+            if (_unexpectedDisconnectResetRunning)
+            {
+                // The new link died too, before the match came up. The loop moves to its next try.
+                _reconnectRelayDead |= relayDead;
+                return;
+            }
+
+            if (_returningToMenu)
                 return;
 
             if (relayDead && IsDedicatedOnlineClient)
             {
                 BeginUnexpectedDedicatedClientReset(
-                    "Connection to the match server dropped. Join again.");
+                    "Connection to the match server dropped. Join again.",
+                    ClientReconnectFlow.DropCause.RelayClosed);
                 return;
             }
 
@@ -244,11 +283,29 @@ namespace TitanOrbit.NetCode
                 return;
 
             BeginUnexpectedDedicatedClientReset(
-                "Connection lost. Join the match again.");
+                "Connection lost. Join the match again.",
+                ClientReconnectFlow.DropCause.ConnectionGone);
         }
 
-        void BeginUnexpectedDedicatedClientReset(string reason)
+        /// <summary>
+        /// Every unexpected drop comes through here. A player who was in a match goes straight
+        /// back to it. Anything else resets to the main menu with <paramref name="reason"/>.
+        /// </summary>
+        void BeginUnexpectedDedicatedClientReset(
+            string reason,
+            ClientReconnectFlow.DropCause cause,
+            float silentSeconds = 0f)
         {
+            // Read these before the reset clears them.
+            string lobbyId = _activeLobbyId;
+            bool hadShip = ClientTeamFlowState.TeamChoiceConfirmed || ClientTeamFlowState.HasRequestedTeamPick;
+            bool canReconnect = IsInGame && !string.IsNullOrEmpty(lobbyId) && !IsClientMatchWon();
+            if (canReconnect && ReconnectKeepsFailing())
+            {
+                canReconnect = false;
+                reason = "Your connection keeps dropping. Check it, then join the match again.";
+            }
+
             if (_connectWatch != null)
             {
                 StopCoroutine(_connectWatch);
@@ -259,30 +316,177 @@ namespace TitanOrbit.NetCode
             _dedicatedMissingReadyFrames = 0;
             _unexpectedDisconnectResetRunning = true;
             LastStatusMessage = reason;
+            if (canReconnect)
+            {
+                float hidden = RecentPageHiddenSeconds;
+                // A glance at a notification does not kill a link. A real absence does.
+                if (hidden >= 3f)
+                    cause = ClientReconnectFlow.DropCause.BackFromBackground;
+                Debug.LogWarning(
+                    "[TitanOrbitSessionManager] Link dropped (" + cause + ", silent " +
+                    silentSeconds.ToString("0.0") + "s, hidden " + hidden.ToString("0.0") +
+                    "s). Reconnecting to lobby " + lobbyId + ".");
+                ClientReconnectFlow.Begin(cause, silentSeconds, hidden, hadShip);
+                StartCoroutine(ReconnectToMatch(lobbyId, ++_reconnectRun));
+                return;
+            }
+
             Debug.LogWarning("[TitanOrbitSessionManager] " + reason);
+            ClientReconnectFlow.End();
             StartCoroutine(ResetAfterUnexpectedDisconnect());
+        }
+
+        /// <summary>
+        /// True after several reconnects in a row that each lasted only seconds. Loading the
+        /// whole map again every time is worse than saying so.
+        /// </summary>
+        bool ReconnectKeepsFailing()
+        {
+            bool shortLived = _reconnectLinkedRealtime > 0f &&
+                              Time.realtimeSinceStartup - _reconnectLinkedRealtime < ShortLinkSeconds;
+            _shortLinksInARow = shortLived ? _shortLinksInARow + 1 : 0;
+            return _shortLinksInARow >= MaxShortLinksInARow;
+        }
+
+        /// <summary>
+        /// Joins the match we were just in, with a few tries. The loading overlay stays up from
+        /// here until the server has given the ship back (see <see cref="ClientReconnectFlow"/>).
+        /// </summary>
+        /// <param name="lobbyId">Lobby of the match that dropped.</param>
+        /// <param name="run">
+        /// This loop's number. <see cref="CancelReconnect"/> moves the counter on, and the loop
+        /// stops at its next step without touching what the player started instead.
+        /// </param>
+        IEnumerator ReconnectToMatch(string lobbyId, int run)
+        {
+            for (int attempt = 1; attempt <= ReconnectWaits.Length; attempt++)
+            {
+                float retryAt = Time.realtimeSinceStartup + ReconnectWaits[attempt - 1];
+
+                // --- Close whatever is left of the old link ---
+                _reconnectReset = ResetDedicatedClientSessionAsync();
+                while (!_reconnectReset.IsCompleted)
+                    yield return null;
+                while (run == _reconnectRun && Time.realtimeSinceStartup < retryAt)
+                    yield return null;
+                if (run != _reconnectRun)
+                    yield break;
+
+                ClientReconnectFlow.NoteAttempt(attempt);
+                Debug.Log("[TitanOrbitSessionManager] Reconnect try " + attempt + " of " +
+                          ReconnectWaits.Length + ".");
+
+                // --- Join again ---
+                // The lobby hands out the current Relay code, so this also works when the server
+                // had to replace its own allocation.
+                TitanOrbitRelayAllocationSignal.ConsumeClientInvalid();
+                _reconnectRelayDead = false;
+                Task<bool> join = RunDedicatedJoinAsync(lobbyId);
+                while (!join.IsCompleted)
+                    yield return null;
+                if (run != _reconnectRun)
+                    yield break;
+                if (join.IsFaulted || !join.Result)
+                    continue;
+
+                // --- Wait for the match to come up ---
+                // No NetworkId after a few seconds means this socket is not getting through.
+                // Once there is one, the map recipe is on its way and slow phones need longer.
+                float joinedAt = Time.realtimeSinceStartup;
+                while (run == _reconnectRun && IsDedicatedOnlineClient && !IsInGame && !_reconnectRelayDead)
+                {
+                    float waited = Time.realtimeSinceStartup - joinedAt;
+                    if (waited > ReconnectMapWaitSeconds)
+                        break;
+                    if (waited > ReconnectLinkWaitSeconds && !ClientHasNetworkId())
+                        break;
+                    yield return null;
+                }
+
+                if (run != _reconnectRun)
+                    yield break;
+                if (!IsInGame || _reconnectRelayDead)
+                    continue;
+
+                Debug.Log("[TitanOrbitSessionManager] Reconnected on try " + attempt + ".");
+                _reconnectLinkedRealtime = Time.realtimeSinceStartup;
+                _dedicatedWasGameplayReady = false;
+                _dedicatedMissingReadyFrames = 0;
+                _unexpectedDisconnectResetRunning = false;
+                ClientReconnectFlow.NotifyLinked();
+                yield break;
+            }
+
+            // --- Out of tries: the menu, as before ---
+            Debug.LogWarning("[TitanOrbitSessionManager] Reconnect gave up. Last status: " + LastStatusMessage);
+            LastStatusMessage = "Could not reconnect to the match. Join it again from the list.";
+            ClientReconnectFlow.End();
+            yield return ResetAfterUnexpectedDisconnect();
+        }
+
+        /// <summary>
+        /// Stops an automatic reconnect, because the player chose the menu or another match.
+        /// </summary>
+        /// <returns>True when one was still trying to get back in.</returns>
+        bool CancelReconnect()
+        {
+            bool linking = ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking;
+            ClientReconnectFlow.End();
+            _shortLinksInARow = 0;
+            _reconnectLinkedRealtime = 0f;
+            if (!linking)
+                return false;
+
+            _reconnectRun++;
+            // A join still talking to the lobby service gives up at its next step.
+            _joinSerial++;
+            _unexpectedDisconnectResetRunning = false;
+            return true;
+        }
+
+        static bool ClientHasNetworkId()
+        {
+            var client = ClientServerBootstrap.ClientWorld;
+            if (client == null || !client.IsCreated)
+                return false;
+            using var ids = client.EntityManager.CreateEntityQuery(typeof(NetworkStreamConnection), typeof(NetworkId));
+            return !ids.IsEmptyIgnoreFilter;
+        }
+
+        /// <summary>A finished match has nothing to go back to. The end screen or the menu takes over.</summary>
+        static bool IsClientMatchWon()
+        {
+            var client = ClientServerBootstrap.ClientWorld;
+            if (client == null || !client.IsCreated)
+                return false;
+            using var query = client.EntityManager.CreateEntityQuery(typeof(MatchStateSingleton));
+            return query.TryGetSingleton<MatchStateSingleton>(out var match) && match.WinningTeam != TeamId.None;
         }
 
         /// <summary>
         /// The match link is dead, but NetCode still lists the connection as in-game.
         /// A dead Relay WebSocket often never raises a disconnect, so
         /// <see cref="WatchDedicatedClientDrop"/> keeps waiting on the transport timer.
-        /// Return to the menu with the same message that watcher uses.
+        /// Give the old link up and join the same match again.
         /// </summary>
+        /// <param name="silentSeconds">Time since the last server update, for the server log.</param>
         /// <remarks>
         /// Called from the client link HUD after several seconds with no new snapshot.
         /// Keeping the socket "connected" does not save the flight — prediction is
         /// already flying a world the server has stopped updating. This does not run
         /// for a command stall while snapshots are still arriving.
         /// </remarks>
-        public void NotifyDedicatedLinkUnrecoverable()
+        public void NotifyDedicatedLinkUnrecoverable(float silentSeconds)
         {
             if (!IsDedicatedOnlineClient || !IsInGame)
                 return;
             if (_returningToMenu || _unexpectedDisconnectResetRunning)
                 return;
 
-            BeginUnexpectedDedicatedClientReset("Connection lost. Join the match again.");
+            BeginUnexpectedDedicatedClientReset(
+                "Connection lost. Join the match again.",
+                ClientReconnectFlow.DropCause.LinkSilent,
+                silentSeconds);
         }
 
         IEnumerator ResetAfterUnexpectedDisconnect()
@@ -649,6 +853,49 @@ namespace TitanOrbit.NetCode
 
         /// <summary>Frames without gameplay-ready after it had been true.</summary>
         int _dedicatedMissingReadyFrames;
+
+        /// <summary>
+        /// Seconds from one reconnect try to the next, counted from the start of the reset.
+        /// The first is immediate. The lobby service refuses calls that come faster than this.
+        /// </summary>
+        static readonly float[] ReconnectWaits = { 0f, 2f, 3f, 5f, 5f, 8f, 8f };
+
+        /// <summary>Longest wait for the server to answer a new socket at all.</summary>
+        const float ReconnectLinkWaitSeconds = 12f;
+
+        /// <summary>Longest wait for the map once it has. Under the connect watch's own 60.</summary>
+        const float ReconnectMapWaitSeconds = 50f;
+
+        /// <summary>A link that dies this soon after a reconnect did not really recover.</summary>
+        const float ShortLinkSeconds = 30f;
+
+        const int MaxShortLinksInARow = 3;
+
+        /// <summary>How long after the page returns a dead link is still blamed on the page being hidden.</summary>
+        const float PageReturnWindowSeconds = 15f;
+
+        /// <summary>Moves on when a reconnect starts or is cancelled. A loop with an older number stops.</summary>
+        int _reconnectRun;
+
+        /// <summary>The reset step of the reconnect loop. Leaving waits for it so two never overlap.</summary>
+        Task _reconnectReset;
+
+        /// <summary>Relay refused the new link while the reconnect loop was still waiting on it.</summary>
+        bool _reconnectRelayDead;
+
+        /// <summary>When the last automatic reconnect got back in. 0 when there has not been one.</summary>
+        float _reconnectLinkedRealtime;
+
+        int _shortLinksInARow;
+
+        float _pageHiddenSeconds;
+        float _pageReturnedRealtime;
+
+        /// <summary>Moves on with every dedicated join, and when one is abandoned.</summary>
+        int _joinSerial;
+
+        /// <summary>Joins that have not returned yet. More than one only after a cancel.</summary>
+        int _joinsInFlight;
 
         /// <summary>True while a dead Relay allocation is being replaced without wiping the match.</summary>
         bool _relayRebindInProgress;
@@ -1994,6 +2241,10 @@ namespace TitanOrbit.NetCode
                     // AI hulls have no player to resume. Leave them parked for the next joiner.
                     if (em.HasComponent<BotShipTag>(ship) || BotShipIds.IsBot(ownerId))
                         continue;
+                    // The last player may only have dropped for a moment. Their hull waits under
+                    // an id nobody else can get, and removes itself when the time is up.
+                    if (!clearSessionShips && em.HasComponent<HeldPlayerShip>(ship))
+                        continue;
                     if (em.HasComponent<MegaShipState>(ship))
                         MegaShipStatApplyLogic.ReleaseMegaOccupancy(em, ship);
                     if (ownerId > 0)
@@ -2026,6 +2277,13 @@ namespace TitanOrbit.NetCode
                 team.TeamECount = 0;
                 em.SetComponentData(teamEntity, team);
             }
+
+            // A waiting hull keeps its team slot and gives it back when it leaves.
+            using var held = em.CreateEntityQuery(
+                ComponentType.ReadOnly<HeldPlayerShip>(), ComponentType.ReadOnly<ShipState>());
+            using var heldStates = held.ToComponentDataArray<ShipState>(Allocator.Temp);
+            for (int i = 0; i < heldStates.Length; i++)
+                MatchPlayerShipStore.IncrementTeamCount(em, heldStates[i].Team);
         }
 
         public bool IsServerListening()
@@ -2092,7 +2350,41 @@ namespace TitanOrbit.NetCode
         /// reset client driver, connect via Relay, start ClientConnectWatch coroutine.
         /// </summary>
         /// <param name="lobbyId">Unity Lobby id from browse UI.</param>
-        public async Task<bool> JoinDedicatedLobbyAsync(string lobbyId)
+        public Task<bool> JoinDedicatedLobbyAsync(string lobbyId)
+        {
+            // The player picked a match. An automatic reconnect must not pull them out of it.
+            CancelReconnect();
+            return RunDedicatedJoinAsync(lobbyId);
+        }
+
+        async Task<bool> RunDedicatedJoinAsync(string lobbyId)
+        {
+            int serial = ++_joinSerial;
+            _joinsInFlight++;
+            try
+            {
+                return await JoinDedicatedLobbyCoreAsync(lobbyId, serial);
+            }
+            finally
+            {
+                _joinsInFlight--;
+            }
+        }
+
+        /// <summary>
+        /// Ends a join the player walked away from while the lobby service was still answering.
+        /// Without this it would connect them to the match from the main menu.
+        /// </summary>
+        async Task<bool> AbandonJoinAsync(string lobbyId)
+        {
+            Debug.Log("[TitanOrbitSessionManager] Dropped a join that was cancelled.");
+            // A newer join may already be inside this same lobby. Leave the membership to it.
+            if (_joinsInFlight <= 1)
+                await TitanOrbitLobbyService.TryRemovePlayerFromLobbyAsync(lobbyId, "join_cancelled");
+            return false;
+        }
+
+        async Task<bool> JoinDedicatedLobbyCoreAsync(string lobbyId, int serial)
         {
             try
             {
@@ -2105,10 +2397,16 @@ namespace TitanOrbit.NetCode
                     return false;
 
                 await TitanOrbitLobbyService.TryLeaveAllJoinedLobbiesAsync("before_dedicated_join");
+                if (serial != _joinSerial)
+                    return false;
                 await PrepareClientForDedicatedRelayJoinAsync();
+                if (serial != _joinSerial)
+                    return false;
 
                 string previousLobbyId = _activeLobbyId;
                 Lobby lobby = await TitanOrbitLobbyService.JoinDedicatedLobbyByIdAsync(lobbyId, previousLobbyId);
+                if (serial != _joinSerial)
+                    return await AbandonJoinAsync(lobbyId);
                 if (lobby == null)
                 {
                     LastStatusMessage = "Could not join lobby.";
@@ -2126,6 +2424,8 @@ namespace TitanOrbit.NetCode
 
                 // Member-only relay code — refresh after join so we never use a stale query snapshot.
                 lobby = await LobbyService.Instance.GetLobbyAsync(lobby.Id);
+                if (serial != _joinSerial)
+                    return await AbandonJoinAsync(lobbyId);
                 if (lobby == null)
                 {
                     LastStatusMessage = "Lobby disappeared.";
@@ -2175,9 +2475,18 @@ namespace TitanOrbit.NetCode
 
                 await TitanOrbitLobbyService.TryUpdatePlayerRelayAllocationAsync(
                     lobby.Id, joinAllocation.AllocationId.ToString());
+                // Last look before this touches the socket.
+                if (serial != _joinSerial)
+                    return await AbandonJoinAsync(lobbyId);
 
                 TitanOrbitRelayState.SetClientRelay(clientRelay);
                 await EnsureClientReadyForRelayDriverResetAsync();
+                if (serial != _joinSerial)
+                {
+                    if (_joinsInFlight <= 1)
+                        TitanOrbitRelayState.Clear();
+                    return await AbandonJoinAsync(lobbyId);
+                }
 
                 var clientWorld = ClientServerBootstrap.ClientWorld;
                 if (clientWorld == null || !clientWorld.IsCreated)
@@ -2197,6 +2506,8 @@ namespace TitanOrbit.NetCode
                 {
                     TickClientWorld(clientWorld);
                     await Task.Yield();
+                    if (serial != _joinSerial)
+                        return await AbandonJoinAsync(lobbyId);
                 }
 
                 _activeLobbyId = lobby.Id;
@@ -2207,9 +2518,16 @@ namespace TitanOrbit.NetCode
             }
             catch (Exception ex)
             {
+                var msg = ex.Message ?? string.Empty;
+                if (serial != _joinSerial)
+                {
+                    // Cancelled while it was failing. The flags belong to whatever came next.
+                    Debug.Log("[TitanOrbitSessionManager] Cancelled join ended with: " + msg);
+                    return false;
+                }
+
                 IsDedicatedOnlineClient = false;
                 IsInGame = false;
-                var msg = ex.Message ?? string.Empty;
                 if (msg.IndexOf("join code not found", StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     LastStatusMessage = "Server offline or restarted — tap Refresh, then join again or Request match.";
@@ -2289,14 +2607,18 @@ namespace TitanOrbit.NetCode
 
             try
             {
-                // --- Cancel an in-flight dedicated connect watch ---
+                // --- Cancel an automatic reconnect, or an in-flight dedicated connect watch ---
+                bool wasReconnecting = CancelReconnect();
                 if (_connectWatch != null)
                 {
                     StopCoroutine(_connectWatch);
                     _connectWatch = null;
                 }
 
-                bool dedicated = IsDedicatedOnlineClient;
+                while (wasReconnecting && _reconnectReset != null && !_reconnectReset.IsCompleted)
+                    await Task.Yield();
+
+                bool dedicated = IsDedicatedOnlineClient || wasReconnecting;
                 var client = ClientServerBootstrap.ClientWorld;
 
                 // Destroy the hull before the connection times out. Local host parks ServerWorld
@@ -3596,6 +3918,31 @@ namespace TitanOrbit.NetCode
         {
             if (!SendRejoinShipRpc<AbandonShipForRejoinCommand>())
                 LastStatusMessage = "Could not abandon your saved ship.";
+        }
+
+        /// <summary>
+        /// [NETCODE] Automatic reconnect: asks the server for the hull this player dropped out of.
+        /// Answered by <see cref="RejoinShipResultRpc"/>. The caller asks again until then.
+        /// </summary>
+        public bool RequestReconnectShip()
+        {
+            var world = ClientServerBootstrap.ClientWorld;
+            if (world == null || !world.IsCreated || !IsClientGameplayReady(world))
+                return false;
+
+            var em = world.EntityManager;
+            var entity = em.CreateEntity();
+            em.AddComponentData(entity, new ReconnectShipCommand
+            {
+                Cause = (byte)ClientReconnectFlow.Cause,
+                Attempts = (byte)Mathf.Clamp(ClientReconnectFlow.Attempt, 0, 255),
+                SilentSeconds = ClientReconnectFlow.SilentSeconds,
+                HiddenSeconds = ClientReconnectFlow.HiddenSeconds,
+                OutageSeconds = ClientReconnectFlow.OutageSeconds,
+            });
+            em.AddComponentData(entity, new SendRpcCommandRequest { TargetConnection = Entity.Null });
+            Debug.Log("[TitanOrbitSessionManager] Asked the server for our ship back.");
+            return true;
         }
 
         /// <summary>[NETCODE] Sends rejoin resume/abandon RPC from local connection entity.</summary>

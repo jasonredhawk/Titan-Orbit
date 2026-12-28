@@ -6,9 +6,11 @@ using Unity.NetCode;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Server-only: destroy a hull whose owner is gone so a recycled <see cref="NetworkId"/>
-    /// cannot fly it, after copying that ship into <see cref="MatchPlayerShipStore"/>.
-    /// Coming back to this same match offers the snapshot. A second live hull for one id
+    /// Server-only: takes a hull away from an owner who is gone, so a recycled
+    /// <see cref="NetworkId"/> cannot fly it. A dropped player's hull first waits in the world
+    /// under a held id (<see cref="PlayerShipHold"/>), so a quick reconnect finds it where it
+    /// was. After that it is copied into <see cref="MatchPlayerShipStore"/> and destroyed, and
+    /// coming back to this same match offers the snapshot. A second live hull for one id
     /// is deleted; the newest stays and <see cref="CommandTarget"/> points at it.
     /// World: ServerSimulation. Group: SimulationSystemGroup, after team spawn.
     /// </summary>
@@ -68,6 +70,7 @@ namespace TitanOrbit.ECS
 
             var bestById = new NativeHashMap<int, Entity>(16, Allocator.Temp);
             var destroy = new NativeList<Entity>(16, Allocator.Temp);
+            double now = SystemAPI.Time.ElapsedTime;
 
             foreach (var (owner, entity) in SystemAPI.Query<RefRO<GhostOwner>>()
                          .WithAll<ShipTag>()
@@ -83,6 +86,9 @@ namespace TitanOrbit.ECS
 
                 if (!liveIds.Contains(id))
                 {
+                    // Already waiting for its player. It leaves here once the time is up.
+                    if (HeldShipIds.IsHeld(id) && PlayerShipHold.IsWaiting(em, entity, id, now))
+                        continue;
                     destroy.Add(entity);
                     continue;
                 }
@@ -118,10 +124,27 @@ namespace TitanOrbit.ECS
                     captureBest[ownerId] = candidate;
             }
 
+            // A player who just dropped keeps their hull, team slot, and Titan bay for a while.
+            // Leaving through the menu destroyed the hull already, so it never reaches this.
+            var heldNow = new NativeHashSet<int>(4, Allocator.Temp);
             foreach (var pair in captureBest)
             {
+                if (PlayerShipHold.TryHold(em, pair.Value, now))
+                {
+                    heldNow.Add(pair.Key);
+                    for (int i = destroy.Length - 1; i >= 0; i--)
+                    {
+                        if (destroy[i] == pair.Value)
+                            destroy.RemoveAt(i);
+                    }
+
+                    continue;
+                }
+
                 MatchPlayerShipStore.TryCapture(em, pair.Value);
                 MatchPlayerShipStore.Unbind(pair.Key);
+                if (HeldShipIds.IsHeld(pair.Key))
+                    PlayerShipHold.ForgetRosterName(em, pair.Key);
             }
 
             captureBest.Dispose();
@@ -129,6 +152,10 @@ namespace TitanOrbit.ECS
             // Roster math first. AddComponent / DestroyEntity are structural and would
             // invalidate a singleton ref taken earlier in the tick.
             var releasedIds = new NativeHashSet<int>(16, Allocator.Temp);
+            // An older duplicate of a hull we are holding must not give its slot away.
+            foreach (int id in heldNow)
+                releasedIds.Add(id);
+            heldNow.Dispose();
             if (destroy.Length > 0 && SystemAPI.TryGetSingletonRW<TeamStateSingleton>(out var team))
             {
                 for (int i = 0; i < destroy.Length; i++)
@@ -219,7 +246,11 @@ namespace TitanOrbit.ECS
             }
 
             for (int i = 0; i < ids.Length; i++)
+            {
+                // Leaving on purpose also ends the wait for a ship from an earlier drop.
+                PlayerShipHold.ReleaseForPlayer(em, ids[i]);
                 PlayerShipExit.DespawnOwner(em, ids[i], releaseRoster: true);
+            }
 
             ids.Dispose();
             rpcEntities.Dispose();

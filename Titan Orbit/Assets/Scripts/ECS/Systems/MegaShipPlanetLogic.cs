@@ -338,6 +338,31 @@ namespace TitanOrbit.ECS
             buffer[branchIndex] = slot;
         }
 
+        /// <summary>
+        /// Renames the owner on every Titan bay this player holds. The bay stays taken, so the
+        /// card cannot be bought while a dropped player's hull changes owner id.
+        /// </summary>
+        public static void TransferOccupancy(EntityManager em, int fromId, int toId)
+        {
+            if (fromId <= 0 || toId <= 0 || ShouldRefuseClientGathers(em))
+                return;
+
+            using var query = em.CreateEntityQuery(typeof(PlanetTag), typeof(PlanetMegaShipSlotElement));
+            using var entities = query.ToEntityArray(Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                var buffer = em.GetBuffer<PlanetMegaShipSlotElement>(entities[i]);
+                for (int s = 0; s < buffer.Length; s++)
+                {
+                    var slot = buffer[s];
+                    if (slot.OccupiedByNetworkId != fromId)
+                        continue;
+                    slot.OccupiedByNetworkId = toId;
+                    buffer[s] = slot;
+                }
+            }
+        }
+
         /// <summary>Clears any slot occupied by this network id (disconnect / abandon).</summary>
         public static void FreeSlotsOccupiedBy(EntityManager em, int networkId)
         {

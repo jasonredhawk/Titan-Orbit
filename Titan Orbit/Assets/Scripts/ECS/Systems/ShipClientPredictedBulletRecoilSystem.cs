@@ -369,11 +369,10 @@ namespace TitanOrbit.ECS
             if (shotCount <= 0)
                 return;
 
-            bool shiftMouseAim = input.Overdrive;
-            bool idleMouseAim = !shiftMouseAim
-                && MegaShipWeaponAim.TryGetIdleMouseAimPoint(
-                    in transform, in input, mapW, mapH, out _);
-            bool mouseAimShots = shiftMouseAim || idleMouseAim;
+            bool shiftAutoAim = MegaShipWeaponAim.IsShiftAutoAim(in input);
+            bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
+                in transform, in input, mapW, mapH, out _);
+            bool mouseAimShots = MegaShipWeaponAim.IsBrainPointAim(in input) || idleMouseAim;
 
             for (int shot = 0; shot < shotCount; shot++)
             {
@@ -404,6 +403,15 @@ namespace TitanOrbit.ECS
                         fireMount.BulletSpeed = titanFamilyBulletSpeed;
                     if (titanFamilyBulletRange > 0.5f)
                         fireMount.BulletRange = titanFamilyBulletRange;
+                }
+
+                // Auto-aim turns the mounts on the server only. Without the ghosted
+                // heading the predicted kick pushed opposite the nose instead of
+                // opposite the bolt, and every snapshot pulled the hull back.
+                if (shiftAutoAim && gunners.IsCreated && m < gunners.Length)
+                {
+                    var slot = gunners[m];
+                    MegaShipWeaponAim.ApplyGhostedHeading(in transform, in slot, ref fireMount);
                 }
 
                 ShipBulletFireAim.ResolveMega(

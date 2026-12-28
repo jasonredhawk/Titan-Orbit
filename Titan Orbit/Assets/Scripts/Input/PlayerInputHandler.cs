@@ -289,7 +289,7 @@ namespace TitanOrbit.Input
             // --- Shift modifier (Left/Right Shift) ---
             // [TITAN-ORBIT] ShipInput.Overdrive = Shift alone. Regular ships: burst
             // while thrusting; the hull still yaws toward the cursor. MEGAs: no
-            // overdrive — same bit locks heading and aims guns at the mouse. Use TryResolveKeyboard so an
+            // overdrive — same bit locks heading and auto-targets. Use TryResolveKeyboard so an
             // unfocused Game view (Keyboard.current null) still sees the hold.
             // Typing in NOTES / the name field must not engage overdrive.
             overdriveHeld = false;

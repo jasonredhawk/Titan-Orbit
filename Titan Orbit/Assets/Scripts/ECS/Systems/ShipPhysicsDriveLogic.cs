@@ -36,7 +36,7 @@ namespace TitanOrbit.ECS
     /// Drain rate = <see cref="ShipMotorConfig.ThrustEnergyDrainPerSecond"/>
     /// (ExtraSpeedEnergyDrain summed across engines).
     /// MEGA hulls never engage overdrive. Shift locks MEGA yaw only (heading stays
-    /// put while the mouse moves) so guns can fire at the cursor. Regular hulls
+    /// put while the mouse moves) while the guns auto-target. Regular hulls
     /// keep turning toward the cursor and still burst. Their guns follow
     /// Game Manager → Regular Ships — Guns: Forward stays on the nose, Point
     /// ghosts the mouse point while thrusting and while gliding, as long as that
@@ -427,7 +427,7 @@ namespace TitanOrbit.ECS
 
             // --- OVERDRIVE lockout + burst (shared predicted + server) ---
             // [TITAN-ORBIT] Ghosted OverdriveLockout — see ShipOverdriveTuning.StepLockout.
-            // MEGAs have no overdrive at all: Shift is heading-lock / mouse-aim, not a speed burst.
+            // MEGAs have no overdrive at all: Shift is heading-lock / auto-target, not a speed burst.
             bool overdriveActive = false;
             if (isMegaShip)
             {

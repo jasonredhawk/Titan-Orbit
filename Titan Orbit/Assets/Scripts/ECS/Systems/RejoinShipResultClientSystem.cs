@@ -38,6 +38,18 @@ namespace TitanOrbit.ECS
         [BurstDiscard]
         static void ApplyResult(RejoinShipResultRpc rpc)
         {
+            // An automatic reconnect is waiting for this answer behind its overlay. It asks more
+            // than once, so on a slow link the same yes can arrive twice. Re-arming the hold
+            // below would freeze a ship that is already flying.
+            if (rpc.Choice == 1)
+            {
+                ClientReconnectFlow.NotifyShipResult(rpc.Success != 0);
+                if (rpc.Success != 0 &&
+                    (ClientTeamFlowState.TeamChoiceConfirmed ||
+                     ClientTeamFlowState.HasDeferredTeamChoiceConfirmPending))
+                    return;
+            }
+
             // --- Failure path ---
             SessionShipOfferCache.Clear();
             if (rpc.Success == 0)

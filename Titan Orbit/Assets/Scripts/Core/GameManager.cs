@@ -58,9 +58,8 @@ namespace TitanOrbit.Core
     /// (<see cref="RegularShipWeaponAim.Point"/>) while thrusting and while gliding.
     /// A point behind the nose stays on the nose. MEGA hulls ignore it.
     /// Titan gun, missile, and sniper mounts track the cursor in front of the nose
-    /// while thrusting and while gliding. Cannon lasers always auto-aim, and aim
-    /// at the cursor only while Shift is held. Shift still points every Titan barrel
-    /// at the cursor, including behind the nose.
+    /// while thrusting and while gliding. Holding Shift locks the Titan's heading
+    /// and makes those guns auto-target. Cannon lasers always auto-target.
     /// <see cref="ShowJoinGameClosesIn"/>
     /// hides the Join Game "closes in…" countdown (default off); flip it to show empty-lobby
     /// idle-kill time again. <see cref="EnableBetaFeedback"/> (default off) treats the
@@ -193,18 +192,17 @@ namespace TitanOrbit.Core
         // [TITAN-ORBIT] Regular-ship guns. Forward is always the nose.
         // Point aims at the cursor or bot target in the forward half while
         // thrusting and while gliding. Titan projectile guns do the same.
-        // Titan lasers do not — they keep auto-aim until Shift is held.
+        // Titan lasers do not — they always auto-aim.
         [Header("Regular Ships — Guns")]
         [Tooltip("Forward: regular-ship guns stay on the nose and every shot leaves along the ship. Point: guns and shots aim at the cursor (or an AI ship's target) if that point is in front of the ship, while the move button is held and while the hull is gliding. A point behind the nose keeps the guns and the shot forward. Titan projectile guns use that same in-front rule while moving. Titan lasers do not.")]
         [SerializeField] RegularShipWeaponAim regularShipWeaponAim = RegularShipWeaponAim.Point;
 
         // [TITAN-ORBIT] Titan projectile mounts track the cursor in front of the
-        // nose while moving and while stopped. This switch no longer replaces
-        // that with auto-aim while the move button is held. Lasers always
-        // auto-aim while Fire is held, stopped or moving, and aim at the cursor
-        // only while Shift is held. Shift aims every barrel, lasers included.
+        // nose while moving and while stopped. Holding Shift locks the heading and
+        // makes them auto-target while Fire is held. This switch does not change
+        // either of those. Lasers always auto-aim while Fire is held.
         [Header("Mega Ships — Guns")]
-        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. This checkbox does not change that. Cannon lasers always auto-aim, stopped or moving, and aim at the cursor only while Shift is held. Honored on the dedicated server.")]
+        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. Holding Shift locks the heading and makes those guns auto-target instead. This checkbox does not change either of those. Cannon lasers always auto-aim. Honored on the dedicated server.")]
         [SerializeField] bool megaShipProjectileAutoAim;
 
         /// <summary>
@@ -268,7 +266,7 @@ namespace TitanOrbit.Core
         [Tooltip("When enabled, Titan projectile guns (gun, missile, sniper) auto-aim living asteroids in damage mode — only when Mega Ships — Guns auto-aim is also ON, and only when no enemy ship, turret, or moon shield is in that muzzle's range. A closer rock never wins, and a rock lock drops as soon as an enemy enters range. Heal mode is unchanged. Honored on the dedicated server (WebGL clients do not run this aim locally). Cannon lasers always acquire rocks under the same order.")]
         [SerializeField] bool debugMegaShipsAutoFireAsteroids;
 
-        [Tooltip("Temporary isolate: skip MegaShipAutoFireSystem (no Titan auto-aim / turret slew). Leave OFF for normal play. Shift+Fire still aims at the mouse in BulletSimulationSystem. Honored on dedicated after rebuild.")]
+        [Tooltip("Temporary isolate: skip MegaShipAutoFireSystem (no Titan auto-aim / turret slew). Leave OFF for normal play. Shift+Fire then shoots along the parked barrels. Honored on dedicated after rebuild.")]
         [SerializeField] bool debugDisableMegaShipAutoFire;
 
         [Header("Debug — AI Ships")]
@@ -366,10 +364,9 @@ namespace TitanOrbit.Core
 
         /// <summary>
         /// Inspector flag for Titan projectile auto-aim. Projectile guns track the
-        /// cursor in front of the nose while thrusting and while gliding, so this
-        /// no longer steers them while flying. Cannon lasers always auto-aim,
-        /// including while the hull is stopped, and aim at the cursor only while
-        /// Shift is held.
+        /// cursor in front of the nose while thrusting and while gliding, and
+        /// auto-target while Shift is held, so this no longer steers a flown hull.
+        /// Cannon lasers always auto-aim, including while the hull is stopped.
         /// </summary>
         public bool MegaShipProjectileAutoAim => megaShipProjectileAutoAim;
 

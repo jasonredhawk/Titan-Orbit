@@ -54,11 +54,12 @@ namespace TitanOrbit.ECS
     /// Spheres still inbound when a fight starts return to the planet. A short sphere sends
     /// it to the nearest friendly world in capture range that can still fill one.
     /// The 50% reserve is only the floor when no such world is in range.
-    /// An unload on a hostile world only shoots a turret that can hit this hull
-    /// or the troop path on the side it is dropping. The planet body blocks shots,
-    /// so a pad on the far side is left alone and the drop starts. Guns are locked
+    /// An unload on a hostile world picks one gap in the turrets and drops there. Only
+    /// the turrets with a real shot at the troops' flight down that gap are
+    /// destroyed first (<see cref="PlanTroopDrop"/>). The planet body blocks shots, so
+    /// pads round the far side are left alone. Guns are locked
     /// in the ring, so a pad that does have that shot is killed from outside the
-    /// ring before the first sphere launches. With nothing able to hit the drop,
+    /// ring before the first sphere launches. With nothing covering the drop,
     /// an unload already in the capture ring stays there until the hold is empty
     /// or the planet is captured, then until that world reaches its 49% garrison.
     /// An enemy inside this hull's attack detect range retasks immediately, ahead of mining,
@@ -71,7 +72,7 @@ namespace TitanOrbit.ECS
     /// held side and timer, then turns back onto the lead so the guns can
     /// fire. Point-mode guns stay on that lead while the nose slides; Forward-mode
     /// guns keep the nose nearer the lead so the burst still leaves along the
-    /// hull. A titan fires as soon as the enemy is in range: Shift aim turns the
+    /// hull. A titan fires as soon as the enemy is in range: point aim turns the
     /// turrets through a full circle, and the hull keeps its own flight heading.
     /// A bullet on a collision course adds one short, capped drift and keeps the same target.
     /// Asteroids, planets, and moons on the way are avoided by sampling headings
@@ -332,6 +333,30 @@ namespace TitanOrbit.ECS
         /// The moon is moving away from that side.
         /// </summary>
         const float MoonTrailBias = 0.05f;
+        /// <summary>
+        /// How much fire the troops may fly through: the part of their flight each turret has
+        /// a shot at (<see cref="TroopDropMath.DropCover"/>), added up over every turret.
+        /// Turrets are destroyed before the drop until the rest fit under this. Lower lands
+        /// more troops and clears more turrets.
+        /// </summary>
+        const float DropOpenCover = 0.3f;
+        /// <summary>
+        /// Same test once the hull is in the ring. A little looser, so landing a few degrees
+        /// off the planned spot still counts.
+        /// </summary>
+        const float DropEnterCover = 0.4f;
+        /// <summary>Looser again while troops are launching, so the drift round the ring does not stop a drop.</summary>
+        const float DropHoldCover = 0.6f;
+        /// <summary>Drop spots compared around the ring.</summary>
+        const int DropCandidates = 24;
+        /// <summary>Flight, in world units, worth making to avoid shooting one full-health turret.</summary>
+        const float DropKillUnits = 90f;
+        /// <summary>Cost of the fire left over a spot. Settles the drop in the middle of a gap.</summary>
+        const float DropCoverUnits = 60f;
+        /// <summary>How much better a new spot has to be before the hull changes its mind.</summary>
+        const float DropStickUnits = 15f;
+        /// <summary>Cost of a spot the gem moon is sitting on.</summary>
+        const float DropMoonUnits = 120f;
         /// <summary>A hull this close to a dock zone leaves, even off a shot or a pad.</summary>
         const float MoonGrabGap = 0.35f;
         /// <summary>A parked hull gets out of the way when a moon will reach it within this many seconds.</summary>
@@ -829,9 +854,9 @@ namespace TitanOrbit.ECS
                 // A load leaves the ring when an enemy is already in gun range.
                 // An unload keeps the jets off until the hold is empty or the planet
                 // is captured, because thrust would stop the drop mid-sphere.
-                // A pad that can hit this hull or the drop is not that dwell: BuildInput
-                // thrusts clear of the ring and shoots it before a sphere can launch.
-                // A pad on the far side of the planet cannot, so the unload stays.
+                // Under a pad that covers the drop is not that dwell: BuildInput thrusts on
+                // to an open gap, or clear of the ring to shoot the pad first.
+                // A pad on the far side of the planet does not cover it, so the unload stays.
                 bool holdUnloadOrbit = HoldOrbitForTroopUnload(
                     brain, ship, inOrbit, orbitPlanetId, planets.AsArray());
                 if (holdUnloadOrbit)
@@ -1078,7 +1103,7 @@ namespace TitanOrbit.ECS
                 if (em.HasComponent<MegaShipState>(shipEntity) &&
                     em.GetComponentData<MegaShipState>(shipEntity).IsMega)
                 {
-                    // Titans have no speed burst. Shift on a titan is turret aim.
+                    // Titans have no speed burst. That bit on a titan is turret aim.
                     allowOverdrive = false;
                     isTitan = true;
                 }
@@ -3877,18 +3902,27 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.UnloadTroops:
                     if (TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap orbitPlanet))
                     {
-                        // A pad that can see this hull or the inbound troop path kills those
-                        // spheres. Stay outside the ring (guns are locked inside it, and a
-                        // dwell there launches the drop) and shoot that pad first. A pad
-                        // the planet body blocks, or that sits outside engage range, is
-                        // not shooting this drop, so the unload goes ahead.
+                        // Pick one gap in the turrets and unload there. A pad is only shot
+                        // when it covers that gap. Do it from outside the ring: guns are
+                        // locked inside it, and a dwell there launches the drop. Pads round
+                        // the far side, or too short to reach, are left alone.
                         // Map width and height are the MapStateSingleton values for this tick.
-                        if (brain.Task == BotTaskKind.UnloadTroops &&
-                            orbitPlanet.Ownership != ship.Team &&
-                            TryStickHostileTurret(
-                                em, ref brain, in orbitPlanet, pos, mapW, mapH, out float3 turretPos))
+                        bool guarded = false;
+                        float3 turretPos = default;
+                        if (brain.Task == BotTaskKind.UnloadTroops && orbitPlanet.Ownership != ship.Team)
+                            PlanTroopDrop(
+                                em, ref brain, in ship, in orbitPlanet, pos,
+                                inOrbit && orbitPlanetId == orbitPlanet.PlanetId,
+                                titanReach, orbitElapsed, now, mapW, mapH, out guarded, out turretPos);
+                        else
+                            brain.DropPhase = BotDropPhase.None;
+
+                        if (brain.DropPhase == BotDropPhase.ClearingTurret)
                         {
-                            float3 standoff = TurretStandoff(pos, orbitPlanet, turretPos, mapW, mapH);
+                            float3 stand = TurretStandoff(
+                                pos, in orbitPlanet, turretPos, brain.DropAngle, gunRange, mapW, mapH);
+                            float3 standoff = RouteAroundPlanet(
+                                pos, in orbitPlanet, stand, mapW, mapH, out bool routed);
                             float standDist = ToroidalMapEcs.ToroidalDistance(pos, standoff, mapW, mapH);
                             float turretDist = ToroidalMapEcs.ToroidalDistance(pos, turretPos, mapW, mapH);
                             PlanetOrbitMath.GetRingRadiiWorld(
@@ -3897,7 +3931,7 @@ namespace TitanOrbit.ECS
                             float radial = ToroidalMapEcs.ToroidalDistance(
                                 pos, orbitPlanet.Position, mapW, mapH);
                             bool outside = !inOrbit && radial > outer + 1.25f;
-                            bool parked = outside && standDist <= 3.2f && speed < 3.5f;
+                            bool parked = outside && !routed && standDist <= 3.2f && speed < 3.5f;
                             // Stationary pad, moving hull. The lead includes this ship's
                             // own velocity so the burst meets the turret sphere.
                             float3 shot = LeadAim(
@@ -3905,7 +3939,7 @@ namespace TitanOrbit.ECS
                                 bulletSpeed, gunRange, mapW, mapH);
                             // Facing the pad while still thrusting flies through the ring.
                             aim = parked ? shot : standoff;
-                            if (!outside)
+                            if (!outside || routed)
                             {
                                 thrust = true;
                                 releaseThrust = false;
@@ -3939,7 +3973,16 @@ namespace TitanOrbit.ECS
                             break;
                         }
 
-                        aim = RingPoint(pos, orbitPlanet, titanReach, orbitElapsed, mapW, mapH);
+                        // Flying to a chosen gap. Passing through the ring on the way is not
+                        // the drop, so keep the jets on until PlanTroopDrop calls it open.
+                        bool seekingGap = guarded && brain.DropPhase != BotDropPhase.Dropping;
+                        aim = seekingGap
+                            ? RouteAroundPlanet(
+                                pos, in orbitPlanet,
+                                DropRingPoint(
+                                    pos, in orbitPlanet, brain.DropAngle, titanReach, orbitElapsed, mapW, mapH),
+                                mapW, mapH, out _)
+                            : RingPoint(pos, orbitPlanet, titanReach, orbitElapsed, mapW, mapH);
                         // Thrust in the ring ends the dwell. Stay on a load until the hold
                         // is full or this planet can no longer pack a full sphere. Stay on
                         // an unload until the hold is empty or the planet is captured. The
@@ -3947,7 +3990,7 @@ namespace TitanOrbit.ECS
                         // still on the friendly ring keeps thrusting toward the world it is taking.
                         bool stayForLoad = HoldOrbitForTroopLoad(
                             brain, ship, inOrbit, orbitPlanetId, inbound, planets);
-                        bool stayForUnload = HoldOrbitForTroopUnload(
+                        bool stayForUnload = !seekingGap && HoldOrbitForTroopUnload(
                             brain, ship, inOrbit, orbitPlanetId, planets);
                         bool stayForTransfer = stayForLoad || stayForUnload;
                         thrust = !stayForTransfer;
@@ -5288,9 +5331,10 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Removes this unload's planet from the steer list once a pad that can hit
-        /// the drop is already inside gun range and the hull is outside the orbit ring.
-        /// The shot has to point inward at that pad. Map width and height come from
+        /// Removes this unload's planet from the steer list once the pad being cleared
+        /// is already inside gun range and the hull is outside the orbit ring.
+        /// The shot has to point inward at that pad. <see cref="PlanTroopDrop"/> named
+        /// the pad earlier this tick. Map width and height come from
         /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
         /// </summary>
         void DropSiegePlanet(
@@ -5304,18 +5348,24 @@ namespace TitanOrbit.ECS
             float mapH,
             EntityManager em)
         {
-            if (inOrbit || brain.Task != BotTaskKind.UnloadTroops || brain.GoalPlanetId == 0)
+            if (inOrbit || brain.Task != BotTaskKind.UnloadTroops || brain.GoalPlanetId == 0 ||
+                brain.DropPhase != BotDropPhase.ClearingTurret || brain.DropPlanetId != brain.GoalPlanetId)
                 return;
             if (!TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap planet) ||
-                planet.Ownership == team)
+                planet.Ownership == team ||
+                !em.Exists(planet.Entity) ||
+                !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
                 return;
 
             PlanetOrbitMath.GetRingRadiiWorld(
                 math.max(0.25f, planet.Scale), planet.Level, out _, out float outer, out _);
             if (ToroidalMapEcs.ToroidalDistance(pos, planet.Position, mapW, mapH) <= outer + 0.75f)
                 return;
-            if (!TryStickHostileTurret(em, ref brain, in planet, pos, mapW, mapH, out float3 turret))
-                return;
+            int slots = math.min(
+                em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity, true).Length,
+                PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
+            float3 turret = PadPosition(
+                pos, in planet, PlanetaryDefenseMath.GetEvenRingSlotAngle(brain.TurretSlot, slots), mapW, mapH);
             if (ToroidalMapEcs.ToroidalDistance(pos, turret, mapW, mapH) > gunRange + 1.5f)
                 return;
 
@@ -6274,6 +6324,18 @@ namespace TitanOrbit.ECS
                 shipPos, planetNear, radialDir * center, planet, titanReach, orbitElapsed, mapW, mapH);
         }
 
+        /// <summary>The orbit ring at one angle around the planet, slid clear of the gem moon.</summary>
+        static float3 DropRingPoint(
+            float3 shipPos, in PlanetSnap planet, float angle, float titanReach, double orbitElapsed,
+            float mapW, float mapH)
+        {
+            PlanetOrbitMath.GetRingRadiiWorld(math.max(0.25f, planet.Scale), planet.Level, out _, out _, out float center);
+            float3 planetNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
+            return StepOffMoon(
+                shipPos, planetNear, new float3(math.cos(angle), 0f, math.sin(angle)) * center,
+                planet, titanReach, orbitElapsed, mapW, mapH);
+        }
+
         static float3 HoldOutsideRing(
             float3 shipPos, in PlanetSnap planet, float titanReach, double orbitElapsed, float mapW, float mapH)
         {
@@ -6329,185 +6391,331 @@ namespace TitanOrbit.ECS
             return point;
         }
 
-        /// <summary>
-        /// Firing point just outside the orbit annulus, on the turret's radial.
-        /// The pad sits between the surface and the ring, so this distance is
-        /// inside bullet range on every authored planet size, and it is not a
-        /// dwell so troops do not launch. Map width and height come from
-        /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
-        /// </summary>
-        static float3 TurretStandoff(
-            float3 shipPos, in PlanetSnap planet, float3 turretPos, float mapW, float mapH)
-        {
-            PlanetOrbitMath.GetRingRadiiWorld(
-                math.max(0.25f, planet.Scale), planet.Level, out _, out float outer, out _);
-            float3 planetNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
-            planetNear.y = 0f;
-            float3 turretNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, turretPos, mapW, mapH);
-            turretNear.y = 0f;
-            float3 radial = turretNear - planetNear;
-            radial.y = 0f;
-            float radialLen = math.length(radial);
-            float3 radialDir = radialLen > 0.05f ? radial / radialLen : new float3(1f, 0f, 0f);
-            float3 point = planetNear + radialDir * (outer + 3.5f);
-            point.y = 0f;
-            return point;
-        }
-
         static bool TurretSlotAlive(in PlanetaryDefenseSlotElement slot) =>
             slot.TurretLevel > 0 && slot.Health > 0.01f;
 
         /// <summary>
-        /// Authored pad engage range: 20 at level 1, then +4 per level (40 at level 6,
-        /// 44 at crown). Same ladder as <see cref="PlanetaryDefenseConfig"/> defaults.
-        /// A couple of extra units covers the troop sphere so a pad that just reaches
-        /// the drop still counts. Bank range stretch is not applied.
+        /// Every living turret on an enemy world, with the range it really fires at: the
+        /// planet's own turret recipe plus its bullet bank, the same lookup
+        /// <see cref="PlanetaryDefenseCombatSystem"/> uses. Empty for an unowned world,
+        /// whose turrets do not shoot.
         /// </summary>
-        static float TurretEngageRange(int turretLevel)
+        static void GatherDropPads(
+            EntityManager em, in PlanetSnap planet, out FixedList128Bytes<TroopDropPad> pads)
         {
-            int level = math.max(1, turretLevel);
-            return 20f + 4f * (level - 1) + 2f;
-        }
+            pads = default;
+            if (planet.Ownership == TeamId.None ||
+                !em.Exists(planet.Entity) ||
+                !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
+                return;
 
-        /// <summary>
-        /// True when this pad can shoot <paramref name="point"/>. Engage range is a
-        /// sphere around the pad, and the planet body eats the bullet, so a pad on
-        /// the far side of the world is not a hit even when the raw distance is short.
-        /// Map width and height come from <see cref="MapStateSingleton"/> via
-        /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
-        /// </summary>
-        static bool TurretCanHitPoint(
-            float3 turretPos,
-            float3 point,
-            float engage,
-            float3 planetCenter,
-            float planetScale,
-            float mapW,
-            float mapH)
-        {
-            if (ToroidalMapEcs.ToroidalDistance(turretPos, point, mapW, mapH) > engage)
-                return false;
-            return !BulletCollision.SegmentHitsPlanetToroidal(
-                turretPos, point, planetCenter, planetScale, mapW, mapH, out _);
-        }
-
-        /// <summary>
-        /// True when this pad can hit the hull or a troop flying from the orbit ring
-        /// down to the surface on the hull's side of the planet. Pads behind the body
-        /// cannot, so they are not cleared before the drop.
-        /// </summary>
-        static bool TurretThreatensUnload(
-            float3 turretPos,
-            float engage,
-            float3 shipPos,
-            in PlanetSnap planet,
-            float mapW,
-            float mapH)
-        {
-            if (TurretCanHitPoint(
-                    turretPos, shipPos, engage, planet.Position, planet.Scale, mapW, mapH))
-                return true;
-
-            float3 planetNear = shipPos +
-                ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
-            planetNear.y = 0f;
-            float3 fromPlanet = shipPos - planetNear;
-            fromPlanet.y = 0f;
-            float radial = math.length(fromPlanet);
-            float3 dir = radial > 0.05f ? fromPlanet / radial : new float3(1f, 0f, 0f);
-
-            float scale = math.max(0.25f, planet.Scale);
-            float body = BodyCollisionMath.GetPlanetBodyRadiusWorld(scale);
-            PlanetOrbitMath.GetRingRadiiWorld(scale, planet.Level, out _, out float outer, out _);
-            // Just outside the body, so the landing check is the troop in the air,
-            // not a point planted inside the collider (that line always "hits" the planet).
-            float inner = body + 1.25f;
-            float outerR = math.max(inner + 0.5f, outer);
-            for (int s = 0; s < 4; s++)
+            DynamicBuffer<PlanetaryDefenseSlotElement> buffer =
+                em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity, true);
+            int count = math.min(
+                buffer.Length, PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
+            PlanetaryDefenseConfig config = null;
+            int bank = 0;
+            for (int i = 0; i < count && pads.Length < pads.Capacity; i++)
             {
-                float r = math.lerp(inner, outerR, s / 3f);
-                float3 point = planetNear + dir * r;
-                point.y = 0f;
-                if (TurretCanHitPoint(
-                        turretPos, point, engage, planet.Position, planet.Scale, mapW, mapH))
-                    return true;
-            }
+                PlanetaryDefenseSlotElement slot = buffer[i];
+                if (!TurretSlotAlive(slot))
+                    continue;
+                if (config == null)
+                {
+                    PlanetState state = em.GetComponentData<PlanetState>(planet.Entity);
+                    PlanetShipFamilyConfig families = PlanetShipFamilyConfig.LoadDefault();
+                    config = PlanetaryDefenseConfig.ResolveForFamily(families, state.ShipFamilyConfigIndex);
+                    bank = config.ResolveBulletBankIndex(
+                        PlanetaryDefenseConfig.ResolveFamilyDefinition(families, state.ShipFamilyConfigIndex),
+                        state.BulletBankIndex);
+                }
 
-            return false;
+                pads.Add(new TroopDropPad
+                {
+                    Angle = PlanetaryDefenseMath.GetEvenRingSlotAngle(i, count),
+                    Reach = config.GetCombatLevelStats(slot.TurretLevel, bank).engageRange,
+                    Health01 = math.saturate(slot.Health / math.max(1f, slot.MaxHealth)),
+                    Slot = i,
+                });
+            }
         }
 
         /// <summary>
-        /// Nearest living pad that can hit this hull or the troops it is about to drop.
-        /// <see cref="BotShipBrain.TurretSlot"/> sticks while that pad is still a threat
-        /// and not much farther than the nearest, so the nose does not hunt between two
-        /// pads. A funding sit only trusts the slot while the task is
-        /// <see cref="BotTaskKind.FundTurret"/>, so this write does not move a gem deposit.
+        /// Picks where on the ring this hull unloads, and which turret has to die first.
+        /// The spot is fixed on the planet, not on the ship. Flying round to shoot one
+        /// turret therefore does not bring the next one into play, which is what used to
+        /// walk a hull around the whole planet. Sets <see cref="BotShipBrain.DropPhase"/>:
+        /// clearing <paramref name="turretPos"/>, dropping right here, or neither while it
+        /// flies to an open spot. <paramref name="guarded"/> is false with no living turret.
         /// Map width and height come from <see cref="MapStateSingleton"/> via
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/>.
         /// </summary>
-        static bool TryStickHostileTurret(
+        static void PlanTroopDrop(
             EntityManager em,
             ref BotShipBrain brain,
+            in ShipState ship,
             in PlanetSnap planet,
             float3 pos,
+            bool inGoalRing,
+            float titanReach,
+            double orbitElapsed,
+            float now,
             float mapW,
             float mapH,
+            out bool guarded,
             out float3 turretPos)
         {
             turretPos = default;
-            if (!em.Exists(planet.Entity) || !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
-                return false;
+            bool planned = brain.DropPlanetId == planet.PlanetId;
+            bool dropping = planned && brain.DropPhase == BotDropPhase.Dropping;
+            brain.DropPhase = BotDropPhase.None;
 
-            DynamicBuffer<PlanetaryDefenseSlotElement> buffer =
-                em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity);
-            int count = math.min(
-                buffer.Length, PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
-            if (count <= 0)
-                return false;
-
-            int nearest = -1;
-            float nearestDist = float.MaxValue;
-            float3 nearestPos = default;
-            for (int i = 0; i < count; i++)
+            GatherDropPads(em, in planet, out FixedList128Bytes<TroopDropPad> pads);
+            guarded = pads.Length > 0;
+            if (!guarded)
             {
-                if (!TurretSlotAlive(buffer[i]))
-                    continue;
-                float3 pad = PlanetaryDefenseMath.GetSlotWorldPositionNear(
-                    pos, planet.Position, planet.Scale, planet.Level, i, count, mapW, mapH);
-                if (!TurretThreatensUnload(
-                        pad, TurretEngageRange(buffer[i].TurretLevel), pos, in planet, mapW, mapH))
-                    continue;
-                float dist = ToroidalMapEcs.ToroidalDistance(pos, pad, mapW, mapH);
-                if (dist >= nearestDist)
-                    continue;
-                nearestDist = dist;
-                nearest = i;
-                nearestPos = pad;
+                brain.DropPlanetId = 0;
+                return;
             }
 
-            if (nearest < 0)
-                return false;
+            // One sphere a second after the dwell. The ring carries the hull round meanwhile.
+            int chunk = PeopleTransportMath.GetTransferChunk(ship.ShipLevel, planet.Level);
+            int launches = math.max(1, PeopleTransportMath.GetEscortSlotCount(ship.CurrentPeople, chunk));
+            float lastLaunch = PeopleTransportConstants.OrbitDwellBeforeTransferSeconds +
+                               (launches - 1) * PeopleTransportConstants.UnloadDispatchIntervalSeconds;
 
-            int stick = brain.TurretSlot;
-            if (stick >= 0 && stick < count && stick != nearest && TurretSlotAlive(buffer[stick]))
+            float3 fromPlanet = ToroidalMapEcs.ShortestOffsetXZ(planet.Position, pos, mapW, mapH);
+            float shipAngle = math.atan2(fromPlanet.z, fromPlanet.x);
+
+            // Already in the ring with a gap overhead. Drop here instead of flying on.
+            if (inGoalRing)
             {
-                float3 stickPos = PlanetaryDefenseMath.GetSlotWorldPositionNear(
-                    pos, planet.Position, planet.Scale, planet.Level, stick, count, mapW, mapH);
-                if (TurretThreatensUnload(
-                        stickPos, TurretEngageRange(buffer[stick].TurretLevel), pos, in planet, mapW, mapH))
+                float limit = dropping ? DropHoldCover : DropEnterCover;
+                if (DropBlockers(in pads, in planet, shipAngle, lastLaunch, limit, out _) == 0)
                 {
-                    float stickDist = ToroidalMapEcs.ToroidalDistance(pos, stickPos, mapW, mapH);
-                    if (stickDist <= nearestDist + 8f)
-                    {
-                        turretPos = stickPos;
-                        return true;
-                    }
+                    brain.DropPlanetId = planet.PlanetId;
+                    brain.DropAngle = shipAngle;
+                    brain.DropPhase = BotDropPhase.Dropping;
+                    return;
                 }
             }
 
-            brain.TurretSlot = (byte)nearest;
-            turretPos = nearestPos;
-            return true;
+            if (!planned || now >= brain.DropPlanNext)
+            {
+                brain.DropAngle = ChooseDropAngle(
+                    in pads, in planet, pos, shipAngle, planned, brain.DropAngle, lastLaunch,
+                    titanReach, orbitElapsed, mapW, mapH);
+                brain.DropPlanetId = planet.PlanetId;
+                brain.DropPlanNext = now + DecisionInterval;
+            }
+
+            // Nearest turret in the way. The one already under fire is kept unless another
+            // is much closer, so the nose does not hunt between two.
+            int blockers = DropBlockers(
+                in pads, in planet, brain.DropAngle, lastLaunch, DropOpenCover, out _);
+            int best = -1;
+            float bestDist = float.MaxValue;
+            for (int i = 0; i < pads.Length; i++)
+            {
+                if ((blockers & (1 << i)) == 0)
+                    continue;
+                float dist = ToroidalMapEcs.ToroidalDistance(
+                    pos, PadPosition(pos, in planet, pads[i].Angle, mapW, mapH), mapW, mapH);
+                if (pads[i].Slot == brain.TurretSlot)
+                    dist -= 8f;
+                if (dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                best = i;
+            }
+
+            if (best < 0)
+                return;
+            brain.TurretSlot = (byte)pads[best].Slot;
+            brain.DropPhase = BotDropPhase.ClearingTurret;
+            turretPos = PadPosition(pos, in planet, pads[best].Angle, mapW, mapH);
+        }
+
+        /// <summary>
+        /// Turrets that have to go before troops can land at <paramref name="dropAngle"/>, as a
+        /// bit per entry of <paramref name="pads"/>. The one with the longest shot goes first,
+        /// until the fire left (<paramref name="left"/>) fits under <paramref name="limit"/>.
+        /// 0 is an open gap.
+        /// </summary>
+        static int DropBlockers(
+            in FixedList128Bytes<TroopDropPad> pads,
+            in PlanetSnap planet,
+            float dropAngle,
+            float lastLaunch,
+            float limit,
+            out float left)
+        {
+            // A world has at most six pads. Eight lanes hold them without an allocation.
+            float4x2 cover = default;
+            left = 0f;
+            for (int i = 0; i < pads.Length; i++)
+            {
+                TroopDropPad pad = pads[i];
+                float c = TroopDropMath.DropCover(
+                    in pad, dropAngle, math.max(0.25f, planet.Scale), planet.Level,
+                    PeopleTransportConstants.OrbitDwellBeforeTransferSeconds, lastLaunch);
+                cover[i >> 2][i & 3] = c;
+                left += c;
+            }
+
+            int blockers = 0;
+            while (left > limit)
+            {
+                int worst = -1;
+                float most = 0f;
+                for (int i = 0; i < pads.Length; i++)
+                {
+                    float c = cover[i >> 2][i & 3];
+                    if ((blockers & (1 << i)) != 0 || c <= most)
+                        continue;
+                    most = c;
+                    worst = i;
+                }
+
+                if (worst < 0)
+                    break;
+                blockers |= 1 << worst;
+                left -= most;
+            }
+
+            return blockers;
+        }
+
+        /// <summary>
+        /// Cheapest place on the ring to unload. Costs are in world units of flight: the way
+        /// round to the spot, plus <see cref="DropKillUnits"/> for each turret that would have
+        /// to be shot first. A gap a short way round beats fighting through the near side.
+        /// </summary>
+        static float ChooseDropAngle(
+            in FixedList128Bytes<TroopDropPad> pads,
+            in PlanetSnap planet,
+            float3 pos,
+            float shipAngle,
+            bool planned,
+            float plannedAngle,
+            float lastLaunch,
+            float titanReach,
+            double orbitElapsed,
+            float mapW,
+            float mapH)
+        {
+            PlanetOrbitMath.GetRingRadiiWorld(
+                math.max(0.25f, planet.Scale), planet.Level, out _, out _, out float center);
+            float3 moon = ToroidalMapEcs.ShortestOffsetXZ(
+                planet.Position, MoonPosition(pos, planet, orbitElapsed, mapW, mapH), mapW, mapH);
+            float moonAngle = math.atan2(moon.z, moon.x);
+            float moonClear = MoonDockReach(planet, titanReach) + MoonGoalGap;
+            float moonGap = math.acos(math.clamp(
+                1f - moonClear * moonClear / (2f * center * center), -1f, 1f));
+
+            float bestAngle = shipAngle;
+            float bestCost = float.MaxValue;
+            for (int i = planned ? -1 : 0; i < DropCandidates; i++)
+            {
+                float angle = i < 0 ? plannedAngle : shipAngle + i * (2f * math.PI / DropCandidates);
+                float cost = math.abs(TroopDropMath.AngleDelta(shipAngle, angle)) * center;
+                if (i < 0)
+                    cost -= DropStickUnits;
+                if (math.abs(TroopDropMath.AngleDelta(moonAngle, angle)) < moonGap)
+                    cost += DropMoonUnits;
+                int blockers = DropBlockers(
+                    in pads, in planet, angle, lastLaunch, DropOpenCover, out float left);
+                cost += DropCoverUnits * left;
+                for (int p = 0; p < pads.Length; p++)
+                {
+                    if ((blockers & (1 << p)) != 0)
+                        cost += DropKillUnits * math.max(0.25f, pads[p].Health01);
+                }
+
+                if (cost >= bestCost)
+                    continue;
+                bestCost = cost;
+                bestAngle = angle;
+            }
+
+            return bestAngle;
+        }
+
+        /// <summary>Point at an angle around the planet, on the map tile nearest the ship.</summary>
+        static float3 AroundPlanetPoint(
+            float3 shipPos, in PlanetSnap planet, float angle, float radius, float mapW, float mapH)
+        {
+            float3 point = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH) +
+                           new float3(math.cos(angle), 0f, math.sin(angle)) * radius;
+            point.y = 0f;
+            return point;
+        }
+
+        static float3 PadPosition(float3 shipPos, in PlanetSnap planet, float angle, float mapW, float mapH) =>
+            AroundPlanetPoint(
+                shipPos, in planet, angle,
+                PlanetaryDefenseMath.GetSlotRingRadiusWorld(math.max(0.25f, planet.Scale), planet.Level),
+                mapW, mapH);
+
+        /// <summary>
+        /// Firing point just outside the orbit ring. It is not a dwell, so troops do not
+        /// launch from it. It stays as close to the drop spot as gun range and a clear line
+        /// past the planet allow, so the hull is not drawn round in front of other turrets.
+        /// </summary>
+        static float3 TurretStandoff(
+            float3 shipPos,
+            in PlanetSnap planet,
+            float3 turretPos,
+            float dropAngle,
+            float gunRange,
+            float mapW,
+            float mapH)
+        {
+            float scale = math.max(0.25f, planet.Scale);
+            PlanetOrbitMath.GetRingRadiiWorld(scale, planet.Level, out _, out float outer, out _);
+            float stand = outer + 3.5f;
+            float pad = PlanetaryDefenseMath.GetSlotRingRadiusWorld(scale, planet.Level);
+            float body = BodyCollisionMath.GetPlanetBodyRadiusWorld(scale);
+            float3 turret = ToroidalMapEcs.ShortestOffsetXZ(planet.Position, turretPos, mapW, mapH);
+            float turretAngle = math.atan2(turret.z, turret.x);
+
+            float reach = gunRange * 0.8f;
+            float inRange = math.acos(math.clamp(
+                (stand * stand + pad * pad - reach * reach) / (2f * stand * pad), -1f, 1f));
+            float inSight = math.acos(math.saturate(body / pad)) + math.acos(math.saturate(body / stand)) - 0.35f;
+            float swing = math.max(0f, math.min(inRange, inSight));
+            float angle = turretAngle +
+                          math.clamp(TroopDropMath.AngleDelta(turretAngle, dropAngle), -swing, swing);
+            return AroundPlanetPoint(shipPos, in planet, angle, stand, mapW, mapH);
+        }
+
+        /// <summary>
+        /// Next point to fly at on the way to <paramref name="target"/>. That is the target
+        /// itself when the planet is not in the way, and otherwise a point further round,
+        /// outside the orbit ring.
+        /// </summary>
+        static float3 RouteAroundPlanet(
+            float3 shipPos, in PlanetSnap planet, float3 target, float mapW, float mapH, out bool routed)
+        {
+            routed = false;
+            PlanetOrbitMath.GetRingRadiiWorld(
+                math.max(0.25f, planet.Scale), planet.Level, out float inner, out float outer, out _);
+            float2 from = ToroidalMapEcs.ShortestOffsetXZ(planet.Position, shipPos, mapW, mapH).xz;
+            float2 to = from + ToroidalMapEcs.ShortestOffsetXZ(shipPos, target, mapW, mapH).xz;
+            float2 leg = to - from;
+            float along = math.saturate(-math.dot(from, leg) / math.max(1e-4f, math.lengthsq(leg)));
+            if (math.length(from + leg * along) >= math.min(inner, math.length(from)) - 0.05f)
+                return target;
+
+            routed = true;
+            float lane = outer + 4f;
+            float range = math.length(from);
+            float fromAngle = math.atan2(from.y, from.x);
+            float turn = TroopDropMath.AngleDelta(fromAngle, math.atan2(to.y, to.x));
+            // From far off, the nearest point that clears the planet is the tangent.
+            float step = math.max(0.7f, range > lane ? math.acos(lane / range) : 0f);
+            return AroundPlanetPoint(
+                shipPos, in planet, fromAngle + math.clamp(turn, -step, step), lane, mapW, mapH);
         }
 
         static void SetPlanet(ref BotShipBrain brain, BotTaskKind task, in PlanetSnap planet)
@@ -7030,8 +7238,10 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Points a titan at <paramref name="gunPoint"/> the way a player holds Shift:
-        /// every turret yaws to that world point, including behind the nose.
+        /// Points a titan's guns at <paramref name="gunPoint"/>: every turret yaws to
+        /// that world point, including behind the nose. The flight heading written here
+        /// is what keeps this apart from a player's Shift, which auto-targets instead
+        /// (<see cref="MegaShipWeaponAim.IsBrainPointAim"/>).
         /// <see cref="ShipInput.AimPlanarDir"/> is the flight heading until this
         /// runs, and is copied to <see cref="ShipInput.MovePlanarDir"/> so the hull
         /// keeps turning. Map width and height come from <see cref="MapStateSingleton"/>.
@@ -7058,7 +7268,7 @@ namespace TitanOrbit.ECS
             input.MovePlanarDir = flight;
             input.AimPlanarDir = new float2(gunOff.x / gunLen, gunOff.z / gunLen);
             input.AimDistance = gunLen;
-            // Same Shift flag a player holds on a titan. No speed burst on a MEGA.
+            // With MovePlanarDir set, this bit means point aim. No speed burst on a MEGA.
             input.Overdrive = true;
         }
 

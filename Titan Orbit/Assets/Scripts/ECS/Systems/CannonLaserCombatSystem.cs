@@ -270,7 +270,6 @@ namespace TitanOrbit.ECS
                 : default;
             bool heal = EntityManager.HasComponent<ShipLoadoutState>(mega)
                         && EntityManager.GetComponentData<ShipLoadoutState>(mega).HealingBulletsActive;
-            bool ownerShift = input.Overdrive;
             int attackerNet = EntityManager.HasComponent<GhostOwner>(mega)
                 ? EntityManager.GetComponentData<GhostOwner>(mega).NetworkId
                 : 0;
@@ -300,10 +299,10 @@ namespace TitanOrbit.ECS
                             && TryValidateLock(
                                 mega, target, ship.Team, heal, muzzle, acquireRange,
                                 mapW, mapH, moonElapsed, focusHint, preferredAim, out aimPoint);
-            // Lasers auto-aim whether or not the hull is moving. The cursor
-            // only steers a laser while Shift is held.
+            // Lasers auto-aim whether or not the hull is moving or Shift is held.
+            // Only an AI titan's chosen point steers a laser without a lock.
             bool canBurn = haveLock;
-            bool mouseStream = ownerShift;
+            bool mouseStream = MegaShipWeaponAim.IsBrainPointAim(in input);
             if (!canBurn && !mouseStream)
             {
                 WriteLaserOff(gunners, mountIndex, in mount);
@@ -330,7 +329,7 @@ namespace TitanOrbit.ECS
 
             // Energy is firePower × fireRate per second for the whole burn.
             // Damage still ramps 50%→500% on a locked subject (a retarget is
-            // thin again). Shift mouse-aim with no lock spends the same flat
+            // thin again). AI point aim with no lock spends the same flat
             // rate and deals no hitscan. A partial last tick scales damage by
             // the fraction of that flat slice the pool could pay.
             float energyPerSec = CannonLaserMath.ComputeDps(mount.FirePower, mount.FireRate);
@@ -438,21 +437,31 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Hides every cannon beam when Fire is up. Charge stays on the last
         /// lock entity so the same target does not restart at 50%. Lockout
-        /// stays until the pool is above 10% of max.
+        /// stays until the pool is above 10% of max. A player holding Shift keeps
+        /// the published lock (no burn) so the target reticles can show it.
         /// </summary>
         void Quench(Entity mega)
         {
+            bool showLocks = IsShowingLocksWithoutFire(mega);
             if (EntityManager.HasBuffer<ShipWeaponMountElement>(mega))
             {
                 var mounts = EntityManager.GetBuffer<ShipWeaponMountElement>(mega);
                 var gunners = EntityManager.HasBuffer<MegaShipGunnerSlotElement>(mega)
                     ? EntityManager.GetBuffer<MegaShipGunnerSlotElement>(mega)
                     : default;
+                var aims = EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega)
+                    ? EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega)
+                    : default;
                 ShipWeaponKind.RestoreMountKindsFromGhostedSlots(mounts, gunners);
                 for (int m = 0; m < mounts.Length; m++)
                 {
-                    if (ShipWeaponKind.IsCannonLaser(mounts[m], gunners, m))
-                        WriteLaserOff(gunners, m, mounts[m]);
+                    if (!ShipWeaponKind.IsCannonLaser(mounts[m], gunners, m))
+                        continue;
+                    // MegaShipAutoFireSystem wrote this slot earlier in the tick.
+                    if (showLocks && aims.IsCreated && m < aims.Length
+                        && aims[m].Target != Entity.Null && aims[m].Target != mega)
+                        continue;
+                    WriteLaserOff(gunners, m, mounts[m]);
                 }
             }
 
@@ -467,6 +476,17 @@ namespace TitanOrbit.ECS
 
             megaState.CannonLaserPulseOn = false;
             EntityManager.SetComponentData(mega, megaState);
+        }
+
+        /// <summary>True while a living player holds Shift on this MEGA without firing.</summary>
+        bool IsShowingLocksWithoutFire(Entity mega)
+        {
+            if (!EntityManager.HasComponent<ShipInput>(mega)
+                || !EntityManager.HasComponent<ShipState>(mega)
+                || EntityManager.GetComponentData<ShipState>(mega).IsDead)
+                return false;
+            var input = EntityManager.GetComponentData<ShipInput>(mega);
+            return !input.Fire.IsSet && MegaShipWeaponAim.IsShiftAutoAim(in input);
         }
 
         /// <summary>
@@ -600,7 +620,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Shift mouse-aim with no lock: keep the beam on along the cursor ray
+        /// AI titan point aim with no lock: keep the beam on along the aim ray
         /// (clamped to weapon range) so it matches the projectile guns.
         /// </summary>
         static void WriteMouseAim(

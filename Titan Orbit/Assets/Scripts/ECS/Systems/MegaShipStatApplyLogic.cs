@@ -360,8 +360,8 @@ namespace TitanOrbit.ECS
                 motor.ChassisReferenceHealth = Mathf.Max(1f, effective.healthCap);
                 motor.RammingPower = Mathf.Max(0f, effective.rammingPower);
                 motor.ThrustEnergyDrainPerSecond = 2f;
-                // [TITAN-ORBIT] MEGAs have no overdrive. Shift locks heading and aims
-                // all MEGA guns at the mouse — keep OD multipliers at 1 so HUD / motor stay flat.
+                // [TITAN-ORBIT] MEGAs have no overdrive. Shift locks heading and
+                // auto-targets with every gun — keep OD multipliers at 1 so HUD / motor stay flat.
                 motor.OverdriveSpeedMultiplier = 1f;
                 motor.OverdriveThrustMultiplier = 1f;
                 motor.OverdriveEnergyDrainMultiplier = 1f;

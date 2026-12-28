@@ -284,7 +284,7 @@ namespace TitanOrbit.Game
 
             // [TITAN-ORBIT] Shift alone (not AND thrust). Regular ships: OVERDRIVE
             // burst while thrusting; the hull still yaws. Weapon components and
-            // shots track the mouse even when Shift is up. MEGAs: same bit is heading-lock / mouse-aim
+            // shots track the mouse even when Shift is up. MEGAs: same bit is heading-lock / auto-target
             // (no speed burst). Clear while stowed so prediction does not fight
             // turret possession.
             bool overdrive = !turretControl && _input.OverdriveHeld;

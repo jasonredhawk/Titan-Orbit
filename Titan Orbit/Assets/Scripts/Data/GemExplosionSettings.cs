@@ -110,11 +110,20 @@ namespace TitanOrbit.Data
 
         [Tooltip(
             "Hull collider radius (world units) that launches at exactly Damage Expulsion Power " +
-            "Min / Max. Spill distance scales with hull radius / this, so a Titan three times as " +
-            "wide throws its cargo three times as far. 1 is a typical level-1 hull; Titans run " +
-            "about 2 to 5. Lower = every ship spills farther. 0 falls back to 1.")]
+            "Min / Max. Spill distance scales with hull radius / this, so a hull twice as wide " +
+            "throws its cargo twice as far. 1 is a typical level-1 hull, level 6 is about 1.8. " +
+            "Lower = every ship spills farther. 0 falls back to 1.")]
         [Min(0f)]
         public float DamageExpelReferenceHullRadius = 1f;
+
+        [Tooltip(
+            "Hull radius (world units) every Titan uses for spill distance in place of its real " +
+            "collider, which runs up to 5 and threw cargo across the screen. 2 is one step above " +
+            "a typical level-6 hull, so a Titan spills like a level 7. Lower = Titans spill " +
+            "closer. Under about 1.9 the longest Titans can scoop their own gems again. " +
+            "0 falls back to 2.")]
+        [Min(0f)]
+        public float DamageExpelTitanHullRadius = 2f;
 
         [Header("Cargo dump power (V)")]
         [Tooltip(
@@ -174,6 +183,8 @@ namespace TitanOrbit.Data
             DamageExpelPowerMax = Mathf.Max(DamageExpelPowerMin, DamageExpelPowerMax);
             if (DamageExpelReferenceHullRadius <= 0f)
                 DamageExpelReferenceHullRadius = 1f;
+            if (DamageExpelTitanHullRadius <= 0f)
+                DamageExpelTitanHullRadius = 2f;
             if (VoluntaryExpelPower <= 0f)
                 VoluntaryExpelPower = 8f;
             // Old assets omit this field and deserialize 0. 0 means the four-second window.

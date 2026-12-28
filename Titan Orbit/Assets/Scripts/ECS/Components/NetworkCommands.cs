@@ -370,6 +370,31 @@ namespace TitanOrbit.ECS
     public struct ResumeExistingShipCommand : IRpcCommand { }
 
     /// <summary>
+    /// [NETCODE] This client lost its link and came straight back by itself. The server puts it
+    /// back in the hull that is waiting in the world, where it was and with its cargo, or
+    /// resumes the saved ship at home when that time has run out. Resent until
+    /// <see cref="RejoinShipResultRpc"/> arrives. Handled by <see cref="RejoinShipManagementSystem"/>.
+    /// The numbers are only for the server log: nobody can read a phone browser's console.
+    /// </summary>
+    public struct ReconnectShipCommand : IRpcCommand
+    {
+        /// <summary>What the client noticed. A <c>ClientReconnectFlow.DropCause</c> value.</summary>
+        public byte Cause;
+
+        /// <summary>How many joins it took to get back in.</summary>
+        public byte Attempts;
+
+        /// <summary>Seconds with no server update before the client gave the old link up.</summary>
+        public float SilentSeconds;
+
+        /// <summary>Seconds the page was hidden just before the drop. 0 when it stayed in front.</summary>
+        public float HiddenSeconds;
+
+        /// <summary>Seconds from giving up the old link to being back in the match.</summary>
+        public float OutageSeconds;
+    }
+
+    /// <summary>
     /// [NETCODE] Client wants a new ship and team; server destroys the persisted ship and clears
     /// CommandTarget. Handled by <see cref="RejoinShipManagementSystem"/>.
     /// </summary>
