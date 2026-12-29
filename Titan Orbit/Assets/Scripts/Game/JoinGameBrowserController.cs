@@ -83,6 +83,9 @@ namespace TitanOrbit.Game
         /// </summary>
         public bool IsHandedOffToLoading { get; private set; }
 
+        /// <summary>True from a row's Join click until that attempt has succeeded or failed.</summary>
+        public bool IsJoinInProgress => _joinInProgress;
+
         /// <summary>Stops the loading-handoff latch so Join Team / menu can show again.</summary>
         public void ClearLoadingHandoff() => IsHandedOffToLoading = false;
 
@@ -1109,6 +1112,10 @@ namespace TitanOrbit.Game
                     // The row they clicked is the match to retry. Do not ask for a new game.
                     _autoRequestMatchSent = true;
                     string detail = TitanOrbitSessionManager.Instance.LastStatusMessage;
+                    // The loading screen replaces this list while a join runs. Without bringing
+                    // the list back, a match that refused us left that screen up for good.
+                    if (!IsVisible && IsHandedOffToLoading)
+                        OpenBrowser(allowNewMatchRequest: false);
                     SetStatus(string.IsNullOrEmpty(detail) ? "Join failed. Try Refresh or another lobby." : detail);
                     return;
                 }
@@ -1123,7 +1130,8 @@ namespace TitanOrbit.Game
                     // Connection failed — restore the browser with the error status for retry.
                     SetStatus(TitanOrbitSessionManager.Instance.LastStatusMessage ??
                               "Connection timed out. Tap Refresh — the server may be offline.");
-                    if (!IsVisible)
+                    // No handoff means the player chose Main Menu while it was loading. Stay there.
+                    if (!IsVisible && IsHandedOffToLoading)
                         OpenBrowser(allowNewMatchRequest: false);
                     else
                         _autoRequestMatchSent = true;

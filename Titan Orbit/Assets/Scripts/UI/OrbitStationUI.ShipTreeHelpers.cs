@@ -616,15 +616,14 @@ namespace TitanOrbit.UI
                 currentShip, storePlanet.PlanetId, view.Level, view.BranchIndex);
             bool ladderOk = !string.IsNullOrEmpty(viewChassisId);
             bool canApplyPurchase = ladderOk || (view.Node != null && view.Node.shipData != null);
-            bool canSwapHull = isCurrent && !tierBlockedByHome && !tierBlockedByStore
+            bool canSwapHull = isCurrent
                 && CardShopSystem.Instance.CanSwapShipAtSameTreeSlot(currentShip, storePlanet, view.Level, view.BranchIndex, out _);
-            // Bought cards stay Free only when this moon can still sell that hull.
-            // A level-6 card on a level-3 moon stays locked.
+            // Bought cards stay Free on every moon, including one whose level is below that hull.
+            // Cards on a branch they have not bought keep the planet-level lock.
             bool ownedSlot = view.Level < 7
                 && OwnedShipLadder.Contains(currentShip.OwnedLadderMask, view.Level, view.BranchIndex);
             bool canReclaim = ownedSlot
                 && canApplyPurchase
-                && !tierBlockedByStore
                 && !megaOccupied
                 && !megaUnarmed
                 && !IsAlreadyFlyingUpgradeSlot(view.Level, view.BranchIndex);
@@ -997,7 +996,7 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Handles upgrade purchase, same-tier hull swap, a same-slot Titan swap,
         /// or debug-free selection. Routes to ECS RPC or legacy Netcode RPC.
-        /// Owned family cards stay locked when this moon is below that hull's level.
+        /// Owned family cards are free on any moon, even one below that hull's level.
         /// A Titan already in flight may only swap onto the same tree slot, for free.
         /// </summary>
         internal void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
@@ -1057,7 +1056,8 @@ namespace TitanOrbit.UI
                 // Already flying a Titan: only this same tree slot on this moon is a free swap.
                 bool titanSlotSwap = CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
                     currentShip, storePlanet, nodeLevel, targetBranchIndex, out _);
-                if (nodeLevel < 7
+                if (!ownedCard
+                    && nodeLevel < 7
                     && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, storePlanet.PlanetLevel))
                 {
                     MoonOrbitClientState.SetStoreMessage("Planet level too low.");
@@ -1130,7 +1130,8 @@ namespace TitanOrbit.UI
             bool legacySame = nodeLevel == currentShip.ShipLevel && targetBranchIndex == currentShip.BranchIndex;
             bool legacyTitanSwap = CardShopSystem.Instance.CanSwapTitanAtSameTreeSlot(
                 currentShip, storePlanet, nodeLevel, targetBranchIndex, out _);
-            if (nodeLevel < 7
+            if (!legacyOwned
+                && nodeLevel < 7
                 && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, storePlanet.PlanetLevel))
                 return;
             if (!legacyOwned && !legacyNext && !legacySame && !legacyTitanSwap)

@@ -360,9 +360,10 @@ namespace TitanOrbit.Systems
 
         /// <summary>
         /// True when this docked moon's hull at the player's current ladder slot is a
-        /// different chassis (another family's L3). Levels 1–6 still require home and
-        /// store planet level, and the move is free. A Titan uses
-        /// <see cref="CanSwapTitanAtSameTreeSlot"/> instead — same tree slot, also free.
+        /// different chassis (another family's L3). The move is free, and neither the
+        /// home nor the store planet level matters: the player already unlocked this
+        /// card. A Titan uses <see cref="CanSwapTitanAtSameTreeSlot"/> instead — same
+        /// tree slot, also free.
         /// </summary>
         public bool CanSwapShipAtSameTreeSlot(
             Starship ship, Planet storePlanet, int targetLevel, int targetBranchIndex, out string chassisId)
@@ -373,8 +374,7 @@ namespace TitanOrbit.Systems
             if (targetLevel != ship.ShipLevel || targetBranchIndex != ship.BranchIndex)
                 return false;
 
-            HomePlanet homePlanet = FindHomePlanetForTeam(ship.ShipTeam);
-            if (homePlanet == null)
+            if (FindHomePlanetForTeam(ship.ShipTeam) == null)
                 return false;
 
             bool isHome = storePlanet is HomePlanet hp && hp.AssignedTeam == ship.ShipTeam;
@@ -383,16 +383,8 @@ namespace TitanOrbit.Systems
                 return false;
 
             // --- Titans use the same-slot Titan swap, not this family-hull move ---
-            // [TITAN-ORBIT] Planets cap at 6, so this level check would block every
-            // Titan. Same-slot Titan swaps go through CanSwapTitanAtSameTreeSlot.
+            // Same-slot Titan swaps go through CanSwapTitanAtSameTreeSlot.
             if (targetLevel >= 7)
-                return false;
-
-            if (targetLevel > homePlanet.HomePlanetLevel)
-                return false;
-            // [TITAN-ORBIT] The moon must be able to sell this hull. A level-6 ship
-            // on a level-3 moon cannot swap onto that moon's level-6 family card.
-            if (!OwnedShipLadder.PlanetOffersHullLevel(targetLevel, storePlanet.PlanetLevel))
                 return false;
 
             chassisId = GetChassisIdForUpgradeLadderSlot(ship, storePlanet.PlanetId, targetLevel, targetBranchIndex);

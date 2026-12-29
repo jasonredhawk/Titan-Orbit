@@ -1265,7 +1265,10 @@ namespace TitanOrbit.Game
             // before this frame decides the map is already loaded.
             EcsGameBridge.ConsumeSessionLeave();
             if (!connected && !connecting)
+            {
                 EcsGameBridge.IsMapLoadingComplete();
+                ReleaseLoadingLatchesWhenIdle();
+            }
 
             // --- Hidden Orbit Menu warmup while connecting / loading ---
             // [TITAN-ORBIT] Start as soon as Play begins so chrome Instantiates under the
@@ -1523,6 +1526,22 @@ namespace TitanOrbit.Game
 
             if (shipStatsPanel != null)
                 shipStatsPanel.SetActive(showGameplayHud);
+        }
+
+        /// <summary>
+        /// Nothing is connected or connecting, so there is nothing to load. These latches are
+        /// normally dropped when the map is ready or by the Escape menu. A link that died during
+        /// the load reached neither, and the loading screen covered the menu from then on.
+        /// </summary>
+        void ReleaseLoadingLatchesWhenIdle()
+        {
+            if (EcsGameBridge.HasClientNetworkId())
+                return;
+
+            _holdLoadingOverlay = false;
+            // A join in progress still needs its handoff to know the list has to come back.
+            if (_joinBrowser != null && !_joinBrowser.IsJoinInProgress)
+                _joinBrowser.ClearLoadingHandoff();
         }
 
         /// <summary>

@@ -4,7 +4,9 @@ using TitanOrbit.Input;
 using TitanOrbit.NetCode;
 using TitanOrbit.Shared;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.UI;
 using UnityEngine.UI;
 
 namespace TitanOrbit.Game
@@ -13,7 +15,8 @@ namespace TitanOrbit.Game
     /// Client-only mouse pointer. Hides the OS pointer while flying and draws a
     /// screen-space reticle that follows the mouse: general crosshair, MEGA reticle, or
     /// MEGA+Shift auto-target. Menus, loading, death, and match-end show the custom menu
-    /// pointer instead. Touch UI leaves the OS default alone.
+    /// pointer instead, and so does hovering a HUD button or the minimap in flight.
+    /// Touch UI leaves the OS default alone.
     /// <para>
     /// [TITAN-ORBIT] We do <em>not</em> use <c>Cursor.SetCursor</c> for the combat look.
     /// Windows hardware cursors are capped at 32×32 (thin line art vanishes), so a UI Image
@@ -47,10 +50,10 @@ namespace TitanOrbit.Game
             /// <summary>Flying a MEGA with Shift up (guns follow the cursor).</summary>
             Mega = 2,
 
-            /// <summary>MEGA with Shift held: hull heading locked, guns auto-target.</summary>
+            /// <summary>MEGA with Shift held: hull heading locked, guns auto-target if the GameManager checkbox is on.</summary>
             MegaShift = 3,
 
-            /// <summary>Custom arrow — menus, loading, death, match-end, or no local ship.</summary>
+            /// <summary>Custom arrow — menus, loading, death, match-end, no local ship, or hovering the HUD.</summary>
             Menu = 4,
         }
 
@@ -77,6 +80,12 @@ namespace TitanOrbit.Game
 
         /// <summary>On-screen size of every aim reticle in overlay pixels. The menu pointer has its own size.</summary>
         const float CursorSizePixels = 40f;
+
+        /// <summary>
+        /// How long the menu pointer stays after the mouse leaves the HUD. Upgrade-bar chips
+        /// have gaps between them, so without this the pointer strobes along the row.
+        /// </summary>
+        const float UiHoverLingerSeconds = 0.08f;
 
         /// <summary>Ice-cyan tint so white pack icons read as HUD chrome on the dark map.</summary>
         static readonly Color ReticleColor = new Color(0.45f, 0.92f, 1f, 1f);
@@ -108,6 +117,9 @@ namespace TitanOrbit.Game
         /// always applies (we never assume the OS arrow is already showing).
         /// </summary>
         GameplayCursorMode _appliedMode = (GameplayCursorMode)(-1);
+
+        /// <summary>Unscaled time until which the last HUD hover still counts. See <see cref="UiHoverLingerSeconds"/>.</summary>
+        float _uiHoverUntil;
 
         /// <summary>Same NceGameRoot input reader — Shift maps to <see cref="PlayerInputHandler.OverdriveHeld"/>.</summary>
         PlayerInputHandler _input;
@@ -194,7 +206,15 @@ namespace TitanOrbit.Game
         /// </summary>
         void LateUpdate()
         {
-            GameplayCursorMode next = ResolveMode();
+            GameplayCursorMode mode = ResolveMode();
+
+            // --- HUD hover ---
+            // Only the picture changes. The ship still aims at the mouse, and the titan
+            // guns below keep the mode they had, so their target reticles stay up.
+            GameplayCursorMode next = mode;
+            if (mode != GameplayCursorMode.SystemDefault && IsHoveringHud())
+                next = GameplayCursorMode.Menu;
+
             if (next != _appliedMode)
             {
                 ApplyMode(next);
@@ -213,8 +233,8 @@ namespace TitanOrbit.Game
             if (_targetReticles != null)
             {
                 _targetReticles.SetShown(
-                    ShouldShowTargetReticles(next),
-                    haveMouse && next == GameplayCursorMode.MegaShift,
+                    ShouldShowTargetReticles(mode),
+                    haveMouse && mode == GameplayCursorMode.MegaShift,
                     screen);
             }
         }
@@ -222,9 +242,12 @@ namespace TitanOrbit.Game
         /// <summary>
         /// True while the local titan is auto-targeting: Shift on desktop, or the BOOST
         /// hold on touch, where <see cref="ResolveMode"/> never leaves the default pointer.
+        /// Never with the GameManager checkbox off, when Shift only locks the heading.
         /// </summary>
         bool ShouldShowTargetReticles(GameplayCursorMode mode)
         {
+            if (!TitanOrbitDebugFlags.MegaShipProjectileAutoAim)
+                return false;
             if (mode == GameplayCursorMode.MegaShift)
                 return true;
             if (mode != GameplayCursorMode.SystemDefault)
@@ -275,8 +298,7 @@ namespace TitanOrbit.Game
                 return GameplayCursorMode.SystemDefault;
 
             // --- Menus / overlays ---
-            // [TITAN-ORBIT] We do NOT switch to the menu pointer on every HUD hover. Upgrade-bar
-            // raycasts would flicker the cursor every time the mouse crossed a chip.
+            // Hovering a HUD button in flight is handled in LateUpdate, not here.
             if (UsesMenuCursorOverlay())
                 return GameplayCursorMode.Menu;
 
@@ -292,6 +314,38 @@ namespace TitanOrbit.Game
                 return shiftHeld ? GameplayCursorMode.MegaShift : GameplayCursorMode.Mega;
 
             return GameplayCursorMode.General;
+        }
+
+        /// <summary>
+        /// True while the mouse is on a HUD element that takes clicks (button, upgrade chip,
+        /// minimap), plus a short linger. Same rule as the fire gate in
+        /// <see cref="PlayerInputHandler"/>: where a click will not shoot, show the arrow.
+        /// Readouts with <c>raycastTarget</c> off let shots through, so they keep the crosshair.
+        /// </summary>
+        bool IsHoveringHud()
+        {
+            if (IsPointerOverUi())
+            {
+                _uiHoverUntil = Time.unscaledTime + UiHoverLingerSeconds;
+                return true;
+            }
+
+            return Time.unscaledTime < _uiHoverUntil;
+        }
+
+        /// <summary>
+        /// Reads the mouse hit the UI input module already found this frame.
+        /// [TITAN-ORBIT] Do not call <c>EventSystem.RaycastAll</c> here. It cost ~3ms a frame
+        /// when the fire gate did that, and the module has just done the same raycast.
+        /// </summary>
+        static bool IsPointerOverUi()
+        {
+            EventSystem events = EventSystem.current;
+            if (events == null || Mouse.current == null)
+                return false;
+
+            return events.currentInputModule is InputSystemUIInputModule module
+                && module.GetLastRaycastResult(Mouse.current.deviceId).isValid;
         }
 
         /// <summary>

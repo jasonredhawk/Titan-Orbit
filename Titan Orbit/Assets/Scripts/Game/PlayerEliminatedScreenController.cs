@@ -87,7 +87,7 @@ namespace TitanOrbit.Game
             if (!IsLocalPlayerEliminated(ship))
                 return;
 
-            if (_shownThisLife)
+            if (_shownThisLife || _leaving)
                 return;
 
             _shownThisLife = true;
@@ -154,20 +154,19 @@ namespace TitanOrbit.Game
                 _flow.NotifyReturningToMainMenu();
 
             var session = TitanOrbitSessionManager.Instance;
-            if (session != null)
+            try
             {
-                try
-                {
+                if (session != null)
                     await session.ReturnToMainMenuAsync();
-                }
-                catch (System.Exception ex)
-                {
-                    Debug.LogError("[PlayerEliminated] Leave failed: " + ex.Message);
-                    _leaving = false;
-                }
             }
-            else
+            catch (System.Exception ex)
             {
+                Debug.LogError("[PlayerEliminated] Leave failed: " + ex.Message);
+            }
+            finally
+            {
+                // This component outlives the match. Left set, Continue did nothing the next
+                // time the player was eliminated.
                 _leaving = false;
             }
         }

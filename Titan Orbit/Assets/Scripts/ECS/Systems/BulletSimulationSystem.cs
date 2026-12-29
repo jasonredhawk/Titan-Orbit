@@ -393,11 +393,13 @@ namespace TitanOrbit.ECS
                 // muzzle and only the impact flash shows. Takeoff clears IsFullyLanded.
                 bool ownerLandedOnMoon = SystemAPI.HasComponent<ShipMoonDockState>(entity) &&
                                          SystemAPI.GetComponentRO<ShipMoonDockState>(entity).ValueRO.IsFullyLanded;
-                bool ownerMayFire = input.ValueRO.Fire.IsSet && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
+                // Held, not "pressed this tick": a client under 60 FPS skips commands.
+                bool fireDown = input.ValueRO.IsFireDown();
+                bool ownerMayFire = fireDown && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
 
                 // The square fills on its own timer even when Fire is up, in orbit, or shocked.
                 // Only the shot is blocked.
-                if (!isMega && !input.ValueRO.Fire.IsSet)
+                if (!isMega && !fireDown)
                 {
                     if (weaponState.ValueRO.LastFiredMountIndex >= 0)
                         weaponState.ValueRW.LastFiredMountIndex = -1;
@@ -746,7 +748,7 @@ namespace TitanOrbit.ECS
                 return;
 
             int megaOwnerNet = ghostOwner.NetworkId;
-            // Player Shift leaves both false: auto-aim already turned the mounts.
+            // Shift auto-targeting leaves both false: auto-aim already turned the mounts.
             bool brainPointAim = MegaShipWeaponAim.IsBrainPointAim(in input);
             bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
                 in transform, in input, mapW, mapH, out _);

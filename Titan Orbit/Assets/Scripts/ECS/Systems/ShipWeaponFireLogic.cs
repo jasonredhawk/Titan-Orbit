@@ -499,7 +499,7 @@ namespace TitanOrbit.ECS
                 ResolveMountCombat(mount, fallbackDamage, fallbackFireRate,
                     out float damage, out float fireRate, out float energyCost, abilityAdd);
                 if (skipCannonLaserShots && laser)
-                    energyCost = math.max(0.01f, mount.FirePower);
+                    energyCost = LaserPulseCost(mount);
 
                 considered++;
                 if (remaining + 0.001f < energyCost)
@@ -550,7 +550,7 @@ namespace TitanOrbit.ECS
             bool skipCannonLaserShots)
         {
             if (skipCannonLaserShots && ShipWeaponKind.IsCannonLaser(mount))
-                return math.max(0.01f, mount.FirePower);
+                return LaserPulseCost(mount);
 
             ResolveMountCombat(mount, fallbackDamage, fallbackFireRate,
                 out _, out _, out float energyCost, abilityAdd);
@@ -558,19 +558,21 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Cost of one laser pulse: one fire interval of beam DPS
-        /// (<c>DPS / fireRate</c>). <see cref="CannonLaserMath.ComputeDps"/> is
-        /// fire power times fire rate, so the pulse cost is that barrel's fire power.
+        /// Cost of one laser pulse: one fire interval of beam drain
+        /// (<c>energy per second / fireRate</c>).
+        /// <see cref="CannonLaserMath.ComputeEnergyPerSecond"/> is fire power times
+        /// fire rate times <see cref="CannonLaserMath.EnergyPerDamage"/>, so the
+        /// pulse cost is half that barrel's fire power.
         /// </summary>
         public static float LaserPulseCost(in ShipWeaponMountElement mount)
         {
-            return math.max(0.01f, mount.FirePower);
+            return math.max(0.01f, mount.FirePower * CannonLaserMath.EnergyPerDamage);
         }
 
         /// <summary>
         /// Energy one shot (or laser pulse) takes from the hull pool.
         /// Regular barrels are fire power plus ability drain. MEGA projectiles
-        /// and lasers are that mount's fire power.
+        /// are that mount's fire power. Lasers are <see cref="LaserPulseCost"/>.
         /// </summary>
         public static float GetShotCost(
             in ShipWeaponMountElement mount,
@@ -579,7 +581,9 @@ namespace TitanOrbit.ECS
             float fallbackFireRate,
             float abilityEnergy)
         {
-            if (isMega || ShipWeaponKind.IsCannonLaser(mount))
+            if (ShipWeaponKind.IsCannonLaser(mount))
+                return LaserPulseCost(mount);
+            if (isMega)
                 return math.max(0.01f, mount.FirePower);
             return GetMountEnergyCost(mount, fallbackDamage, fallbackFireRate, abilityEnergy);
         }
@@ -1123,7 +1127,9 @@ namespace TitanOrbit.ECS
             if (mountIndex < 0 || mountIndex >= mounts.Length)
                 return 0f;
 
-            if (isMega || ShipWeaponKind.IsCannonLaser(mounts[mountIndex]))
+            if (ShipWeaponKind.IsCannonLaser(mounts[mountIndex]))
+                return LaserPulseCost(mounts[mountIndex]);
+            if (isMega)
                 return math.max(0.01f, mounts[mountIndex].FirePower);
 
             return GetMountEnergyCost(

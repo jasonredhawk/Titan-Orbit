@@ -198,11 +198,11 @@ namespace TitanOrbit.Core
         [SerializeField] RegularShipWeaponAim regularShipWeaponAim = RegularShipWeaponAim.Point;
 
         // [TITAN-ORBIT] Titan projectile mounts track the cursor in front of the
-        // nose while moving and while stopped. Holding Shift locks the heading and
-        // makes them auto-target while Fire is held. This switch does not change
-        // either of those. Lasers always auto-aim while Fire is held.
+        // nose while moving and while stopped. Holding Shift always locks the heading.
+        // This switch decides whether it also makes them auto-target, with a reticle
+        // per gun. Lasers always auto-aim while Fire is held.
         [Header("Mega Ships — Guns")]
-        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. Holding Shift locks the heading and makes those guns auto-target instead. This checkbox does not change either of those. Cannon lasers always auto-aim. Honored on the dedicated server.")]
+        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. Holding Shift locks the heading. On: Shift also makes those guns auto-target, with a cursor on each gun's target. Off: they keep aiming at the cursor while Shift is held. Cannon lasers always auto-aim. The client and the dedicated server each use the value they were built with, so rebuild both after changing it.")]
         [SerializeField] bool megaShipProjectileAutoAim;
 
         /// <summary>
@@ -363,9 +363,9 @@ namespace TitanOrbit.Core
         public bool RegularShipGunsPoint => regularShipWeaponAim == RegularShipWeaponAim.Point;
 
         /// <summary>
-        /// Inspector flag for Titan projectile auto-aim. Projectile guns track the
-        /// cursor in front of the nose while thrusting and while gliding, and
-        /// auto-target while Shift is held, so this no longer steers a flown hull.
+        /// Inspector flag for Titan projectile auto-aim. On, holding Shift makes the
+        /// projectile guns pick their own targets. Off, Shift only locks the heading
+        /// and they keep tracking the cursor in front of the nose.
         /// Cannon lasers always auto-aim, including while the hull is stopped.
         /// </summary>
         public bool MegaShipProjectileAutoAim => megaShipProjectileAutoAim;
@@ -711,9 +711,9 @@ namespace TitanOrbit.Core
             // [TITAN-ORBIT] Regular-ship gun aim is match rules. The dedicated server
             // publishes the scene value so shots and client meshes use the same mode.
             TitanOrbitDebugFlags.RegularShipGunsPoint = regularShipWeaponAim == RegularShipWeaponAim.Point;
-            // [TITAN-ORBIT] Titan projectile auto-aim is match rules. Lasers always
-            // acquire. WebGL never runs MegaShipAutoFireSystem — the dedicated server
-            // publishes this so barrels and shots stay on the nose together.
+            // [TITAN-ORBIT] Titan Shift auto-aim is match rules. Lasers always acquire.
+            // The dedicated server aims the shots, and the client reads the same value
+            // for its barrels, predicted recoil and target reticles.
             TitanOrbitDebugFlags.MegaShipProjectileAutoAim = megaShipProjectileAutoAim;
             // [TITAN-ORBIT] AI ships are match simulation. WebGL never runs the brain —
             // the dedicated server must publish the same toggle the Editor host uses.

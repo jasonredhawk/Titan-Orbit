@@ -309,8 +309,8 @@ namespace TitanOrbit.Game
             if (localOwner && em.HasComponent<ShipInput>(shipEntity))
             {
                 var localInput = em.GetComponentData<ShipInput>(shipEntity);
-                ownerFiring = localInput.Fire.IsSet;
-                localIdle = !localInput.Overdrive;
+                ownerFiring = localInput.IsFireDown();
+                localIdle = MegaShipWeaponAim.IsCursorAim(in localInput);
             }
             var arm = ShipWeaponArmState.Resolve(em, shipEntity);
             if (localOwner && hasMounts)
@@ -359,8 +359,8 @@ namespace TitanOrbit.Game
                     && (!isCannon || !localIdle))
                 {
                     // Projectile guns track the cursor while moving and while stopped.
-                    // A player holding Shift never gets here: those barrels follow the
-                    // server's locks below. Lasers do that with Shift up as well.
+                    // Shift auto-targeting never gets here: those barrels follow the
+                    // server's locks below. Lasers do that without it as well.
                     desiredBarrelWorld = Quaternion.LookRotation(ownerMouseDir, Vector3.up);
                     binding.RememberWorldYaw(i, PlanarYaw(ownerMouseDir));
                 }
@@ -561,9 +561,9 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Local MEGA owner: direction from this muzzle to the mouse world point
-        /// so barrels converge. With Shift up, projectile guns use this while
-        /// thrusting and while gliding, when the point is in front. False while a
-        /// player holds Shift — the guns pick their own targets. AI point aim
+        /// so barrels converge. Projectile guns use this while thrusting and while
+        /// gliding, when the point is in front. False while Shift is auto-targeting
+        /// — the guns pick their own targets. AI point aim
         /// works behind the nose too, including lasers, and falls back to a shared
         /// hull-center dir when distance is missing.
         /// </summary>

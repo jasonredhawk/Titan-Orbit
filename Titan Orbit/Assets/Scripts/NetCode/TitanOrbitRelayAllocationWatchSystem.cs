@@ -37,6 +37,13 @@ namespace TitanOrbit.NetCode
         }
 
         public static void ClearServerInvalid() => s_ServerInvalid = 0;
+
+        /// <summary>
+        /// Forgets a dead client allocation once it is replaced or given up. The watch system
+        /// keeps marking it while the old session closes, after anyone still reads the flag, and
+        /// the next Join used to find it and throw away its own new link.
+        /// </summary>
+        public static void ClearClientInvalid() => s_ClientInvalid = 0;
     }
 
     /// <summary>Client world: remember when this player's Relay allocation dies.</summary>

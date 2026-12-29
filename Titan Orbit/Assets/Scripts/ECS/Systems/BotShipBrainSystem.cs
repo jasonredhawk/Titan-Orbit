@@ -668,7 +668,7 @@ namespace TitanOrbit.ECS
                 if (earlyOrder.IsActive(now) && earlyOrder.Includes(earlyId) &&
                     !OrderAlreadyFinished(earlyOrder, earlyBrain) &&
                     (OrderNeedsRetask(earlyOrder, earlyBrain) ||
-                     CommanderTaskDone(earlyOrder, earlyBrain, earlyShip, planets.AsArray())))
+                     CommanderTaskDone(earlyOrder, earlyBrain, earlyShip, planets.AsArray(), mapW, mapH)))
                     anyDecide = true;
             }
             using var ships = GatherShips(em);
@@ -812,16 +812,16 @@ namespace TitanOrbit.ECS
                 bool orderOpen = liveOrder.IsActive(now) && liveOrder.Includes(networkId)
                                  && !OrderAlreadyFinished(liveOrder, brain);
                 // A finished mine, deposit, or capture must not wait out the half-second
-                // scan. The hold is full, already empty, or the planet is already friendly.
+                // scan. The hold is full, already empty, the troops are all dropped, or the
+                // planet is already friendly.
                 bool orderNow = orderOpen &&
                                 (OrderNeedsRetask(liveOrder, brain) ||
-                                 CommanderTaskDone(liveOrder, brain, ship, planets.AsArray()));
+                                 CommanderTaskDone(liveOrder, brain, ship, planets.AsArray(), mapW, mapH));
                 // A level-6 hull still owes its titan while home has a free slot.
                 // A load that is no longer this ship's job is dropped on this tick. An
                 // unload already in the ring still finishes. Transport orders are the exception.
                 bool oweTitan = ShipOwesTitan(em, shipEntity, ship, planets.AsArray());
-                bool transportOrder = liveOrder.IsActive(now) && liveOrder.Includes(networkId) &&
-                                      liveOrder.Task == BotTaskKind.Transport;
+                bool transportOrder = orderOpen && liveOrder.Task == BotTaskKind.Transport;
                 bool pullLoad = !transportOrder &&
                                 brain.Task == BotTaskKind.LoadTroops &&
                                 brain.FundBeforeCapture != 0;
@@ -1323,16 +1323,20 @@ namespace TitanOrbit.ECS
             }
 
             // A mine order ends when the hold cannot take another gem. A deposit order
-            // ends when the hold is empty. A capture order ends once that planet is
-            // friendly, after any garrison drop still aboard. This ship then uses its
-            // own program. The team order stays up so a hull that is not done yet
-            // keeps following it. A new sentence has a new ExpireTime and retasks this ship.
+            // ends when the hold is empty. A capture order ends once this ship has
+            // dropped all of its troops, or once that planet is friendly, after any
+            // garrison drop still aboard. This ship then uses its own program. The
+            // team order stays up so a hull that is not done yet keeps following it.
+            // A new sentence has a new ExpireTime and retasks this ship.
             if (order.Task != BotTaskKind.None && order.Includes(networkId) &&
                 !OrderAlreadyFinished(order, brain) &&
-                CommanderTaskDone(order, brain, ship, planets))
+                CommanderTaskDone(order, brain, ship, planets, mapW, mapH))
             {
                 brain.FinishedOrderExpireTime = order.ExpireTime;
                 brain.FinishedOrderTask = order.Task;
+                if (order.Task == BotTaskKind.Transport)
+                    EndOrderedDrop(
+                        ref brain, ship, planets, CaptureOrderPlanetId(order, planets, mapW, mapH), now);
             }
 
             // Cargo leaves only through GemDepositSystem: one shipLevel × planetLevel
@@ -6760,15 +6764,17 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
-        /// only the health reserve is left aboard. Capture is done once the target world belongs to this
-        /// team. Hold, follow, defend, and advance have no separate finish — they
-        /// stay in force until the sentence expires.
+        /// only the health reserve is left aboard. Capture is done once this hull has dropped all of its
+        /// troops, or once the target world belongs to this team. Hold, follow, defend, and
+        /// advance have no separate finish — they stay in force until the sentence expires.
         /// </summary>
         static bool CommanderTaskDone(
             in BotTeamOrder order,
             in BotShipBrain brain,
             in ShipState ship,
-            NativeArray<PlanetSnap> planets)
+            NativeArray<PlanetSnap> planets,
+            float mapW,
+            float mapH)
         {
             if (order.Task == BotTaskKind.Mine)
                 return ship.GemCapacity > 1f &&
@@ -6776,24 +6782,39 @@ namespace TitanOrbit.ECS
             if (order.Task == BotTaskKind.Deposit)
                 return !CargoBanks(ship, brain);
             if (order.Task == BotTaskKind.Transport)
-                return TransportOrderAccomplished(order, brain, ship, planets);
+                return TransportOrderAccomplished(order, brain, ship, planets, mapW, mapH);
             return false;
         }
 
         /// <summary>
-        /// The capture sentence is over once its world is friendly. A named planet
+        /// The capture sentence is over for this hull once its hold is empty, whether
+        /// or not the world fell. An ordered capture never reloads, so an empty hull has
+        /// nothing left to do there. Spheres already launched land without it. A sentence
+        /// that resolves to no planet lets the hull load first, so that one waits until
+        /// a delivery has started. Distances are toroidal; <paramref name="mapW"/> and
+        /// <paramref name="mapH"/> come from <see cref="MapStateSingleton"/>.
+        /// <para>
+        /// It is also over once its world is friendly. A named planet
         /// is that world. A sentence with no planet uses the world this hull is
         /// already hauling to, so one capture does not chain into the next for the
         /// rest of the timer. A hull still dropping people onto a garrison under
         /// the 49% line finishes that drop first — the same crew must not be loaded
         /// straight back off the world it just took.
+        /// </para>
         /// </summary>
         static bool TransportOrderAccomplished(
             in BotTeamOrder order,
             in BotShipBrain brain,
             in ShipState ship,
-            NativeArray<PlanetSnap> planets)
+            NativeArray<PlanetSnap> planets,
+            float mapW,
+            float mapH)
         {
+            if (ship.CurrentPeople <= 0 &&
+                (CaptureOrderPlanetId(order, planets, mapW, mapH) != 0 ||
+                 (brain.DeliverTroops != 0 && brain.CapturePlanetId != 0)))
+                return true;
+
             int planetId = order.PlanetId != 0 ? order.PlanetId : brain.CapturePlanetId;
             if (planetId == 0 || !TryPlanet(planets, planetId, out PlanetSnap planet))
                 return false;
@@ -6805,6 +6826,35 @@ namespace TitanOrbit.ECS
                 brain.CapturePlanetId == planetId &&
                 PlanetPopulationMath.NeedsFriendlyGarrison(planet.Population, planet.MaxPopulation);
             return !toppingGarrison;
+        }
+
+        /// <summary>
+        /// Forgets the haul after a commander capture emptied this hold without taking
+        /// the world. Left set, the ship's own program reads it as a capture still
+        /// underway and flies off to reload for the same planet. The usual
+        /// <see cref="CaptureRestSeconds"/> applies, so the hull goes back to its other
+        /// work first. A world that did fall keeps its id for
+        /// <see cref="NoteSecureAfterCapture"/>. A hull that had nothing aboard when the
+        /// order came keeps whatever it was already doing.
+        /// <paramref name="orderedPlanetId"/> is 0 when the sentence named no planet.
+        /// </summary>
+        static void EndOrderedDrop(
+            ref BotShipBrain brain,
+            in ShipState ship,
+            NativeArray<PlanetSnap> planets,
+            int orderedPlanetId,
+            float now)
+        {
+            if (brain.DeliverTroops == 0 || ship.CurrentPeople > 0)
+                return;
+            if (orderedPlanetId != 0 && orderedPlanetId != brain.CapturePlanetId)
+                return;
+            if (TryPlanet(planets, brain.CapturePlanetId, out PlanetSnap dropped) &&
+                dropped.Ownership == ship.Team)
+                return;
+
+            ClearCapture(ref brain);
+            brain.CaptureRestUntil = now + CaptureRestSeconds;
         }
 
         static void SetMine(ref BotShipBrain brain, in RockSnap rock)

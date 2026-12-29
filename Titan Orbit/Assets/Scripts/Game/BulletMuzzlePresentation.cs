@@ -499,7 +499,7 @@ namespace TitanOrbit.Game
 
             bool ownerFiring = em.HasComponent<LocalPlayerShipTag>(shipEntity)
                 && em.HasComponent<ShipInput>(shipEntity)
-                && em.GetComponentData<ShipInput>(shipEntity).Fire.IsSet;
+                && em.GetComponentData<ShipInput>(shipEntity).IsFireDown();
 
             if (em.HasComponent<LocalPlayerShipTag>(shipEntity)
                 && em.HasComponent<ShipInput>(shipEntity))

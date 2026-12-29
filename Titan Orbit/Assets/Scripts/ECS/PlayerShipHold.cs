@@ -257,7 +257,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Lets go of the stick. With no new command the server repeats the last one it got,
-        /// so a player who dropped while thrusting would keep flying into whatever was ahead.
+        /// so a player who dropped while thrusting would keep flying into whatever was ahead,
+        /// and one who dropped while firing would keep shooting.
         /// </summary>
         /// <remarks>
         /// Writes a command instead of clearing the buffer. The press counters have to carry
@@ -281,7 +282,7 @@ namespace TitanOrbit.ECS
             ShipInput input = last.InternalInput;
             if (!input.Thrust && !input.Overdrive && !input.DisableSpaceBrakes &&
                 !input.WantExpelGems && !input.WantDropTroops && !input.WantDepositGems &&
-                !input.TheatricalAutopilot)
+                !input.TheatricalAutopilot && !input.FireHeld)
                 return false;
 
             input.Thrust = false;
@@ -291,6 +292,7 @@ namespace TitanOrbit.ECS
             input.WantDropTroops = false;
             input.WantDepositGems = false;
             input.TheatricalAutopilot = false;
+            input.FireHeld = false;
             commands.AddCommandData(new InputBufferData<ShipInput>
             {
                 Tick = time.ServerTick,

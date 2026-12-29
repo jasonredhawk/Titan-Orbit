@@ -43,7 +43,7 @@ namespace TitanOrbit.Game
         static readonly Color BonusGemTintColor = GemVisualTintColors.TerritoryBonus;
 
         /// <summary>
-        /// [TITAN-ORBIT] Top-miner 5% tint — ice blue, never yellow, so it cannot be
+        /// [TITAN-ORBIT] Top-miner bonus tint — ice blue, never yellow, so it cannot be
         /// mistaken for a triangle extra sitting on the same rock.
         /// </summary>
         static readonly Color MinerCommanderTintColor = GemVisualTintColors.MinerCommander;

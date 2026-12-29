@@ -14,7 +14,8 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Server: MEGA cannon barrels burn a continuous hitscan at
     /// firePower × fireRate DPS, ramped 50%→500% on the same burn subject.
-    /// Energy stays at that authored rate for the whole burn.
+    /// Energy stays at half that authored rate
+    /// (<see cref="CannonLaserMath.EnergyPerDamage"/>) for the whole burn.
     /// After the pool is empty, lasers stay off until it rises
     /// strictly above 10%. <see cref="BulletSimulationSystem"/> calls
     /// <see cref="TryContinuousBurn"/> in strip order after the guns.
@@ -211,7 +212,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// One laser barrel. While unlocked and armed on the arsenal HUD, drains
-        /// authored DPS this tick and applies that slice × the lock ramp. A muted
+        /// half the authored DPS this tick and applies the full authored slice ×
+        /// the lock ramp. A muted
         /// barrel is turned off and does not spend energy. No fire-rate wait — the
         /// beam is continuous. An empty pool latches lockout until energy is above 10%.
         /// </summary>
@@ -327,12 +329,13 @@ namespace TitanOrbit.ECS
                     canBurn: true, cycleActive: true, gunners, out restarted);
             }
 
-            // Energy is firePower × fireRate per second for the whole burn.
-            // Damage still ramps 50%→500% on a locked subject (a retarget is
-            // thin again). AI point aim with no lock spends the same flat
-            // rate and deals no hitscan. A partial last tick scales damage by
-            // the fraction of that flat slice the pool could pay.
-            float energyPerSec = CannonLaserMath.ComputeDps(mount.FirePower, mount.FireRate);
+            // Energy is half of firePower × fireRate per second for the whole
+            // burn. Damage still ramps 50%→500% of the full rate on a locked
+            // subject (a retarget is thin again). AI point aim with no lock
+            // spends the same flat rate and deals no hitscan. A partial last
+            // tick scales damage by the fraction of the energy slice the pool
+            // could pay.
+            float energyPerSec = CannonLaserMath.ComputeEnergyPerSecond(mount.FirePower, mount.FireRate);
             float energySlice = energyPerSec * math.max(0f, dt);
             float paid = energySlice;
             if (energy + 0.001f < energySlice)
@@ -357,7 +360,9 @@ namespace TitanOrbit.ECS
             }
 
             float damageMul = canBurn ? CannonLaserMath.ComputeRampMultiplier(rampSeconds) : 1f;
-            float slice = paid * damageMul;
+            // Paid energy back to authored damage, so the cheaper drain does not
+            // cut the damage with it.
+            float slice = paid / CannonLaserMath.EnergyPerDamage * damageMul;
 
             _passWantedBurn = true;
             _reservedMounts.Add(mountIndex);
@@ -411,10 +416,20 @@ namespace TitanOrbit.ECS
             // include the killing tick so the client float ends with the pop.
             BumpBurnSequence(gunners, mountIndex);
 
-            if (!IsLiveLockTarget(target))
+            // A dead pad leaves its planet alive, so check the pad itself. Keeping the
+            // aim for one more snapshot drew the beam onto the next pad over.
+            bool subjectLost = !IsLiveLockTarget(target)
+                || (burnFocus != CannonLaserHitApply.FocusWholeEntity
+                    && !CannonLaserHitApply.TryGetSubjectAim(
+                        EntityManager, target, ship.Team, muzzle, burnFocus,
+                        mapW, mapH, moonElapsed, out _));
+            if (subjectLost)
             {
+                // A player's press is spent by the kill. The barrel waits for the
+                // next Fire press instead of hopping to a neighbor.
                 if (aims.IsCreated && mountIndex < aims.Length)
-                    aims[mountIndex] = default;
+                    aims[mountIndex] = MegaShipAutoAimSlotElement.AfterLaserTargetLost(
+                        aims[mountIndex], mega);
                 WriteLaserOff(gunners, mountIndex, in mount);
                 ResetLaserRamp(mega, mountIndex, gunners);
                 return;
@@ -486,7 +501,7 @@ namespace TitanOrbit.ECS
                 || EntityManager.GetComponentData<ShipState>(mega).IsDead)
                 return false;
             var input = EntityManager.GetComponentData<ShipInput>(mega);
-            return !input.Fire.IsSet && MegaShipWeaponAim.IsShiftAutoAim(in input);
+            return !input.IsFireDown() && MegaShipWeaponAim.IsShiftAutoAim(in input);
         }
 
         /// <summary>

@@ -176,6 +176,14 @@ namespace TitanOrbit.NetCode
                 mapState.TeamCount <= 0)
                 return false;
 
+            // A new map is queued. The finished one is about to be torn down, and a client that
+            // latches it builds asteroids for a map the server no longer has.
+            using (var regenerate = em.CreateEntityQuery(ComponentType.ReadOnly<MapRegenerateRequest>()))
+            {
+                if (!regenerate.IsEmptyIgnoreFilter)
+                    return false;
+            }
+
             // Generation prefers the Resources asset and records that choice on the map entity.
             // The baked MapGenerationConfig singleton is a fallback only — sending it used to
             // make clients rebuild asteroids on a different spacing/clearance than the rocks
@@ -555,15 +563,31 @@ namespace TitanOrbit.NetCode
     [UpdateInGroup(typeof(InitializationSystemGroup))]
     public partial struct MapSessionMetaLocalHostCopySystem : ISystem
     {
-        /// <summary>No RequireForUpdate — must tick while the recipe is still missing.</summary>
+        /// <summary>This client's link to a server, minus one that was already told to close.</summary>
+        EntityQuery _liveConnections;
+
+        /// <summary>
+        /// The recipe belongs to a session, so there is nothing to copy without a connection.
+        /// </summary>
         public void OnCreate(ref SystemState state)
         {
+            _liveConnections = state.GetEntityQuery(
+                ComponentType.ReadOnly<NetworkStreamConnection>(),
+                ComponentType.ReadOnly<NetworkId>(),
+                ComponentType.Exclude<NetworkStreamRequestDisconnect>());
+            state.RequireForUpdate(_liveConnections);
         }
 
         /// <summary>
         /// When this process also has a ServerWorld and map gen is complete, latch the recipe
         /// locally so ClientMapHydrateSystem can start the same frame Simulation runs.
         /// </summary>
+        /// <remarks>
+        /// [TITAN-ORBIT] This used to run on the main menu too. Leaving a local match clears the
+        /// recipe, and the next tick copied it straight back from the parked ServerWorld. The old
+        /// map was rebuilt behind the menu, so the next Play started "loaded" on the old seed
+        /// while the server rolled a new one, and the load never finished.
+        /// </remarks>
         public void OnUpdate(ref SystemState state)
         {
             // --- Already latched this session ---
@@ -573,6 +597,10 @@ namespace TitanOrbit.NetCode
             // --- Dedicated / remote client: no in-process server ---
             World serverWorld = ClientServerBootstrap.ServerWorld;
             if (serverWorld == null || !serverWorld.IsCreated)
+                return;
+
+            // --- Parked on the menu: that map belongs to the match we left ---
+            if (serverWorld.QuitUpdate)
                 return;
 
             if (!MapSessionMetaCache.TryBuildRecipeRpc(serverWorld, out var meta))

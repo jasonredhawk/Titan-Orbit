@@ -278,8 +278,8 @@ namespace TitanOrbit.Game
                 bankIndex = BulletBankFireResolve.ResolveFireBankIndex(
                     em.GetComponentData<ShipLoadoutState>(shipEntity));
 
-            // --- Fire gate: ECS Fire InputEvent when present, else raw input ---
-            if (em.HasComponent<ShipInput>(shipEntity) && em.GetComponentData<ShipInput>(shipEntity).Fire.IsSet)
+            // --- Fire gate: ECS trigger when present, else raw input ---
+            if (em.HasComponent<ShipInput>(shipEntity) && em.GetComponentData<ShipInput>(shipEntity).IsFireDown())
                 fireHeld = true;
             else if (_input != null && _input.ShootPressed)
                 fireHeld = true;

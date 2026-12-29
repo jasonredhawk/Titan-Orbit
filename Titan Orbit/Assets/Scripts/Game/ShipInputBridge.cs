@@ -307,6 +307,7 @@ namespace TitanOrbit.Game
                 Thrust = thrust,
                 Overdrive = overdrive,
                 Fire = fire,
+                FireHeld = fire.IsSet,
                 CycleBullet = cycleBullet,
                 FireRocket = fireRocket,
                 DisableSpaceBrakes = !_input.SpaceBrakesEnabled,

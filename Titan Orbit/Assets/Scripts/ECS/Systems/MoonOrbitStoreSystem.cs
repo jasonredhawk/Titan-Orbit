@@ -489,15 +489,15 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Server-authoritative ship upgrade, owned-card swap, or debug-free hull select.
         /// A ladder card this player has already bought (any earlier level or branch, and
-        /// the same card on another planet's family) swaps for free when this planet can
-        /// still sell that hull. A level-6 ship on a level-3 moon can swap down to an
-        /// owned level-3 card; level 4–6 cards stay locked. The ten ability ranks saved
-        /// for that card come back, capped at the destination hull's level. A card they
-        /// have never owned is still the next level along a tree edge, still costs gems,
-        /// and still starts with a zero bar. A first Titan still waits until this planet's
-        /// gem bank is full. A player who already flies a Titan swaps for free onto the
-        /// same Titan tree slot on another owned planet; a different Titan branch stays
-        /// locked.
+        /// the same card on another planet's family) swaps for free. The moon does not
+        /// have to be that hull's level — a level-6 ship on a level-3 moon can take any
+        /// card it already bought. The ten ability ranks saved for that card come back,
+        /// capped at the destination hull's level. A card they have never owned is still
+        /// the next level along a tree edge, still needs a planet at that level, still
+        /// costs gems, and still starts with a zero bar. A first Titan still waits until
+        /// this planet's gem bank is full. A player who already flies a Titan swaps for
+        /// free onto the same Titan tree slot on another owned planet; a different Titan
+        /// branch stays locked.
         /// A Titan purchase parks the bar first so death can put it back.
         /// Also called directly from <see cref="UI.MoonOrbitRpcClient"/> on Local Host.
         /// </summary>
@@ -547,10 +547,10 @@ namespace TitanOrbit.ECS
                 || BetaTesterMatch.Allows(em, networkId, BetaTesterClientFlags.FreeShipTree);
 
             // --- Cards this player already bought ---
-            // [TITAN-ORBIT] The orbit menu paints these chips "Free" when this planet
-            // can still sell that hull. That includes the same level + branch on
-            // another family's moon, and earlier owned cards at or below the planet
-            // level (a level-6 hull on a level-3 moon going back to its level 3).
+            // [TITAN-ORBIT] The orbit menu paints these chips "Free" on every owned
+            // moon, whatever its level. That includes the same level + branch on
+            // another family's moon, and every other card on the unlocked branch
+            // (a level-6 hull on a level-3 moon taking its level 4, then 6 again).
             // A mask that is still empty (hulls bought before the mask existed)
             // fills one straight parent chain so those cards are free too. A new
             // branch they have never bought is still ShipLevel + 1 along a tree
@@ -593,8 +593,8 @@ namespace TitanOrbit.ECS
                 ship.OwnedLadderMask, rememberedLevel, rememberedBranch);
             bool reclaimOwned = !sameLadderSlot
                 && OwnedShipLadder.Contains(ownedMask, targetLevel, targetBranchIndex);
-            // Free move: another family's copy of the current card, a bought card
-            // this planet can still sell, or the same Titan slot on another planet.
+            // Free move: another family's copy of the current card, any bought
+            // card, or the same Titan slot on another planet.
             bool ownedHullMove = sameSlotFamilySwap || reclaimOwned || sameTitanSlotSwap;
 
             if (!debugFree)
@@ -626,10 +626,11 @@ namespace TitanOrbit.ECS
                 }
 
                 // Planets cap at 6. L7 Titans use the full planet-gem gate below, not planet level 7.
-                // Every family hull — a new purchase or a card they already own —
-                // stays locked when this moon is too small to sell it. A level-6
-                // ship on a level-3 moon can swap down to level 3, not back up.
-                if (targetLevel < 7
+                // A new purchase cannot jump onto a hull this moon is too small to sell.
+                // A card they already own can be equipped here even when the moon is lower
+                // than that hull — the gems were spent when they first unlocked it.
+                if (!ownedHullMove
+                    && targetLevel < 7
                     && !OwnedShipLadder.PlanetOffersHullLevel(targetLevel, storePlanet.PlanetLevel))
                 {
                     message = "Planet level too low.";
@@ -776,10 +777,9 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            // Owned cards are free when this planet can sell them, including a
-            // lower hull and another family's copy. A same-slot Titan swap is
-            // free too. Debug-free also skips the debit. A hull they have never
-            // owned still spends gems.
+            // Owned cards are free on every owned moon, including a lower hull
+            // and another family's copy. A same-slot Titan swap is free too. Debug-free
+            // also skips the debit. A hull they have never owned still spends gems.
             if (!debugFree && !ownedHullMove)
             {
                 // --- Same number the card shows ---

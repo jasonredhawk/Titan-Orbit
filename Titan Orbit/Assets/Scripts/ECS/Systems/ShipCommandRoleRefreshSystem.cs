@@ -59,6 +59,7 @@ namespace TitanOrbit.ECS
             var bestPeople = new NativeArray<int>(6, Allocator.Temp);
             var killerId = new NativeArray<int>(6, Allocator.Temp);
             var minerId = new NativeArray<int>(6, Allocator.Temp);
+            var minerLevel = new NativeArray<int>(6, Allocator.Temp);
             var troopId = new NativeArray<int>(6, Allocator.Temp);
 
             for (int i = 0; i < owners.Length; i++)
@@ -97,6 +98,8 @@ namespace TitanOrbit.ECS
                 {
                     bestGem[team] = row.GemsDeposited;
                     minerId[team] = id;
+                    // Kept with the title: the blue gem bonus grows with this ship's level.
+                    minerLevel[team] = ship.ShipLevel;
                 }
 
                 // --- Top troops ---
@@ -115,6 +118,7 @@ namespace TitanOrbit.ECS
                     (TeamId)team,
                     killerId[team],
                     minerId[team],
+                    minerLevel[team],
                     troopId[team]);
             }
 
@@ -125,6 +129,7 @@ namespace TitanOrbit.ECS
             bestPeople.Dispose();
             killerId.Dispose();
             minerId.Dispose();
+            minerLevel.Dispose();
             troopId.Dispose();
         }
     }

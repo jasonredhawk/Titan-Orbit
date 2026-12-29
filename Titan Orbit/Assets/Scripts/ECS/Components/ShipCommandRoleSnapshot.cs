@@ -29,6 +29,13 @@ namespace TitanOrbit.ECS
         public int MinerD;
         public int MinerE;
 
+        // Ship level of each team's top miner. The blue gem bonus grows with it.
+        public int MinerLevelA;
+        public int MinerLevelB;
+        public int MinerLevelC;
+        public int MinerLevelD;
+        public int MinerLevelE;
+
         public int TransporterA;
         public int TransporterB;
         public int TransporterC;
@@ -67,38 +74,52 @@ namespace TitanOrbit.ECS
         /// <summary>Winner NetworkId for deposited gems, or 0.</summary>
         public int GetMiner(TeamId team) => Read(team, MinerA, MinerB, MinerC, MinerD, MinerE);
 
+        /// <summary>
+        /// Ship level of that team's top miner (1–6, or 7 for a Titan), or 0 when nobody holds
+        /// the title. Mining chips and destroy bursts both read this, so they pay the same percent.
+        /// </summary>
+        public int GetMinerLevel(TeamId team) =>
+            Read(team, MinerLevelA, MinerLevelB, MinerLevelC, MinerLevelD, MinerLevelE);
+
         /// <summary>Winner NetworkId for delivered troops, or 0.</summary>
         public int GetTransporter(TeamId team) =>
             Read(team, TransporterA, TransporterB, TransporterC, TransporterD, TransporterE);
 
-        /// <summary>Writes one team's three winners. Team None is ignored.</summary>
-        public void Set(TeamId team, int killerId, int minerId, int transporterId)
+        /// <summary>
+        /// Writes one team's three winners, plus the top miner's ship level. Team None is ignored.
+        /// </summary>
+        public void Set(TeamId team, int killerId, int minerId, int minerShipLevel, int transporterId)
         {
             switch (team)
             {
                 case TeamId.TeamA:
                     KillerA = killerId;
                     MinerA = minerId;
+                    MinerLevelA = minerShipLevel;
                     TransporterA = transporterId;
                     break;
                 case TeamId.TeamB:
                     KillerB = killerId;
                     MinerB = minerId;
+                    MinerLevelB = minerShipLevel;
                     TransporterB = transporterId;
                     break;
                 case TeamId.TeamC:
                     KillerC = killerId;
                     MinerC = minerId;
+                    MinerLevelC = minerShipLevel;
                     TransporterC = transporterId;
                     break;
                 case TeamId.TeamD:
                     KillerD = killerId;
                     MinerD = minerId;
+                    MinerLevelD = minerShipLevel;
                     TransporterD = transporterId;
                     break;
                 case TeamId.TeamE:
                     KillerE = killerId;
                     MinerE = minerId;
+                    MinerLevelE = minerShipLevel;
                     TransporterE = transporterId;
                     break;
             }
@@ -109,6 +130,7 @@ namespace TitanOrbit.ECS
         {
             KillerA = KillerB = KillerC = KillerD = KillerE = 0;
             MinerA = MinerB = MinerC = MinerD = MinerE = 0;
+            MinerLevelA = MinerLevelB = MinerLevelC = MinerLevelD = MinerLevelE = 0;
             TransporterA = TransporterB = TransporterC = TransporterD = TransporterE = 0;
         }
 

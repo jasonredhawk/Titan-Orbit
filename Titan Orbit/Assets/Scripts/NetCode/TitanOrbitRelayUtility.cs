@@ -32,6 +32,7 @@ namespace TitanOrbit.NetCode
         {
             s_ClientRelay = data;
             s_HasClientRelay = true;
+            TitanOrbitRelayAllocationSignal.ClearClientInvalid();
         }
 
         /// <summary>Clears both host and client relay slots — local LAN or disconnect.</summary>
@@ -39,6 +40,7 @@ namespace TitanOrbit.NetCode
         {
             s_HasServerRelay = false;
             s_HasClientRelay = false;
+            TitanOrbitRelayAllocationSignal.ClearClientInvalid();
         }
 
         /// <summary>Returns host RelayServerData when dedicated server has bound Relay listen.</summary>

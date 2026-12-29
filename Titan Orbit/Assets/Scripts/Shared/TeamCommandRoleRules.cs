@@ -3,7 +3,7 @@ using Unity.Mathematics;
 namespace TitanOrbit.Core
 {
     /// <summary>
-    /// Match-long top-of-team roles (Killer / Miner / Troops) and the 5% command bonuses
+    /// Match-long top-of-team roles (Killer / Miner / Troops) and the command bonuses
     /// those titles grant. The comms Command Deck uses the same winners
     /// (<see cref="TeamCommanderRules.HoldsCommandSeat"/>) — a seat is earned one
     /// category at a time: most kills, most gems deposited, most troops delivered.
@@ -16,8 +16,9 @@ namespace TitanOrbit.Core
     public static class TeamCommandRoleRules
     {
         /// <summary>
-        /// Extra yield / fire power / troop chunk granted to the living category winner.
-        /// 0.05 = +5%. Designer-facing constant — keep the three bonuses identical.
+        /// Extra fire power / troop chunk granted to the living category winner.
+        /// 0.05 = +5%. The miner's gem bonus is not this number: it is
+        /// <c>bestMinerPercentPerShipLevel</c> on <c>Assets/Resources/GemBonusSettings.asset</c>.
         /// </summary>
         public const float BonusFraction = 0.05f;
 
@@ -60,11 +61,20 @@ namespace TitanOrbit.Core
         /// </summary>
         /// <param name="baseValue">Mined chip or destroy leftover (red gems), not the yellow extra.</param>
         /// <param name="isTopMiner">True when this NetworkId holds the miner title.</param>
-        public static float GemBonusValue(float baseValue, bool isTopMiner)
+        /// <param name="shipLevel">The top miner's ship level (below 1 counts as 1; a Titan is 7).</param>
+        /// <param name="perLevelFraction">
+        /// Extra share of the red gems per ship level, 0.05 = +5%. Callers pass
+        /// <c>GemBonusSettings.BestMinerFractionPerShipLevel</c>; this assembly cannot see that asset.
+        /// </param>
+        public static float GemBonusValue(
+            float baseValue, bool isTopMiner, int shipLevel, float perLevelFraction)
         {
             if (!isTopMiner || baseValue <= 0f)
                 return 0f;
-            return baseValue * BonusFraction;
+
+            // Level 3 at 5% per level = 15% of the red gems.
+            int level = math.max(1, shipLevel);
+            return baseValue * math.max(0f, perLevelFraction) * level;
         }
 
         /// <summary>

@@ -31,9 +31,12 @@ namespace TitanOrbit.Simulation
     public static class PlanetConnectionGraphLogic
     {
         /// <summary>
-        /// [TITAN-ORBIT] Original balance: +5% gem / speed per home planet level inside friendly territory.
+        /// [TITAN-ORBIT] Original balance: +5% speed per home planet level inside friendly territory.
+        /// Also ranks overlapping triangles by average planet level. Stays a constant so the
+        /// server and client prediction always agree on ship speed. The extra gems are not this
+        /// number: they come from <c>Assets/Resources/GemBonusSettings.asset</c>.
         /// </summary>
-        public const float PerLevelGemBonusFraction = 0.05f;
+        public const float PerLevelTerritoryFraction = 0.05f;
 
         /// <summary>
         /// After leaving a friendly triangle, keep the latched movement multiplier this many seconds
@@ -99,7 +102,10 @@ namespace TitanOrbit.Simulation
             /// <summary>Mean of the three planet levels at build time.</summary>
             public float AverageLevel;
 
-            /// <summary>Gem multiplier for strongest-triangle picks: <c>1 + avg × 0.05</c>.</summary>
+            /// <summary>
+            /// Rank for strongest-triangle picks: <c>1 + avg × 0.05</c>. Only compared between
+            /// triangles; the gems a rock pays come from <c>FriendlyTerritoryGemMultiplier</c>.
+            /// </summary>
             public float GemBonusMultiplier;
         }
 
@@ -572,7 +578,7 @@ namespace TitanOrbit.Simulation
                 return 1f;
 
             int homeLevel = GetHomePlanetLevel(shipTeam, homeLevelByTeamIndex);
-            return 1f + PerLevelGemBonusFraction * homeLevel;
+            return 1f + PerLevelTerritoryFraction * homeLevel;
         }
 
         /// <summary>
@@ -580,10 +586,18 @@ namespace TitanOrbit.Simulation
         /// Enemy-only rocks return 1 (no extra crystals). The extra gems Instantiates yellow
         /// so the bonus is visible; scoop is still free-for-all.
         /// </summary>
+        /// <param name="shipTeam">Team of the ship that mined or destroyed the rock.</param>
+        /// <param name="asteroidTerritoryMask">One bit per team whose triangle covers the rock.</param>
+        /// <param name="homePlanetLevel">That team's home planet level (below 1 counts as 1).</param>
+        /// <param name="perLevelFraction">
+        /// Extra share per home level, 0.05 = +5%. Callers pass
+        /// <c>GemBonusSettings.TriangleFractionPerHomeLevel</c>.
+        /// </param>
         public static float FriendlyTerritoryGemMultiplier(
             TeamId shipTeam,
             byte asteroidTerritoryMask,
-            int homePlanetLevel)
+            int homePlanetLevel,
+            float perLevelFraction)
         {
             if (shipTeam == TeamId.None ||
                 asteroidTerritoryMask == 0 ||
@@ -591,7 +605,7 @@ namespace TitanOrbit.Simulation
                 return 1f;
 
             int level = math.max(1, homePlanetLevel);
-            return 1f + PerLevelGemBonusFraction * level;
+            return 1f + math.max(0f, perLevelFraction) * level;
         }
 
         /// <summary>
@@ -601,11 +615,13 @@ namespace TitanOrbit.Simulation
         public static float FriendlyTerritoryGemMultiplier(
             TeamId shipTeam,
             TeamId asteroidTerritoryTeam,
-            int homePlanetLevel) =>
+            int homePlanetLevel,
+            float perLevelFraction) =>
             FriendlyTerritoryGemMultiplier(
                 shipTeam,
                 TeamToMaskBit(asteroidTerritoryTeam),
-                homePlanetLevel);
+                homePlanetLevel,
+                perLevelFraction);
 
         /// <summary>
         /// [STANDARD] TeamA = bit 0 … TeamE = bit 4 (same as <c>TeamIdExtensions.ToMaskBit</c>).
@@ -1440,7 +1456,7 @@ namespace TitanOrbit.Simulation
                 PlanetIdC = c.PlanetId,
                 Team = team,
                 AverageLevel = avg,
-                GemBonusMultiplier = 1f + avg * PerLevelGemBonusFraction,
+                GemBonusMultiplier = 1f + avg * PerLevelTerritoryFraction,
             });
         }
 

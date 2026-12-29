@@ -195,13 +195,23 @@ namespace TitanOrbit.ECS
         const float FlightHeadingMinSq = 0.01f;
 
         /// <summary>
-        /// A player is holding Shift on a titan: the hull heading is locked and every
-        /// gun picks its own target. Players never write
+        /// A player is holding Shift on a titan and the GameManager checkbox
+        /// (<see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>) is on: every
+        /// gun picks its own target. With the checkbox off Shift only locks the hull
+        /// heading and the guns stay on <see cref="IsCursorAim"/>. Players never write
         /// <see cref="ShipInput.MovePlanarDir"/>, which is what separates this from
         /// <see cref="IsBrainPointAim"/>. Callers check that the hull is a MEGA.
         /// </summary>
         public static bool IsShiftAutoAim(in ShipInput input) =>
-            input.Overdrive && math.lengthsq(input.MovePlanarDir) <= FlightHeadingMinSq;
+            TitanOrbitDebugFlags.MegaShipProjectileAutoAim
+            && input.Overdrive && math.lengthsq(input.MovePlanarDir) <= FlightHeadingMinSq;
+
+        /// <summary>
+        /// Projectile guns are on the player's cursor: neither auto-targeting nor
+        /// following an AI titan's point. True with Shift held while the checkbox is off.
+        /// </summary>
+        public static bool IsCursorAim(in ShipInput input) =>
+            !IsShiftAutoAim(in input) && !IsBrainPointAim(in input);
 
         /// <summary>
         /// An AI titan is aiming its turrets at the point its brain chose
@@ -237,11 +247,11 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Titan projectile guns aim at the cursor when Shift is up, the cursor
-        /// sample is usable, and that point sits in front of the nose, while
-        /// thrusting and while gliding. Cannon lasers do not use this — they
+        /// Titan projectile guns aim at the cursor under <see cref="IsCursorAim"/>
+        /// when the cursor sample is usable and that point sits in front of the nose,
+        /// while thrusting and while gliding. Cannon lasers do not use this — they
         /// always auto-aim. A point behind the nose stays forward.
-        /// Returns false while Shift is held: those guns pick their own targets.
+        /// Returns false while the guns pick their own targets.
         /// </summary>
         public static bool TryGetIdleMouseAimPoint(
             in LocalTransform hull,
@@ -251,7 +261,7 @@ namespace TitanOrbit.ECS
             out float3 aimPoint)
         {
             aimPoint = default;
-            if (input.Overdrive)
+            if (!IsCursorAim(in input))
                 return false;
             if (!TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint))
                 return false;

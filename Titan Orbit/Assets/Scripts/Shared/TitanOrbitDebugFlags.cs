@@ -90,10 +90,11 @@ namespace TitanOrbit
         public static bool MegaShipsAutoFireAsteroids;
 
         /// <summary>
-        /// Titan gun, missile, and sniper mounts aim at the cursor in front of the
-        /// nose while moving and while stopped, and auto-target while Shift is held.
-        /// This flag changes neither on a flown hull. Cannon lasers always auto-aim.
-        /// Written by GameManager (<c>Mega Ships — Guns</c>). Honored on the dedicated server.
+        /// When true, holding Shift on a Titan makes its gun, missile, and sniper mounts
+        /// auto-target. When false, Shift only locks the heading and they keep aiming at
+        /// the cursor in front of the nose. Cannon lasers always auto-aim. AI Titans
+        /// ignore this. Written by GameManager (<c>Mega Ships — Guns</c>). Client and
+        /// dedicated server must agree, or barrels and shots point different ways.
         /// </summary>
         public static bool MegaShipProjectileAutoAim;
 

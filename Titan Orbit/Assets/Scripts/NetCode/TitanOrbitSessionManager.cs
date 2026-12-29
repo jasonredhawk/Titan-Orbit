@@ -197,7 +197,12 @@ namespace TitanOrbit.NetCode
             // caused visible tear bands during flight on high-Hz monitors. Re-assert VSync every
             // frame so a later Quality/UI change cannot leave tearing on.
             if (!IsDedicatedOnlineClient)
+            {
+                WatchLocalClientDrop();
                 return;
+            }
+
+            _localHadNetworkId = false;
             if (QualitySettings.vSyncCount != 1)
                 QualitySettings.vSyncCount = 1;
             // Fallback soft cap only if something clears VSync — harmless while vSyncCount > 0.
@@ -285,6 +290,53 @@ namespace TitanOrbit.NetCode
             BeginUnexpectedDedicatedClientReset(
                 "Connection lost. Join the match again.",
                 ClientReconnectFlow.DropCause.ConnectionGone);
+        }
+
+        /// <summary>
+        /// A local match whose host went away. Nothing used to notice, so <see cref="IsInGame"/>
+        /// stayed true on the main menu and Play did nothing from then on.
+        /// </summary>
+        void WatchLocalClientDrop()
+        {
+            if (!IsInGame || _returningToMenu || _localBootRunning)
+            {
+                _localHadNetworkId = false;
+                _localMissingIdFrames = 0;
+                return;
+            }
+
+            if (ClientHasNetworkId())
+            {
+                _localHadNetworkId = true;
+                _localMissingIdFrames = 0;
+                return;
+            }
+
+            // A server-only play instance is "in game" with no client link at all.
+            if (!_localHadNetworkId)
+                return;
+
+            _localMissingIdFrames++;
+            if (_localMissingIdFrames < LocalDropFrames)
+                return;
+
+            _localHadNetworkId = false;
+            _localMissingIdFrames = 0;
+            Debug.LogWarning("[TitanOrbitSessionManager] Lost the local host. Returning to the main menu.");
+            LeaveAfterLocalDrop();
+        }
+
+        async void LeaveAfterLocalDrop()
+        {
+            try
+            {
+                await ReturnToMainMenuAsync();
+                LastStatusMessage = "Connection to the local host was lost.";
+            }
+            catch (Exception ex)
+            {
+                Debug.LogException(ex);
+            }
         }
 
         /// <summary>
@@ -702,14 +754,15 @@ namespace TitanOrbit.NetCode
                 _connectWatch = null;
             }
 
-            ResumeEditorLocalServerForLocalPlay();
+            // Relay state goes first. Resume refuses to rebuild ServerWorld while it is set.
             TitanOrbitRelayState.Clear();
+            ResumeEditorLocalServerForLocalPlay();
         }
 
         /// <summary>
         /// [NETCODE] Clears in-game flags and connections on client/server worlds before LAN reconnect.
         /// </summary>
-        IEnumerator PrepareWorldsForLocalLanConnect(bool resetTeamFlow, bool resetNetworkDrivers)
+        IEnumerator PrepareWorldsForLocalLanConnect(int run, bool resetTeamFlow, bool resetNetworkDrivers)
         {
             BeginLocalLanSession(resetTeamFlow);
 
@@ -717,9 +770,15 @@ namespace TitanOrbit.NetCode
             var server = ClientServerBootstrap.ServerWorld;
 
             if (client != null && client.IsCreated)
-            {
                 ClearNetworkStreamInGame(client);
+            // Same clean start a dedicated Join gets. Whatever ended the last match may not have
+            // cleared its map, and a leftover recipe loads that map instead of the new one.
+            NotifyClientMatchSessionEnded();
+            if (client != null && client.IsCreated)
+            {
                 yield return ClearNetworkConnections(client);
+                if (run != _localBootRun)
+                    yield break;
             }
 
             // MPPM clones must stay client-only. A leftover ServerWorld from a previous Local
@@ -736,6 +795,8 @@ namespace TitanOrbit.NetCode
             {
                 ClearNetworkStreamInGame(server);
                 yield return ClearNetworkConnections(server);
+                if (run != _localBootRun)
+                    yield break;
             }
 
             if (resetNetworkDrivers)
@@ -838,6 +899,23 @@ namespace TitanOrbit.NetCode
         }
 
         bool _localBootRunning;
+
+        /// <summary>Moves on when a local boot starts or is cancelled. A boot with an older number stops.</summary>
+        int _localBootRun;
+
+        /// <summary>This local session had a NetworkId, so losing it means the host went away.</summary>
+        bool _localHadNetworkId;
+
+        /// <summary>Frames in a row without that NetworkId.</summary>
+        int _localMissingIdFrames;
+
+        const int LocalDropFrames = 30;
+
+        /// <summary>
+        /// Longest wait for a cancelled local boot to stop. Its slowest step is the five second
+        /// connection flush.
+        /// </summary>
+        const float LocalBootCancelSeconds = 6f;
 
         /// <summary>
         /// True while <see cref="ReturnToMainMenuAsync"/> is disconnecting.
@@ -945,13 +1023,30 @@ namespace TitanOrbit.NetCode
         /// </summary>
         public void StartLocalPlay()
         {
-            // Block a Play click that races an Escape leave (worlds are mid-disconnect).
-            if (_returningToMenu || _localBootRunning || HasClientInGame() || IsInGame)
-                return;
-            if (RefuseNewJoinWhileConnectionRemains())
+            if (RefuseLocalBoot())
                 return;
             LastStatusMessage = "Starting local play...";
             StartCoroutine(BootLanHost());
+        }
+
+        /// <summary>
+        /// True when local play cannot start yet. Says why: a Play button that does nothing at
+        /// all reads as a broken menu.
+        /// </summary>
+        bool RefuseLocalBoot()
+        {
+            // Block a Play click that races an Escape leave (worlds are mid-disconnect).
+            if (_returningToMenu)
+                LastStatusMessage = "Still leaving the last match. Try again in a moment.";
+            else if (_localBootRunning)
+                LastStatusMessage = "Already starting a local match.";
+            else if (HasClientInGame() || IsInGame)
+                LastStatusMessage = "Already in a match.";
+            else
+                return RefuseNewJoinWhileConnectionRemains();
+
+            Debug.LogWarning("[TitanOrbitSessionManager] Play ignored: " + LastStatusMessage);
+            return true;
         }
 
         public bool StartLanHostForLocalTest()
@@ -985,10 +1080,11 @@ namespace TitanOrbit.NetCode
 
         IEnumerator BootLanHostOnly()
         {
+            int run = ++_localBootRun;
             _localBootRunning = true;
             try
             {
-                yield return PrepareWorldsForLocalLanConnect(resetTeamFlow: false, resetNetworkDrivers: true);
+                yield return PrepareWorldsForLocalLanConnect(run, resetTeamFlow: false, resetNetworkDrivers: true);
 
                 float readyDeadline = Time.realtimeSinceStartup + 15f;
                 while (Time.realtimeSinceStartup < readyDeadline)
@@ -997,8 +1093,13 @@ namespace TitanOrbit.NetCode
                     if (serverWorld != null && serverWorld.IsCreated &&
                         serverWorld.EntityManager.CreateEntityQuery(typeof(NetworkStreamDriver)).CalculateEntityCount() > 0)
                         break;
+                    if (run != _localBootRun)
+                        yield break;
                     yield return null;
                 }
+
+                if (run != _localBootRun)
+                    yield break;
 
                 var server = ClientServerBootstrap.ServerWorld;
                 if (server == null || !server.IsCreated)
@@ -1013,7 +1114,11 @@ namespace TitanOrbit.NetCode
 
                 float listenDeadline = Time.realtimeSinceStartup + 10f;
                 while (Time.realtimeSinceStartup < listenDeadline && !IsServerWorldListening(server))
+                {
                     yield return null;
+                    if (run != _localBootRun)
+                        yield break;
+                }
 
                 if (!IsServerWorldListening(server))
                 {
@@ -1036,9 +1141,7 @@ namespace TitanOrbit.NetCode
 
         public bool StartLocalClientForLanTest(string address = "127.0.0.1")
         {
-            if (_returningToMenu || _localBootRunning || HasClientInGame() || IsInGame)
-                return false;
-            if (RefuseNewJoinWhileConnectionRemains())
+            if (RefuseLocalBoot())
                 return false;
             LastStatusMessage = "Connecting to local server...";
             StartCoroutine(BootLanClient(address));
@@ -1047,10 +1150,11 @@ namespace TitanOrbit.NetCode
 
         IEnumerator BootLanClient(string address)
         {
+            int run = ++_localBootRun;
             _localBootRunning = true;
             try
             {
-                yield return PrepareWorldsForLocalLanConnect(resetTeamFlow: true, resetNetworkDrivers: true);
+                yield return PrepareWorldsForLocalLanConnect(run, resetTeamFlow: true, resetNetworkDrivers: true);
 
                 float readyDeadline = Time.realtimeSinceStartup + 15f;
                 while (Time.realtimeSinceStartup < readyDeadline)
@@ -1059,8 +1163,13 @@ namespace TitanOrbit.NetCode
                     if (clientWorld != null && clientWorld.IsCreated &&
                         clientWorld.EntityManager.CreateEntityQuery(typeof(NetworkStreamDriver)).CalculateEntityCount() > 0)
                         break;
+                    if (run != _localBootRun)
+                        yield break;
                     yield return null;
                 }
+
+                if (run != _localBootRun)
+                    yield break;
 
                 var client = ClientServerBootstrap.ClientWorld;
                 if (client == null || !client.IsCreated)
@@ -1076,6 +1185,9 @@ namespace TitanOrbit.NetCode
                 float deadline = Time.realtimeSinceStartup + 60f;
                 while (Time.realtimeSinceStartup < deadline)
                 {
+                    if (run != _localBootRun)
+                        yield break;
+
                     if (HasClientNetworkId(client))
                     {
                         IsInGame = true;
@@ -1125,10 +1237,11 @@ namespace TitanOrbit.NetCode
 
         IEnumerator BootLanHost()
         {
+            int run = ++_localBootRun;
             _localBootRunning = true;
             try
             {
-            yield return PrepareWorldsForLocalLanConnect(resetTeamFlow: true, resetNetworkDrivers: true);
+            yield return PrepareWorldsForLocalLanConnect(run, resetTeamFlow: true, resetNetworkDrivers: true);
 
             LastStatusMessage = "Waiting for NetCode worlds + map prefabs...";
             float readyDeadline = Time.realtimeSinceStartup + 30f;
@@ -1145,8 +1258,14 @@ namespace TitanOrbit.NetCode
                     serverWorld.EntityManager.CreateEntityQuery(typeof(GamePrefabs)).CalculateEntityCount() > 0;
                 if (clientReady && serverReady && prefabsReady)
                     break;
+                if (run != _localBootRun)
+                    yield break;
                 yield return null;
             }
+
+            // The player left while this was still getting ready. Do not connect from the menu.
+            if (run != _localBootRun)
+                yield break;
 
             var client = ClientServerBootstrap.ClientWorld;
             if (client == null || !client.IsCreated)
@@ -1191,6 +1310,9 @@ namespace TitanOrbit.NetCode
             float deadline = Time.realtimeSinceStartup + 60f;
             while (Time.realtimeSinceStartup < deadline)
             {
+                if (run != _localBootRun)
+                    yield break;
+
                 if (HasClientNetworkId(client))
                 {
                     RequestGoInGame(server);
@@ -2363,12 +2485,31 @@ namespace TitanOrbit.NetCode
             _joinsInFlight++;
             try
             {
-                return await JoinDedicatedLobbyCoreAsync(lobbyId, serial);
+                bool joined = await JoinDedicatedLobbyCoreAsync(lobbyId, serial);
+                // After a cancel these flags belong to whatever the player did next.
+                if (!joined && serial == _joinSerial)
+                    ReleaseFailedJoin();
+                return joined;
             }
             finally
             {
                 _joinsInFlight--;
             }
+        }
+
+        /// <summary>
+        /// Undoes the flags a join sets before the lobby has answered. A match that is gone, full
+        /// or stale used to leave <see cref="IsDedicatedOnlineClient"/> on, which reads as "still
+        /// connecting" for good, and the loading screen never came off the menu.
+        /// </summary>
+        void ReleaseFailedJoin()
+        {
+            // Refused because a link is still open. Those flags are not from this attempt.
+            if (IsInGame || HasClientConnection(ClientServerBootstrap.ClientWorld))
+                return;
+
+            IsDedicatedOnlineClient = false;
+            TitanOrbitRelayState.Clear();
         }
 
         /// <summary>
@@ -2609,6 +2750,10 @@ namespace TitanOrbit.NetCode
             {
                 // --- Cancel an automatic reconnect, or an in-flight dedicated connect watch ---
                 bool wasReconnecting = CancelReconnect();
+                // A Join still waiting on the lobby service has no connect watch yet. It used to
+                // finish anyway and connect from the main menu.
+                _joinSerial++;
+                await CancelLocalBootAsync();
                 if (_connectWatch != null)
                 {
                     StopCoroutine(_connectWatch);
@@ -2701,6 +2846,22 @@ namespace TitanOrbit.NetCode
             {
                 _returningToMenu = false;
             }
+        }
+
+        /// <summary>
+        /// Stops a local boot that is still on its way in, and waits until it has. Left running,
+        /// it blocked Play for up to a minute, or connected again after the player had left.
+        /// </summary>
+        async Task CancelLocalBootAsync()
+        {
+            if (!_localBootRunning)
+                return;
+
+            _localBootRun++;
+            float deadline = Time.realtimeSinceStartup + LocalBootCancelSeconds;
+            while (_localBootRunning && Time.realtimeSinceStartup < deadline)
+                await Task.Yield();
+            _localBootRunning = false;
         }
 
         /// <summary>

@@ -157,9 +157,11 @@ namespace TitanOrbit.ECS
                                 em.GetComponentData<ShipOrbitState>(entity).InOrbitRing;
             bool ownerLandedOnMoon = em.HasComponent<ShipMoonDockState>(entity) &&
                                      em.GetComponentData<ShipMoonDockState>(entity).IsFullyLanded;
-            bool ownerMayFire = input.Fire.IsSet && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
+            // Same trigger test as BulletSimulationSystem, or the kick drifts from the server.
+            bool fireDown = input.IsFireDown();
+            bool ownerMayFire = fireDown && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
 
-            if (!isMega && !input.Fire.IsSet)
+            if (!isMega && !fireDown)
             {
                 if (weaponState.LastFiredMountIndex >= 0)
                     weaponState.LastFiredMountIndex = -1;

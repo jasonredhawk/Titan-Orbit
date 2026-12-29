@@ -31,6 +31,9 @@ namespace TitanOrbit.Game
     /// Beams stay on while a live lock (or AI point aim) is burning.
     /// Barrels the arsenal HUD muted (<see cref="ShipWeaponArmState"/>) stay dark
     /// even while Fire is held — local auto-lock used to draw every cannon.
+    /// The player's own lasers keep one target per Fire press, as on the server:
+    /// once a barrel has shown the server's lock, it never searches for another
+    /// until Fire is let go.
     /// <para>
     /// The Archanor line is world-space. Pose the root and snap the
     /// <see cref="LineRenderer"/> after hybrid hulls move — otherwise the beam sits
@@ -123,6 +126,19 @@ namespace TitanOrbit.Game
         /// <see cref="MegaShipState.CannonLaserPulseOn"/>, so one missed slice does not blink.
         /// </summary>
         const float RemotePulseHoldSeconds = 0.1f;
+
+        /// <summary>
+        /// How long a local beam outlives the server's lock while Fire is held. Covers
+        /// a dropped snapshot. After it the target died or left range, so the beam goes
+        /// dark instead of stretching after it.
+        /// </summary>
+        const float PressLockHoldSeconds = 0.15f;
+
+        /// <summary>
+        /// Local barrels that already had a server lock on the current Fire press, and
+        /// when that lock was last seen. Emptied when Fire is let go.
+        /// </summary>
+        readonly Dictionary<BeamKey, float> _pressLockSeenAt = new Dictionary<BeamKey, float>(8);
 
         /// <summary>Last time each remote titan (by ship entity index) had its lasers burning.</summary>
         readonly Dictionary<int, float> _remotePulseAt = new Dictionary<int, float>(8);
@@ -349,7 +365,7 @@ namespace TitanOrbit.Game
             var localInput = localOwner && em.HasComponent<ShipInput>(binding.ShipEntity)
                 ? em.GetComponentData<ShipInput>(binding.ShipEntity)
                 : default;
-            bool localFiring = localOwner && localInput.Fire.IsSet;
+            bool localFiring = localOwner && localInput.IsFireDown();
             // Lasers follow a lock, with or without Shift. Only an AI flight
             // heading puts them on the aim point.
             bool localMouseAim = localFiring
@@ -359,6 +375,8 @@ namespace TitanOrbit.Game
             // immediately. Ghosted TargetDistance can stay > 0 for a snapshot.
             if (localOwner && !localFiring)
             {
+                // The next press may pick a new target.
+                _pressLockSeenAt.Clear();
                 ClearStickyForShip(binding.ShipEntity.Index);
                 return;
             }
@@ -405,6 +423,28 @@ namespace TitanOrbit.Game
                         gunners[m].TargetGhostId,
                         gunners[m].AimWorldX,
                         gunners[m].AimWorldZ);
+                // One target per Fire press. The server decides when it is gone, so
+                // this barrel must not find itself another one to draw.
+                bool pressHasTarget = false;
+                if (localFiring && !localMouseAim)
+                {
+                    if (tracking)
+                        _pressLockSeenAt[key] = now;
+                    pressHasTarget = _pressLockSeenAt.TryGetValue(key, out float lockSeenAt);
+                    if (pressHasTarget
+                        && !tracking
+                        && (now - lockSeenAt > PressLockHoldSeconds
+                            || StickyPlanetSubjectGone(em, key, team, mapW, mapH)))
+                    {
+                        ReportReplicatedBurn(
+                            em, binding.ShipEntity, team, mounts[m], gunners[m], key, Entity.Null, default,
+                            mapW, mapH);
+                        MatchParkedRamp(key, gunners[m]);
+                        HideMountImmediate(key);
+                        continue;
+                    }
+                }
+
                 bool sticky = lasersBurning
                     && !localMouseAim
                     && !tracking
@@ -425,7 +465,8 @@ namespace TitanOrbit.Game
 
                 if (!TryResolveBeamEnds(
                         em, binding, hull, mounts[m], gunners[m], m, team, mapW, mapH,
-                        localFiring && !localMouseAim, out Vector3 muzzle, out Vector3 end,
+                        localFiring && !localMouseAim && !pressHasTarget,
+                        out Vector3 muzzle, out Vector3 end,
                         out Entity beamHit))
                 {
                     ReportReplicatedBurn(
@@ -744,7 +785,7 @@ namespace TitanOrbit.Game
                     && TryFindLocalAutoLock(
                         em, binding, team, in mount, muzzle, mapW, mapH, out rawEnd))
                 {
-                    // First auto-fire frame, or retarget after the last rock popped.
+                    // First frames of a Fire press, before the server's lock arrives.
                 }
                 else
                 {
@@ -971,6 +1012,40 @@ namespace TitanOrbit.Game
             slot.StickyGhostId = 0;
             slot.StickyAimX = 0f;
             slot.StickyAimZ = 0f;
+        }
+
+        /// <summary>
+        /// True when this beam's last lock was a pad or moon that is no longer there.
+        /// The planet itself stays a live ghost, and its nearest living pad would
+        /// answer for the old aim point, which drew the beam onto that neighbor.
+        /// </summary>
+        bool StickyPlanetSubjectGone(EntityManager em, BeamKey key, TeamId team, float mapW, float mapH)
+        {
+            if (!_live.TryGetValue(key, out BeamSlot slot) || slot == null
+                || slot.RampFocus == int.MinValue)
+                return false;
+            Entity planet = slot.RampTarget;
+            if (planet == Entity.Null || !em.Exists(planet) || !em.HasComponent<PlanetState>(planet))
+                return false;
+            return !TryResolveRampFocus(
+                       em, planet, team, slot.StickyAimX, slot.StickyAimZ, mapW, mapH, out int focus)
+                   || focus != slot.RampFocus;
+        }
+
+        /// <summary>
+        /// Drops the local charge of a dark beam once the server has dropped it (target
+        /// dead or out of range), so the same target coming back starts thin on both
+        /// sides. A server that kept the charge leaves the local one alone.
+        /// </summary>
+        void MatchParkedRamp(BeamKey key, in MegaShipGunnerSlotElement gunner)
+        {
+            if (gunner.CannonLaserRampSeconds > 0.01f
+                || !_live.TryGetValue(key, out BeamSlot slot) || slot == null)
+                return;
+            slot.LocalRampSeconds = 0f;
+            slot.RampTarget = Entity.Null;
+            slot.RampGhostId = 0;
+            slot.RampFocus = int.MinValue;
         }
 
         static void ClearStickyMount(MegaShipWeaponVisualBinding binding, int mountIndex)

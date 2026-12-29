@@ -15,7 +15,7 @@ namespace TitanOrbit.UI
     /// <summary>
     /// Moon orbit station menu: deposit gems, ship upgrade tree, and store.
     /// Client-only hybrid UI. Ship-tree unlock / purchase rules live here: a moon
-    /// only sells hulls up to its own level, owned cards swap free inside that cap,
+    /// only sells new hulls up to its own level, owned cards swap free on any moon,
     /// and a Titan already in flight swaps only onto the same tree slot. When
     /// <see cref="GameManager.DebugFreeShipUpgradeTree"/> is enabled in the Inspector
     /// (NceGameRoot → Game Manager), every tree node is free to click for local testing.
@@ -75,7 +75,7 @@ namespace TitanOrbit.UI
         public int ShipLevel { get; private set; } = 1;
         public int BranchIndex { get; private set; }
 
-        /// <summary>L1–L6 cards this player has already bought. Free swaps still need the docked planet to sell that hull level.</summary>
+        /// <summary>L1–L6 cards this player can swap to for free, including on a lower-level moon.</summary>
         public uint OwnedLadderMask { get; private set; } = OwnedShipLadder.StarterMask;
 
         public static MoonOrbitStationUI Instance { get; private set; }
@@ -886,10 +886,9 @@ namespace TitanOrbit.UI
             bool hasChassis = TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out _);
             bool ownedSlot = view.Level < 7
                 && OwnedShipLadder.Contains(OwnedLadderMask, view.Level, view.BranchIndex);
-            // Bought cards stay Free only when this moon can still sell that hull.
+            // Bought cards stay Free on every moon, including one whose level is below that hull.
             bool canReclaim = ownedSlot
                 && hasChassis
-                && !planetBlocksHull
                 && !megaOccupied
                 && !megaUnarmed
                 && !IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex);
@@ -1270,8 +1269,7 @@ namespace TitanOrbit.UI
         /// Handles a paid next-step buy, a free swap onto a card this player already
         /// owns, a same-slot Titan swap, or a debug-free hull select. Sends
         /// <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>. Owned cards are
-        /// accepted only when this moon can still sell that hull. Any other level
-        /// still requires the debug toggle.
+        /// accepted on any moon. Any other level still requires the debug toggle.
         /// </summary>
         public void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
@@ -1290,14 +1288,15 @@ namespace TitanOrbit.UI
             if (IsAlreadyFlyingTreeSlot(nodeLevel, targetBranchIndex))
                 return;
 
-            // Bought cards are free when this moon can still sell that hull.
+            // Bought cards are free, including on a moon below that hull's level.
             // A never-owned card is still only the next step up the tree.
             bool ownedCard = nodeLevel <= OwnedShipLadder.MaxRegularLevel
                 && OwnedShipLadder.Contains(OwnedLadderMask, nodeLevel, targetBranchIndex);
             bool titanSlotSwap = nodeLevel == 7
                 && ShipLevel >= 7
                 && targetBranchIndex == BranchIndex;
-            if (nodeLevel < 7
+            if (!ownedCard
+                && nodeLevel < 7
                 && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, StorePlanetLevel))
                 return;
             if (nodeLevel != ShipLevel + 1 && !ownedCard && !titanSlotSwap)
