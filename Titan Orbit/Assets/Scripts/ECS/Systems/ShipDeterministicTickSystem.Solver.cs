@@ -26,8 +26,7 @@ namespace TitanOrbit.ECS
             public float Dt;
             public float MapW;
             public float MapH;
-            public float Restitution;
-            public float MassPerSize;
+            public ContactTuning Tuning;
             /// <summary>Moon orbit time. Read only when there are wall planets.</summary>
             public double Elapsed;
 
@@ -35,9 +34,34 @@ namespace TitanOrbit.ECS
             {
                 SortByNetworkId(Solver.Bodies);
                 Solver.ResetSolveScratch();
-                Solver.SolveNearbyPairs(MapW, MapH, Dt);
-                Solver.SolveNearbyAsteroids(MapW, MapH, Dt, Restitution, MassPerSize);
-                Solver.SolveRemoteWorldWalls(MapW, MapH, Restitution, Elapsed);
+                Solver.SolveNearbyPairs(MapW, MapH, Dt, in Tuning);
+                Solver.SolveNearbyAsteroids(MapW, MapH, Dt, in Tuning);
+                Solver.SolveRemoteWorldWalls(MapW, MapH, in Tuning, Elapsed);
+            }
+        }
+
+        /// <summary>
+        /// The bounce numbers from <see cref="AsteroidSettings"/>, copied because Burst cannot
+        /// read the asset. The live solve and the contact replay use the same copy.
+        /// </summary>
+        struct ContactTuning
+        {
+            public float Restitution;
+            public float Friction;
+            public float RockMassPerSize;
+            public float PlanetMassPerSize;
+            public float MoonMassPerSize;
+
+            public static ContactTuning From(AsteroidSettings settings)
+            {
+                return new ContactTuning
+                {
+                    Restitution = settings.BounceRestitution,
+                    Friction = settings.Friction,
+                    RockMassPerSize = settings.CollisionMassPerSize,
+                    PlanetMassPerSize = settings.PlanetMassPerSize,
+                    MoonMassPerSize = settings.MoonMassPerSize,
+                };
             }
         }
 
@@ -53,6 +77,8 @@ namespace TitanOrbit.ECS
             public NativeList<float3> SolveV;
             public NativeList<float> SolveYaw;
             public NativeList<int> ShipContactCount;
+            /// <summary>1 when another ship really hit this body this tick, not just leaned on it.</summary>
+            public NativeList<byte> ShipHit;
             /// <summary>Earliest fresh-hit departure this tick. Later contacts must not rewind again.</summary>
             public NativeList<float3> FreshP;
             /// <summary>Hit time of <see cref="FreshP"/>. 2 means no fresh hit yet.</summary>
@@ -86,6 +112,7 @@ namespace TitanOrbit.ECS
                     SolveV.Add(float3.zero);
                     SolveYaw.Add(0f);
                     ShipContactCount.Add(0);
+                    ShipHit.Add(0);
                     FreshP.Add(float3.zero);
                     FreshT.Add(2f);
                     OverlapP.Add(float3.zero);
@@ -98,6 +125,7 @@ namespace TitanOrbit.ECS
                     SolveV[i] = Bodies[i].Velocity;
                     SolveYaw[i] = 0f;
                     ShipContactCount[i] = 0;
+                    ShipHit[i] = 0;
                     FreshP[i] = float3.zero;
                     FreshT[i] = 2f;
                     OverlapP[i] = float3.zero;
@@ -109,7 +137,7 @@ namespace TitanOrbit.ECS
             /// ship checks its own cell and the eight neighbors (wrapped on the torus). Far
             /// pairs never reach the impulse.
             /// </summary>
-            public void SolveNearbyPairs(float mapW, float mapH, float dt)
+            public void SolveNearbyPairs(float mapW, float mapH, float dt, in ContactTuning tuning)
             {
                 ShipContacts.Clear();
                 int count = Bodies.Length;
@@ -158,9 +186,8 @@ namespace TitanOrbit.ECS
             }
 
             /// <summary>
-            /// Record the contact. Velocity is solved afterwards so every pair sees the
-            /// same approach speed, then four passes share the result. Index order is
-            /// fixed after the gather so hash-bucket walk order cannot change the bounce.
+            /// Record the contact. Velocity is solved afterwards, hardest pair first. Index order
+            /// is fixed after the gather so hash-bucket walk order cannot change the bounce.
             /// </summary>
             void TryCollectShipContact(int i, int j, float mapW, float mapH)
             {
@@ -195,7 +222,7 @@ namespace TitanOrbit.ECS
                     ? math.dot(velA - velB, math.normalize(normal))
                     : 0f;
 
-                ShipContacts.Add(new ShipCollisionImpulseLogic.ShipShipRigidContact
+                var contact = new ShipCollisionImpulseLogic.ShipShipRigidContact
                 {
                     IndexA = i,
                     IndexB = j,
@@ -207,14 +234,16 @@ namespace TitanOrbit.ECS
                     MotionB = motionB,
                     HitTime = hitTime,
                     Penetration = endPenetration,
-                    InitialNormalSpeed = vn,
+                    HitSpeed = 0f,
+                    // Both engines can press the hulls together, so both count.
+                    PushSpeed = ShipCollisionImpulseLogic.ShipShipPushSpeed(a.ThrustStep + b.ThrustStep),
                     AccumulatedNormal = 0f,
                     AccumulatedTangent = 0f,
                     StartedInside = startedInside ? (byte)1 : (byte)0,
-                });
+                };
+                ShipContacts.Add(contact);
                 ShipContactCount[i] += 1;
                 ShipContactCount[j] += 1;
-
                 Overlaps.Add(new ShipTickOverlapElement
                 {
                     Ship = a.Entity,
@@ -225,10 +254,14 @@ namespace TitanOrbit.ECS
             }
 
             /// <summary>
-            /// Four velocity passes, then one position pass. Scratch velocity and yaw
-            /// update for both hulls so a non-writable remote still takes its half of
-            /// the split. Only a writable hull is published later.
+            /// Bounces one pair at a time, hardest first, until no pair is closing. Each one is a
+            /// plain two-ship collision by mass, so a hit travels through a pileup the way it
+            /// travels through billiard balls: the ship that hits a touching pair stops, and the
+            /// far ship leaves. Then the push passes and one position pass. Scratch velocity and
+            /// yaw update for both hulls so a non-writable remote still takes its half of the
+            /// split. Only a writable hull is published later.
             /// </summary>
+            /// <param name="dt">Fixed step length.</param>
             void SolveShipContacts(float dt)
             {
                 int contacts = ShipContacts.Length;
@@ -236,25 +269,29 @@ namespace TitanOrbit.ECS
                     return;
 
                 SortShipContacts();
+                int bounces = contacts * ShipCollisionImpulseLogic.ShipShipBouncesPerContact;
+                for (int bounce = 0; bounce < bounces; bounce++)
+                {
+                    int hardest = HardestClosingContact();
+                    if (hardest < 0)
+                        break;
+                    ApplyShipContact(hardest, bounce: true);
+                }
+
                 int passes = ShipCollisionImpulseLogic.ShipShipVelocityIterations;
                 for (int pass = 0; pass < passes; pass++)
                 {
                     for (int c = 0; c < contacts; c++)
-                    {
-                        ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[c];
-                        int ia = contact.IndexA;
-                        int ib = contact.IndexB;
-                        float3 vA = SolveV[ia];
-                        float3 vB = SolveV[ib];
-                        ShipTickBody a = Bodies[ia];
-                        ShipTickBody b = Bodies[ib];
-                        ShipCollisionImpulseLogic.ApplyShipShipRigidImpulse(
-                            ref vA, ref vB, ref contact,
-                            a.Mass, b.Mass);
-                        SolveV[ia] = vA;
-                        SolveV[ib] = vB;
-                        ShipContacts[c] = contact;
-                    }
+                        ApplyShipContact(c, bounce: false);
+                }
+
+                for (int c = 0; c < contacts; c++)
+                {
+                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[c];
+                    if (!ShipCollisionImpulseLogic.IsShipShipHit(in contact))
+                        continue;
+                    ShipHit[contact.IndexA] = 1;
+                    ShipHit[contact.IndexB] = 1;
                 }
 
                 for (int i = 0; i < Bodies.Length; i++)
@@ -399,6 +436,43 @@ namespace TitanOrbit.ECS
                 SolveYaw[index] = math.clamp(SolveYaw[index], -maxRate, maxRate);
             }
 
+            /// <summary>
+            /// The contact closing fastest right now, among those fast enough to bounce. -1 when
+            /// none is. A tie keeps the lower contact, so every peer picks the same one.
+            /// </summary>
+            int HardestClosingContact()
+            {
+                int hardest = -1;
+                float speed = 0f;
+                for (int c = 0; c < ShipContacts.Length; c++)
+                {
+                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[c];
+                    float closing = ShipCollisionImpulseLogic.ShipShipClosingSpeed(
+                        SolveV[contact.IndexA], SolveV[contact.IndexB], in contact);
+                    if (closing <= speed + ShipCollisionImpulseLogic.ShipShipSameSpeed
+                        || !ShipCollisionImpulseLogic.ShipShipBounces(closing, contact.PushSpeed))
+                        continue;
+                    hardest = c;
+                    speed = closing;
+                }
+
+                return hardest;
+            }
+
+            /// <summary>One contact's impulse on both scratch velocities.</summary>
+            void ApplyShipContact(int index, bool bounce)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[index];
+                float3 vA = SolveV[contact.IndexA];
+                float3 vB = SolveV[contact.IndexB];
+                ShipCollisionImpulseLogic.ApplyShipShipRigidImpulse(
+                    ref vA, ref vB, ref contact,
+                    Bodies[contact.IndexA].Mass, Bodies[contact.IndexB].Mass, bounce);
+                SolveV[contact.IndexA] = vA;
+                SolveV[contact.IndexB] = vB;
+                ShipContacts[index] = contact;
+            }
+
             void SortShipContacts()
             {
                 for (int i = 1; i < ShipContacts.Length; i++)
@@ -451,8 +525,7 @@ namespace TitanOrbit.ECS
                 float mapW,
                 float mapH,
                 float dt,
-                float restitution,
-                float massPerSize)
+                in ContactTuning tuning)
             {
                 int shipsN = Bodies.Length;
                 int rocksN = Rocks.Bodies.Length;
@@ -498,7 +571,7 @@ namespace TitanOrbit.ECS
                     for (int n = 0; n < AsteroidOrder.Length; n++)
                     {
                         TryAsteroidPair(
-                            i, Rocks.Bodies[AsteroidOrder[n]], mapW, mapH, dt, restitution, massPerSize);
+                            i, Rocks.Bodies[AsteroidOrder[n]], mapW, mapH, dt, in tuning);
                     }
                 }
             }
@@ -546,8 +619,7 @@ namespace TitanOrbit.ECS
                 float mapW,
                 float mapH,
                 float dt,
-                float restitution,
-                float massPerSize)
+                in ContactTuning tuning)
             {
                 ShipTickBody ship = Bodies[shipIndex];
                 float3 shipPos = ship.Position + DeltaP[shipIndex];
@@ -588,12 +660,14 @@ namespace TitanOrbit.ECS
                     };
                     bool wasInContact = ship.InRockContact != 0;
                     float damage = AsteroidImpactDamage(ship, math.length(vel));
-                    float rockMass = ShipCollisionImpulseLogic.ComputeAsteroidCollisionMass(rock.Size, massPerSize);
+                    float rockMass = ShipCollisionImpulseLogic.ComputeBodyCollisionMass(
+                        rock.Size, tuning.RockMassPerSize);
                     ShipCollisionImpulseLogic.AsteroidContactResult resolved =
                         ShipCollisionImpulseLogic.ResolveAsteroidContact(
                             vel, ship.PrePosition, shipPos, rock.Position, rock.Radius, ship.Radius,
                             ship.HasHullFootprint != 0, footprint, ship.Rotation,
-                            ship.Mass, rockMass, restitution, damage, rock.Health,
+                            ship.Mass, rockMass, tuning.Restitution, tuning.Friction,
+                            ShipCollisionImpulseLogic.PushClosingSpeed(ship.ThrustStep), damage, rock.Health,
                             !wasInContact,
                             ShipRammingCollisionDamageSystem.ImpactMinClosingSpeed,
                             mapW, mapH, dt);
@@ -787,7 +861,7 @@ namespace TitanOrbit.ECS
             /// contact stream is applied here. Map size is the caller's resolved torus.
             /// </summary>
             /// <param name="elapsed">Moon orbit time of the tick being solved.</param>
-            public void SolveRemoteWorldWalls(float mapW, float mapH, float restitution, double elapsed)
+            public void SolveRemoteWorldWalls(float mapW, float mapH, in ContactTuning tuning, double elapsed)
             {
                 Walls.Clear();
                 for (int p = 0; p < WallPlanets.Length; p++)
@@ -799,6 +873,8 @@ namespace TitanOrbit.ECS
                         BodyRadius = planet.PlanetRadius,
                         ShieldRadius = 0f,
                         Owner = TeamId.None,
+                        Mass = ShipCollisionImpulseLogic.ComputeBodyCollisionMass(
+                            planet.Size, tuning.PlanetMassPerSize),
                     });
                     Walls.Add(new WorldWallBody
                     {
@@ -807,6 +883,10 @@ namespace TitanOrbit.ECS
                         BodyRadius = planet.MoonRadius,
                         ShieldRadius = planet.MoonShieldRadius,
                         Owner = planet.Owner,
+                        Mass = ShipCollisionImpulseLogic.ComputeBodyCollisionMass(
+                            planet.Size, tuning.MoonMassPerSize),
+                        Velocity = PlanetOrbitMath.GetMoonOrbitalVelocity(
+                            planet.Size, planet.Level, planet.PlanetId, elapsed),
                     });
                 }
 
@@ -817,7 +897,7 @@ namespace TitanOrbit.ECS
 
                     TeamId team = Bodies[i].Team;
                     for (int w = 0; w < Walls.Length; w++)
-                        TryWorldWall(i, Walls[w], team, mapW, mapH, restitution);
+                        TryWorldWall(i, Walls[w], team, mapW, mapH, in tuning);
                 }
             }
 
@@ -827,7 +907,7 @@ namespace TitanOrbit.ECS
                 TeamId team,
                 float mapW,
                 float mapH,
-                float restitution)
+                in ContactTuning tuning)
             {
                 bool hostileShield = wall.ShieldRadius > wall.BodyRadius
                                      && wall.Owner != TeamId.None
@@ -846,9 +926,12 @@ namespace TitanOrbit.ECS
                 float3 vel = Bodies[shipIndex].Velocity + DeltaV[shipIndex];
                 vel.y = 0f;
                 float3 bounced = vel;
-                float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(-math.dot(vel, normal));
-                if (ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(
-                        ref bounced, normal, restitution * bounceScale))
+                float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(
+                    -math.dot(vel - wall.Velocity, normal),
+                    ShipCollisionImpulseLogic.PushClosingSpeed(Bodies[shipIndex].ThrustStep));
+                if (ShipCollisionImpulseLogic.ApplyShipVsStaticMassiveImpulse(
+                        ref bounced, normal, Bodies[shipIndex].Mass, wall.Mass,
+                        tuning.Restitution * bounceScale, wall.Velocity, tuning.Friction))
                     DeltaV[shipIndex] += bounced - vel;
                 float depth = math.max(0f, reach - dist)
                               + ShipCollisionImpulseLogic.ShipShipDepenetrationSkin * bounceScale;
@@ -924,6 +1007,12 @@ namespace TitanOrbit.ECS
             {
                 motor.Position = pos;
                 motor.Velocity = vel;
+                if (ShipHit[index] != 0)
+                {
+                    motor.Orbit.KnockedLoose = true;
+                    motor.ShipHits++;
+                }
+
                 // The motor has to hold the twist too. Twisting only the drawn pose
                 // put the nose back on the next motor step.
                 if (math.abs(yaw) > 1e-5f)

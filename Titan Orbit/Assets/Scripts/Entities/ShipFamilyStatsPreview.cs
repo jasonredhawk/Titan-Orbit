@@ -26,8 +26,7 @@ namespace TitanOrbit.Entities
         [SerializeField] float previewPrimaryThrusterMoveSpeed;
         [SerializeField] float previewExtraThrusterMoveSpeed;
         [SerializeField] float previewTopSpeedMoveSpeed;
-        [SerializeField] float previewComponentMass;
-        [SerializeField] float previewHudHullMass;
+        [SerializeField] float previewHullMass;
 
         /// <summary>Aggregated ability totals after shared propulsion / weapon rules + family bonuses.</summary>
         public ShipComponentAbilityStats TotalStats => totalStats;
@@ -59,11 +58,11 @@ namespace TitanOrbit.Entities
         /// <summary>Primary + extra propulsion move speed (matches in-game top-speed feel at level 1).</summary>
         public float PreviewTopSpeedMoveSpeed => previewTopSpeedMoveSpeed;
 
-        /// <summary>Sum of part scale factors — speedometer MASS before hullMassScale.</summary>
-        public float PreviewComponentMass => previewComponentMass;
-
-        /// <summary>Component mass × <see cref="ShipFamilyDefinition.DefaultHullMassScale"/>.</summary>
-        public float PreviewHudHullMass => previewHudHullMass;
+        /// <summary>
+        /// Level-1 hull mass: this prefab's stats run through <see cref="StatMassRates"/>.
+        /// The speedometer MASS line shows this plus cargo.
+        /// </summary>
+        public float PreviewHullMass => previewHullMass;
 
         void OnEnable() => RecalculateFromChildren();
 
@@ -86,8 +85,7 @@ namespace TitanOrbit.Entities
             previewPrimaryThrusterMoveSpeed = 0f;
             previewExtraThrusterMoveSpeed = 0f;
             previewTopSpeedMoveSpeed = 0f;
-            previewComponentMass = 0f;
-            previewHudHullMass = 0f;
+            previewHullMass = 0f;
 
             if (shipFamily == null)
                 return;
@@ -108,8 +106,7 @@ namespace TitanOrbit.Entities
             RefreshPropulsionPreview(shipLevel: 1);
 
             // --- Mass ---
-            previewComponentMass = ChassisComponentStats.ComputeComponentMassFromTransform(transform, familyId);
-            previewHudHullMass = Mathf.Max(0.5f, previewComponentMass * ShipFamilyDefinition.DefaultHullMassScale);
+            previewHullMass = shipFamily.ComputeHullMassFromPrefab(gameObject);
         }
 
         /// <summary>Fills <see cref="matchedScaleFactors"/> from current hierarchy for each matched id.</summary>

@@ -92,6 +92,16 @@ namespace TitanOrbit.ECS
         [GhostField] public int PeopleCapacity;
 
         /// <summary>
+        /// [TITAN-ORBIT] Hull mass without cargo: final stats × <see cref="Data.StatMassRates"/>.
+        /// Ghosted so both sides of a bump use one number. A client can miss another player's
+        /// card or gear purchase, and a different mass would snap the ships back afterwards.
+        /// <see cref="ShipStatApplySystem"/> copies it onto <see cref="ShipMotorConfig"/> there.
+        /// 0 until the server first applies this ship's stats.
+        /// Quantized to 0.1, the same step the server rounds to.
+        /// </summary>
+        [GhostField(Quantization = 10)] public float HullMass;
+
+        /// <summary>
         /// [TITAN-ORBIT] True after hull and cargo are both empty; movement and weapons disabled until respawn.
         /// </summary>
         [GhostField] public bool IsDead;
@@ -149,7 +159,7 @@ namespace TitanOrbit.ECS
     /// attributes, or equipment change. Read by movement job.
     /// <para>
     /// [TITAN-ORBIT] MaxSpeed / EngineThrust / RotationSpeed are <b>untaxed</b> chassis baselines.
-    /// Drive applies live subtractive mass tax from current gems/people + ComponentSize
+    /// Drive applies the live mass tax from current gems/people + hull mass
     /// (<see cref="TitanOrbit.Data.ShipMobilityResolution"/>).
     /// EngineThrust stores acceleration (world units/s²), not force — no ×10 visibility, no F/m.
     /// ThrustEnergyDrainPerSecond is absolute OVERDRIVE energy/sec = sum over engines of
@@ -160,7 +170,8 @@ namespace TitanOrbit.ECS
     public struct ShipMotorConfig : IComponentData
     {
         /// <summary>
-        /// [TITAN-ORBIT] Untaxed acceleration (world units/s²). Drive subtracts totalMass × AccelWeightPerMass.
+        /// [TITAN-ORBIT] Untaxed acceleration (world units/s²). Drive divides it by
+        /// <c>1 + totalMass × accelSlowdownPerMass</c>, for Titans too.
         /// Field name kept for ghost/serialization stability.
         /// </summary>
         public float EngineThrust;
@@ -184,20 +195,22 @@ namespace TitanOrbit.ECS
         /// [TITAN-ORBIT] Space-brake deceleration magnitude (world units / sec²).
         /// Stamped from <c>ShipSpaceBrakeSettings</c> by stat apply. Drive copies the
         /// live asset on the main thread each tick so Inspector edits do not wait on a re-apply.
+        /// This is before mass. Heavier ships stop with less of it.
         /// </summary>
         public float BrakeDeceleration;
 
-        /// <summary>[PHYSICS] Fallback hull mass when HullMassReference is unset.</summary>
+        /// <summary>[PHYSICS] Baked stand-in hull mass while <see cref="HullMassReference"/> is still 0.</summary>
         public float Mass;
 
         /// <summary>[TITAN-ORBIT] How fast excess speed (recoil) bleeds off per second.</summary>
         public float RecoilDecayPerSecond;
 
-        /// <summary>[PHYSICS] Chassis ComponentSize × hull scale (excludes HP bulk and gems). Feeds mass tax.</summary>
+        /// <summary>
+        /// [PHYSICS] Hull mass without gems or people. The ship's final stats run through
+        /// <see cref="Data.StatMassRates"/>. Mass tax, bounces, recoil, and orbit all add cargo
+        /// to this one number. Clients take the server's value from <see cref="ShipState.HullMass"/>.
+        /// </summary>
         public float HullMassReference;
-
-        /// <summary>[TITAN-ORBIT] Level-1 max health used to soften movement mass at higher ship levels.</summary>
-        public float ChassisReferenceHealth;
 
         /// <summary>
         /// [TITAN-ORBIT] Summed family ramming power at the current ship level. Written by
@@ -231,7 +244,8 @@ namespace TitanOrbit.ECS
         public float OverdriveEnergyDrainMultiplier;
 
         /// <summary>
-        /// 1 = MEGA hull: skip cargo / ComponentSize mass tax on speed, accel, and turn.
+        /// 1 = MEGA hull: skip the cargo + hull mass tax on speed and turn. Acceleration and
+        /// brakes still get weaker with mass, the same as every other ship.
         /// Not ghosted — written by chassis apply on server and client.
         /// </summary>
         public byte SkipMassTax;
@@ -555,6 +569,18 @@ namespace TitanOrbit.ECS
         /// </summary>
         [GhostField]
         public byte FormationCenterSeeded;
+
+        /// <summary>
+        /// How many times another ship has really hit this one. Wraps at 255. A bounce lands on a
+        /// slightly different tick on the client and the server, so the client compares this
+        /// number to tell whether a server state already holds a bounce it has shown.
+        /// </summary>
+        [GhostField]
+        public byte ShipHits;
+
+        /// <summary>Network id of the ship in the last <see cref="ShipHits"/>. 0 until the first.</summary>
+        [GhostField]
+        public int LastShipHitBy;
     }
 
     /// <summary>[ECS/DOTS] Marker — entity is a player or AI starship (used in queries across all ship systems).</summary>

@@ -153,7 +153,7 @@ namespace TitanOrbit.Game
             public Vector3[] SplitLocalOffsets;
             /// <summary>
             /// Titan gun / projectile-cannon shrink. Same ratio as the hull:
-            /// <c>LocalTransform.Scale ÷ tier-7</c> (catalog family scale, often 0.2).
+            /// <c>LocalTransform.Scale ÷ TitanHullBaseScale</c> (catalog family scale, often 0.2).
             /// 1 on regular ships, missiles, and snipers. Tracers are not children of the
             /// ship, so this is applied by hand or the shell stays full world size.
             /// </summary>
@@ -2738,10 +2738,10 @@ namespace TitanOrbit.Game
         /// Titan gun and sniper shell shrink. 1 for a regular ship, a missile, or a cannon laser.
         /// </summary>
         /// <remarks>
-        /// A Titan hull's <c>LocalTransform.Scale</c> is tier 7 times the catalog family
+        /// A Titan hull's <c>LocalTransform.Scale</c> is the Titan baseline times the catalog family
         /// scale (often 0.2). Tracers are not parented to that hull, so a shell at the
         /// raw fire-power size looks huge next to the shrunken ship. Dividing Scale by
-        /// the tier-7 baseline leaves only the family shrink. Camera zoom and the
+        /// the Titan baseline leaves only the family shrink. Camera zoom and the
         /// cannon mesh's localScale are not part of this number.
         /// </remarks>
         static float ResolveTitanGunFamilyScale(int ownerNetworkId, int mountIndex, int bankIndex, byte homing)
@@ -2778,8 +2778,7 @@ namespace TitanOrbit.Game
                 }
             }
 
-            float tier7 = BodyCollisionMath.GetShipTierScale(7);
-            float family = em.GetComponentData<LocalTransform>(hull).Scale / math.max(0.05f, tier7);
+            float family = em.GetComponentData<LocalTransform>(hull).Scale / BodyCollisionMath.TitanHullBaseScale;
             // Above 1 means the hull scale is not the Titan stamp yet. Do not enlarge the shell.
             if (family > 1f)
                 family = 1f;

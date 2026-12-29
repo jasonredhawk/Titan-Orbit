@@ -9,20 +9,16 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// After Unity Physics exports contacts:
-    /// <list type="number">
-    /// <item>
-    /// Clears then writes <see cref="ShipAsteroidContactState"/> so the next tick knows the hull
+    /// clears then writes <see cref="ShipAsteroidContactState"/> so the next tick knows the hull
     /// was on a rock. An overkill punch-through
     /// (<see cref="ShipAsteroidContactState.PunchThrough"/>) is not marked as touching,
     /// because that rock is gone. Ship↔ship sets
     /// <see cref="ShipAsteroidContactState.InContactHull"/>. Presentation copies the motor pose.
-    /// </item>
-    /// <item>
-    /// Bleeds ship tangential (slide) velocity using <see cref="AsteroidSettings.Friction"/>.
-    /// Same-tile PhysX often still feels icy because the ship hull uses Friction 0.05 with
-    /// GeometricMean combine — this pass makes the Inspector slider feel immediate for rams/grinds.
-    /// </item>
-    /// </list>
+    /// <para>
+    /// [TITAN-ORBIT] The scrape itself (<see cref="AsteroidSettings.Friction"/>) is part of the
+    /// bounce in <c>ShipCollisionImpulseLogic.ApplyShipVsStaticMassiveImpulse</c>. It used to be
+    /// applied here to <c>PhysicsVelocity</c>, which is always zero for ships, so it did nothing.
+    /// </para>
     /// Consumes <see cref="ShipPhysicsContactElement"/> (one event walk per tick).
     /// MEGA hulls skip this pass (plow asteroids — no grip, no contact flag).
     /// Pipeline: Drive → Snapshot → PhysicsSimulation → Export → ContactCollect → Bounce →
@@ -67,13 +63,6 @@ namespace TitanOrbit.ECS
                 contact.ValueRW.HullOutwardNormal = hullNormal;
             }
 
-            var settings = AsteroidSettingsCache.ResolveOrDefault();
-            settings.ClampValues();
-            float friction = settings.Friction;
-
-            float dt = SystemAPI.Time.DeltaTime;
-            if (dt <= 0f)
-                dt = 1f / 60f;
 
             var contactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             bool hasPairs = SystemAPI.TryGetSingletonBuffer<ShipPhysicsContactElement>(out var pairs)
@@ -83,7 +72,6 @@ namespace TitanOrbit.ECS
                 var asteroidStateLookup = SystemAPI.GetComponentLookup<AsteroidState>(true);
                 var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
                 var culledLookup = SystemAPI.GetComponentLookup<AsteroidClientCulledTag>(true);
-                var velocityLookup = SystemAPI.GetComponentLookup<PhysicsVelocity>(false);
 
                 for (int i = 0; i < pairs.Length; i++)
                 {
@@ -134,14 +122,6 @@ namespace TitanOrbit.ECS
                         rockContact.OutwardNormal = normal;
                         contactLookup[ship] = rockContact;
                     }
-
-                    if (friction <= 0f || !velocityLookup.HasComponent(ship))
-                        continue;
-
-                    var vel = velocityLookup[ship];
-                    vel.Linear = AsteroidColliderMaterialLogic.ApplyTangentialFriction(
-                        vel.Linear, normal, friction, dt);
-                    velocityLookup[ship] = vel;
                 }
             }
 

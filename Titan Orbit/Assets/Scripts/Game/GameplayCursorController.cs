@@ -50,7 +50,7 @@ namespace TitanOrbit.Game
             /// <summary>Flying a MEGA with Shift up (guns follow the cursor).</summary>
             Mega = 2,
 
-            /// <summary>MEGA with Shift held: hull heading locked, guns auto-target if the GameManager checkbox is on.</summary>
+            /// <summary>MEGA with Shift held: hull heading locked, every gun on the mouse (or auto-targeting if the GameManager checkbox is on).</summary>
             MegaShift = 3,
 
             /// <summary>Custom arrow — menus, loading, death, match-end, no local ship, or hovering the HUD.</summary>
@@ -242,7 +242,7 @@ namespace TitanOrbit.Game
         /// <summary>
         /// True while the local titan is auto-targeting: Shift on desktop, or the BOOST
         /// hold on touch, where <see cref="ResolveMode"/> never leaves the default pointer.
-        /// Never with the GameManager checkbox off, when Shift only locks the heading.
+        /// Never with the GameManager checkbox off, when Shift puts every gun on the mouse.
         /// </summary>
         bool ShouldShowTargetReticles(GameplayCursorMode mode)
         {

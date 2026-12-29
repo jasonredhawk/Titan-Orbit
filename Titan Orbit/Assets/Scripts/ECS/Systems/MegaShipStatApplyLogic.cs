@@ -222,6 +222,12 @@ namespace TitanOrbit.ECS
             MegaShipStatsCalculator.AddEquippedStoreComponents(
                 ref effective, extraIds, shipLevel, gearFamilies);
 
+            // --- Hull mass from the final stats ---
+            // [TITAN-ORBIT] Same table as regular ships, with no minimum weight. A Titan is
+            // heavy because its health and guns are big. StatMassRates.titanMassMultiplier
+            // (1 = off) is the one Titan-only knob.
+            float hullMass = StatMassRates.Load().ComputeHullMass(in effective, isTitan: true);
+
             // --- Caps (server / authoritative only) ---
             if (writeGhostedShipState && em.HasComponent<ShipState>(shipEntity))
             {
@@ -244,6 +250,7 @@ namespace TitanOrbit.ECS
                 // SumFromEntry already resolved catalog defaults/mins. Do not clamp
                 // to MinHullPeople (400) — that hid cockpit+wing sums of 40–300.
                 ship.PeopleCapacity = Mathf.Max(0, Mathf.RoundToInt(effective.maxPeople));
+                ship.HullMass = hullMass;
                 ship.ShipLevel = 7;
                 ship.BranchIndex = mega.MegaSlotIndex;
                 ship.Health = ship.AwaitingTeamSelection || ship.Health <= 0.01f
@@ -351,13 +358,7 @@ namespace TitanOrbit.ECS
                 motor.RotationSpeed = turnVal;
                 // [TITAN-ORBIT] Titans share the same space-brake asset as regular hulls.
                 motor.BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
-                motor.Mass = MegaShipCatalog.DefaultHullCollisionMass;
-                motor.HullMassReference = Mathf.Max(
-                    MegaShipCatalog.MinHullCollisionMass,
-                    ShipMassLogic.ComputeHullMassReference(
-                        Mathf.Max(MegaShipCatalog.MinHullCollisionMass, effective.healthCap * 0.35f),
-                        MegaShipCatalog.DefaultHullCollisionMass));
-                motor.ChassisReferenceHealth = Mathf.Max(1f, effective.healthCap);
+                motor.HullMassReference = hullMass;
                 motor.RammingPower = Mathf.Max(0f, effective.rammingPower);
                 motor.ThrustEnergyDrainPerSecond = 2f;
                 // [TITAN-ORBIT] MEGAs have no overdrive. Shift locks heading and
@@ -382,11 +383,11 @@ namespace TitanOrbit.ECS
             else
                 em.AddComponentData(shipEntity, vitals);
 
-            // MEGA hull size: tier-7 baseline × this visual family's catalog scale.
+            // MEGA hull size: Titan baseline × this visual family's catalog scale.
             if (em.HasComponent<LocalTransform>(shipEntity))
             {
                 var lt = em.GetComponentData<LocalTransform>(shipEntity);
-                float hullScale = BodyCollisionMath.GetShipTierScale(7) * catalog.GetScaleForEntry(entry);
+                float hullScale = BodyCollisionMath.TitanHullBaseScale * catalog.GetScaleForEntry(entry);
                 if (!Mathf.Approximately(lt.Scale, hullScale))
                 {
                     lt.Scale = hullScale;
@@ -432,7 +433,8 @@ namespace TitanOrbit.ECS
                 AppliedEquipmentFingerprint = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(
                     em, shipEntity),
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
-                AppliedHullMassFormula = ShipStatApplyLogic.HullMassFormulaVersion,
+                AppliedMassRatesRevision = StatMassRates.Revision,
+                AppliedHullGearKey = ShipStatApplyLogic.ReadHullGearKey(em, shipEntity),
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);
@@ -890,7 +892,8 @@ namespace TitanOrbit.ECS
 
             var motor = em.GetComponentData<ShipMotorConfig>(shipEntity);
             motor.RammingPower = 0f;
-            motor.Mass = ShipMassLogic.DefaultBaseMass;
+            // 0 = not weighed yet. Readers use the light bake mass until the next apply.
+            motor.HullMassReference = 0f;
             motor.SkipMassTax = 0;
             em.SetComponentData(shipEntity, motor);
         }

@@ -76,7 +76,7 @@ namespace TitanOrbit.ECS
         [GhostField] public bool CannonLaserLockout;
 
         /// <summary>
-        /// True while at least one cannon is burning a live lock or an AI point-aim
+        /// True while at least one cannon is burning a live lock or a point-aim
         /// stream. Ghosted so client beams hide when the last target dies even
         /// if Fire is still held (no interpolation — bool snaps).
         /// </summary>
@@ -146,7 +146,7 @@ namespace TitanOrbit.ECS
         /// Cannon laser on a player's titan: what this Fire press has already done.
         /// <see cref="LaserPressFree"/>, <see cref="LaserPressLocked"/> or
         /// <see cref="LaserPressSpent"/>. Only letting go of Fire goes back to free.
-        /// Projectile guns and AI titans stay free.
+        /// Projectile guns, Shift mouse aim, and AI titans stay free.
         /// </summary>
         public byte LaserPress;
 
@@ -183,7 +183,7 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// Ghosted aim state for one MEGA weapon mount. Only the MEGA owner aims and fires
-    /// these barrels (mouse point, or auto-aim while Shift is held). There is no remote gunner occupancy.
+    /// these barrels (mouse point, or auto-aim). There is no remote gunner occupancy.
     /// <para>
     /// [NETCODE] Baked empty on StarshipGhost; length is resized when a MEGA chassis applies.
     /// Ghost buffers require every field to be a GhostField.

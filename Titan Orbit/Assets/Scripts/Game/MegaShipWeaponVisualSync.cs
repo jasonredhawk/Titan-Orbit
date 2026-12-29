@@ -563,7 +563,7 @@ namespace TitanOrbit.Game
         /// Local MEGA owner: direction from this muzzle to the mouse world point
         /// so barrels converge. Projectile guns use this while thrusting and while
         /// gliding, when the point is in front. False while Shift is auto-targeting
-        /// — the guns pick their own targets. AI point aim
+        /// — the guns pick their own targets. Point aim (Shift)
         /// works behind the nose too, including lasers, and falls back to a shared
         /// hull-center dir when distance is missing.
         /// </summary>
@@ -582,7 +582,7 @@ namespace TitanOrbit.Game
             var input = em.GetComponentData<ShipInput>(shipEntity);
             if (MegaShipWeaponAim.IsShiftAutoAim(in input))
                 return false;
-            bool brainAim = MegaShipWeaponAim.IsBrainPointAim(in input);
+            bool pointAim = MegaShipWeaponAim.IsPointAim(in input);
 
             var hull = em.GetComponentData<LocalTransform>(shipEntity);
             float mapW = 0f;
@@ -592,7 +592,7 @@ namespace TitanOrbit.Game
                 && MegaShipWeaponVisualTargets.TryGetTiledPoint(
                     aimPoint.x, aimPoint.z, muzzleDisplay, out Vector3 tiled))
             {
-                if (!brainAim && !MegaShipWeaponAim.IsInFrontOfHull(in hull, aimPoint, mapW, mapH))
+                if (!pointAim && !MegaShipWeaponAim.IsInFrontOfHull(in hull, aimPoint, mapW, mapH))
                     return false;
 
                 Vector3 toPoint = Flatten(tiled - muzzleDisplay);
@@ -603,7 +603,7 @@ namespace TitanOrbit.Game
                 }
             }
 
-            if (!brainAim)
+            if (!pointAim)
                 return false;
 
             Vector3 dir = Flatten(new Vector3(input.AimPlanarDir.x, 0f, input.AimPlanarDir.y));

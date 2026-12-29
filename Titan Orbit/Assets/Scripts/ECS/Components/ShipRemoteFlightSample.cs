@@ -84,6 +84,10 @@ namespace TitanOrbit.ECS
         [GhostField(Smoothing = SmoothingAction.Clamp)]
         public bool DisableSpaceBrakes;
 
+        /// <summary><see cref="ShipKinematics.ShipHits"/> at <see cref="Tick"/>.</summary>
+        [GhostField(Smoothing = SmoothingAction.Clamp)]
+        public byte ShipHits;
+
         /// <summary>Planar position. Y is always 0.</summary>
         public float3 Position => new float3(PositionX, 0f, PositionZ);
 
@@ -129,6 +133,7 @@ namespace TitanOrbit.ECS
             Thrust = input.Thrust;
             Overdrive = input.Overdrive;
             DisableSpaceBrakes = input.DisableSpaceBrakes;
+            ShipHits = kinematics.ShipHits;
         }
 
         /// <summary>Yaw of a hull whose forward is local +Z, matching the motor's aim turn.</summary>

@@ -210,11 +210,6 @@ namespace TitanOrbit.Data
         /// <summary>Optional high-end regen hint for tooling. Live hulls are not clamped to this.</summary>
         public const float MaxHullEnergyRegen = 50f;
 
-        /// <summary>Floor on MEGA PhysicsMass / ramming mass so rocks cannot shove the hull.</summary>
-        public const float MinHullCollisionMass = 160f;
-
-        /// <summary>Authored motor.Mass for MEGAs (SkipMassTax still keeps cruise accel).</summary>
-        public const float DefaultHullCollisionMass = 220f;
 
         /// <summary>
         /// Titans pass through asteroids. Bounce, friction, and motor-reject are skipped
@@ -278,7 +273,7 @@ namespace TitanOrbit.Data
         public const float DefaultThrusterVfxScale = 5f;
 
         /// <summary>
-        /// Whole-hull multiplier vs the previous MEGA size (tier-7 transform scale).
+        /// Whole-hull multiplier vs the previous MEGA size (<c>BodyCollisionMath.TitanHullBaseScale</c>).
         /// 0.2 is about 5× smaller. Used when a family scale is unset.
         /// </summary>
         public const float DefaultGlobalScale = 0.2f;

@@ -197,30 +197,30 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// A player is holding Shift on a titan and the GameManager checkbox
         /// (<see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>) is on: every
-        /// gun picks its own target. With the checkbox off Shift only locks the hull
-        /// heading and the guns stay on <see cref="IsCursorAim"/>. Players never write
-        /// <see cref="ShipInput.MovePlanarDir"/>, which is what separates this from
-        /// <see cref="IsBrainPointAim"/>. Callers check that the hull is a MEGA.
+        /// gun picks its own target. With the checkbox off Shift is
+        /// <see cref="IsPointAim"/> instead. Players never write
+        /// <see cref="ShipInput.MovePlanarDir"/>, so an AI titan is never auto-aimed
+        /// by this. Callers check that the hull is a MEGA.
         /// </summary>
         public static bool IsShiftAutoAim(in ShipInput input) =>
             TitanOrbitDebugFlags.MegaShipProjectileAutoAim
             && input.Overdrive && math.lengthsq(input.MovePlanarDir) <= FlightHeadingMinSq;
 
         /// <summary>
-        /// Projectile guns are on the player's cursor: neither auto-targeting nor
-        /// following an AI titan's point. True with Shift held while the checkbox is off.
+        /// Shift is up. Projectile guns follow the player's cursor while it is in
+        /// front of the nose, and lasers auto-aim.
         /// </summary>
-        public static bool IsCursorAim(in ShipInput input) =>
-            !IsShiftAutoAim(in input) && !IsBrainPointAim(in input);
+        public static bool IsCursorAim(in ShipInput input) => !input.Overdrive;
 
         /// <summary>
-        /// An AI titan is aiming its turrets at the point its brain chose
-        /// (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>),
-        /// through a full circle, while the hull flies
-        /// <see cref="ShipInput.MovePlanarDir"/>. Shares the Shift bit with players.
+        /// Every gun, lasers included, is on one aim point
+        /// (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>)
+        /// through a full circle, behind the nose too. That point is a player's mouse
+        /// while Shift is held (unless <see cref="IsShiftAutoAim"/>), or the one an AI
+        /// titan's brain chose while the hull flies <see cref="ShipInput.MovePlanarDir"/>.
         /// </summary>
-        public static bool IsBrainPointAim(in ShipInput input) =>
-            input.Overdrive && math.lengthsq(input.MovePlanarDir) > FlightHeadingMinSq;
+        public static bool IsPointAim(in ShipInput input) =>
+            input.Overdrive && !IsShiftAutoAim(in input);
 
         /// <summary>
         /// Points a client copy of a mount along the heading the server last ghosted
@@ -250,8 +250,8 @@ namespace TitanOrbit.ECS
         /// Titan projectile guns aim at the cursor under <see cref="IsCursorAim"/>
         /// when the cursor sample is usable and that point sits in front of the nose,
         /// while thrusting and while gliding. Cannon lasers do not use this — they
-        /// always auto-aim. A point behind the nose stays forward.
-        /// Returns false while the guns pick their own targets.
+        /// auto-aim while Shift is up. A point behind the nose stays forward.
+        /// Returns false while Shift is held.
         /// </summary>
         public static bool TryGetIdleMouseAimPoint(
             in LocalTransform hull,

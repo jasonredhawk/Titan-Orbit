@@ -70,7 +70,8 @@ namespace TitanOrbit.ECS
             if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
             {
                 velocity.ValueRW = PhysicsVelocity.Zero;
-                kinematics.ValueRW = default;
+                // The hit count keeps going, or a respawn would look like a server that forgot them.
+                kinematics.ValueRW = new ShipKinematics { ShipHits = kinematics.ValueRO.ShipHits };
                 return;
             }
 
@@ -100,6 +101,8 @@ namespace TitanOrbit.ECS
                     kinematics.ValueRO.FormationHeading, transform.ValueRO.Rotation, dt),
                 FormationOrigin = origin,
                 FormationCenterSeeded = seeded,
+                ShipHits = kinematics.ValueRO.ShipHits,
+                LastShipHitBy = kinematics.ValueRO.LastShipHitBy,
             };
             velocity.ValueRW = PhysicsVelocity.Zero;
         }

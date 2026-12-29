@@ -6,7 +6,7 @@ namespace TitanOrbit.Data
     /// [UNITY] Designer-tunable bullet recoil and impact. Each spawned shot shoves the
     /// firing hull opposite that bullet's muzzle direction, and the ship it hits along the
     /// bullet's travel. Both grow with the shot's damage and shrink with the pushed ship's
-    /// movement mass (hull bulk + cargo).
+    /// mass (hull mass from stats + cargo).
     /// Sole asset: <c>Assets/Resources/ShipBulletRecoilSettings.asset</c>
     /// (Create via Assets → Create → Titan Orbit → Ship Bullet Recoil Settings).
     /// Loaded at play by <see cref="Game.ShipBulletRecoilSettingsLoader"/> via

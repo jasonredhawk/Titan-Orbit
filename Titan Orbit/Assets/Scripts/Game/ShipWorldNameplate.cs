@@ -31,8 +31,8 @@ namespace TitanOrbit.Game
     /// <para>
     /// [HYBRID] Client presentation only — fed by <see cref="EcsWorldVisualizer"/>. Regular-ship
     /// clearance is half the widest local footprint (+ padding). Titan clearance is half-height
-    /// above the hull, with the profile badge pinned to the hull center. Both are frozen until
-    /// ability-upgrade growth; yaw must not move the plate.
+    /// above the hull, with the profile badge pinned to the hull center. Both are measured once and
+    /// again after an upgrade or purchase resizes the hull; yaw must not move the plate.
     /// The label root is unparented so text/bars stay world-upright. Fully moon-docked ships hide
     /// the plate until takeoff.
     /// </para>
@@ -87,8 +87,11 @@ namespace TitanOrbit.Game
         const float PaddingAboveHull = 0.45f;
         const float FallbackHullExtentWorld = 0.4f;
 
-        /// <summary>Hard cap so a bad bounds read can never throw a regular plate off-screen.</summary>
-        const float MaxClearanceWorld = 1.6f;
+        /// <summary>
+        /// Guard so a bad bounds read can never throw a regular plate off-screen. Must stay
+        /// above the biggest real hull (level 6 with grown GEAR parts), or the hull covers the plate.
+        /// </summary>
+        const float MaxClearanceWorld = 6f;
 
         /// <summary>Fraction of half-widest used as the under-ship offset (full half-extent + padding).</summary>
         const float ClearanceScale = 1.0f;
@@ -148,7 +151,7 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Bump when row spacing / fonts / clearance policy change so live proxies refresh layout.
         /// </summary>
-        const int LayoutVersion = 22;
+        const int LayoutVersion = 23;
 
         /// <summary>Max name characters before width-fit (wider plate allows longer names).</summary>
         const int MaxNameCharacters = 28;
@@ -232,25 +235,30 @@ namespace TitanOrbit.Game
         bool _studioPreview;
 
         /// <summary>
-        /// Half of the ship's widest horizontal dimension in <b>world</b> units, cached until growth.
+        /// True when the hull must be measured again on the next pose.
+        /// See <see cref="InvalidateHullFootprint"/>.
         /// </summary>
-        float _cachedHalfWidestWorld = -1f;
-        float _cachedHalfHeightWorld;
+        bool _footprintDirty = true;
+
+        /// <summary>Container the hull meshes were measured in (BankPivot/Prefab, else the root).</summary>
+        Transform _footprintRoot;
+
+        /// <summary>Hull bounds center in <see cref="_footprintRoot"/> space.</summary>
+        Vector3 _footprintCenter;
+
+        /// <summary>Half of the hull's widest horizontal dimension, in ship-local units.</summary>
+        float _halfWidestLocal;
+        float _halfHeightLocal;
+
+        // --- Refreshed every pose from the measured values above ---
+        float _halfWidestWorld;
+        float _halfHeightWorld;
 
         /// <summary>
-        /// Ship-local XZ center of the hull footprint (y ignored). Plate anchors from this point
-        /// so an off-center pivot does not make the plate slide while yawing.
+        /// Ship-local hull center. Plate anchors from this point so an off-center pivot
+        /// does not make the plate slide while yawing.
         /// </summary>
-        Vector3 _cachedLocalCenter;
-
-        /// <summary>Cached hull mesh renderers — avoids GetComponentsInChildren alloc every frame.</summary>
-        Renderer[] _hullRenderers;
-
-        /// <summary>
-        /// Growth signature (root + part lossy scales). When unchanged we never remeasure —
-        /// remasuring every frame was still shifting clearance while the ship turned.
-        /// </summary>
-        float _cachedGrowthSignature = float.NaN;
+        Vector3 _hullCenterLocal;
 
         /// <summary>Which <see cref="LayoutVersion"/> was last applied to this instance.</summary>
         int _appliedLayoutVersion = -1;
@@ -333,8 +341,7 @@ namespace TitanOrbit.Game
                 _labelRoot.SetParent(previewRoot, true);
             _labelRoot.gameObject.hideFlags = HideFlags.HideAndDontSave;
             SetLayerRecursive(_labelRoot.gameObject, layer);
-            _cachedHalfWidestWorld = -1f;
-            _cachedGrowthSignature = float.NaN;
+            InvalidateHullFootprint();
             RefreshAnchorPose();
         }
 
@@ -492,8 +499,8 @@ namespace TitanOrbit.Game
         /// After hybrid ship pose (66000) and <see cref="CameraFollowEcs"/> (67001) — follow the
         /// hull with a <b>fixed</b> clearance from the widest dimension. Posing earlier wrote the
         /// plate against last-frame ship position, then the visualizer moved the hull; thin bar
-        /// edges picked that up as a one-pixel crawl. Clearance only recalculates when the ship
-        /// grows (ability upgrades / root scale), not when it yaws.
+        /// edges picked that up as a one-pixel crawl. The hull is only measured again when an
+        /// upgrade or purchase resizes it, not when it yaws.
         /// </summary>
         void LateUpdate()
         {
@@ -520,10 +527,7 @@ namespace TitanOrbit.Game
             LayoutRoleRow(_labelRoot.Find("RoleRow"));
 
             // Force a fresh snug clearance with the world-unit conversion fix.
-            _cachedHalfWidestWorld = -1f;
-            _cachedHalfHeightWorld = 0f;
-            _cachedGrowthSignature = float.NaN;
-            _hullRenderers = null;
+            InvalidateHullFootprint();
 
             // Invalidate bar caches so SetBarRatio re-hides empty fills (no leftover speck).
             _cachedHealthRatio = -1f;
@@ -549,14 +553,14 @@ namespace TitanOrbit.Game
         /// plate so the profile badge (not the top of the stack) sits on that center.
         /// Theatrical orbit: the same stack billboards, and its lower edge sits just above
         /// the hull along camera-up (the gameplay world −Z anchor is only "below" in top-down).
-        /// Clearance is frozen until ability-upgrade growth changes the signature.
+        /// The measured hull size is kept until <see cref="InvalidateHullFootprint"/>.
         /// </summary>
         void RefreshAnchorPose()
         {
             if (_labelRoot == null)
                 return;
 
-            RefreshCachedHullFootprintIfGrown();
+            RefreshHullFootprint();
 
             // [TITAN-ORBIT] World rotation — plate stays upright while the hull turns.
             // Theatrical: face the orbiting camera and sit above the hull. Gameplay: flat −90.
@@ -571,10 +575,10 @@ namespace TitanOrbit.Game
                 && TitanOrbit.UI.TheatricalWorldSpaceLabelRotation.TryGetBillboard(
                     out Quaternion theatricalRot, out Vector3 screenUp))
             {
-                Vector3 centerWorld = transform.TransformPoint(_cachedLocalCenter);
+                Vector3 centerWorld = transform.TransformPoint(_hullCenterLocal);
                 float horizontal = Mathf.Sqrt(screenUp.x * screenUp.x + screenUp.z * screenUp.z);
-                float hullAlongUp = Mathf.Max(0.12f, _cachedHalfWidestWorld) * horizontal
-                    + Mathf.Max(0.12f, _cachedHalfHeightWorld) * Mathf.Abs(screenUp.y);
+                float hullAlongUp = Mathf.Max(0.12f, _halfWidestWorld) * horizontal
+                    + Mathf.Max(0.12f, _halfHeightWorld) * Mathf.Abs(screenUp.y);
                 // Root is the top of the stack; rows hang toward screen-down. Lift by the
                 // full stack so the lower edge, not the name, clears the silhouette.
                 float stackWorld = ResolveStackExtentLocal() * scale;
@@ -591,11 +595,11 @@ namespace TitanOrbit.Game
             if (_isMega)
             {
                 float lift = Mathf.Clamp(
-                    Mathf.Max(0.12f, _cachedHalfHeightWorld) + PaddingAboveHull,
+                    Mathf.Max(0.12f, _halfHeightWorld) + PaddingAboveHull,
                     0.2f,
                     MaxHeightWorld);
 
-                Vector3 centerWorld = transform.TransformPoint(_cachedLocalCenter);
+                Vector3 centerWorld = transform.TransformPoint(_hullCenterLocal);
                 Vector3 badgeAnchor = centerWorld;
                 badgeAnchor.y = centerWorld.y + lift + HeightAbovePlane;
                 worldPos = WorldPosForBadgeOnAnchor(badgeAnchor);
@@ -605,12 +609,12 @@ namespace TitanOrbit.Game
                 float pad = _studioPreview ? StudioPaddingPastHull : PaddingPastHull;
                 float maxClear = _studioPreview ? StudioMaxClearanceWorld : MaxClearanceWorld;
                 float clearance = Mathf.Clamp(
-                    Mathf.Max(0.1f, _cachedHalfWidestWorld) * ClearanceScale + pad,
+                    Mathf.Max(0.1f, _halfWidestWorld) * ClearanceScale + pad,
                     0.1f,
                     maxClear);
 
                 // Anchor from XZ hull center (not raw pivot) so yaw keeps the plate under the ship.
-                Vector3 localCenter = _cachedLocalCenter;
+                Vector3 localCenter = _hullCenterLocal;
                 localCenter.y = 0f;
                 Vector3 centerWorld = transform.TransformPoint(localCenter);
                 worldPos = centerWorld + ScreenBelowWorld * clearance;
@@ -659,86 +663,64 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Remeasures hull footprint <b>only</b> when root/part scales change (ability growth).
-        /// Does not remeasure while turning — that was the crawl bug.
+        /// Measures the hull again on the next pose. Called by
+        /// <see cref="ShipComponentAttributeScaleApplier"/> after an ability upgrade, a GEAR
+        /// purchase / discard or a part swap, so the plate moves clear of the new hull size.
         /// </summary>
-        void RefreshCachedHullFootprintIfGrown()
-        {
-            float growthSig = ComputeGrowthSignature();
-            bool growthChanged = float.IsNaN(_cachedGrowthSignature) ||
-                                 Mathf.Abs(growthSig - _cachedGrowthSignature) > 0.01f;
-
-            if (!growthChanged && _cachedHalfWidestWorld > 0f)
-                return;
-
-            if (growthChanged)
-                _hullRenderers = null;
-
-            MeasureHullFootprint(out _cachedLocalCenter, out _cachedHalfWidestWorld, out _cachedHalfHeightWorld);
-            _cachedGrowthSignature = growthSig;
-        }
+        public void InvalidateHullFootprint() => _footprintDirty = true;
 
         /// <summary>
-        /// Sum of root + hull-part lossy scales. Attribute upgrades change child scales without
-        /// always changing the proxy root — those must still dirty the footprint cache.
+        /// Measures the hull if it was resized, then converts the result to this frame's world size.
+        /// Never remeasures while turning — that was the crawl bug. Overdrive and territory
+        /// engine bloom are ignored on purpose, so the plate does not hop with each burst.
         /// </summary>
-        float ComputeGrowthSignature()
+        void RefreshHullFootprint()
         {
-            float sig = transform.lossyScale.x + transform.lossyScale.y + transform.lossyScale.z;
-            EnsureHullRendererCache();
-            if (_hullRenderers == null)
-                return sig;
-
-            int counted = 0;
-            for (int i = 0; i < _hullRenderers.Length && counted < 12; i++)
+            if (_footprintDirty)
             {
-                Renderer renderer = _hullRenderers[i];
-                if (renderer == null || WorldBodyLabelLayout.ShouldSkipRenderer(renderer))
-                    continue;
-                if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
-                    continue;
-
-                Vector3 ls = renderer.transform.lossyScale;
-                sig += ls.x + ls.y + ls.z;
-                counted++;
+                MeasureHullFootprint();
+                _footprintDirty = false;
             }
 
-            return sig;
+            // Ship level and moon docking resize the whole proxy root (a uniform scale).
+            float worldPerLocal = Mathf.Abs(transform.lossyScale.x);
+            _halfWidestWorld = Mathf.Max(0.12f, _halfWidestLocal * worldPerLocal);
+            _halfHeightWorld = Mathf.Clamp(_halfHeightLocal * worldPerLocal, 0.12f, MaxHeightWorld);
+
+            // ShipBankVisualApplier slides the mesh container to re-center a resized hull,
+            // sometimes a few frames after the parts grew. Follow it instead of caching it.
+            _hullCenterLocal = _footprintCenter;
+            if (_footprintRoot != null && _footprintRoot != transform)
+                _hullCenterLocal += _footprintRoot.localPosition;
         }
 
         /// <summary>
-        /// Ship-local XZ footprint → world clearance.
-        /// Important: local half-width must be converted with <see cref="Transform.TransformVector"/>;
-        /// ship proxies use <c>ShipPresentationScale</c> (~0.155), so local units are ~6× world.
-        /// Using local as world was throwing the plate to the bottom of the screen.
+        /// Bounds of the hull meshes in <see cref="_footprintRoot"/> space. That container sits
+        /// inside the bank pivot, so a hull that is rolled or pitched right now measures the same.
         /// </summary>
-        void MeasureHullFootprint(out Vector3 localCenter, out float halfWidestWorld, out float halfHeightWorld)
+        void MeasureHullFootprint()
         {
-            EnsureHullRendererCache();
+            _footprintRoot = ShipDeathDebrisParts.FindChassisRoot(transform);
 
-            localCenter = Vector3.zero;
-            halfWidestWorld = FallbackHullExtentWorld;
-            halfHeightWorld = FallbackHullExtentWorld;
+            // Local units are ~6x world: ship proxies draw at ShipPresentationScale (~0.155).
+            float fallbackLocal = FallbackHullExtentWorld / Mathf.Max(0.0001f, Mathf.Abs(transform.lossyScale.x));
+            _footprintCenter = Vector3.zero;
+            _halfWidestLocal = fallbackLocal;
+            _halfHeightLocal = fallbackLocal;
 
-            if (_hullRenderers == null)
-                return;
-
-            float minX = float.PositiveInfinity;
-            float maxX = float.NegativeInfinity;
-            float minY = float.PositiveInfinity;
-            float maxY = float.NegativeInfinity;
-            float minZ = float.PositiveInfinity;
-            float maxZ = float.NegativeInfinity;
+            Matrix4x4 worldToHull = _footprintRoot.worldToLocalMatrix;
+            Vector3 min = Vector3.positiveInfinity;
+            Vector3 max = Vector3.negativeInfinity;
             bool any = false;
 
-            for (int i = 0; i < _hullRenderers.Length; i++)
+            Renderer[] renderers = _footprintRoot.GetComponentsInChildren<Renderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
             {
-                Renderer renderer = _hullRenderers[i];
-                if (renderer == null || WorldBodyLabelLayout.ShouldSkipRenderer(renderer))
-                    continue;
-                if (!(renderer is MeshRenderer) && !(renderer is SkinnedMeshRenderer))
+                Renderer renderer = renderers[i];
+                if (!IsVisibleHullMesh(renderer, _footprintRoot))
                     continue;
 
+                Matrix4x4 meshToHull = worldToHull * renderer.transform.localToWorldMatrix;
                 Bounds lb = renderer.localBounds;
                 Vector3 c = lb.center;
                 Vector3 e = lb.extents;
@@ -746,15 +728,10 @@ namespace TitanOrbit.Game
                 for (int yi = -1; yi <= 1; yi += 2)
                 for (int zi = -1; zi <= 1; zi += 2)
                 {
-                    Vector3 localCorner = c + new Vector3(e.x * xi, e.y * yi, e.z * zi);
-                    Vector3 world = renderer.transform.TransformPoint(localCorner);
-                    Vector3 shipLocal = transform.InverseTransformPoint(world);
-                    if (shipLocal.x < minX) minX = shipLocal.x;
-                    if (shipLocal.x > maxX) maxX = shipLocal.x;
-                    if (shipLocal.y < minY) minY = shipLocal.y;
-                    if (shipLocal.y > maxY) maxY = shipLocal.y;
-                    if (shipLocal.z < minZ) minZ = shipLocal.z;
-                    if (shipLocal.z > maxZ) maxZ = shipLocal.z;
+                    Vector3 corner = meshToHull.MultiplyPoint3x4(
+                        c + new Vector3(e.x * xi, e.y * yi, e.z * zi));
+                    min = Vector3.Min(min, corner);
+                    max = Vector3.Max(max, corner);
                     any = true;
                 }
             }
@@ -762,28 +739,29 @@ namespace TitanOrbit.Game
             if (!any)
                 return;
 
-            localCenter = new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (minZ + maxZ) * 0.5f);
-            float localW = maxX - minX;
-            float localH = maxY - minY;
-            float localD = maxZ - minZ;
-
-            // Local → world (accounts for ShipPresentationScale on the proxy root).
-            float worldW = transform.TransformVector(new Vector3(localW, 0f, 0f)).magnitude;
-            float worldH = transform.TransformVector(new Vector3(0f, localH, 0f)).magnitude;
-            float worldD = transform.TransformVector(new Vector3(0f, 0f, localD)).magnitude;
-            halfWidestWorld = 0.5f * Mathf.Max(worldW, worldD);
-            halfHeightWorld = 0.5f * Mathf.Max(worldH, 0.2f);
-            halfWidestWorld = Mathf.Max(0.12f, halfWidestWorld);
-            halfHeightWorld = Mathf.Clamp(halfHeightWorld, 0.12f, MaxHeightWorld);
+            Vector3 size = max - min;
+            _footprintCenter = (min + max) * 0.5f;
+            _halfWidestLocal = 0.5f * Mathf.Max(size.x, size.z);
+            _halfHeightLocal = 0.5f * size.y;
         }
 
-        /// <summary>Caches child renderers once (invalidated on chassis / root-scale rebuild).</summary>
-        void EnsureHullRendererCache()
+        /// <summary>
+        /// True for a mesh the player sees as hull. Skips labels, jet flames, and anything switched
+        /// off, which includes the hidden original parts kept for GEAR discards. Checks
+        /// <c>activeSelf</c> up to the container so a hull that is itself hidden still measures.
+        /// </summary>
+        static bool IsVisibleHullMesh(Renderer renderer, Transform hullRoot)
         {
-            if (_hullRenderers != null)
-                return;
+            if (!WorldBodyLabelLayout.IsBodyMeshRenderer(renderer))
+                return false;
 
-            _hullRenderers = GetComponentsInChildren<Renderer>(true);
+            for (Transform t = renderer.transform; t != null && t != hullRoot; t = t.parent)
+            {
+                if (!t.gameObject.activeSelf || t.name == ThrusterVfxBank.JetInstanceName)
+                    return false;
+            }
+
+            return true;
         }
 
         void EnsureHierarchy()
@@ -883,11 +861,8 @@ namespace TitanOrbit.Game
             _cachedPeopleRatio = -1f;
             _cachedShowBadge = false;
             _cachedBadgeId = int.MinValue;
-            _cachedHalfWidestWorld = -1f;
-            _cachedLocalCenter = Vector3.zero;
             _isMega = false;
-            _hullRenderers = null;
-            _cachedGrowthSignature = float.NaN;
+            InvalidateHullFootprint();
             _appliedLayoutVersion = -1;
         }
 

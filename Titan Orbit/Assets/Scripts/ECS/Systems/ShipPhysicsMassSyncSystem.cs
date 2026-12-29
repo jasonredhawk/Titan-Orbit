@@ -8,13 +8,13 @@ using Unity.Physics;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Syncs each ship's <see cref="PhysicsMass"/> from gameplay movement mass
-    /// (hull, HP bulk, current gems, current people) before thrust runs.
+    /// Syncs each ship's <see cref="PhysicsMass"/> from gameplay mass
+    /// (hull mass, current gems, current people) before thrust runs.
     /// Hulls stay kinematic. The shared tick integrates flight and ship-vs-ship.
     /// A dynamic solver hit only moves the local ship, because the other ship has
     /// no physics body on the client, and the server correction then fights it.
     /// [NETCODE] Server and client must use identical mass during owner prediction.
-    /// Paired with <see cref="ShipPhysicsDriveLogic"/> which divides thrust by the same mass value.
+    /// <see cref="ShipPhysicsDriveLogic"/> and the bounce tick use the same total.
     /// </summary>
     // OrderFirst: before drive systems. Do not UpdateBefore server-only or client-only drive types —
     // the missing peer on the other world spams invalid UpdateBefore warnings at bootstrap.
@@ -32,8 +32,8 @@ namespace TitanOrbit.ECS
 
             var overrideLookup = SystemAPI.GetComponentLookup<PhysicsMassOverride>(false);
 
-            foreach (var (motor, shipState, mega, physicsMass, collider, entity) in SystemAPI
-                         .Query<RefRO<ShipMotorConfig>, RefRO<ShipState>, RefRO<MegaShipState>,
+            foreach (var (motor, shipState, physicsMass, collider, entity) in SystemAPI
+                         .Query<RefRO<ShipMotorConfig>, RefRO<ShipState>,
                              RefRW<PhysicsMass>, RefRO<PhysicsCollider>>()
                          .WithAll<ShipTag, Simulate>()
                          .WithEntityAccess())
@@ -53,22 +53,15 @@ namespace TitanOrbit.ECS
                 if (shipState.ValueRO.IsDead)
                     continue;
 
-                float baseMass = motor.ValueRO.Mass > 0f ? motor.ValueRO.Mass : ShipMassLogic.DefaultBaseMass;
-                float movementMass = ShipMassLogic.ComputeMovementMass(
-                    motor.ValueRO.HullMassReference,
-                    shipState.ValueRO.MaxHealth,
-                    motor.ValueRO.ChassisReferenceHealth,
+                // Titans use the same line. Their weight is in HullMassReference already.
+                float shipMass = ShipMassLogic.ComputeShipMass(
+                    ShipMassLogic.ResolveHullMass(
+                        motor.ValueRO.HullMassReference, motor.ValueRO.Mass),
                     shipState.ValueRO.CurrentGems,
-                    baseMass,
                     shipState.ValueRO.CurrentPeople);
-
-                if (mega.ValueRO.IsMega)
-                    movementMass = math.max(movementMass, MegaShipCatalog.DefaultHullCollisionMass);
-
-                movementMass = math.max(ShipMassLogic.MinMass, movementMass);
                 physicsMass.ValueRW = PhysicsMass.CreateDynamic(
                     collider.ValueRO.Value.Value.MassProperties,
-                    movementMass);
+                    shipMass);
             }
         }
     }

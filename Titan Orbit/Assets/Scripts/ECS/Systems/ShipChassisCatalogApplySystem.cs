@@ -207,10 +207,8 @@ namespace TitanOrbit.ECS
             if (!hasCatalog && !hasPrefab)
                 return false;
 
-            int attributeSum = 0;
-            if (em.HasComponent<ShipAttributeUpgradeState>(entity))
-                attributeSum = ShipStatApplyLogic.SumAttributeLevels(
-                    em.GetComponentData<ShipAttributeUpgradeState>(entity));
+            int attributeSum = ShipStatApplyLogic.SumAttributeLevels(
+                ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, entity));
 
             if (!em.HasComponent<ShipHullColliderState>(entity))
                 return true;
@@ -367,16 +365,24 @@ namespace TitanOrbit.ECS
             if (currentWings == 0 || expectedWings > currentWings)
                 ApplyWingTractorBeams(em, entity, entry, chassisPrefab);
 
-            // Refill writes prefab-space locals. Re-apply the hull-center shift
-            // so new barrels match a pivot that was already recentered.
+            // Refill writes prefab-space locals. Put them on the grown parts and the
+            // pivot that was already recentered.
             if ((expectedWeapons > currentWeapons || expectedWings > currentWings)
                 && em.HasComponent<ShipHullColliderState>(entity))
             {
                 var hull = em.GetComponentData<ShipHullColliderState>(entity);
-                ShipHullColliderLogic.OffsetAttachmentPlanar(
+                bool isMega = em.HasComponent<MegaShipState>(entity)
+                    && em.GetComponentData<MegaShipState>(entity).IsMega;
+                ShipHullColliderLogic.PlaceAttachments(
                     em,
                     entity,
-                    new float3(-hull.AppliedPivotShiftX, 0f, -hull.AppliedPivotShiftZ),
+                    chassisPrefab,
+                    ResolveFamilyPrefix(chassisId),
+                    ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, entity),
+                    isMega ? default : ShipComponentStoreVisualScaleLogic.ComputeForShip(em, entity),
+                    isMega,
+                    bufferShift: float3.zero,
+                    pivotShift: new float3(hull.AppliedPivotShiftX, 0f, hull.AppliedPivotShiftZ),
                     weapons: expectedWeapons > currentWeapons,
                     wings: expectedWings > currentWings);
             }
@@ -426,22 +432,19 @@ namespace TitanOrbit.ECS
             // hull the client draws beams from. Stale catalog lists caused “beam shows, no pull.”
             ApplyWingTractorBeams(em, entity, entry, chassisPrefab);
 
-            // --- Attribute levels for hull collider part grow ---
-            var attrs = default(ShipAttributeUpgradeState);
-            int attributeSum = 0;
-            if (em.HasComponent<ShipAttributeUpgradeState>(entity))
-            {
-                attrs = em.GetComponentData<ShipAttributeUpgradeState>(entity);
-                attributeSum = ShipStatApplyLogic.SumAttributeLevels(attrs);
-            }
+            // --- Ship levels and upgrades for hull collider part grow ---
+            ShipAttributeUpgradeState attrs = ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, entity);
+            int attributeSum = ShipStatApplyLogic.SumAttributeLevels(attrs);
 
             bool isMega = em.HasComponent<MegaShipState>(entity)
                 && em.GetComponentData<MegaShipState>(entity).IsMega;
-            float motorMass = 1f;
+            // Hull only. ShipPhysicsMassSyncSystem adds cargo before the next physics step.
+            float motorMass = ShipMassLogic.DefaultBaseMass;
             if (em.HasComponent<ShipMotorConfig>(entity))
-                motorMass = em.GetComponentData<ShipMotorConfig>(entity).Mass;
-            if (isMega)
-                motorMass = math.max(motorMass, MegaShipCatalog.DefaultHullCollisionMass);
+            {
+                var motor = em.GetComponentData<ShipMotorConfig>(entity);
+                motorMass = ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass);
+            }
 
             int equipmentKey = ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey(em, entity);
             int bankIndex = 0;
@@ -459,7 +462,7 @@ namespace TitanOrbit.ECS
             {
                 var prev = em.GetComponentData<ShipHullColliderState>(entity);
                 recompute = ShipHullColliderLogic.NeedsCoveringRecompute(
-                    prev, chassisKey, branchIndex, attributeSum, isMega, equipmentKey, bankIndex);
+                    prev, chassisKey, ship.ShipLevel, branchIndex, attributeSum, isMega, equipmentKey, bankIndex);
                 if (!recompute)
                 {
                     cachedExtents = ShipHullColliderLogic.GetCachedCoveringExtents(prev);
@@ -473,9 +476,11 @@ namespace TitanOrbit.ECS
                 isMega, cachedExtents, cachedCenter, out float3 usedCenter, out float3 usedExtents,
                 out float3 pivotShift, storeFactors);
 
-            // Mounts and wings were just baked in prefab space. Subtract the hull-center
-            // shift so barrels stay on the mesh after the pivot moves to that center.
-            ShipHullColliderLogic.OffsetAttachmentPlanar(em, entity, -pivotShift);
+            // Mounts and wings were just baked in prefab space. Move them onto the grown parts
+            // and the centered pivot so barrels stay on the mesh.
+            ShipHullColliderLogic.PlaceAttachments(
+                em, entity, chassisPrefab, ResolveFamilyPrefix(chassisId), attrs, storeFactors, isMega,
+                bufferShift: float3.zero, pivotShift);
 
             var hullState = new ShipHullColliderState
             {

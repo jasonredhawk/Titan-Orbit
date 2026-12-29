@@ -1032,7 +1032,11 @@ namespace TitanOrbit.UI
                 {
                     lastTickMaxSpeed = barMax;
                     speedTickLabels[0].text = "0";
-                    speedTickLabels[1].text = FormatTick(cruiseMax);
+                    // Titans have no OVERDRIVE, so cruise is the right end of the bar. Printing
+                    // both there stacks the same number on itself and it reads as garbage.
+                    speedTickLabels[1].text = barMax > cruiseMax * 1.001f
+                        ? FormatTick(cruiseMax)
+                        : string.Empty;
                     speedTickLabels[2].text = FormatTick(barMax);
 
                     if (speedCruiseTickRt != null)
@@ -1512,7 +1516,10 @@ namespace TitanOrbit.UI
             if (motorCap <= 0.1f)
                 return;
 
-            if (!overdriveActive && motorCap > cruiseMax * 1.02f)
+            // The motor can still hold the OVERDRIVE cap on the frame Shift is released. Reading
+            // that as cruise multiplied the boost in twice, so both speed numbers jumped.
+            bool leftoverBurst = barMax > cruiseMax * 1.02f && motorCap >= barMax * 0.98f;
+            if (!overdriveActive && !leftoverBurst && motorCap > cruiseMax * 1.02f)
             {
                 float odSpan = cruiseMax > 0.1f ? barMax / cruiseMax : 1f;
                 cruiseMax = motorCap;
@@ -1652,17 +1659,13 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Same movement mass the motor uses (hull bulk + gems + people) — not hull-reference alone.
+        /// Same mass the motor uses (hull mass from stats + gems + people) — not the hull alone.
         /// </summary>
         static float GetMovementMass(in ShipState ship, in ShipMotorConfig motor)
         {
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            return ShipMassLogic.ComputeMovementMass(
-                motor.HullMassReference,
-                ship.MaxHealth,
-                motor.ChassisReferenceHealth,
+            return ShipMassLogic.ComputeShipMass(
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 ship.CurrentGems,
-                baseMass,
                 ship.CurrentPeople);
         }
 
@@ -1814,8 +1817,9 @@ namespace TitanOrbit.UI
             float chassisAccel = ResolveChassisAccel(motor, effectiveStats);
             float chassisTurnDeg = ResolveChassisTurnDeg(motor, effectiveStats);
 
-            // --- Live subtractive mass tax (same formula as ShipPhysicsDriveLogic) ---
-            // MEGAs skip cargo / hull-size tax so cruise matches catalog motor numbers.
+            // --- Live mass tax (same formula as ShipPhysicsDriveLogic) ---
+            // MEGAs skip it on speed and turn, so cruise matches catalog motor numbers.
+            // Their accel still drops with mass.
             float componentSize = motor.HullMassReference > 0f
                 ? motor.HullMassReference
                 : ShipMassLogic.MinMass;
@@ -1906,8 +1910,8 @@ namespace TitanOrbit.UI
             float mass = GetMovementMass(ship, motor);
             maxFwd = Mathf.Max(0.01f, maxFwd);
 
-            // Live space-brake asset so the HUD bar matches an Inspector edit this frame.
-            float maxBrake = Mathf.Max(0.01f, ShipMassLogic.ResolveBrakeDeceleration());
+            // Same mass-weakened brakes the motor flies with.
+            float maxBrake = Mathf.Max(0.01f, ShipMassLogic.ResolveBrakeDeceleration(mass));
 
             // --- Static tip / ability-chip shared context (not every flight frame) ---
             // [TITAN-ORBIT] Part cache Instantiates the chassis prefab only when chassis / store gear changes.

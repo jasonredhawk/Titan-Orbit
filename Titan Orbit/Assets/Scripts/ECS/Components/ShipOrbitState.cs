@@ -49,5 +49,14 @@ namespace TitanOrbit.ECS
         /// Ghosted so every client tints that planet's orbit ring for this lock.
         /// </summary>
         [GhostField] public bool IsTransferringPeople;
+
+        /// <summary>
+        /// [TITAN-ORBIT] True after another ship hits this one inside a ring. The orbit motor and
+        /// the ring hold let go, so a parked ship flies off with the speed it was given instead
+        /// of soaking up the hit. Set by the ship contact solve. The motor clears it once the ship
+        /// slows to ring speed, thrusts, or leaves the ring. Ghosted so a rolled back owner and
+        /// every other client let go on the same tick.
+        /// </summary>
+        [GhostField] public bool KnockedLoose;
     }
 }

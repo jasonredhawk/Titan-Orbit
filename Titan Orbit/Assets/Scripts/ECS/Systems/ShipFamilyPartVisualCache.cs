@@ -187,7 +187,7 @@ namespace TitanOrbit.ECS
 
             // --- Weapon parts: lowest-tier prefab first ---
             // [TITAN-ORBIT] Child localScale on a L5 hull is often already grown. Attribute
-            // grow + ship-root tier scale apply later; extracting a high-tier gun made
+            // grow + ship-root scale apply later; extracting a high-tier gun made
             // B-key swaps look enormous. Other parts still prefer the live ship tier.
             bool weaponPart = ShipFamilyPartTypes.IsWeapon(
                 ShipFamilyPartTypes.Normalize(

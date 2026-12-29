@@ -263,6 +263,13 @@ namespace TitanOrbit.Game
                 return;
             }
 
+            // Without Thrust the server is not grinding. The first touch still gets one burst
+            // for the ram; after that the stream runs out on its own hold time.
+            bool thrust = em.HasComponent<ShipInput>(ship) &&
+                          em.GetComponentData<ShipInput>(ship).Thrust;
+            if (_localWasContacting && !ShipComponentRammingSuggestions.ShouldGrindAsteroid(thrust))
+                return;
+
             float3 shipPos;
             float hullRadius = BodyCollisionMath.GetShipHullRadiusWorld(1f);
             if (ShipDisplayPose.HasLocalPose)

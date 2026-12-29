@@ -20,7 +20,7 @@ namespace TitanOrbit.Game
     /// planar <c>weapon.forward</c> (BankPivot roll stripped) + authored
     /// <see cref="ShipWeaponMountAuthoring.DirectionAngleDeg"/>. That keeps sequential fire aligned
     /// with each barrel mesh. MEGA hulls skip the live GO and aim each mount along the
-    /// ghosted fire heading (or an AI titan's aim point) so mixed Gun / Cannon / Missile /
+    /// ghosted fire heading (or the point-aim mouse point) so mixed Gun / Cannon / Missile /
     /// Sniper prefabs cannot overwrite the server ray with a parent that still faces
     /// hull-forward. Falls back to ECS <see cref="ShipWeaponPose"/> when no live GO.
     /// Velocity is <c>aim * BulletSpeed + shipVel</c> (planar). Damage is server-side.
@@ -456,7 +456,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True when this MEGA mount has AI point aim, a ghosted lock, AimWorld
+        /// True when this MEGA mount has point aim, a ghosted lock, AimWorld
         /// (planets / defense pads — <c>TargetGhostId</c> is 0), or a short Fire-held
         /// yaw hold. False means bake/park heading (usually hull forward).
         /// </summary>
@@ -475,7 +475,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Overlay AI point aim (per muzzle) or the ghosted world fire heading.
+        /// Overlay point aim (per muzzle) or the ghosted world fire heading.
         /// Returns true when the mount is pointing at a real fire target (not hull-park).
         /// </summary>
         static bool OverlayMegaMountAim(
@@ -505,7 +505,7 @@ namespace TitanOrbit.Game
                 && em.HasComponent<ShipInput>(shipEntity))
             {
                 var input = em.GetComponentData<ShipInput>(shipEntity);
-                if (MegaShipWeaponAim.IsBrainPointAim(in input)
+                if (MegaShipWeaponAim.IsPointAim(in input)
                     && ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH)
                     && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
                         in shipTransform, in mount, in input, mapW, mapH, out float3 toCursor))

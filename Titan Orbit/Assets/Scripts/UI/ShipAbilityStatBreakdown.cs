@@ -21,7 +21,9 @@ namespace TitanOrbit.UI
     /// The part name keeps its own column colour.
     /// The same roll is printed on every part — it is per family, not per component.
     /// Extras add no Base. There is no second line under a part for scale.
-    /// MASS TAX table (Move / Accel / Turn): gems / troops / hull → drag → chip.
+    /// Parts that would print the same row are one row with a count (4x), and Titan parts
+    /// merge by part type, because every Titan part of a type has the same stats.
+    /// MASS TAX (Move / Accel / Turn): gems / troops / hull on one line, then drag → chip.
     /// MEGA hulls skip Extra Level on catalog parts and show static unique-component
     /// sums (no +per-buy). Equipped moon-store gear adds PerExtra × shipLevel only
     /// (no Base) and appears in a GEAR section on Titan cards.
@@ -266,23 +268,17 @@ namespace TitanOrbit.UI
 
             int lv = Mathf.Max(0, ShipAttributeUpgradeLogic.GetAttributeLevel(in attrs, abilityIndex));
             int maxLv = ShipAttributeUpgradeLogic.GetMaxUpgrades(Mathf.Max(1, live.Ship.ShipLevel));
-            string title = abilityIndex >= 0 && abilityIndex < ShipAbilityCategoryColors.PowerBreakdownStatFullLabels.Length
-                ? ShipAbilityCategoryColors.PowerBreakdownStatFullLabels[abilityIndex]
-                : "Ability";
-            string shortLabel = abilityIndex >= 0 && abilityIndex < ShipAbilityCategoryColors.PowerBreakdownStatLabels.Length
-                ? ShipAbilityCategoryColors.PowerBreakdownStatLabels[abilityIndex]
-                : "?";
 
             ResolveChipDisplay(abilityIndex, in live, in attrs, out float chipVal, out float nextStep, out _, out string unit);
             if (live.IsMega)
             {
-                AppendMegaAbilityCard(sb, abilityIndex, title, shortLabel, chipVal, unit, in parts, in live, in attrs);
+                AppendMegaAbilityCard(sb, abilityIndex, chipVal, unit, in parts, in live, in attrs);
                 // Small RANK 1 — same catalog winner the Orbit Menu power bar shows.
                 ShipPowerBarStatCopy.AppendRankOneFooter(sb, abilityIndex, megaPool: true, parts.ChassisId);
                 return sb.Length > 0 ? sb.ToString() : "<color=#888888>No breakdown available</color>";
             }
 
-            AppendHeader(sb, $"{shortLabel} - {title}", chipVal, unit, lv, maxLv, nextStep, abilityIndex == 6);
+            AppendHeader(sb, chipVal, unit, lv, maxLv, nextStep);
 
             switch (abilityIndex)
             {
@@ -656,14 +652,12 @@ namespace TitanOrbit.UI
         const int GridLvW = 5;
         /// <summary>
         /// Width of the SCALE column on the parts grid. Wide enough for <c>×1.875</c>.
-        /// Mass-tax tables do not use this column.
         /// </summary>
         const int GridScaleW = 7;
 
         /// <summary>
         /// Width of the fleet BONUS column. Wide enough for <c>+100%</c>, <c>-50%</c>,
         /// or stock <c>×1</c>, with room so BONUS does not sit against SCALE.
-        /// Mass-tax tables skip it.
         /// </summary>
         const int GridFleetW = 11;
 
@@ -688,9 +682,6 @@ namespace TitanOrbit.UI
         const int MegaPartsGridColumns =
             MegaGridNameW + GridRoleW + GridNumW + GridScaleW + GridFleetW + GridAddW;
 
-        /// <summary>Mass-tax grid: SOURCE QTY RATE MASS. No level, scale, or bonus columns.</summary>
-        const int MassGridColumns = GridNameW + GridRoleW + GridNumW + GridNumW;
-
         /// <summary>
         /// Colour-coded parts table. One row per component — scale is a column, not a second line.
         /// BASE and PERX are family-catalog values (before prefab size). SCALE is that part’s
@@ -698,6 +689,7 @@ namespace TitanOrbit.UI
         /// the hull, and a purchased part shows the moon it was bought at. ADD is
         /// <c>(Base + PerExtra × levels) × scale × fleet</c>.
         /// Extras show — in BASE (they never add a second Base). Weapon barrels keep Base.
+        /// Identical rows are one row: ROLE is the count (4x) and ADD is all of them.
         /// </summary>
         public static void AppendStatCalcGrid(
             StringBuilder sb,
@@ -722,16 +714,18 @@ namespace TitanOrbit.UI
                     : ShipFamilySpecialBonuses.Identity);
             CollectFieldPools(in parts, field, shipLevel, abilityLv, rows, in hullFleet);
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "PARTS", "5B9BD5");
-            sb.AppendLine(DescribeFormula(field, rows.Count > 1));
+            MergeIdenticalRows(rows);
 
             if (rows.Count == 0)
             {
-                AppendTint(sb, HexMute, "No contributing parts.");
-                sb.AppendLine();
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, PartsTitle(field), "5B9BD5", Tint(HexMute, "No contributing parts."));
                 AppendGridTotal(sb, finalEffective, unitLabel);
                 return;
             }
+
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, PartsTitle(field), "5B9BD5", DescribeFormula(field, rows.Count > 1));
 
             AppendPartsCalcHeader(sb);
             ShipStatTooltipChrome.AppendGridRule(sb, PartsGridColumns);
@@ -754,6 +748,12 @@ namespace TitanOrbit.UI
                 float catalogBase = p.Primary / scale;
                 float catalogPer = p.PerExtra / scale;
                 float addDisp = p.Evaluated * (p.FleetMul > 0.0001f ? p.FleetMul : 1f);
+                // Extra guns do not make a bullet faster or longer ranged, so a merged
+                // gun row on those two stats still shows one gun.
+                bool copiesAdd = !(p.IsWeaponPool
+                    && field is StatField.BulletSpeed or StatField.BulletRange);
+                if (copiesAdd)
+                    addDisp *= p.ComponentCount;
                 running += addDisp;
 
                 // Name cell is 13 characters. Scale and fleet stay in their own columns
@@ -765,6 +765,12 @@ namespace TitanOrbit.UI
                     : (p.IsDisplayPrimary ? "PRI" : "+X");
                 string roleHex = p.IsDisplayPrimary ? HexPrimary : HexCount;
                 string nameHex = p.IsDisplayPrimary ? HexPrimary : HexCount;
+                if (p.ComponentCount > 1)
+                {
+                    role = p.ComponentCount.ToString(CultureInfo.InvariantCulture) + "x";
+                    roleHex = HexCount;
+                }
+
                 string baseText = p.IncludeBase ? FGrid(catalogBase) : "-";
                 string baseHex = p.IncludeBase ? HexPrimary : HexMute;
 
@@ -788,9 +794,56 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Colour-coded mass table: gems / troops / hull → totalMass → tax → after-tax chip.
+        /// Section title for one parts grid. A card can hold more than one grid,
+        /// so the second one names its stat.
+        /// </summary>
+        static string PartsTitle(StatField field) => field switch
+        {
+            StatField.MoveSpeed => "MOVE PARTS",
+            StatField.AccelerationCap => "ACCEL PARTS",
+            StatField.BulletRange => "RANGE PARTS",
+            StatField.RammingPower => "RAM PARTS",
+            _ => "PARTS"
+        };
+
+        /// <summary>
+        /// Folds rows that would print the same line (four identical wings) into the first
+        /// one and counts them. A primary and its extras stay apart, because only the
+        /// primary adds Base.
+        /// </summary>
+        static void MergeIdenticalRows(List<FieldPoolEval> rows)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                FieldPoolEval row = rows[i];
+                for (int j = rows.Count - 1; j > i; j--)
+                {
+                    FieldPoolEval other = rows[j];
+                    if (row.IncludeBase != other.IncludeBase
+                        || row.IsWeaponPool != other.IsWeaponPool
+                        || !string.Equals(row.PoolKey, other.PoolKey, StringComparison.OrdinalIgnoreCase)
+                        || !SameNumber(row.Primary, other.Primary)
+                        || !SameNumber(row.PerExtra, other.PerExtra)
+                        || !SameNumber(row.Scale, other.Scale)
+                        || !SameNumber(row.FleetMul, other.FleetMul)
+                        || !SameNumber(row.Evaluated, other.Evaluated))
+                        continue;
+                    row.ComponentCount += other.ComponentCount;
+                    rows.RemoveAt(j);
+                }
+
+                rows[i] = row;
+            }
+        }
+
+        /// <summary>True when two values print the same on a card.</summary>
+        static bool SameNumber(float a, float b) => Mathf.Abs(a - b) <= 0.0005f;
+
+        /// <summary>
+        /// Mass lines: gems / troops / hull → mass → tax → after-tax chip.
         /// Pass <paramref name="writeComposition"/> false to add another tax row under an
         /// already-printed cargo breakdown (Move card prints Accel tax this way).
+        /// Titans print it for Accel only. Their speed and turn ignore mass.
         /// </summary>
         public static void AppendMassTaxGrid(
             StringBuilder sb,
@@ -799,14 +852,12 @@ namespace TitanOrbit.UI
             float afterTax,
             bool writeComposition = true)
         {
-            if (writeComposition)
-                ShipStatTooltipChrome.AppendSectionBanner(sb, "MASS TAX", HexMass);
-            if (live.Motor.SkipMassTax != 0)
+            if (live.Motor.SkipMassTax != 0 && field != StatField.AccelerationCap)
             {
                 if (writeComposition)
                 {
-                    AppendTint(sb, HexResult, "Titan hulls ignore mass tax.");
-                    sb.AppendLine();
+                    ShipStatTooltipChrome.AppendSectionBanner(
+                        sb, "MASS TAX", HexMass, Tint(HexResult, "Titan top speed and turn ignore mass."));
                 }
 
                 return;
@@ -817,7 +868,7 @@ namespace TitanOrbit.UI
             float mPerson = settings != null ? settings.massPerPerson : 0.15f;
             float mSize = settings != null ? settings.massPerComponentSize : 1f;
             float speedW = settings != null ? settings.speedWeightPerMass : 0.1f;
-            float accelW = settings != null ? settings.accelWeightPerMass : 0.1f;
+            float accelSlowPerMass = settings != null ? settings.accelSlowdownPerMass : 0.003f;
             float turnW = settings != null ? settings.turnWeightPerMass : 0.1f;
 
             float gemMass = live.Ship.CurrentGems * mGem;
@@ -829,100 +880,70 @@ namespace TitanOrbit.UI
 
             if (writeComposition)
             {
-                AppendGridHeader(sb, "SOURCE", "QTY", "RATE", "MASS", "", "");
-                ShipStatTooltipChrome.AppendGridRule(sb, MassGridColumns);
-                AppendGridRow(
-                    sb, "Gems", HexCount,
-                    FGrid(live.Ship.CurrentGems), HexCount,
-                    FGrid(mGem), HexMute,
-                    FGrid(gemMass), HexMass,
-                    "", HexMute, "", HexMute);
-                AppendGridRow(
-                    sb, "Troops", HexCount,
-                    FGrid(live.Ship.CurrentPeople), HexCount,
-                    FGrid(mPerson), HexMute,
-                    FGrid(peopleMass), HexMass,
-                    "", HexMute, "", HexMute);
-                AppendGridRow(
-                    sb, "Hull", HexScale,
-                    FGrid(live.ComponentSize), HexScale,
-                    FGrid(mSize), HexMute,
-                    FGrid(sizeMass), HexMass,
-                    "", HexMute, "", HexMute);
-                ShipStatTooltipChrome.AppendGridRule(sb, MassGridColumns);
-                AppendGridRow(
-                    sb, "totalMass", HexMute,
-                    "-", HexMute,
-                    "-", HexMute,
-                    FGrid(totalMass), HexResult,
-                    "", HexMute, "", HexMute);
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, "MASS TAX", HexMass,
+                    Tint(HexMute, "total mass ") + Tint(HexResult, FGrid(totalMass)));
+                AppendMassSource(sb, "Gems", HexCount, live.Ship.CurrentGems, mGem, gemMass);
+                sb.Append("    ");
+                AppendMassSource(sb, "Troops", HexCount, live.Ship.CurrentPeople, mPerson, peopleMass);
+                sb.Append("    ");
+                AppendMassSource(sb, "Hull", HexScale, live.ComponentSize, mSize, sizeMass);
+                sb.AppendLine();
             }
 
-            float weight = field == StatField.MoveSpeed
-                ? speedW
-                : field == StatField.AccelerationCap
-                    ? accelW
-                    : turnW;
-            // Turn weight is already °/s, so mass × weight is the yaw drag on the chip.
-            float drag = field == StatField.TurnSpeed
-                ? ShipMobilityResolution.ComputeTurnDragDegreesPerSecond(totalMass, turnW)
-                : totalMass * weight;
-            string taxLabel = field == StatField.MoveSpeed
-                ? "speed tax"
-                : field == StatField.AccelerationCap
-                    ? "accel tax"
-                    : "turn tax";
+            // Speed and turn lose mass × weight. Accel keeps a share of itself, so its RATE
+            // is that share (0.81) and the drag is what the share takes away.
+            string rate;
+            float drag;
+            if (field == StatField.AccelerationCap)
+            {
+                float keep = ShipMobilityResolution.ComputeMassSlowdown(totalMass, accelSlowPerMass);
+                rate = FGrid(keep);
+                drag = live.ChassisAccel * (1f - keep);
+            }
+            else if (field == StatField.TurnSpeed)
+            {
+                // Turn weight is already °/s, so mass × weight is the yaw drag on the chip.
+                rate = FDetail(turnW);
+                drag = ShipMobilityResolution.ComputeTurnDragDegreesPerSecond(totalMass, turnW);
+            }
+            else
+            {
+                rate = FDetail(speedW);
+                drag = totalMass * speedW;
+            }
 
-            AppendGridRow(
-                sb, taxLabel, HexMass,
-                FGrid(totalMass), HexResult,
-                FGrid(weight), HexMass,
-                "-" + FGrid(drag), HexMass,
-                "", HexMute, "", HexMute);
-            ShipStatTooltipChrome.AppendGridRule(sb, MassGridColumns);
-            string totalUnit = field == StatField.TurnSpeed
-                ? "deg/s"
-                : field == StatField.AccelerationCap
-                    ? "Accel"
-                    : field == StatField.MoveSpeed
-                        ? "Move"
-                        : "";
-            AppendMassGridTotal(sb, afterTax, totalUnit);
-        }
+            bool accel = field == StatField.AccelerationCap;
+            string taxLabel = field == StatField.MoveSpeed ? "Speed" : accel ? "Accel" : "Turn";
+            string totalUnit = field == StatField.MoveSpeed ? "Move" : accel ? "Accel" : "deg/s";
+            AppendTint(sb, HexMass, taxLabel + " tax  ");
+            if (accel)
+            {
+                AppendTint(sb, HexMute, "keeps ×");
+            }
+            else
+            {
+                AppendTint(sb, HexResult, FGrid(totalMass));
+                AppendTint(sb, HexMute, " × ");
+            }
 
-        static void AppendGridHeader(
-            StringBuilder sb,
-            string c0, string c1, string c2, string c3, string c4, string c5)
-        {
-            AppendGridCell(sb, HexMute, c0, GridNameW, right: false);
-            AppendGridCell(sb, HexMute, c1, GridRoleW, right: true);
-            AppendGridCell(sb, HexMute, c2, GridNumW, right: true);
-            AppendGridCell(sb, HexMute, c3, GridNumW, right: true);
-            if (!string.IsNullOrEmpty(c4))
-                AppendGridCell(sb, HexMute, c4, GridLvW, right: true);
-            if (!string.IsNullOrEmpty(c5))
-                AppendGridCell(sb, HexMute, c5, GridNumW, right: true);
+            AppendTint(sb, HexMass, rate);
+            AppendTint(sb, HexMute, " = ");
+            AppendTint(sb, HexMass, "-" + FGrid(drag));
+            AppendTint(sb, HexMute, "  -> ");
+            AppendTint(sb, HexResult, FGrid(afterTax));
+            AppendTint(sb, HexMute, " " + totalUnit);
             sb.AppendLine();
         }
 
-        static void AppendGridRow(
-            StringBuilder sb,
-            string n, string nHex,
-            string r, string rHex,
-            string a, string aHex,
-            string b, string bHex,
-            string c, string cHex,
-            string d, string dHex)
+        /// <summary>One cargo or hull term on the mass line: <c>Gems 40 × 0.01 = 0.4</c>.</summary>
+        static void AppendMassSource(
+            StringBuilder sb, string label, string qtyHex, float quantity, float massEach, float mass)
         {
-            AppendGridCell(sb, nHex, n, GridNameW, right: false);
-            AppendGridCell(sb, rHex, r, GridRoleW, right: true);
-            AppendGridCell(sb, aHex, a, GridNumW, right: true);
-            AppendGridCell(sb, bHex, b, GridNumW, right: true);
-            if (!string.IsNullOrEmpty(c))
-                AppendGridCell(sb, cHex, c, GridLvW, right: true);
-            if (!string.IsNullOrEmpty(d))
-                AppendGridCell(sb, dHex, d, GridNumW, right: true);
-            sb.AppendLine();
+            AppendTint(sb, HexMute, label + " ");
+            AppendTint(sb, qtyHex, FGrid(quantity));
+            AppendTint(sb, HexMute, " × " + FGrid(massEach) + " = ");
+            AppendTint(sb, HexMass, FGrid(mass));
         }
 
         /// <param name="clip">
@@ -944,7 +965,6 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Parts-grid total. Blank cells keep the number under ADD, including SCALE and BONUS.
-        /// Mass tax uses <see cref="AppendMassGridTotal"/> so its four columns stay put.
         /// <paramref name="megaColumns"/> matches a Titan header that has no PERX or xLV.
         /// </summary>
         static void AppendGridTotal(StringBuilder sb, float total, string unitLabel, bool megaColumns = false)
@@ -962,22 +982,6 @@ namespace TitanOrbit.UI
             AppendGridCell(sb, HexMute, "", GridScaleW, right: true);
             AppendGridCell(sb, HexMute, "", GridFleetW, right: true);
             AppendGridCell(sb, HexResult, FActual(total), GridAddW, right: true, clip: false);
-            if (!string.IsNullOrEmpty(unitLabel))
-            {
-                sb.Append(" ");
-                AppendTint(sb, HexMute, unitLabel);
-            }
-
-            sb.AppendLine();
-        }
-
-        /// <summary>Mass-table total aligned under the MASS column (4 columns, not 6).</summary>
-        static void AppendMassGridTotal(StringBuilder sb, float total, string unitLabel)
-        {
-            AppendGridCell(sb, HexMute, "TOTAL", GridNameW, right: false);
-            AppendGridCell(sb, HexMute, "", GridRoleW, right: true);
-            AppendGridCell(sb, HexMute, "", GridNumW, right: true);
-            AppendGridCell(sb, HexResult, FGrid(total), GridNumW, right: true);
             if (!string.IsNullOrEmpty(unitLabel))
             {
                 sb.Append(" ");
@@ -1046,7 +1050,7 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Parts-grid header: PART ROLE BASE PERX xLV SCALE BONUS ADD.
         /// SCALE is the prefab multiplier for that row. BONUS is the match roll
-        /// for this stat. Mass-tax tables keep their own header.
+        /// for this stat.
         /// <paramref name="megaColumns"/> drops PERX and xLV. Titans do not buy
         /// those levels, and the freed width stays on the part name.
         /// </summary>
@@ -1138,7 +1142,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Fire-rate fleet roll under the DPS caption. The parts table above is
+        /// Fire-rate fleet roll beside the DPS caption. The parts table above is
         /// damage per shot, so its BONUS column cannot also be cadence.
         /// Prints even at ×1 so a stock rate is visible next to a damage bonus.
         /// Called only when the Fire Power details card rebuilds — not every frame.
@@ -1147,8 +1151,7 @@ namespace TitanOrbit.UI
         /// print ×1 while the shots-per-second number already includes the roll.
         /// A family or gear bullet that brings its own rate prints ×1, matching the shot.
         /// </summary>
-        static void AppendFireRateFleetLine(
-            StringBuilder sb,
+        static string DescribeFireRateFleet(
             in ShipSpeedometerStatTooltips.PartCache parts,
             in ShipSpeedometerStatTooltips.LiveContext live)
         {
@@ -1170,10 +1173,7 @@ namespace TitanOrbit.UI
             // "FLEET BONUS" and "fire rate" stay their caption colours.
             // The percent is mint or red, same as the BONUS column above.
             FormatFleetBonus(rateMul, out string text, out string hex);
-            AppendTint(sb, HexFleet, "FLEET BONUS");
-            AppendTint(sb, HexMute, "  fire rate  ");
-            AppendTint(sb, hex, text);
-            sb.AppendLine();
+            return Tint(HexFleet, "FLEET BONUS") + Tint(HexMute, " fire rate ") + Tint(hex, text);
         }
 
         /// <summary>
@@ -1199,6 +1199,7 @@ namespace TitanOrbit.UI
             public float Scale;
             public float Primary;
             public float PerExtra;
+            /// <summary>How many identical parts this row stands for. 1 until <see cref="MergeIdenticalRows"/>.</summary>
             public int ComponentCount;
             public int Levels;
             public float Evaluated;
@@ -1230,7 +1231,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One-line caption above the parts grid. Extra Bases are never in this formula.
+        /// Formula beside the parts-grid title. Extra Bases are never in this formula.
         /// </summary>
         static string DescribeFormula(StatField field, bool multiPool)
         {
@@ -1604,19 +1605,9 @@ namespace TitanOrbit.UI
 
             if (live.OverdriveCapacityMult > 1.001f)
             {
-                ShipStatTooltipChrome.AppendSectionBanner(sb, "OVERDRIVE", "FFCC66");
-                sb.Append("<color=#FFCC66>Bar max  ").Append(FResult(live.BarMaxSpeed)).Append("</color>")
-                    .AppendLine();
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, "OVERDRIVE", "FFCC66", Tint("FFCC66", "Bar max  " + FResult(live.BarMaxSpeed)));
             }
-
-            float moveStep = live.MoveStepPreview;
-            if (moveStep <= 0.0001f)
-                moveStep = Mathf.Max(0f, parts.Propulsion.moveSpeedPerExtraLevel);
-            AppendTint(sb, HexAbility, "NEXT BUY");
-            sb.Append("  +");
-            AppendTint(sb, HexPerExtra, FDetail(moveStep));
-            AppendTint(sb, HexMute, " Move (sum PerExtra)");
-            sb.AppendLine();
         }
 
         /// <summary>
@@ -1639,6 +1630,8 @@ namespace TitanOrbit.UI
             public float AxisZ;
             public float AxisXy;
             public bool HasPrefabScale;
+            /// <summary>Identical barrels on this row. 0 and 1 both mean one.</summary>
+            public int Copies;
         }
 
         /// <summary>
@@ -1745,24 +1738,16 @@ namespace TitanOrbit.UI
                 haveScale = TryReadSharedWeaponScale(in parts, out xyScale, out rateScale, out axisZ, out axisXy);
             }
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "DPS", "FFAA66");
-            AppendTint(sb, HexMute, "Fire Power  ×  rate of fire");
+            string note = Tint(HexMute, "Fire Power × rate of fire");
             if (live.IsMega && !string.IsNullOrEmpty(weaponName))
-            {
-                AppendTint(sb, HexMute, "  ·  ");
-                AppendTint(sb, "FFAA66", weaponName);
-            }
+                note += Tint(HexMute, " · ") + Tint("FFAA66", weaponName);
             else if (!Mathf.Approximately(weaponRate, 1f))
-            {
-                AppendTint(sb, HexMute, "  ×  ");
-                AppendTint(sb, "FFAA66", weaponName);
-                AppendTint(sb, HexMute, " rate");
-            }
+                note += Tint(HexMute, " × ") + Tint("FFAA66", weaponName) + Tint(HexMute, " rate");
 
-            sb.AppendLine();
             // The parts grid's BONUS column is damage per shot. Fire rate is a
             // second match roll and it changes this DPS product, so it is named here.
-            AppendFireRateFleetLine(sb, in parts, in live);
+            note += "    " + DescribeFireRateFleet(in parts, in live);
+            ShipStatTooltipChrome.AppendSectionBanner(sb, "DPS", "FFAA66", note);
 
             // --- Weapon scale (prefab localScale on the barrel) ---
             // XY average is the exponent. Damage and bullet size use average^average.
@@ -1780,6 +1765,7 @@ namespace TitanOrbit.UI
             // Fire Power here includes the bullet type's damage scalar.
             if (ratesDiffer || scalesDiffer)
             {
+                MergeIdenticalGuns(guns);
                 AppendTint(sb, HexMute, "Each barrel. The rate below is weighted by Fire Power.");
                 sb.AppendLine();
                 for (int i = 0; i < guns.Count; i++)
@@ -1805,10 +1791,10 @@ namespace TitanOrbit.UI
                 AppendTint(sb, HexScale, FEq(xyScale));
                 AppendTint(sb, HexMute, "  =  ");
                 AppendTint(sb, HexResult, FResult(firePower));
-                sb.AppendLine();
+                sb.Append("    ");
             }
 
-            // Rate of fire: catalog cadence × Z scale, then the bullet type when it is not ×1.
+            // Rate of fire, on the same line: catalog cadence × Z scale, then the bullet type when it is not ×1.
             AppendTint(sb, HexMute, "Rate of fire  ");
             if (haveScale && !scalesDiffer && !Mathf.Approximately(rateScale, 1f))
             {
@@ -1851,7 +1837,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One legend line: XY average raised to itself changes damage and bullet size.
+        /// One line: XY average raised to itself changes damage and bullet size.
         /// (1/Z) raised to that average changes fire rate.
         /// Matches <see cref="ShipComponentAbilityStatsMath.GetWeaponFirePowerScale"/>
         /// and <see cref="ShipComponentAbilityStatsMath.GetWeaponFireRateScale"/>.
@@ -1865,18 +1851,37 @@ namespace TitanOrbit.UI
             AppendTint(sb, HexScale, FEq(exponent));
             AppendTint(sb, HexMute, " = ×");
             AppendTint(sb, HexScale, FEq(firePowerScale));
-            AppendTint(sb, HexMute, "    Z ");
+            AppendTint(sb, HexMute, " damage and bullet size    (1/Z ");
             AppendTint(sb, HexScale, FEq(axisZ));
-            AppendTint(sb, HexMute, "  rate ×");
+            AppendTint(sb, HexMute, ")^avg = ×");
             AppendTint(sb, HexScale, FEq(rateScale));
+            AppendTint(sb, HexMute, " fire rate");
             sb.AppendLine();
-            AppendTint(sb, HexMute, "XY^avg  damage ×");
-            AppendTint(sb, HexScale, FEq(firePowerScale));
-            AppendTint(sb, HexMute, "  bullet size ×");
-            AppendTint(sb, HexScale, FEq(firePowerScale));
-            AppendTint(sb, HexMute, "    (1/Z)^avg  fire rate ×");
-            AppendTint(sb, HexScale, FEq(rateScale));
-            sb.AppendLine();
+        }
+
+        /// <summary>Folds barrels with the same name, damage, cadence, and size into one counted row.</summary>
+        static void MergeIdenticalGuns(List<DpsGunRow> guns)
+        {
+            for (int i = 0; i < guns.Count; i++)
+            {
+                DpsGunRow gun = guns[i];
+                gun.Copies = Mathf.Max(1, gun.Copies);
+                for (int j = guns.Count - 1; j > i; j--)
+                {
+                    DpsGunRow other = guns[j];
+                    if (!string.Equals(gun.Name, other.Name, StringComparison.OrdinalIgnoreCase)
+                        || gun.HasPrefabScale != other.HasPrefabScale
+                        || !SameNumber(gun.FirePower, other.FirePower)
+                        || !SameNumber(gun.FireRate, other.FireRate)
+                        || !SameNumber(gun.AxisXy, other.AxisXy)
+                        || !SameNumber(gun.AxisZ, other.AxisZ))
+                        continue;
+                    gun.Copies += Mathf.Max(1, other.Copies);
+                    guns.RemoveAt(j);
+                }
+
+                guns[i] = gun;
+            }
         }
 
         /// <summary>
@@ -1890,6 +1895,8 @@ namespace TitanOrbit.UI
             float shownFp = gun.FirePower * weaponFp;
             float shownRate = gun.FireRate;
 
+            if (gun.Copies > 1)
+                AppendTint(sb, HexCount, gun.Copies.ToString(CultureInfo.InvariantCulture) + "x ");
             AppendTint(sb, HexCount, string.IsNullOrEmpty(gun.Name) ? "Gun" : gun.Name);
             sb.Append("  ");
             if (gun.HasPrefabScale)
@@ -2234,7 +2241,7 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Related weapon DPS, the RAM chip, and the full-cruise impact that chip becomes.
+        /// Hull-average shot, the RAM chip, and the full-cruise impact that chip becomes.
         /// The parts total is grind per second at 1× mass. Asteroid floaters use
         /// chip × mass ratio × speed. Called when the Fire Power details card rebuilds.
         /// </summary>
@@ -2245,18 +2252,7 @@ namespace TitanOrbit.UI
             in ShipSpeedometerStatTooltips.LiveContext live,
             int firePowerAbilityLv)
         {
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "RELATED", "FFAA66");
-            // Chip / power-bar Fire Power lane uses this product (DPS), not /hit alone.
-            float dps = live.Weapon.BulletDamage * live.Weapon.FireRate;
-            float chipDps = live.AllGunDps > 0.0001f
-                ? live.AllGunDps
-                : ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(
-                    live.EffectiveStats.firePower, live.EffectiveStats.fireRate);
-            sb.Append("Chip DPS  ").Append(FResult(chipDps)).Append("/s  ")
-                .Append("<color=#5B7A94>(all guns)</color>").AppendLine();
-            sb.Append("Hull avg  ").Append(FResult(live.Weapon.BulletDamage)).Append("/hit  ");
-            sb.Append(FResult(dps)).Append("/s  ");
-            sb.Append("<color=#5B7A94>").Append(FResult(live.Weapon.FireRate)).Append("/s</color>").AppendLine();
+            AppendHullAverageLine(sb, in live);
 
             // [TITAN-ORBIT] RAM Extra Level = shipLevel + Fire Power (same as EvaluatePool).
             // The grid total is the chip (grind /s). A stock-cruise ram is 2× that chip.
@@ -2265,6 +2261,26 @@ namespace TitanOrbit.UI
                 firePowerAbilityLv, live.EffectiveStats.rammingPower);
 
             AppendRamCruiseImpact(sb, in live);
+        }
+
+        /// <summary>
+        /// One average shot under the DPS product, e.g. <c>Hull avg  12.4/hit × 1.8/s = 22.3/s</c>.
+        /// The all-gun DPS is not repeated here: the DPS line and the readout already show it.
+        /// </summary>
+        static void AppendHullAverageLine(StringBuilder sb, in ShipSpeedometerStatTooltips.LiveContext live)
+        {
+            float damage = live.Weapon.BulletDamage;
+            float rate = live.Weapon.FireRate;
+            if (damage * rate <= 0.0001f)
+                return;
+            AppendTint(sb, HexMute, "Hull avg  ");
+            sb.Append(FResult(damage));
+            AppendTint(sb, HexMute, "/hit × ");
+            sb.Append(FResult(rate));
+            AppendTint(sb, HexMute, "/s = ");
+            sb.Append(FResult(damage * rate));
+            AppendTint(sb, HexMute, "/s");
+            sb.AppendLine();
         }
 
         /// <summary>
@@ -2287,23 +2303,18 @@ namespace TitanOrbit.UI
             ShipComponentRammingSuggestions.RamCruiseImpactPreview hit =
                 ShipComponentRammingSuggestions.BuildCruiseImpactPreview(rating, impactSpeed, stockSpeed);
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "FULL CRUISE IMPACT", "FFCC66");
-            AppendTint(sb, HexMute, "Chip is grind/s. Hit is chip x (1 + current speed / stock). At stock cruise that is 2x. OVERDRIVE goes higher.");
-            sb.AppendLine();
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "FULL CRUISE IMPACT", "FFCC66",
+                Tint(HexMute, "hit = chip × (1 + speed / stock). OVERDRIVE goes higher."));
 
             sb.Append("Chip  ").Append(FResult(hit.Rating));
-            AppendTint(sb, HexMute, "   grind/s");
-            sb.AppendLine();
-
-            sb.Append("Grind  ").Append(FResult(hit.GrindDps)).Append("/s");
-            AppendTint(sb, HexMute, "   chip, while held");
-            sb.AppendLine();
-
-            sb.Append("Cruise  ").Append(FResult(hit.CruiseSpeed)).Append("/s");
-            sb.Append("    Stock  ").Append(FResult(hit.BaseShipSpeed)).Append("/s");
-            sb.Append("    Speed  1 + current/")
-                .Append(FResult(hit.BaseShipSpeed))
-                .Append("  at cruise  ");
+            // Grind is the chip while held. It gets its own number only if the two differ.
+            if (SameNumber(hit.Rating, hit.GrindDps))
+                AppendTint(sb, HexMute, " grind/s");
+            else
+                sb.Append("  Grind ").Append(FResult(hit.GrindDps)).Append("/s");
+            sb.Append("    Cruise  ").Append(FResult(hit.CruiseSpeed)).Append("/s");
+            sb.Append("    Stock  ").Append(FResult(hit.BaseShipSpeed)).Append("/s  ");
             AppendTint(sb, "FFCC66", FResult(hit.SpeedMultiplier) + "x");
             sb.AppendLine();
 
@@ -2311,10 +2322,9 @@ namespace TitanOrbit.UI
             sb.Append("<b>");
             AppendTint(sb, "FFAA66", "Asteroid  " + FResult(hit.AsteroidDamage));
             sb.Append("</b>");
-            AppendTint(sb, HexMute, "   first contact");
-            sb.AppendLine();
-            sb.Append("Hull  ").Append(FResult(hit.SelfDamage));
-            AppendTint(sb, HexMute, "   " + FResult(ShipComponentRammingSuggestions.SelfToAsteroidDamageRatio) + "x asteroid, capped to rock HP");
+            AppendTint(sb, HexMute, " first contact");
+            sb.Append("    Hull  ").Append(FResult(hit.SelfDamage));
+            AppendTint(sb, HexMute, " (" + FResult(ShipComponentRammingSuggestions.SelfToAsteroidDamageRatio) + "x asteroid, capped to rock HP)");
             sb.AppendLine();
         }
 
@@ -2324,12 +2334,11 @@ namespace TitanOrbit.UI
         /// </summary>
         static void AppendTurnMassTax(StringBuilder sb, in ShipSpeedometerStatTooltips.LiveContext live)
         {
-            // --- MEGA: no cargo tax on yaw ---
+            // --- MEGA: no mass tax on yaw ---
             if (live.Motor.SkipMassTax != 0)
             {
-                ShipStatTooltipChrome.AppendSectionBanner(sb, "MASS TAX", HexMass);
-                AppendTint(sb, HexMass, "Titan hulls ignore mass tax.");
-                sb.AppendLine();
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, "MASS TAX", HexMass, Tint(HexMass, "Titan top speed and turn ignore mass."));
                 return;
             }
 
@@ -2340,9 +2349,8 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] turnWeight is already °/s, same unit as the chip.
             float drag = ShipMobilityResolution.ComputeTurnDragDegreesPerSecond(
                 live.TotalMass, settings.turnWeightPerMass);
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "MASS TAX", HexMass);
-            AppendTint(sb, HexMass, "Mass turn drag  -" + FDetail(drag) + "/s");
-            sb.AppendLine();
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "MASS TAX", HexMass, Tint(HexMass, "Mass turn drag  -" + FDetail(drag) + "/s"));
         }
 
         /// <summary>
@@ -2354,8 +2362,6 @@ namespace TitanOrbit.UI
         static void AppendMegaAbilityCard(
             StringBuilder sb,
             int abilityIndex,
-            string title,
-            string shortLabel,
             float chipVal,
             string unit,
             in ShipSpeedometerStatTooltips.PartCache parts,
@@ -2363,16 +2369,8 @@ namespace TitanOrbit.UI
             in ShipAttributeUpgradeState attrs)
         {
             // --- Readout (no purchase language) ---
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "READOUT", "7EC8FF");
-            sb.Append("<b><color=#E8F4FF>").Append(shortLabel).Append(" - ").Append(title)
-                .Append("</color></b>").AppendLine();
-            sb.Append("<size=125%>");
-            AppendTint(sb, HexResult, FResult(chipVal));
-            sb.Append("</size>");
-            if (!string.IsNullOrEmpty(unit))
-                AppendTint(sb, HexMute, unit);
-            sb.AppendLine();
-            AppendTint(sb, HexMute, "Titan hull - static catalog; gear is PerExtra only");
+            AppendReadoutValue(sb, chipVal, unit);
+            AppendTint(sb, HexMute, "    Titan hull - static catalog; gear is PerExtra only");
             sb.AppendLine();
 
             StatField field = abilityIndex switch
@@ -2394,12 +2392,6 @@ namespace TitanOrbit.UI
             {
                 AppendMegaMoveCard(sb, in parts, in live, chipVal);
                 return;
-            }
-
-            if (abilityIndex == 8)
-            {
-                AppendTint(sb, HexMute, "Each cockpit, wing, and cargo: base + 2 x ship level");
-                sb.AppendLine();
             }
 
             // Bullet speed follows the weapon this B-key bank fires. The last
@@ -2424,23 +2416,7 @@ namespace TitanOrbit.UI
                 // Chip / power bar use per-gun catalog DPS, not summed-rate × summed-damage.
                 // Rate of fire sits here so Fire Power × shots/s × weapon rate = that chip.
                 AppendFireDpsEquation(sb, in parts, in live, 0);
-                ShipStatTooltipChrome.AppendSectionBanner(sb, "RELATED", "FFAA66");
-                float chipDps = SumMegaSelectedDps(in live);
-                if (chipDps <= 0.0001f)
-                {
-                    var mega = MegaShipCatalog.Load();
-                    chipDps = live.AllGunDps > 0.0001f
-                        ? live.AllGunDps
-                        : mega != null
-                            ? mega.GetPowerBreakdown(live.MegaCatalogIndex).GetDisplayDps()
-                            : ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(
-                                live.EffectiveStats.firePower, live.EffectiveStats.fireRate);
-                }
-
-                sb.Append("Chip DPS  ").Append(FResult(chipDps)).Append("/s").AppendLine();
-                float dps = live.Weapon.BulletDamage * live.Weapon.FireRate;
-                sb.Append("Hull avg  ").Append(FResult(live.Weapon.BulletDamage)).Append("/hit  ");
-                sb.Append(FResult(dps)).Append("/s").AppendLine();
+                AppendHullAverageLine(sb, in live);
                 BulletBankHudCopy.AppendFullSection(sb, in live, in attrs);
             }
             else if (abilityIndex == 1 || abilityIndex == 4 || abilityIndex == 5)
@@ -2494,9 +2470,9 @@ namespace TitanOrbit.UI
             bool haveBulletGuns = haveEntry && CatalogHasBulletGun(catalog, entry);
             bool haveOwnGuns = haveEntry && CatalogHasOwnFirepower(catalog, entry);
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "PARTS", "5B9BD5");
-            AppendTint(sb, HexMute, "ROLE is the copy count. ADD = Base × scale × fleet × count.");
-            sb.AppendLine();
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "PARTS", "5B9BD5",
+                Tint(HexMute, "ROLE is the copy count. ADD = Base × scale × fleet × count."));
 
             bool wroteGun = false;
             float running = 0f;
@@ -2925,7 +2901,9 @@ namespace TitanOrbit.UI
             int bulletSpeedAbilityLevel)
         {
             _ = chipVal;
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "PARTS", "5B9BD5");
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "PARTS", "5B9BD5",
+                Tint(HexMute, "ADD = Base + PerExtra × ability. Selected weapon, before the bullet type."));
             if (!TryResolveBulletWeapon(
                     in live,
                     bulletSpeedAbilityLevel,
@@ -2942,8 +2920,6 @@ namespace TitanOrbit.UI
                 return;
             }
 
-            AppendTint(sb, HexMute, "ADD = Base + PerExtra × ability. This is the selected weapon, before the bullet type.");
-            sb.AppendLine();
             AppendPartsCalcHeader(sb);
             ShipStatTooltipChrome.AppendGridRule(sb, PartsGridColumns);
             string rowName = string.IsNullOrEmpty(name) ? "Weapon" : name;
@@ -3008,15 +2984,17 @@ namespace TitanOrbit.UI
             in ShipSpeedometerStatTooltips.LiveContext live,
             float chipVal)
         {
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "PARTS", "5B9BD5");
             bool family = TryResolveBulletWeapon(
                 in live, 0, out string name, out float speed, out float catalogBase, out float per, out int abilityLv, out bool familyRow)
                 && familyRow;
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "PARTS", "5B9BD5",
+                Tint(HexMute, family
+                    ? "ADD is this weapon's speed. The last number is this bullet."
+                    : "ROLE is the copy count. ADD is one gun × fleet. The fastest is kept."));
 
             if (family)
             {
-                AppendTint(sb, HexMute, "ADD is this weapon's speed. The last number is this bullet.");
-                sb.AppendLine();
                 AppendPartsCalcHeader(sb, megaColumns: true);
                 ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
                 float formula = ShipComponentExtraLevelMath.EvaluateWeaponBulletSpeed(catalogBase, per, abilityLv);
@@ -3040,9 +3018,6 @@ namespace TitanOrbit.UI
                 AppendGridTotal(sb, chipVal, "Bullet", megaColumns: true);
                 return;
             }
-
-            AppendTint(sb, HexMute, "ROLE is the copy count. ADD is one gun × fleet. The fastest ADD is kept.");
-            sb.AppendLine();
 
             var catalog = MegaShipCatalog.Load();
             MegaShipCatalogEntry entry = null;
@@ -3244,8 +3219,10 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Titan parts grid for one chip. Same columns as Fire Power.
-        /// One row per part name. ROLE is the copy count. ADD is
+        /// One row per part type, because every Titan part of a type has the same stats and
+        /// a hull can carry 20 differently named pieces. ROLE is the copy count. ADD is
         /// <c>(Base + PerExtra × levels) × scale × fleet × count</c> when the stat sums.
+        /// The largest ADD is first.
         /// Health and energy use the family stat scale. Gems use Base + 2 × ship level.
         /// Bullet range keeps the fastest single copy. The caller prints the live total.
         /// </summary>
@@ -3256,28 +3233,25 @@ namespace TitanOrbit.UI
             StatField field,
             string unitLabel)
         {
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "PARTS", "5B9BD5");
             var catalog = MegaShipCatalog.Load();
             if (catalog == null
                 || !catalog.TryGetEntry(live.MegaCatalogIndex, out MegaShipCatalogEntry entry)
                 || entry?.componentCounts == null)
             {
-                sb.AppendLine("<color=#5B7A94>No catalog parts.</color>");
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, PartsTitle(field), "5B9BD5", Tint(HexMute, "No catalog parts."));
                 return 0f;
             }
 
-            // One row per part name. ROLE is the copy count ("5x").
             // ADD is that many copies when the stat sums. Range keeps the fastest
             // single copy. Health and energy also multiply the family stat scale.
             float fleetMul = ReadMegaFleetMul(in live, field);
             float statScale = MegaHullScale(catalog, entry, field);
             bool fastestWins = field == StatField.BulletRange;
             int shipLevel = Mathf.Max(1, live.Ship.ShipLevel);
-            bool wrote = false;
-            bool first = true;
             float running = 0f;
             float best = 0f;
-            AppendMegaColumnCaption(sb, field, fastestWins);
+            var rows = new List<MegaPartRow>(8);
 
             for (int i = 0; i < entry.componentCounts.Count; i++)
             {
@@ -3291,11 +3265,11 @@ namespace TitanOrbit.UI
                 float catalogBase;
                 float per = 0f;
                 bool useLevels = false;
+                string partType = !string.IsNullOrWhiteSpace(unique.partType)
+                    ? unique.partType
+                    : MegaShipPartClassifier.ResolvePartType(count.displayName);
                 if (field == StatField.MaxGems)
                 {
-                    string partType = !string.IsNullOrWhiteSpace(unique.partType)
-                        ? unique.partType
-                        : MegaShipPartClassifier.ResolvePartType(count.displayName);
                     if (!MegaShipStatsCalculator.IsHoldPartType(partType))
                         continue;
                     float authored = catalog.GetStatsForPartType(partType).maxGems;
@@ -3311,41 +3285,44 @@ namespace TitanOrbit.UI
                 if (catalogBase <= 0.0001f && per <= 0.0001f)
                     continue;
 
-                if (!wrote)
-                {
-                    AppendPartsCalcHeader(sb, megaColumns: true);
-                    ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
-                    wrote = true;
-                }
+                AddMegaPartRow(rows, partType, count.displayName, catalogBase, per, useLevels, count.count);
+            }
 
-                int copies = count.count > 0 ? count.count : 1;
+            if (rows.Count == 0)
+            {
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, PartsTitle(field), "5B9BD5", Tint(HexMute, "No contributing parts."));
+                return 0f;
+            }
+
+            rows.Sort((a, b) => b.SortWeight(shipLevel).CompareTo(a.SortWeight(shipLevel)));
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, PartsTitle(field), "5B9BD5", Tint(HexMute, DescribeMegaColumns(field, fastestWins)));
+            AppendPartsCalcHeader(sb, megaColumns: true);
+            ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MegaPartRow row = rows[i];
                 // Range does not add across copies. Every other stat does,
                 // so five wings show as one row whose ADD is five times one wing.
                 float add = AppendCalcRow(
                     sb,
-                    count.displayName,
-                    catalogBase,
-                    per,
-                    useLevels,
+                    row.Label,
+                    row.Base,
+                    row.PerExtra,
+                    row.UseLevels,
                     shipLevel,
                     0,
                     statScale,
                     fleetMul,
-                    first ? "PRI" : "+X",
+                    i == 0 ? "PRI" : "+X",
                     abilityOnly: false,
-                    groupCount: copies,
+                    groupCount: row.Copies,
                     stackGroup: !fastestWins,
                     megaColumns: true);
-                first = false;
                 running += add;
                 if (add > best)
                     best = add;
-            }
-
-            if (!wrote)
-            {
-                sb.AppendLine("<color=#5B7A94>No contributing parts.</color>");
-                return 0f;
             }
 
             ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
@@ -3365,22 +3342,71 @@ namespace TitanOrbit.UI
             return kept;
         }
 
-        /// <summary>
-        /// One sentence above a Titan parts grid. Names the multiply the columns do.
-        /// </summary>
-        static void AppendMegaColumnCaption(StringBuilder sb, StatField field, bool fastestWins)
+        /// <summary>One Titan grid row: every hull part that shares a type and the same numbers.</summary>
+        struct MegaPartRow
         {
-            string text;
+            public string PartType;
+            /// <summary>The part's own name while it is alone, or its type once a second name joins.</summary>
+            public string Label;
+            public float Base;
+            public float PerExtra;
+            public bool UseLevels;
+            public int Copies;
+
+            /// <summary>Row size before scale and fleet, which every row of one grid shares.</summary>
+            public float SortWeight(int shipLevel) =>
+                (Base + (UseLevels ? PerExtra * shipLevel : 0f)) * Copies;
+        }
+
+        /// <summary>Adds copies to the row for this type, or starts one. Different numbers never merge.</summary>
+        static void AddMegaPartRow(
+            List<MegaPartRow> rows,
+            string partType,
+            string name,
+            float catalogBase,
+            float per,
+            bool useLevels,
+            int copies)
+        {
+            for (int i = 0; i < rows.Count; i++)
+            {
+                MegaPartRow row = rows[i];
+                if (row.UseLevels != useLevels
+                    || !string.Equals(row.PartType, partType, StringComparison.OrdinalIgnoreCase)
+                    || !SameNumber(row.Base, catalogBase)
+                    || !SameNumber(row.PerExtra, per))
+                    continue;
+                row.Copies += copies;
+                row.Label = partType;
+                rows[i] = row;
+                return;
+            }
+
+            rows.Add(new MegaPartRow
+            {
+                PartType = partType,
+                Label = name,
+                Base = catalogBase,
+                PerExtra = per,
+                UseLevels = useLevels,
+                Copies = copies
+            });
+        }
+
+        /// <summary>
+        /// Note beside a Titan parts-grid title. Names the multiply the columns do.
+        /// </summary>
+        static string DescribeMegaColumns(StatField field, bool fastestWins)
+        {
+            // Gems have no PERX column on a Titan, so the per-level step is spelled out.
             if (field == StatField.MaxGems)
-                text = "ROLE is the copy count. ADD = (Base + PerExtra × ship) × fleet × count.";
-            else if (field is StatField.HealthCap or StatField.HealthRegen or StatField.EnergyCap or StatField.EnergyRegen)
-                text = "ROLE is the copy count. ADD = Base × scale × fleet × count. Scale is the family hull knob.";
-            else if (fastestWins)
-                text = "ROLE is the copy count. ADD is one copy × fleet. The fastest ADD is kept.";
-            else
-                text = "ROLE is the copy count. ADD = Base × fleet × count.";
-            AppendTint(sb, HexMute, text);
-            sb.AppendLine();
+                return "ADD = (Base + " + FGrid(MegaShipStatsCalculator.HoldGemPerShipLevel)
+                    + " × ship level) × fleet × count";
+            if (field is StatField.HealthCap or StatField.HealthRegen or StatField.EnergyCap or StatField.EnergyRegen)
+                return "ADD = Base × scale × fleet × count. Scale is the family hull knob.";
+            return fastestWins
+                ? "ADD is one copy × fleet. The largest is kept."
+                : "ADD = Base × fleet × count";
         }
 
         /// <summary>
@@ -3446,9 +3472,9 @@ namespace TitanOrbit.UI
 
                 if (!wroteHeader)
                 {
-                    ShipStatTooltipChrome.AppendSectionBanner(sb, "GEAR", "FFAA66");
-                    AppendTint(sb, HexMute, "ADD = PerExtra × ship × fleet. Gear has no Base. Scale stays ×1.");
-                    sb.AppendLine();
+                    ShipStatTooltipChrome.AppendSectionBanner(
+                        sb, PartsTitle(field).Replace("PARTS", "GEAR"), "FFAA66",
+                        Tint(HexMute, "ADD = PerExtra × ship × fleet. Gear has no Base. Scale stays ×1."));
                     AppendPartsCalcHeader(sb, megaColumns: true);
                     ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
                     wroteHeader = true;
@@ -3522,7 +3548,9 @@ namespace TitanOrbit.UI
             in ShipSpeedometerStatTooltips.LiveContext live,
             float chipVal)
         {
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "MOVE PARTS", "5B9BD5");
+            ShipStatTooltipChrome.AppendSectionBanner(
+                sb, "MOVE PARTS", "5B9BD5",
+                Tint(HexMute, "ROLE is the copy count. ADD is one copy × fleet."));
             var catalog = MegaShipCatalog.Load();
             if (catalog == null
                 || !catalog.TryGetEntry(live.MegaCatalogIndex, out MegaShipCatalogEntry entry)
@@ -3538,8 +3566,6 @@ namespace TitanOrbit.UI
             float moveFleet = ReadMegaFleetMul(in live, StatField.MoveSpeed);
             float extraPercent = catalog.GetExtraEngineSpeedPercent();
             var moves = new List<float>(8);
-            AppendTint(sb, HexMute, "ROLE is the copy count. ADD is one copy × fleet. Cruise reads every copy.");
-            sb.AppendLine();
             AppendPartsCalcHeader(sb, megaColumns: true);
             ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
             bool wroteMove = false;
@@ -3569,25 +3595,26 @@ namespace TitanOrbit.UI
             if (wroteMove)
                 ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "CRUISE", "7DFFB2");
-            AppendTint(sb, HexMute, "fastest + ");
-            AppendTint(sb, HexPerExtra, (extraPercent * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%");
-            AppendTint(sb, HexMute, " of other Move parts");
+            string cruise = Tint(HexMute, "fastest + ")
+                + Tint(HexPerExtra, (extraPercent * 100f).ToString("0.##", CultureInfo.InvariantCulture) + "%")
+                + Tint(HexMute, " of every other copy");
             if (Mathf.Abs(moveFleet - 1f) > 0.0005f)
-                AppendTint(sb, HexMute, "  (after fleet)");
-            sb.AppendLine();
+                cruise += Tint(HexMute, " (after fleet)");
             float combined = MegaShipComponentInventory.CombineEngineCruise(moves, extraPercent);
             if (combined > 0.0001f)
-            {
-                AppendTint(sb, HexMute, "cruise  ");
-                AppendTint(sb, HexResult, FActual(combined));
-                sb.AppendLine();
-            }
+                cruise += Tint(HexMute, " = ") + Tint(HexResult, FActual(combined));
+            ShipStatTooltipChrome.AppendSectionBanner(sb, "CRUISE", "7DFFB2", cruise);
 
             AppendMegaCatalogParts(sb, in live, StatField.AccelerationCap, "Accel");
             AppendMegaGearParts(sb, in parts, in live, StatField.MoveSpeed, "Move");
             AppendMegaGearParts(sb, in parts, in live, StatField.AccelerationCap, "Accel");
-            AppendTurnMassTax(sb, live);
+            // Titan accel drops with mass. The chip context already carries the territory boost.
+            float accelNow = live.TerritoryMult > 1.001f
+                ? live.TaxedAccel / live.TerritoryMult
+                : live.TaxedAccel;
+            AppendMassTaxGrid(sb, in live, StatField.AccelerationCap, accelNow, writeComposition: true);
+            AppendTint(sb, HexMute, "Titan top speed and turn ignore mass.");
+            sb.AppendLine();
             AppendGridTotal(sb, chipVal, "Move", megaColumns: true);
         }
 
@@ -3612,49 +3639,40 @@ namespace TitanOrbit.UI
             };
 
         /// <summary>
-        /// Telemetry-style header: title, big readout, Lv / next step, then a tech divider.
-        /// [TITAN-ORBIT] Rich-text colors match <see cref="ShipStatTooltipChrome"/> cyan readout language.
+        /// One-line header: big readout, Lv, next step. The ability's name is the card caption,
+        /// see <see cref="ShipPowerBarStatCopy.GetTitleLine"/>.
         /// </summary>
         static void AppendHeader(
             StringBuilder sb,
-            string title,
             float value,
             string unit,
             int lv,
             int maxLv,
-            float nextStep,
-            bool moveAbility)
+            float nextStep)
         {
-            // --- Readout block (body starts below chrome caption — no duplicate title bar) ---
-            ShipStatTooltipChrome.AppendSectionBanner(sb, "READOUT", "7EC8FF");
-            sb.Append("<b><color=#E8F4FF>").Append(title).Append("</color></b>").AppendLine();
+            AppendReadoutValue(sb, value, unit);
 
-            // --- Big current value (same mint as FORMULA totals) ---
+            // --- Level / next purchase (ability green, PerExtra cyan) ---
+            sb.Append("    ");
+            AppendTint(sb, HexAbility, "Lv " + lv.ToString(CultureInfo.InvariantCulture));
+            AppendTint(sb, HexMute, "/" + maxLv.ToString(CultureInfo.InvariantCulture));
+            if (nextStep > 0.0001f)
+            {
+                AppendTint(sb, HexMute, "    next ");
+                AppendTint(sb, HexPerExtra, "+" + FResult(nextStep));
+            }
+
+            sb.AppendLine();
+        }
+
+        /// <summary>Big current value and its unit (same mint as the TOTAL rows). Leaves the line open.</summary>
+        static void AppendReadoutValue(StringBuilder sb, float value, string unit)
+        {
             sb.Append("<size=125%>");
             AppendTint(sb, HexResult, FResult(value));
             sb.Append("</size>");
             if (!string.IsNullOrEmpty(unit))
                 AppendTint(sb, HexMute, unit);
-            sb.AppendLine();
-
-            // --- Level / next purchase (ability green, PerExtra cyan) ---
-            AppendTint(sb, HexMute, "| ");
-            AppendTint(sb, HexAbility, "Lv ");
-            AppendTint(sb, HexAbility, lv.ToString(CultureInfo.InvariantCulture));
-            AppendTint(sb, HexMute, "/");
-            AppendTint(sb, HexMute, maxLv.ToString(CultureInfo.InvariantCulture));
-            if (nextStep > 0.0001f)
-            {
-                sb.Append("  ");
-                AppendTint(sb, HexMute, "*  next ");
-                AppendTint(sb, HexPerExtra, "+" + FResult(nextStep));
-                if (!moveAbility)
-                    AppendTint(sb, HexMute, " (PerExtra)");
-                else
-                    AppendTint(sb, HexMute, " (ability step)");
-            }
-
-            sb.AppendLine();
         }
 
         static float ReadField(in ShipComponentAbilityStats s, StatField field) =>

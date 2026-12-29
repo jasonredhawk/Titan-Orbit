@@ -42,7 +42,7 @@ namespace TitanOrbit.UI
             "Hit points recovered per second while you are below the cap. Slow regen still matters in long fights.",
             "How much energy the ship can store. Weapons spend energy; a bigger battery lets you fire longer before the clip empties.",
             "Energy recovered per second. High regen keeps guns firing after the first burst.",
-            "Cruise speed after mass tax from gems, troops, and hull size. Extra Level and engines raise the cap.",
+            "Cruise speed after mass tax from gems, troops, and hull mass. Extra Level and engines raise the cap.",
             "How quickly the nose yaws, in degrees per second after mass tax. Higher turn lets you aim and orbit tighter.",
             "Maximum gems this hull can carry. Cockpit and cargo holds add to the total. Upgrade-tree purchase prices use gem cap as the seed.",
             "Maximum people this hull can carry for colony and transport work."
@@ -161,7 +161,8 @@ namespace TitanOrbit.UI
         /// Small RANK 1 block used by power-bar tips and in-flight ability chips.
         /// Stays last so the stat details stay the main read.
         /// Regular chips and Titan chips keep their own catalog. This overload
-        /// picks the pool from <paramref name="megaPool"/>.
+        /// picks the pool from <paramref name="megaPool"/> and stays on one line,
+        /// because the ability cards already carry several sections.
         /// </summary>
         public static void AppendRankOneFooter(
             StringBuilder sb,
@@ -175,7 +176,8 @@ namespace TitanOrbit.UI
                 statIndex,
                 megaPool ? ShipPowerBarComparisonPool.Titans : ShipPowerBarComparisonPool.RegularShips,
                 thisChassisId,
-                thisValue);
+                thisValue,
+                singleLine: true);
         }
 
         /// <summary>
@@ -189,6 +191,7 @@ namespace TitanOrbit.UI
         /// <param name="thisValue">Optional; when it meets the pool max we also treat this card as RANK 1.</param>
         /// <param name="componentShipLevel">Gear only. Extra Level of the component ceiling.</param>
         /// <param name="partCategory">Gear only. Same-profile bucket (Engine, Wing, …). Null mixes every part type.</param>
+        /// <param name="singleLine">Prints the winner beside the RANK 1 title instead of under it.</param>
         public static void AppendRankOneFooter(
             StringBuilder sb,
             int statIndex,
@@ -196,7 +199,8 @@ namespace TitanOrbit.UI
             string thisChassisId,
             float thisValue = -1f,
             int componentShipLevel = 1,
-            string partCategory = null)
+            string partCategory = null,
+            bool singleLine = false)
         {
             if (sb == null)
                 return;
@@ -216,10 +220,20 @@ namespace TitanOrbit.UI
                 thisIsLeader = thisValue + 0.0001f >= leader.value;
             }
 
+            string unit = GetUnitSuffix(statIndex);
+            if (singleLine)
+            {
+                string winner = thisIsLeader
+                    ? "<color=#" + HexThisHull + ">This hull holds the catalog max  "
+                        + FormatValue(leader.value) + unit + "</color>"
+                    : FormatLeaderLine(in leader, unit, statIndex, HexRankBody);
+                ShipStatTooltipChrome.AppendSectionBanner(sb, "RANK 1", HexRank, winner);
+                return;
+            }
+
             sb.AppendLine();
             ShipStatTooltipChrome.AppendSectionBanner(sb, "RANK 1", HexRank);
 
-            string unit = GetUnitSuffix(statIndex);
             if (thisIsLeader)
             {
                 // Gear says "part". Ship tree says "hull". Same mint so the winner still pops.

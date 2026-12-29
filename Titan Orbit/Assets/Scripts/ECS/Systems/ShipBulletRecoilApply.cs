@@ -11,9 +11,8 @@ namespace TitanOrbit.ECS
     /// <see cref="ApplyImpact"/> is server-only. The hit packet carries the push so other
     /// screens move the hull at once (<see cref="ShipImpactPushClientSystem"/>). The hit
     /// player's own hull takes it through the normal prediction correction.
-    /// Mass is <see cref="ShipMassLogic.ComputeMovementMass"/> (hull + cargo).
-    /// MEGA hulls keep that movement mass — the 220 collision floor is for bounce,
-    /// not for this shove.
+    /// Mass is <see cref="ShipMassLogic.ComputeShipMass(float, float, float)"/> (hull + cargo),
+    /// the same number bounces use. A light Titan with big guns kicks back hard.
     /// </summary>
     public static class ShipBulletRecoilApply
     {
@@ -101,32 +100,20 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Movement mass for recoil: hull bulk + current gems/people.
-        /// Falls back to motor Mass / default when motor config is missing.
+        /// Ship mass for recoil: hull mass + current gems/people.
+        /// Falls back to the light bake mass when motor config is missing or not applied yet.
         /// </summary>
         public static float ResolveMovementMass(
             EntityManager em,
             Entity ship,
             in ShipState shipState)
         {
-            float hullRef = 0f;
-            float chassisHealth = 1f;
-            float baseMass = ShipMassLogic.DefaultBaseMass;
-            if (em.HasComponent<ShipMotorConfig>(ship))
-            {
-                var motor = em.GetComponentData<ShipMotorConfig>(ship);
-                hullRef = motor.HullMassReference;
-                chassisHealth = motor.ChassisReferenceHealth;
-                if (motor.Mass > 0f)
-                    baseMass = motor.Mass;
-            }
-
-            return ShipMassLogic.ComputeMovementMass(
-                hullRef,
-                shipState.MaxHealth,
-                chassisHealth,
+            ShipMotorConfig motor = em.HasComponent<ShipMotorConfig>(ship)
+                ? em.GetComponentData<ShipMotorConfig>(ship)
+                : default;
+            return ShipMassLogic.ComputeShipMass(
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 shipState.CurrentGems,
-                baseMass,
                 shipState.CurrentPeople);
         }
 

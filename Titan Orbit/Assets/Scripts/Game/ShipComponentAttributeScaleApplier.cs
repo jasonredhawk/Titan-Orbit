@@ -9,15 +9,15 @@ using UnityEngine;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Client-side component mesh scaling on ship proxies when bottom-bar attribute upgrades change,
-    /// when moon-dock store extras of the same part type raise visual scale, when the ship is
+    /// Client-side component mesh scaling on ship proxies when the ship level or bottom-bar upgrades change,
+    /// when Orbit Menu GEAR adds stats to a part type the ship already has, when the ship is
     /// inside a friendly territory triangle (Engine/Thruster mounts grow in place), and when
     /// OVERDRIVE is active (same in-place bloom on the rear propulsion set).
     /// Attached by EcsWorldVisualizer.
     /// <para>
     /// Growth rates come from <c>ShipFamilyPartCalcProfileSet.asset</c> Part Profiles
     /// (<c>perLevel / base</c> via <see cref="ShipComponentAttributeScaleLogic.BuildRatesFromProfileSet"/>).
-    /// Collider rebuilds via <see cref="ShipHullColliderLogic"/> use attribute size only
+    /// Collider rebuilds via <see cref="ShipHullColliderLogic"/> use level, upgrade and gear size
     /// (territory / overdrive are presentation-only).
     /// </para>
     /// <para>
@@ -64,6 +64,12 @@ namespace TitanOrbit.Game
         /// -1 means "never applied" so Bind always writes once.
         /// </summary>
         int _lastStoreKey = -1;
+
+        /// <summary>
+        /// Gear growth for <see cref="_lastStoreKey"/>. Working it out walks the chassis
+        /// prefab, and this component writes scales every frame while territory eases.
+        /// </summary>
+        ShipComponentStoreVisualScaleLogic.StoreVisualScaleFactors _storeFactors;
 
         /// <summary>Instant target from ECS / graph cache (may jump).</summary>
         float _targetTerritoryMult = 1f;
@@ -259,7 +265,8 @@ namespace TitanOrbit.Game
             if (!em.HasComponent<ShipAttributeUpgradeState>(_shipEntity))
                 return;
 
-            var attrs = em.GetComponentData<ShipAttributeUpgradeState>(_shipEntity);
+            // Ship levels count too, so a level-up resizes the parts like an upgrade does.
+            var attrs = ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, _shipEntity);
 
             // [NETCODE] Equipment buffer is ghosted — purchase / discard replicates here.
             int storeKey = ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey(em, _shipEntity);
@@ -379,7 +386,8 @@ namespace TitanOrbit.Game
             _lastAppliedTerritoryMult = _displayTerritoryMult;
             _lastAppliedOverdriveMult = _displayOverdriveMult;
 
-            var storeFactors = ShipComponentStoreVisualScaleLogic.ComputeForShip(em, _shipEntity);
+            if (storeChanged || force)
+                _storeFactors = ShipComponentStoreVisualScaleLogic.ComputeForShip(em, _shipEntity);
             ShipComponentAttributeScaleLogic.Apply(
                 attrs,
                 _rates,
@@ -392,14 +400,21 @@ namespace TitanOrbit.Game
                 _part,
                 _displayTerritoryMult,
                 _displayOverdriveMult,
-                storeFactors);
+                _storeFactors);
 
             // --- VFX: never ForceRefresh on boost lerp ---
             // [TITAN-ORBIT] ForceRefreshEmission Stop+Clear+Play caused thruster blink whenever
             // territory/overdrive stepped. Propulsion LateUpdate already restarts stopped particles
             // while thrust is held. Only nudge after attribute / store mesh grow (upgrade tick / bind).
             if (attrsChanged || storeChanged || force)
+            {
                 NotifyPropulsionAfterMountScale();
+
+                // The hull just changed size. Without this the grown parts cover the plate.
+                // Null on the first Bind: the visualizer adds the nameplate last.
+                if (TryGetComponent(out ShipWorldNameplate nameplate))
+                    nameplate.InvalidateHullFootprint();
+            }
         }
 
         /// <summary>

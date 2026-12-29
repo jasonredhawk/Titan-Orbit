@@ -2089,7 +2089,7 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// [NETCODE] Server → the owning client, once when a ship↔ship contact starts.
-    /// Carries the other hull's pre-collision velocity and masses so resim can run
+    /// Carries the other hull's pre-collision velocity and mass so resim can run
     /// the same velocity impulse. It does not correct position. Not sent again on
     /// later ticks of that overlap.
     /// </summary>
@@ -2101,11 +2101,8 @@ namespace TitanOrbit.ECS
         /// <summary>Other hull's planar velocity at contact, before the bounce impulse.</summary>
         public float3 OtherVelocity;
 
-        /// <summary>Movement mass of the other hull at contact. The impulse uses ramming mass.</summary>
-        public float OtherMovementMass;
-
-        /// <summary>Ramming mass used for the other hull's half of the bounce impulse.</summary>
-        public float OtherRammingMass;
+        /// <summary>Hull + cargo mass of the other ship, for its half of the bounce impulse.</summary>
+        public float OtherMass;
     }
 
     /// <summary>

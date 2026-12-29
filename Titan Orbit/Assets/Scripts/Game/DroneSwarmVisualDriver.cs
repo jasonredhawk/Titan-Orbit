@@ -533,20 +533,13 @@ namespace TitanOrbit.Game
                 return false;
             }
 
-            // World hull scale is LocalTransform.Scale — regular ships store tier (+10%/level);
-            // MEGA / Titan hulls store tier-7 × catalog family scale (often ~0.2).
-            // GetShipTierScale(ShipLevel) is wrong for Titans: they stamp ShipLevel 7 (1.6)
-            // while the drawn collider is 1.6 × catalogScale, so drones sat many hull-lengths out.
+            // World hull scale is LocalTransform.Scale: 1 for regular ships, and
+            // TitanHullBaseScale × catalog family scale (often ~0.2) for MEGA / Titan hulls.
             if (em.HasComponent<LocalTransform>(shipEntity))
             {
                 float s = em.GetComponentData<LocalTransform>(shipEntity).Scale;
                 if (s > 0.01f)
                     scale = s;
-            }
-            else if (em.HasComponent<ShipState>(shipEntity))
-            {
-                var st = em.GetComponentData<ShipState>(shipEntity);
-                scale = BodyCollisionMath.GetShipTierScale(Mathf.Max(1, st.ShipLevel));
             }
 
             return true;

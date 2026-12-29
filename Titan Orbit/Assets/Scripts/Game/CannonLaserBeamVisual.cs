@@ -19,7 +19,7 @@ namespace TitanOrbit.Game
     /// Client-only pooled Archanor <c>LaserStatic</c> beams for MEGA cannons.
     /// Stretch each live beam from the hybrid barrel to the ghosted lock
     /// (<see cref="MegaShipGunnerSlotElement"/>). Cosmetic — damage is server hitscan.
-    /// AI point aim follows the aim point, then clips to the first collider along
+    /// Point aim (Shift) follows the mouse, then clips to the first collider along
     /// that segment via <see cref="BulletCosmeticHitQuery"/> (same spheres / MEGA
     /// parts as tracers) so the line stops on the hull instead of tunneling through
     /// to the mouse. While a lock is burning, this driver reports each replicated
@@ -28,7 +28,7 @@ namespace TitanOrbit.Game
     /// guess, which reached 0 HP before the asteroid pop. Lasers stay hidden while the
     /// 10% recharge lockout is latched.
     /// Beam width tracks the 50%→500% DPS ramp so the line starts thin and fattens.
-    /// Beams stay on while a live lock (or AI point aim) is burning.
+    /// Beams stay on while a live lock (or point aim) is burning.
     /// Barrels the arsenal HUD muted (<see cref="ShipWeaponArmState"/>) stay dark
     /// even while Fire is held — local auto-lock used to draw every cannon.
     /// The player's own lasers keep one target per Fire press, as on the server:
@@ -366,10 +366,10 @@ namespace TitanOrbit.Game
                 ? em.GetComponentData<ShipInput>(binding.ShipEntity)
                 : default;
             bool localFiring = localOwner && localInput.IsFireDown();
-            // Lasers follow a lock, with or without Shift. Only an AI flight
-            // heading puts them on the aim point.
+            // Lasers follow a lock with Shift up. Holding Shift puts them on the mouse
+            // unless the GameManager checkbox makes it auto-target.
             bool localMouseAim = localFiring
-                && MegaShipWeaponAim.IsBrainPointAim(in localInput)
+                && MegaShipWeaponAim.IsPointAim(in localInput)
                 && !energyLockout;
             // Local Fire release / energy lockout must cut the beam and hum
             // immediately. Ghosted TargetDistance can stay > 0 for a snapshot.
@@ -902,9 +902,9 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// AI point aim on the local hull: beam follows the aim point (clamped to
+        /// Point aim on the local hull (Shift held): beam follows the mouse (clamped to
         /// cannon range) so it matches the projectile guns without waiting on a ghost
-        /// snapshot. A player never uses this path — lasers keep auto-aim.
+        /// snapshot. False with Shift up, when lasers auto-aim.
         /// </summary>
         static bool TryGetLocalMouseBeamEnd(
             EntityManager em,
@@ -923,7 +923,7 @@ namespace TitanOrbit.Game
                 return false;
 
             var input = em.GetComponentData<ShipInput>(binding.ShipEntity);
-            if (!MegaShipWeaponAim.IsBrainPointAim(in input) || !input.Fire.IsSet)
+            if (!MegaShipWeaponAim.IsPointAim(in input) || !input.IsFireDown())
                 return false;
             if (!MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out float3 mouse))
                 return false;

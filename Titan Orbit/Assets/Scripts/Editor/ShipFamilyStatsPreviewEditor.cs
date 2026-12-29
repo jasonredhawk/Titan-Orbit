@@ -179,14 +179,10 @@ namespace TitanOrbit.Editor
                     EditorGUILayout.LabelField("Mass", EditorStyles.miniBoldLabel);
                     EditorGUILayout.FloatField(
                         new GUIContent(
-                            "Component Mass",
-                            "Sum of part scale factors on this prefab ΓÇö matches speedometer MASS (before hullMassScale and gems)."),
-                        preview.PreviewComponentMass);
-                    EditorGUILayout.FloatField(
-                        new GUIContent(
-                            "HUD Hull Mass (est.)",
-                            "Component mass ├ù 0.7 ΓÇö typical movement mass at level 1 with empty cargo."),
-                        preview.PreviewHudHullMass);
+                            "Hull Mass",
+                            "This prefab's level 1 stats times the rates in the Stat Mass Rates asset. " +
+                            "The speedometer MASS line shows this plus cargo."),
+                        preview.PreviewHullMass);
                 }
             }
 

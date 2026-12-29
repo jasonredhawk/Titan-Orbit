@@ -37,12 +37,15 @@ namespace TitanOrbit.Data
         /// How hard space brakes slow the hull, in world units per second squared.
         /// 7 is the stock feel: a cruise-speed ship stops in a few seconds.
         /// Raise to stop faster; lower to coast longer before the hull settles.
+        /// Heavier ships get less of it: see
+        /// <see cref="ShipCargoMobilitySettings.brakeSlowdownPerMass"/>.
         /// </summary>
         [Header("Space brakes")]
         [Tooltip(
             "Space-brake deceleration in world units per second squared. " +
             "7 is the stock stop. Higher = snappier brakes; lower = longer coast. " +
-            "Floored at 0.5 so arrive math stays stable. Applies to regular hulls and titans.")]
+            "Floored at 0.5 so arrive math stays stable. Applies to regular hulls and titans. " +
+            "Mass weakens it: see Brake Slowdown Per Mass on ShipCargoMobilitySettings.")]
         [Min(0.5f)]
         public float BrakeDeceleration = DefaultBrakeDeceleration;
 

@@ -9,7 +9,7 @@ namespace TitanOrbit.Simulation
     /// <c>Δv = −normalize(fireForward) × (D × ImpulsePerDamage) / movementMass</c>.
     /// The ship that bullet hits is pushed along the bullet's travel with the same formula,
     /// its own mass, and <c>ImpulsePerDamage × ImpactImpulseMultiplier</c>.
-    /// Mass is <see cref="ShipMassLogic.ComputeMovementMass"/> (hull bulk + cargo),
+    /// Mass is <see cref="ShipMassLogic.ComputeShipMass(float, float, float)"/> (hull + cargo),
     /// the same scalar orbit and collision recoil already use.
     /// </summary>
     public static class ShipBulletRecoilLogic

@@ -27,9 +27,10 @@ namespace TitanOrbit.ECS
     /// friendly ship. Cannon lasers also acquire asteroids (lowest priority) so a
     /// destroyed rock does not leave the beam stuck. Projectile guns track the
     /// cursor in front of the nose while thrusting and while gliding, and park
-    /// forward when that point is behind. While a player holds Shift those guns
-    /// pick targets too, if <see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>
-    /// is on. Their asteroid locks still require
+    /// forward when that point is behind. While a player holds Shift every gun and
+    /// laser is on the mouse instead, or picks targets if
+    /// <see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>
+    /// is on. Projectile asteroid locks still require
     /// <see cref="TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids"/>. That flag is
     /// published on the dedicated server (WebGL does not aim locally).
     /// Gun, cannon, missile, and sniper mounts on every Titan hull share this order.
@@ -47,8 +48,9 @@ namespace TitanOrbit.ECS
     /// rock. Nothing closer replaces it. Out of range the beam is off and comes back
     /// when the same target does. When that target dies the barrel waits. Only
     /// letting go of Fire and pressing again picks another
-    /// (<see cref="MegaShipAutoAimSlotElement.LaserPress"/>). AI titans never let go
-    /// on purpose, so their lasers still retarget when another ship, pad, or moon is
+    /// (<see cref="MegaShipAutoAimSlotElement.LaserPress"/>). Holding Shift to aim by
+    /// mouse drops that rule: the lasers burn what is near the mouse line. AI titans never let go
+    /// on purpose, so their lasers also retarget when another ship, pad, or moon is
     /// closer by <see cref="CannonLaserMath.CombatRetargetHysteresis"/>.
     /// </para>
     /// <para>
@@ -64,15 +66,15 @@ namespace TitanOrbit.ECS
     /// [TITAN-ORBIT] MEGAs have no overdrive. <see cref="ShipInput.Overdrive"/> (Shift)
     /// locks hull heading and, with the GameManager checkbox on, hands every gun
     /// to the auto-aim above (<see cref="MegaShipWeaponAim.IsShiftAutoAim"/>).
-    /// Otherwise projectile guns are manual and use the regular-ship point
-    /// rule: they track the mouse world point (<see cref="ShipInput.AimPlanarDir"/> ×
-    /// <see cref="ShipInput.AimDistance"/>) while it is in front of the nose,
-    /// thrusting or gliding, and park forward when the cursor is behind.
-    /// Cannon lasers auto-aim either way. Fire is still required to shoot.
+    /// With the checkbox off it puts every barrel, lasers included, on the mouse world
+    /// point (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>)
+    /// through a full circle (<see cref="MegaShipWeaponAim.IsPointAim"/>).
+    /// With Shift up projectile guns use the regular-ship point rule: they track that
+    /// point while it is in front of the nose, thrusting or gliding, and park forward
+    /// when it is behind, and cannon lasers auto-aim. Fire is always required to shoot.
     /// An AI titan sets the same bit with a flight heading in
-    /// <see cref="ShipInput.MovePlanarDir"/>. That keeps every barrel, lasers
-    /// included, on the point its brain chose
-    /// (<see cref="MegaShipWeaponAim.IsBrainPointAim"/>).
+    /// <see cref="ShipInput.MovePlanarDir"/>, and is on the point its brain chose
+    /// whatever the checkbox says.
     /// </para>
     /// Map size comes from <see cref="MapStateSingleton"/>. Distances use
     /// <see cref="ToroidalMapEcs.ToroidalDistance"/>.
@@ -154,14 +156,14 @@ namespace TitanOrbit.ECS
                 if (!EntityManager.GetComponentData<MegaShipState>(megas[i]).IsMega)
                     continue;
 
-                // Player Shift = heading lock, plus auto-aim with or without Fire when
-                // the GameManager checkbox is on. Otherwise projectile guns track the cursor in front of the
-                // nose while moving and while stopped. Cannon lasers stay on
-                // auto-aim while Fire is held and are not part of that.
-                bool brainPointAim = IsBrainPointAim(megas[i]);
+                // Player Shift = heading lock with every barrel on the mouse, or on
+                // auto-aim when the GameManager checkbox is on. With Shift up, projectile
+                // guns track the cursor in front of the nose while moving and while
+                // stopped, and cannon lasers auto-aim while Fire is held.
+                bool pointAim = IsPointAim(megas[i]);
                 bool wantsLocks = OwnerWantsLocks(megas[i]);
                 bool idleMouseAim = IsIdleMouseAim(megas[i]);
-                if (!wantsLocks && !brainPointAim && !idleMouseAim)
+                if (!wantsLocks && !pointAim && !idleMouseAim)
                 {
                     ClearAimSlots(megas[i], IsLaserPressHeld(megas[i]));
                     continue;
@@ -241,7 +243,7 @@ namespace TitanOrbit.ECS
                     out _, out _, out _,
                     out _, out float familyBulletSpeed, out float familyBulletRange);
 
-                bool brainPointAim = IsBrainPointAim(mega);
+                bool pointAim = IsPointAim(mega);
                 bool ownerWantsLocks = OwnerWantsLocks(mega);
                 // A player's lasers keep the target of this Fire press.
                 bool laserPressHeld = IsLaserPressHeld(mega);
@@ -250,11 +252,11 @@ namespace TitanOrbit.ECS
                 // when the GameManager checkbox allows it.
                 bool autoProjectiles = IsShiftAutoAim(mega);
 
-                // --- AI titan: every barrel looks at the point its brain chose ---
+                // --- Shift or AI titan: every barrel looks at one aim point ---
                 // Projectile auto-locks clear so leaving this mode re-acquires.
                 // Cannon lasers keep a sticky cone lock — wiping it every tick
                 // re-focused the beam and restarted the hum.
-                if (brainPointAim)
+                if (pointAim)
                 {
                     ClearProjectileAimSlots(mega);
                     AimUnoccupiedMountsAtMouse(mega, xf, mounts, gunners, in arm, mapW, mapH, dt);
@@ -343,9 +345,9 @@ namespace TitanOrbit.ECS
                     asteroidsLoaded = true;
                 }
 
-                if (brainPointAim)
+                if (pointAim)
                 {
-                    // The barrels are already on the brain's point. Cannon locks inside
+                    // The barrels are already on the aim point. Cannon locks inside
                     // the cone retarget with the same hysteresis as free aim.
                     for (int m = 0; m < mountCount; m++)
                     {
@@ -366,7 +368,7 @@ namespace TitanOrbit.ECS
                         float3 muzzle = ResolveMuzzle(xf, mount);
                         float3 barrelFwd = MegaShipWeaponAim.GetBarrelForward(in xf, in mount);
                         // Cone follows the aim point. The barrel slews, so its forward
-                        // lags the point the brain is actually aiming at.
+                        // lags the point that is actually being aimed at.
                         float3 coneFwd = barrelFwd;
                         if (EntityManager.HasComponent<ShipInput>(mega)
                             && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
@@ -788,8 +790,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Drop sticky target entities only. Gunner yaw is left alone (an AI titan's
-        /// point aim still writes those slots). Next Fire press searches again.
+        /// Drop sticky target entities only. Gunner yaw is left alone (point aim still
+        /// writes those slots). Next Fire press searches again.
         /// <paramref name="keepLaserPress"/> leaves the laser targets of a Fire press
         /// that is still down.
         /// </summary>
@@ -1424,7 +1426,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when <paramref name="current"/> is still a living combat subject
-        /// inside acquire range (and the cone, when an AI titan is aiming).
+        /// inside acquire range (and the cone, during point aim).
         /// </summary>
         bool TryMeasureCannonCombat(
             Entity self,
@@ -1514,15 +1516,15 @@ namespace TitanOrbit.ECS
                 && MegaShipWeaponAim.IsShiftAutoAim(EntityManager.GetComponentData<ShipInput>(mega));
         }
 
-        /// <summary>True while an AI titan holds its turrets on the point its brain chose.</summary>
-        bool IsBrainPointAim(Entity mega)
+        /// <summary>True while Shift or an AI brain holds every barrel on one aim point.</summary>
+        bool IsPointAim(Entity mega)
         {
             return EntityManager.HasComponent<ShipInput>(mega)
-                && MegaShipWeaponAim.IsBrainPointAim(EntityManager.GetComponentData<ShipInput>(mega));
+                && MegaShipWeaponAim.IsPointAim(EntityManager.GetComponentData<ShipInput>(mega));
         }
 
         /// <summary>
-        /// True unless Shift is auto-targeting. Projectile guns may track the cursor while the
+        /// True while Shift is up. Projectile guns may track the cursor while the
         /// hull is thrusting or gliding. The cursor may still be behind the nose —
         /// callers park in that case. Cannon lasers are not part of this.
         /// </summary>

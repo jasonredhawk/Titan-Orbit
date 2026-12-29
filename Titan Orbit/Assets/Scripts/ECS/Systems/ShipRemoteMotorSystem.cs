@@ -406,6 +406,9 @@ namespace TitanOrbit.ECS
                     Radius = Colliders.HasComponent(entity)
                         ? ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(Colliders[entity], transform)
                         : -1f,
+                    HalfExtents = Colliders.HasComponent(entity)
+                        ? ShipPhysicsDriveLogic.MeasurePhysicsHullHalfExtentsXZ(Colliders[entity], transform)
+                        : float2.zero,
                     IsMega = Megas.HasComponent(entity) && Megas[entity].IsMega,
                 };
                 motor.ReplayContact = 0;
@@ -463,7 +466,10 @@ namespace TitanOrbit.ECS
                         motor.SampleTick = flight.Tick;
                         motor.Ship = shipState;
                         motor.MoonDock = moon;
+                        // A sample from before the last hit does not know the ship was knocked loose.
+                        bool knockedSince = motor.Orbit.KnockedLoose && IsBefore(flight.Tick, motor.ShipContactTick);
                         motor.Orbit = orbit;
+                        motor.Orbit.KnockedLoose |= knockedSince;
 
                         bool docked = moon.IsFullyLanded || moon.IsTakingOff;
                         if (IsBefore(flight.Tick, motor.ShipContactTick) && !docked &&
@@ -474,7 +480,16 @@ namespace TitanOrbit.ECS
                             // jumped behind the player. The deterministic tick replays it instead.
                             motor.ReplayContact = 1;
                         }
-                        else if (TryHistory(history, flight.Tick, out var hist))
+                        else if (TryHistory(history, flight.Tick, out var hist)
+                                 && hist.ShipHits != flight.ShipHits && !docked
+                                 && gap > 0 && gap < ShipRemoteMotorHistoryElement.Capacity)
+                        {
+                            // [NETCODE] The server and this client disagree on whether a ship hit has
+                            // happened yet. Read as a speed error, that would bleed the bounce away
+                            // and then blend it back in. Replay from the sample instead.
+                            motor.ReplayContact = 1;
+                        }
+                        else if (hist.Valid != 0 && hist.Tick == flight.Tick)
                         {
                             // Error at the sample tick against the pose the motor actually had.
                             // Respawn never reaches here — it sits on the sample in the death-hold wake.
@@ -597,11 +612,22 @@ namespace TitanOrbit.ECS
             motor.Ship = ship;
             motor.MoonDock = moon;
             motor.Orbit = orbit;
+            motor.ShipHits = sample.ShipHits;
             ClearCruiseCorrection(ref motor);
             motor.CorrectionTrustTick = 0;
             motor.ShipContactTick = 0;
             motor.DisplayOffset = float3.zero;
             motor.DisplayYawOffset = 0f;
+        }
+
+        /// <summary>
+        /// True when this client flew <paramref name="tick"/> with a different number of ship hits
+        /// than the server did. The two disagree on whether a bounce has happened yet.
+        /// </summary>
+        internal static bool HitCountDiffers(
+            DynamicBuffer<ShipRemoteMotorHistoryElement> history, uint tick, byte serverHits)
+        {
+            return TryHistory(history, tick, out var flown) && flown.ShipHits != serverHits;
         }
 
         /// <summary>True when <paramref name="tick"/> is older than a contact. A contact tick of 0 means none yet.</summary>
@@ -906,6 +932,7 @@ namespace TitanOrbit.ECS
                 AppliedYaw = appliedYaw,
                 AppliedVX = appliedVx,
                 AppliedVZ = appliedVz,
+                ShipHits = motor.ShipHits,
                 PushVX = sameTick ? previous.PushVX : 0f,
                 PushVZ = sameTick ? previous.PushVZ : 0f,
             };
@@ -978,16 +1005,18 @@ namespace TitanOrbit.ECS
                 step.MassPerPerson,
                 step.MassPerComponentSize,
                 step.SpeedWeightPerMass,
-                step.AccelWeightPerMass,
+                step.AccelSlowdownPerMass,
                 step.TurnWeightPerMass,
                 step.MinSpeed,
                 step.MinAccel,
                 step.MinTurn,
                 step.BrakeDeceleration,
+                step.BrakeSlowdownPerMass,
                 skipMassTax: hull.Config.SkipMassTax != 0,
                 isMegaShip: hull.IsMega,
                 shipPhysicsRadius: hull.Radius,
-                pointGuns: step.PointGuns);
+                pointGuns: step.PointGuns,
+                shipHullHalfExtents: hull.HalfExtents);
 
             float3 linear = velocity.Linear;
             linear.y = 0f;
@@ -1182,7 +1211,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Writes the motor pose and the integrated velocity. Does not add PhysicsVelocity.
         /// Collision reads this, so it is not the eased pose that <c>ShipVisualSyncSystem</c> draws.
-        /// Leaves <see cref="LocalTransform.Scale"/> alone — tier size comes from
+        /// Leaves <see cref="LocalTransform.Scale"/> alone — hull size comes from
         /// <c>ShipStatApplySystem</c>.
         /// </summary>
         internal static void ApplyPose(
@@ -1211,6 +1240,8 @@ namespace TitanOrbit.ECS
         public float Scale;
         /// <summary>World planar hull radius, or -1 when there is no collider yet.</summary>
         public float Radius;
+        /// <summary>World XZ half-size of the covering box, or zero when there is no collider yet.</summary>
+        public float2 HalfExtents;
         public bool IsMega;
     }
 
@@ -1224,17 +1255,18 @@ namespace TitanOrbit.ECS
         /// <summary>Owned by <see cref="PlanetConnectionGraphCache"/>. Not disposed here.</summary>
         [ReadOnly] public NativeArray<PlanetConnectionGraphLogic.RuntimeTriangle> Territory;
         [ReadOnly] public NativeArray<int> HomeLevels;
-        // --- Subtractive mass tax, copied because Burst cannot read ShipCargoMobilitySettings ---
+        // --- Mass tax, copied because Burst cannot read ShipCargoMobilitySettings ---
         public float MassPerGem;
         public float MassPerPerson;
         public float MassPerComponentSize;
         public float SpeedWeightPerMass;
-        public float AccelWeightPerMass;
+        public float AccelSlowdownPerMass;
         public float TurnWeightPerMass;
         public float MinSpeed;
         public float MinAccel;
         public float MinTurn;
         public float BrakeDeceleration;
+        public float BrakeSlowdownPerMass;
         public bool PointGuns;
         public float Dt;
         public float MapW;
@@ -1271,13 +1303,14 @@ namespace TitanOrbit.ECS
                 MassPerPerson = mobility.massPerPerson,
                 MassPerComponentSize = mobility.massPerComponentSize,
                 SpeedWeightPerMass = mobility.speedWeightPerMass,
-                AccelWeightPerMass = mobility.accelWeightPerMass,
+                AccelSlowdownPerMass = mobility.accelSlowdownPerMass,
                 TurnWeightPerMass = mobility.turnWeightPerMass,
                 MinSpeed = mobility.minSpeed,
                 MinAccel = mobility.minAccel,
                 MinTurn = mobility.minTurn,
                 // Live space-brake asset — remotes must match owner prediction / server drive.
                 BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration(),
+                BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint,
                 Dt = dt,
                 MapW = mapW,
@@ -1359,6 +1392,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>Velocity a bullet hit added on the server at the start of <see cref="Tick"/>, Z.</summary>
         public float PushVZ;
+
+        /// <summary><see cref="ShipRemoteMotorState.ShipHits"/> at the end of <see cref="Tick"/>.</summary>
+        public byte ShipHits;
     }
 
     /// <summary>
@@ -1424,6 +1460,12 @@ namespace TitanOrbit.ECS
         /// <see cref="ShipDeterministicTickSystem"/> replays the hull from it on the same tick.
         /// </summary>
         public byte ReplayContact;
+
+        /// <summary>
+        /// Ship hits this pose already holds, counted like <see cref="ShipKinematics.ShipHits"/>.
+        /// Starts from the sample's count and goes up with each hit this client works out.
+        /// </summary>
+        public byte ShipHits;
 
         /// <summary>Position correction applied by the last <see cref="ShipRemoteMotorSystem"/> step, X.</summary>
         public float StepPosX;

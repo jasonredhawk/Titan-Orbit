@@ -315,9 +315,9 @@ namespace TitanOrbit.Data
 
         [Header("Attribute mesh grow (presentation)")]
         [Tooltip(
-            "GlobalUpgradeScaleMultiplier — multiplies ALL bottom-bar upgrade mesh growth on every " +
+            "GlobalUpgradeScaleMultiplier — multiplies ALL ship-level and bottom-bar upgrade mesh growth on every " +
             "component (after per-part 1/N sharing). 1 = full growth, 0.25 = 25% of that growth, 0 = no grow. " +
-            "Does not affect combat stats or whole-ship tier scale.")]
+            "Does not affect combat stats.")]
         [Range(0f, 2f)]
         public float globalUpgradeScaleMultiplier = DefaultGlobalUpgradeScaleMultiplier;
 

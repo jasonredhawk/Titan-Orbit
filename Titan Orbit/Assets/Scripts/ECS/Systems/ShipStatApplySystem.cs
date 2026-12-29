@@ -15,6 +15,10 @@ namespace TitanOrbit.ECS
     /// StarshipGhostAuthoring bake defaults (MaxSpeed≈35) while the server uses chassis moveSpeed≈13.5 —
     /// that mismatch caused HUD bars scaled to 35 and constant reconcile chop on the local ship.
     /// </para>
+    /// <para>
+    /// Hull mass is the exception. The client works it out too, but only until the server's
+    /// number arrives in <see cref="ShipState.HullMass"/>. That one is copied over the top.
+    /// </para>
     /// Team comes from ghosted <see cref="ShipState.Team"/> (client) or TeamManagementSystem (server).
     /// No UpdateAfter(TeamManagement) — that system is server-only and triggers invalid-attribute
     /// warnings when sorting the ClientWorld.
@@ -46,6 +50,9 @@ namespace TitanOrbit.ECS
             ShipFamilyMatchBonusSync.PublishFromMap(em);
             uint bonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed;
 
+            // Changes only when someone edits the mass table in the Inspector.
+            int massRatesRevision = StatMassRates.Revision;
+
             foreach (var (ship, loadout, entity) in SystemAPI.Query<RefRW<ShipState>, RefRO<ShipLoadoutState>>()
                          .WithAll<ShipTag>()
                          .WithEntityAccess())
@@ -74,13 +81,21 @@ namespace TitanOrbit.ECS
                         || chassis.AppliedHullBulletBankIndex != ship.ValueRO.HullBulletBankIndex
                         || chassis.AppliedAttributeSum != attrSum
                         || chassis.AppliedMatchBonusSeed != bonusSeed
-                        || chassis.AppliedHullMassFormula != ShipStatApplyLogic.HullMassFormulaVersion;
+                        || chassis.AppliedMassRatesRevision != massRatesRevision;
                     if (!needsApply && state.World.IsClient() && IsLocalOwnedShip(em, entity))
                     {
                         // Local owner only — one buffer hash per tick. Ghosted gear updates
                         // ShipMotorConfig (not replicated). Titans now include extras too.
                         int fp = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, entity);
                         needsApply = chassis.AppliedEquipmentFingerprint != fp;
+                    }
+                    else if (!needsApply && state.World.IsClient())
+                    {
+                        // Another player's gear changes their speed, turn, and ram. Without
+                        // this their ship keeps flying here with the pre-purchase numbers.
+                        // Their mass does not need it: the server sends that below.
+                        needsApply = chassis.AppliedHullGearKey
+                            != ShipStatApplyLogic.ReadHullGearKey(em, entity);
                     }
                 }
 
@@ -121,12 +136,14 @@ namespace TitanOrbit.ECS
                         && chassis.AppliedHullBulletBankIndex == ship.ValueRO.HullBulletBankIndex
                         && chassis.AppliedAttributeSum == attrSum
                         && chassis.AppliedMatchBonusSeed == bonusSeed
-                        && chassis.AppliedHullMassFormula == ShipStatApplyLogic.HullMassFormulaVersion;
-                    if (sameIdentity
-                        && !(state.World.IsClient()
-                             && IsLocalOwnedShip(em, entity)
-                             && chassis.AppliedEquipmentFingerprint
-                                != ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, entity)))
+                        && chassis.AppliedMassRatesRevision == massRatesRevision;
+                    bool gearChanged = state.World.IsClient()
+                        && (IsLocalOwnedShip(em, entity)
+                            ? chassis.AppliedEquipmentFingerprint
+                                != ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(em, entity)
+                            : chassis.AppliedHullGearKey
+                                != ShipStatApplyLogic.ReadHullGearKey(em, entity));
+                    if (sameIdentity && !gearChanged)
                         continue;
                 }
 
@@ -143,6 +160,29 @@ namespace TitanOrbit.ECS
 
             ecb.Playback(em);
             ecb.Dispose();
+
+            if (state.World.IsClient())
+                CopyServerHullMass(ref state);
+        }
+
+        /// <summary>
+        /// [NETCODE] Client only. Puts the server's hull mass on every ship's motor, after the
+        /// local stat apply above has had its turn.
+        /// Bumps, recoil, and the speed tax all read the motor, and the client predicts all
+        /// three. Two different masses for one ship would make each bump correct itself a
+        /// moment later, which looks like a snap back.
+        /// </summary>
+        void CopyServerHullMass(ref SystemState state)
+        {
+            foreach (var (ship, motor) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRW<ShipMotorConfig>>()
+                         .WithAll<ShipTag>())
+            {
+                // 0 = the server has not weighed this ship yet. Keep the local number.
+                float serverMass = ship.ValueRO.HullMass;
+                if (serverMass > 0f && motor.ValueRO.HullMassReference != serverMass)
+                    motor.ValueRW.HullMassReference = serverMass;
+            }
         }
 
         /// <summary>

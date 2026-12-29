@@ -6,6 +6,7 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
+using Unity.Physics;
 using Unity.Transforms;
 
 namespace TitanOrbit.ECS
@@ -1107,11 +1108,13 @@ namespace TitanOrbit.ECS
                     allowOverdrive = false;
                     isTitan = true;
                 }
-                // Any part of a titan inside the moon shell starts its landing.
-                float titanReach = 0f;
-                if (isTitan && MegaShipCombatAim.TryGetOverlapBoxWorld(
-                        em, shipEntity, shipTransform, out float3 hullCenter, out float2 hullHalf, out _))
-                    titanReach = math.length(hullHalf) + math.distance(hullCenter.xz, pos.xz);
+                // Any part of the hull inside the moon shell starts its landing.
+                float hullReach = 0f;
+                if (em.HasComponent<PhysicsCollider>(shipEntity) &&
+                    ShipPhysicsDriveLogic.TryGetHullOrbitBox(
+                        em.GetComponentData<PhysicsCollider>(shipEntity), shipTransform,
+                        out float3 hullCenter, out float2 hullHalf, out _))
+                    hullReach = math.length(hullHalf) + math.distance(hullCenter.xz, pos.xz);
                 float energyRegen = 5f;
                 float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
                 if (em.HasComponent<ShipVitalsConfig>(shipEntity))
@@ -1131,31 +1134,39 @@ namespace TitanOrbit.ECS
                 // TickEngage picks that leash. A fight that already had the band
                 // ended in TryBreakOffOutOfRange.
                 bool chaseAcrossMap = brain.TheatricalHunt != 0;
+                ShipMotorConfig motor = em.HasComponent<ShipMotorConfig>(shipEntity)
+                    ? em.GetComponentData<ShipMotorConfig>(shipEntity)
+                    : default;
+                // What this ship's brakes do at its mass right now. Every stop below is planned
+                // with it, so a heavy hull lets go of thrust sooner instead of overshooting.
+                float brake = ShipMassLogic.ResolveBrakeDeceleration(
+                    ShipMassLogic.ComputeShipMass(
+                        ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
+                        ship.CurrentGems,
+                        ship.CurrentPeople));
                 var input = BuildInput(
-                    ref brain, ship, networkId, pos, rotation, velocity, landed, docking, moonThrustCut, inOrbit,
+                    ref brain, ship, networkId, pos, rotation, velocity, brake,
+                    landed, docking, moonThrustCut, inOrbit,
                     orbitPlanetId, inbound,
                     planets.AsArray(), ships.AsArray(),
                     mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, dt, hasBullets, liveBullets, em,
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
-                    !spawnedBot, (byte)focus, isTitan, titanReach,
+                    !spawnedBot, (byte)focus, isTitan, hullReach,
                     out bool titanGunAim, out float3 titanGunPoint, out bool fighting);
                 brain.AppliedTheatricalFocus = (byte)focus;
                 float2 openAim = input.AimPlanarDir;
                 bool openThrust = input.Thrust;
                 // Map size is the same MapStateSingleton read at the top of OnUpdate.
                 SteerAroundAsteroids(
-                    ref input, ref brain, pos, rotation, velocity, shipTransform.Scale, titanReach,
+                    ref input, ref brain, pos, rotation, velocity, brake, shipTransform.Scale, hullReach,
                     landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
                     ship.CurrentEnergy, shotCost, now, ship.Team, orbitElapsed,
                     planets.AsArray(), em, ref titanGunAim, ref titanGunPoint, out bool slidingIntoMoon);
                 // Steering picked the path. This turns it into a nose heading and a
                 // throttle that close on the goal instead of orbiting it.
-                ShipMotorConfig motor = em.HasComponent<ShipMotorConfig>(shipEntity)
-                    ? em.GetComponentData<ShipMotorConfig>(shipEntity)
-                    : default;
                 HoldFlightLine(
-                    ref input, ref brain, motor, ship, openAim, openThrust, slidingIntoMoon,
+                    ref input, ref brain, motor, ship, brake, openAim, openThrust, slidingIntoMoon,
                     fighting, titanGunAim, isTitan,
                     landed, docking, inOrbit, pos, rotation, velocity, planets.AsArray(), ships.AsArray(),
                     gunRange, orbitElapsed, now, mapW, mapH);
@@ -3806,10 +3817,11 @@ namespace TitanOrbit.ECS
         /// range, <paramref name="titanGunAim"/> is set and <paramref name="titanGunPoint"/>
         /// is the lead. The caller copies the flight heading aside and aims the
         /// turrets at that point in any direction.
-        /// <paramref name="titanReach"/> is how far a titan's hull box reaches from its
-        /// center, and 0 for a regular ship. It widens the gap kept from a moon.
+        /// <paramref name="hullReach"/> is how far this ship's hull box reaches from its
+        /// center. It widens the gap kept from a moon.
         /// <paramref name="fighting"/> is true while the heading is a fight weave around
         /// a live ship, so the throttle follows that ship instead of the task goal.
+        /// <paramref name="brake"/> is this ship's space-brake deceleration at its current mass.
         /// </summary>
         static ShipInput BuildInput(
             ref BotShipBrain brain,
@@ -3818,6 +3830,7 @@ namespace TitanOrbit.ECS
             float3 pos,
             quaternion rotation,
             float3 velocity,
+            float brake,
             bool landed,
             bool docking,
             byte moonThrustCut,
@@ -3844,7 +3857,7 @@ namespace TitanOrbit.ECS
             bool keepAutopilotCommand,
             byte focusByte,
             bool titanTurrets,
-            float titanReach,
+            float hullReach,
             out bool titanGunAim,
             out float3 titanGunPoint,
             out bool fighting)
@@ -3899,7 +3912,7 @@ namespace TitanOrbit.ECS
                             brain.ThrustHeld = 0;
                         }
                         else
-                            thrust = CruiseToward(dist, 0.5f, speed, ref brain.ThrustHeld, 1.2f);
+                            thrust = CruiseToward(dist, 0.5f, speed, brake, ref brain.ThrustHeld, 1.2f);
                     }
                     break;
                 case BotTaskKind.LoadTroops:
@@ -3917,7 +3930,7 @@ namespace TitanOrbit.ECS
                             PlanTroopDrop(
                                 em, ref brain, in ship, in orbitPlanet, pos,
                                 inOrbit && orbitPlanetId == orbitPlanet.PlanetId,
-                                titanReach, orbitElapsed, now, mapW, mapH, out guarded, out turretPos);
+                                hullReach, orbitElapsed, now, mapW, mapH, out guarded, out turretPos);
                         else
                             brain.DropPhase = BotDropPhase.None;
 
@@ -3957,7 +3970,7 @@ namespace TitanOrbit.ECS
                                 brain.ThrustHeld = 0;
                             }
                             else
-                                thrust = CruiseToward(standDist, 2f, speed, ref brain.ThrustHeld, 4f);
+                                thrust = CruiseToward(standDist, 2f, speed, brake, ref brain.ThrustHeld, 4f);
 
                             bool inRange = outside && turretDist <= gunRange;
                             if (titanTurrets && inRange)
@@ -3984,9 +3997,9 @@ namespace TitanOrbit.ECS
                             ? RouteAroundPlanet(
                                 pos, in orbitPlanet,
                                 DropRingPoint(
-                                    pos, in orbitPlanet, brain.DropAngle, titanReach, orbitElapsed, mapW, mapH),
+                                    pos, in orbitPlanet, brain.DropAngle, hullReach, orbitElapsed, mapW, mapH),
                                 mapW, mapH, out _)
-                            : RingPoint(pos, orbitPlanet, titanReach, orbitElapsed, mapW, mapH);
+                            : RingPoint(pos, orbitPlanet, hullReach, orbitElapsed, mapW, mapH);
                         // Thrust in the ring ends the dwell. Stay on a load until the hold
                         // is full or this planet can no longer pack a full sphere. Stay on
                         // an unload until the hold is empty or the planet is captured. The
@@ -4006,7 +4019,7 @@ namespace TitanOrbit.ECS
                     aim = brain.Goal;
                     float stop = math.max(2f, brain.GoalRadius);
                     float dist = ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH);
-                    thrust = CruiseToward(dist, stop, speed, ref brain.ThrustHeld);
+                    thrust = CruiseToward(dist, stop, speed, brake, ref brain.ThrustHeld);
                     break;
                 }
                 case BotTaskKind.Collect:
@@ -4016,7 +4029,7 @@ namespace TitanOrbit.ECS
                     // coasted past ~18u. Hull scoop is about 1u.
                     thrust = CruiseToward(
                         ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH),
-                        CollectArrive, speed, ref brain.ThrustHeld, CollectResumeGap);
+                        CollectArrive, speed, brake, ref brain.ThrustHeld, CollectResumeGap);
                     break;
                 case BotTaskKind.Attack:
                     aim = brain.Goal;
@@ -4031,8 +4044,8 @@ namespace TitanOrbit.ECS
                         {
                             brain.EngagePhase = BotEngagePhase.Acquire;
                             if (inOrbit && TryPlanet(planets, orbitPlanetId, out PlanetSnap ring))
-                                aim = HoldOutsideRing(pos, ring, titanReach, orbitElapsed, mapW, mapH);
-                            thrust = inOrbit || CruiseToward(dist, 10f, speed, ref brain.ThrustHeld);
+                                aim = HoldOutsideRing(pos, ring, hullReach, orbitElapsed, mapW, mapH);
+                            thrust = inOrbit || CruiseToward(dist, 10f, speed, brake, ref brain.ThrustHeld);
                             fire = false;
                             break;
                         }
@@ -4053,7 +4066,7 @@ namespace TitanOrbit.ECS
                         float detectRange = AttackDetectRange(gunRange);
                         float hold = CombatHoldDistance(detectRange);
                         if (leavingRing)
-                            aim = HoldOutsideRing(pos, orbiting, titanReach, orbitElapsed, mapW, mapH);
+                            aim = HoldOutsideRing(pos, orbiting, hullReach, orbitElapsed, mapW, mapH);
                         else
                         {
                             fighting = true;
@@ -4089,7 +4102,7 @@ namespace TitanOrbit.ECS
                     break;
                 case BotTaskKind.Defend:
                     if (brain.GoalPlanetId != 0 && TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap holdPlanet))
-                        aim = HoldOutsideRing(pos, holdPlanet, titanReach, orbitElapsed, mapW, mapH);
+                        aim = HoldOutsideRing(pos, holdPlanet, hullReach, orbitElapsed, mapW, mapH);
                     else
                         aim = brain.Goal;
                     {
@@ -4135,14 +4148,14 @@ namespace TitanOrbit.ECS
                             brain.ThrustHeld = 1;
                         }
                         else
-                            thrust = CruiseToward(dist, hold, speed, ref brain.ThrustHeld);
+                            thrust = CruiseToward(dist, hold, speed, brake, ref brain.ThrustHeld);
                     }
                     break;
                 case BotTaskKind.Follow:
                     aim = brain.Goal;
                     thrust = CruiseToward(
                         ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH),
-                        FollowDistance, speed, ref brain.ThrustHeld);
+                        FollowDistance, speed, brake, ref brain.ThrustHeld);
                     break;
                 case BotTaskKind.None:
                     // Every job is off. Face stays put. Thrust stays off so brakes
@@ -4154,12 +4167,12 @@ namespace TitanOrbit.ECS
                     break;
                 default:
                     if (brain.GoalPlanetId != 0 && TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap holdHome))
-                        aim = HoldOutsideRing(pos, holdHome, titanReach, orbitElapsed, mapW, mapH);
+                        aim = HoldOutsideRing(pos, holdHome, hullReach, orbitElapsed, mapW, mapH);
                     else
                         aim = brain.Goal;
                     thrust = CruiseToward(
                         ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH),
-                        HoldDistance, speed, ref brain.ThrustHeld);
+                        HoldDistance, speed, brake, ref brain.ThrustHeld);
                     break;
             }
 
@@ -4413,9 +4426,10 @@ namespace TitanOrbit.ECS
         /// Planets and moons are a linear scan: few bodies, and moons orbit.
         /// A friendly moon lands any hull that enters its dock zone, so that zone is
         /// the obstacle. A goal inside the zone is waited for at the edge until the
-        /// moon moves off it. <paramref name="titanReach"/> is the titan hull box, or 0.
+        /// moon moves off it. <paramref name="hullReach"/> is how far the hull box reaches.
         /// <paramref name="slidingIntoMoon"/> is true when the hull's speed still carries it
         /// into such a zone, so <see cref="HoldFlightLine"/> leans the nose against that slide.
+        /// <paramref name="brake"/> is this ship's space-brake deceleration at its current mass.
         /// </summary>
         void SteerAroundAsteroids(
             ref ShipInput input,
@@ -4423,8 +4437,9 @@ namespace TitanOrbit.ECS
             float3 pos,
             quaternion rotation,
             float3 velocity,
+            float brake,
             float shipScale,
-            float titanReach,
+            float hullReach,
             bool landed,
             bool docking,
             bool inOrbit,
@@ -4473,6 +4488,9 @@ namespace TitanOrbit.ECS
             float2 velDir = speed > 1.5f ? velFlat / speed : goalDir;
             // Start the turn before the nose meets the body. Faster hulls look farther.
             float look = math.clamp(22f + speed * 1.35f, 24f, 58f);
+            // A heavy hull at speed can need more room to stop than that. Look for moons at
+            // least as far as its brakes will carry it.
+            float moonLook = math.max(look, DockStopDistance(speed, brake));
             float lead = math.min(11f, speed * 0.5f);
             float shipR = BodyCollisionMath.GetShipHullRadiusWorld(math.max(0.25f, shipScale));
             // The stored goal is the planet center for a dock or a ring. The aim point
@@ -4485,7 +4503,7 @@ namespace TitanOrbit.ECS
             float relax = math.saturate((goalDist - 3.5f) / 12f);
 
             FillNavBodies(
-                planets, team, in brain, pos, shipR, titanReach, relax, look, orbitElapsed, mapW, mapH);
+                planets, team, in brain, pos, shipR, hullReach, relax, moonLook, orbitElapsed, mapW, mapH);
             bool idle = speed < AsteroidIdleSpeed;
             // Parked where a moon is about to pass. A hull coasting in the ring moves with
             // the moon, so it is never in the way.
@@ -4501,7 +4519,7 @@ namespace TitanOrbit.ECS
 
             // Moving, and the speed it has now ends on a moon.
             bool sliding = !swept && !idle &&
-                           TryDockCourse(pos, velFlat, look, 0f, mapW, mapH, out dockMoon);
+                           TryDockCourse(pos, velFlat, moonLook, 0f, mapW, mapH, out dockMoon);
             if (padSit && !swept && !sliding)
             {
                 brain.AvoidSide = 0;
@@ -4510,11 +4528,11 @@ namespace TitanOrbit.ECS
             }
 
             // Too close to brake before the zone. Going around is the only way left.
-            float brakeDist = speed * speed / (2f * ShipMassLogic.ResolveBrakeDeceleration());
+            float brakeDist = speed * speed / (2f * brake);
             bool mustSkirt = sliding && dockMoon.Enter <= brakeDist;
             // Already coasting, and the brakes stop it short of the zone. Leave it to them:
             // a dodge thrust here carries a hull that was parking into the moon.
-            bool coastStops = sliding && !input.Thrust && dockMoon.Enter > DockStopDistance(speed);
+            bool coastStops = sliding && !input.Thrust && dockMoon.Enter > DockStopDistance(speed, brake);
             // Guns measure to the real goal. Steering may stop short of it below.
             float shotDist = goalDist;
             // A ship fight aims at a moving hull and never parks, so it skirts instead.
@@ -4522,7 +4540,7 @@ namespace TitanOrbit.ECS
             if (!shipFight && !mustSkirt && !swept &&
                 GoalInDockZone(pos, goalDir, goalDist, mapW, mapH, out float rimDist))
             {
-                if (rimDist > 0f && rimDist <= DockStopDistance(speed))
+                if (rimDist > 0f && rimDist <= DockStopDistance(speed, brake))
                 {
                     // At the edge. The moon keeps moving, so the goal comes clear.
                     brain.AvoidSide = 0;
@@ -4659,7 +4677,7 @@ namespace TitanOrbit.ECS
                 in brain, shotDist, gunRange, input.AimDistance, input.Fire.IsSet);
             // A shot passes over a friendly moon's dock zone. The hull does not. Mining
             // stops short of it, so it needs the braking distance. A fight goes around.
-            float dockLook = mineInRange ? DockStopDistance(speed) : math.max(8f, speed * 1.2f);
+            float dockLook = mineInRange ? DockStopDistance(speed, brake) : math.max(8f, speed * 1.2f);
             bool dockAhead = dockSoon ||
                              DockMoonOnLine(goalDir, math.min(dockLook, shotDist), solid: false, pos, mapW, mapH);
 
@@ -4827,7 +4845,7 @@ namespace TitanOrbit.ECS
             if (mayShoot &&
                 TryShootBlocker(
                     ref input, AsRock(block0), block0.To, goalDir, bestDir, goalDist, look, pathClear,
-                    block0.Clearance, shipR, speed, gunRange, rockDps, energy, shotCost, pos, rotation,
+                    block0.Clearance, shipR, speed, brake, gunRange, rockDps, energy, shotCost, pos, rotation,
                     mapW, mapH, em))
             {
                 brain.AvoidSide = bestSide;
@@ -4976,6 +4994,7 @@ namespace TitanOrbit.ECS
             ref BotShipBrain brain,
             in ShipMotorConfig motor,
             in ShipState ship,
+            float brake,
             float2 openAim,
             bool openThrust,
             bool slidingIntoMoon,
@@ -5011,7 +5030,7 @@ namespace TitanOrbit.ECS
             ShipMobilityResolution.TaxedMotorStats live = ShipMobilityResolution.ResolveLiveMotorStats(
                 motor.MaxSpeed, motor.EngineThrust, motor.RotationSpeed,
                 ship.CurrentGems, ship.CurrentPeople,
-                motor.HullMassReference > 0f ? motor.HullMassReference : ShipMassLogic.HullMassScale,
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 motor.SkipMassTax != 0);
             var hull = new ShipSteeringHull
             {
@@ -5020,7 +5039,7 @@ namespace TitanOrbit.ECS
                 MaxSpeed = live.MaxSpeed,
                 Acceleration = live.EngineThrust,
                 TurnRate = math.radians(live.RotationSpeed),
-                Brake = ShipMassLogic.ResolveBrakeDeceleration(),
+                Brake = brake,
             };
             // Pointing past the moon is not enough while the hull still drifts at it.
             if (slidingIntoMoon)
@@ -5162,7 +5181,7 @@ namespace TitanOrbit.ECS
             in BotShipBrain brain,
             float3 pos,
             float shipR,
-            float titanReach,
+            float hullReach,
             float relax,
             float look,
             double orbitElapsed,
@@ -5210,7 +5229,7 @@ namespace TitanOrbit.ECS
                                      planet.Ownership != team;
                 float solid = hostileShield ? shield : moonBody;
                 bool friendly = team != TeamId.None && planet.Ownership == team;
-                float grab = friendly ? MoonDockReach(planet, titanReach) : solid + shipR;
+                float grab = friendly ? MoonDockReach(planet, hullReach) : solid + shipR;
                 float moonKeep = grab + pad;
                 float3 moon = ToroidalMapEcs.Wrap(
                     PlanetOrbitMath.GetMoonWorldPositionNear(
@@ -5236,26 +5255,26 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Ship-center distance at which a friendly moon starts landing this hull. Same
-        /// zones as <see cref="ShipMoonDockSystem"/>: the padded dock zone for a regular
-        /// ship, and the drawn shell plus the hull box for a titan.
+        /// Ship-center distance at which a friendly moon can start landing this hull. Same
+        /// zones as <see cref="ShipPhysicsDriveLogic.IsHullInMoonDockZone"/>: the padded dock
+        /// zone, or the drawn shell plus the hull box when that reaches farther.
         /// </summary>
-        static float MoonDockReach(in PlanetSnap planet, float titanReach)
+        static float MoonDockReach(in PlanetSnap planet, float hullReach)
         {
             float scale = math.max(0.25f, planet.Scale);
             bool home = planet.IsHome != 0;
-            return titanReach > 0f
-                ? PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld(scale, home) + titanReach
-                : PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(scale, home, DockShipRadius, DockZoneMultiplier);
+            return math.max(
+                PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld(scale, home) + hullReach,
+                PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(scale, home, DockShipRadius, DockZoneMultiplier));
         }
 
         /// <summary>
         /// Room this hull needs to stop short of a dock zone, with a little to spare. The moon
         /// can be coming the other way for as long as the brakes take.
+        /// <paramref name="brake"/> is this ship's deceleration at its current mass.
         /// </summary>
-        static float DockStopDistance(float speed)
+        static float DockStopDistance(float speed, float brake)
         {
-            float brake = ShipMassLogic.ResolveBrakeDeceleration();
             return speed * speed / (2f * brake) + speed / brake * MoonDriftSpeed + 1.5f;
         }
 
@@ -5994,6 +6013,7 @@ namespace TitanOrbit.ECS
         /// hull would arrive before the rock breaks. Returns false when the rock
         /// should be steered around instead. Map width and height come from
         /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
+        /// <paramref name="brake"/> is this ship's deceleration at its current mass.
         /// </summary>
         static bool TryShootBlocker(
             ref ShipInput input,
@@ -6007,6 +6027,7 @@ namespace TitanOrbit.ECS
             float clearance,
             float shipR,
             float speed,
+            float brake,
             float gunRange,
             float rockDps,
             float energy,
@@ -6044,8 +6065,7 @@ namespace TitanOrbit.ECS
             if (kill > maxKill || kill + 0.35f >= detourSeconds || detourSeconds <= 0.55f)
                 return false;
 
-            // Live space-brake asset — same stop strength the player motor uses.
-            float brake = ShipMassLogic.ResolveBrakeDeceleration();
+            // Same stop strength the motor uses for this ship.
             float brakeDist = (speed * speed) / (2f * brake);
             bool killInTime = kill * math.max(speed, 4f) < surface * 0.8f;
             bool canStop = surface > brakeDist * 0.8f;
@@ -6117,13 +6137,16 @@ namespace TitanOrbit.ECS
         /// It also stays off until the brakes have bled enough speed to stop well short of
         /// the hold. With a small gap or weak brakes, the resume line sits inside the
         /// braking distance, and thrust would switch back on one tick after it let go.
+        /// <paramref name="brake"/> is this ship's deceleration at its current mass.
         /// </summary>
-        static bool CruiseToward(float dist, float hold, float speed, ref byte held, float resumeGap = CruiseResumeGap)
+        static bool CruiseToward(
+            float dist, float hold, float speed, float brake, ref byte held, float resumeGap = CruiseResumeGap)
         {
             bool thrusting = held != 0;
-            // Live space-brake asset — arrive distance matches the player stop.
-            float brake = ShipMassLogic.ResolveBrakeDeceleration();
-            float brakeDist = math.min(36f, (speed * speed) / (2f * brake));
+            // The 36 cap was set for full-strength brakes. A heavy ship needs more room from the
+            // same speed, so its cap grows by as much as its brakes shrink.
+            float brakeCap = 36f * math.max(1f, ShipMassLogic.ResolveBrakeDeceleration() / brake);
+            float brakeDist = math.min(brakeCap, (speed * speed) / (2f * brake));
             if (thrusting)
             {
                 if (dist <= hold + brakeDist)
@@ -6316,7 +6339,7 @@ namespace TitanOrbit.ECS
         /// this same ring, so the nearest point alone can be inside its dock zone.
         /// </summary>
         static float3 RingPoint(
-            float3 shipPos, in PlanetSnap planet, float titanReach, double orbitElapsed, float mapW, float mapH)
+            float3 shipPos, in PlanetSnap planet, float hullReach, double orbitElapsed, float mapW, float mapH)
         {
             PlanetOrbitMath.GetRingRadiiWorld(math.max(0.25f, planet.Scale), planet.Level, out _, out _, out float center);
             float3 planetNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
@@ -6325,23 +6348,23 @@ namespace TitanOrbit.ECS
             float radial = math.length(fromPlanet);
             float3 radialDir = radial > 0.05f ? fromPlanet / radial : new float3(1f, 0f, 0f);
             return StepOffMoon(
-                shipPos, planetNear, radialDir * center, planet, titanReach, orbitElapsed, mapW, mapH);
+                shipPos, planetNear, radialDir * center, planet, hullReach, orbitElapsed, mapW, mapH);
         }
 
         /// <summary>The orbit ring at one angle around the planet, slid clear of the gem moon.</summary>
         static float3 DropRingPoint(
-            float3 shipPos, in PlanetSnap planet, float angle, float titanReach, double orbitElapsed,
+            float3 shipPos, in PlanetSnap planet, float angle, float hullReach, double orbitElapsed,
             float mapW, float mapH)
         {
             PlanetOrbitMath.GetRingRadiiWorld(math.max(0.25f, planet.Scale), planet.Level, out _, out _, out float center);
             float3 planetNear = shipPos + ToroidalMapEcs.ShortestOffsetXZ(shipPos, planet.Position, mapW, mapH);
             return StepOffMoon(
                 shipPos, planetNear, new float3(math.cos(angle), 0f, math.sin(angle)) * center,
-                planet, titanReach, orbitElapsed, mapW, mapH);
+                planet, hullReach, orbitElapsed, mapW, mapH);
         }
 
         static float3 HoldOutsideRing(
-            float3 shipPos, in PlanetSnap planet, float titanReach, double orbitElapsed, float mapW, float mapH)
+            float3 shipPos, in PlanetSnap planet, float hullReach, double orbitElapsed, float mapW, float mapH)
         {
             PlanetOrbitMath.GetRingRadiiWorld(
                 math.max(0.25f, planet.Scale), planet.Level, out _, out float outer, out _);
@@ -6351,7 +6374,7 @@ namespace TitanOrbit.ECS
             float radial = math.length(fromPlanet);
             float3 radialDir = radial > 0.05f ? fromPlanet / radial : new float3(1f, 0f, 0f);
             return StepOffMoon(
-                shipPos, planetNear, radialDir * (outer + 4f), planet, titanReach, orbitElapsed, mapW, mapH);
+                shipPos, planetNear, radialDir * (outer + 4f), planet, hullReach, orbitElapsed, mapW, mapH);
         }
 
         /// <summary>
@@ -6365,7 +6388,7 @@ namespace TitanOrbit.ECS
             float3 planetNear,
             float3 fromPlanet,
             in PlanetSnap planet,
-            float titanReach,
+            float hullReach,
             double orbitElapsed,
             float mapW,
             float mapH)
@@ -6377,7 +6400,7 @@ namespace TitanOrbit.ECS
             float moonR = math.length(toMoon);
             if (pointR > 0.05f && moonR > 0.05f)
             {
-                float clear = MoonDockReach(planet, titanReach) + MoonGoalGap;
+                float clear = MoonDockReach(planet, hullReach) + MoonGoalGap;
                 float cosGap = (pointR * pointR + moonR * moonR - clear * clear) / (2f * pointR * moonR);
                 float gap = math.acos(math.clamp(cosGap, -1f, 1f));
                 // Positive is behind the moon, which orbits clockwise.
@@ -6461,7 +6484,7 @@ namespace TitanOrbit.ECS
             in PlanetSnap planet,
             float3 pos,
             bool inGoalRing,
-            float titanReach,
+            float hullReach,
             double orbitElapsed,
             float now,
             float mapW,
@@ -6508,7 +6531,7 @@ namespace TitanOrbit.ECS
             {
                 brain.DropAngle = ChooseDropAngle(
                     in pads, in planet, pos, shipAngle, planned, brain.DropAngle, lastLaunch,
-                    titanReach, orbitElapsed, mapW, mapH);
+                    hullReach, orbitElapsed, mapW, mapH);
                 brain.DropPlanetId = planet.PlanetId;
                 brain.DropPlanNext = now + DecisionInterval;
             }
@@ -6603,7 +6626,7 @@ namespace TitanOrbit.ECS
             bool planned,
             float plannedAngle,
             float lastLaunch,
-            float titanReach,
+            float hullReach,
             double orbitElapsed,
             float mapW,
             float mapH)
@@ -6613,7 +6636,7 @@ namespace TitanOrbit.ECS
             float3 moon = ToroidalMapEcs.ShortestOffsetXZ(
                 planet.Position, MoonPosition(pos, planet, orbitElapsed, mapW, mapH), mapW, mapH);
             float moonAngle = math.atan2(moon.z, moon.x);
-            float moonClear = MoonDockReach(planet, titanReach) + MoonGoalGap;
+            float moonClear = MoonDockReach(planet, hullReach) + MoonGoalGap;
             float moonGap = math.acos(math.clamp(
                 1f - moonClear * moonClear / (2f * center * center), -1f, 1f));
 
@@ -7290,8 +7313,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Points a titan's guns at <paramref name="gunPoint"/>: every turret yaws to
         /// that world point, including behind the nose. The flight heading written here
-        /// is what keeps this apart from a player's Shift, which auto-targets instead
-        /// (<see cref="MegaShipWeaponAim.IsBrainPointAim"/>).
+        /// keeps the hull turning and the guns here even when the GameManager checkbox
+        /// makes a player's Shift auto-target (<see cref="MegaShipWeaponAim.IsPointAim"/>).
         /// <see cref="ShipInput.AimPlanarDir"/> is the flight heading until this
         /// runs, and is copied to <see cref="ShipInput.MovePlanarDir"/> so the hull
         /// keeps turning. Map width and height come from <see cref="MapStateSingleton"/>.

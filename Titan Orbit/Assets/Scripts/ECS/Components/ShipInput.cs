@@ -41,16 +41,16 @@ namespace TitanOrbit.ECS
         /// aim is Game Manager Forward (nose) or Point (this mouse point while
         /// it is in front of the hull, including while thrusting and while
         /// gliding). This bit does not change that.
-        /// MEGA hulls: no overdrive. This bit locks heading and, with the GameManager
-        /// checkbox on, makes every gun pick its own target, even before Fire. An AI titan sets it while an enemy is in range,
-        /// with a flight heading in <see cref="MovePlanarDir"/>. That heading keeps
-        /// the hull yawing and puts every gun, lasers included, on the aim point
-        /// (<see cref="AimPlanarDir"/> × <see cref="AimDistance"/>) instead,
-        /// including behind the nose.
-        /// With this bit up (Shift released), projectile guns are manual and use the
-        /// regular-ship rule: the mouse point while it is in front of the hull,
-        /// thrusting or gliding. Lasers auto-aim either way. Fire is still
-        /// required to shoot.
+        /// MEGA hulls: no overdrive. This bit locks heading and puts every gun, lasers
+        /// included, on the mouse point (<see cref="AimPlanarDir"/> ×
+        /// <see cref="AimDistance"/>), including behind the nose. With the GameManager
+        /// checkbox on, every gun picks its own target instead, even before Fire.
+        /// An AI titan sets it while an enemy is in range, with a flight heading in
+        /// <see cref="MovePlanarDir"/>. That heading keeps the hull yawing and the guns
+        /// on the brain's aim point whatever the checkbox says.
+        /// With this bit up (Shift released), projectile guns use the regular-ship
+        /// rule: the mouse point while it is in front of the hull, thrusting or
+        /// gliding. Lasers auto-aim. Fire is always required to shoot.
         /// </summary>
         [GhostField]
         public bool Overdrive;

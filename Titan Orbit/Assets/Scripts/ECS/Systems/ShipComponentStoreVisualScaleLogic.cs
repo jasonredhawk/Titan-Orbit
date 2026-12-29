@@ -7,15 +7,22 @@ using UnityEngine;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Orbit-menu GEAR purchases change combat stats and may swap the winning mesh
-    /// (<see cref="ShipComponentVisualSwapLogic"/>). They do <b>not</b> resize the
-    /// ship's existing parts. <see cref="Compute"/> and <see cref="ComputeForShip"/>
-    /// always return <see cref="Identity"/> so a bought wing, engine, or cockpit stays
-    /// at the hull's authored size (attribute upgrades still scale through
-    /// <see cref="ShipComponentAttributeScaleLogic"/>).
+    /// Grows the ship's existing parts when Orbit Menu GEAR is bought.
+    /// [TITAN-ORBIT] A purchase adds stats but no second cockpit appears on the hull, so
+    /// the cockpit that is already there gets bigger instead. The growth is the average
+    /// percentage the purchases add across that part type's stats
+    /// (<see cref="ShipComponentExtraLevelMath.AverageAddedFraction(IReadOnlyList{string}, IReadOnlyList{ShipComponentAbilityStats}, int, int, IReadOnlyList{ShipFamilySpecialBonuses}, Func{int, bool})"/>):
+    /// +30% average value makes the part 1.3× as big. Several purchases of one type add up.
+    /// Parts never shrink below their hull size.
     /// <para>
-    /// This type still owns the equipment-buffer helpers those other systems need:
-    /// catalog id collection, source-family lookup, and the dirty key for mesh-swap
+    /// The same factors drive the on-screen mesh
+    /// (<see cref="ShipComponentAttributeScaleLogic"/>), the hull collider
+    /// (<see cref="ShipHullColliderLogic"/>), and the hull mass
+    /// (<see cref="ShipStatApplyLogic"/>), so a bigger part is also heavier.
+    /// </para>
+    /// <para>
+    /// This type also owns the equipment-buffer helpers those systems need:
+    /// catalog id collection, source-family lookup, and the dirty keys for mesh-swap
     /// and hull rebakes.
     /// </para>
     /// </summary>
@@ -97,7 +104,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Cheap dirty key from the ghosted equipment buffer (component ids + item levels).
+        /// Cheap dirty key for part <b>size</b>: the equipped parts plus everything else
+        /// <see cref="ComputeForShip"/> reads (ship level and the match's fleet rolls).
         /// Used by hull sync and the hybrid applier so idle frames skip work.
         /// </summary>
         /// <param name="em">World that owns the ship ghost.</param>
@@ -105,19 +113,41 @@ namespace TitanOrbit.ECS
         /// <returns>0 when there is no buffer or no ship-component rows.</returns>
         public static int ComputeEquipmentScaleKey(EntityManager em, Entity shipEntity)
         {
+            int key = ComputeEquipmentMeshKey(em, shipEntity);
+            if (key == 0)
+                return 0;
+
+            unchecked
+            {
+                // PerExtra × ship level: the same purchase is worth more on a higher level.
+                if (em.HasComponent<ShipState>(shipEntity))
+                    key = key * 31 + em.GetComponentData<ShipState>(shipEntity).ShipLevel;
+                // [NETCODE] The seed can reach a client after its first apply.
+                key = key * 31 + (int)ShipFamilyMatchBonuses.ActiveMatchSeed;
+                return key;
+            }
+        }
+
+        /// <summary>
+        /// Dirty key for which <b>meshes</b> the equipped parts put on the hull.
+        /// Leaves out ship level, so a level-up does not rebuild meshes that stay the same.
+        /// </summary>
+        /// <returns>0 when there is no buffer or no ship-component rows.</returns>
+        public static int ComputeEquipmentMeshKey(EntityManager em, Entity shipEntity)
+        {
             if (shipEntity == Entity.Null || !em.Exists(shipEntity))
                 return 0;
             if (!em.HasBuffer<EquippedEquipmentElement>(shipEntity))
                 return 0;
 
-            return ComputeEquipmentScaleKey(em.GetBuffer<EquippedEquipmentElement>(shipEntity));
+            return HashShipComponents(em.GetBuffer<EquippedEquipmentElement>(shipEntity));
         }
 
         /// <summary>
         /// Hashes ship-component rows so a purchase or discard changes the key.
         /// Support items (drones / rockets / mines) are ignored.
         /// </summary>
-        public static int ComputeEquipmentScaleKey(DynamicBuffer<EquippedEquipmentElement> buffer)
+        static int HashShipComponents(DynamicBuffer<EquippedEquipmentElement> buffer)
         {
             // --- Hash equipped catalog ids ---
             unchecked
@@ -136,6 +166,8 @@ namespace TitanOrbit.ECS
 
                     hash = hash * 31 + id.GetHashCode();
                     hash = hash * 31 + e.ItemLevel;
+                    // The moon it was bought at sets this part's fleet roll.
+                    hash = hash * 31 + e.SourceFamilyConfigIndex;
                     counted++;
                 }
 
@@ -144,36 +176,147 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Per-part scale from equipped GEAR. Always <see cref="Identity"/> — a purchase
-        /// must not grow wings, weapons, engines, or any other hull part.
+        /// Per-part growth from the GEAR this ship has equipped. Walks the chassis prefab,
+        /// so callers keep the result until <see cref="ComputeEquipmentScaleKey"/> changes.
         /// </summary>
-        /// <param name="em">Unused. Kept so hull sync and the hybrid applier keep one call site.</param>
-        /// <param name="shipEntity">Unused. See <paramref name="em"/>.</param>
+        /// <param name="em">Server or client world. The equipment buffer is ghosted to both.</param>
+        /// <param name="shipEntity">Ship ghost.</param>
+        /// <returns><see cref="Identity"/> with no gear, on a Titan, or when the chassis is unknown.</returns>
         public static StoreVisualScaleFactors ComputeForShip(EntityManager em, Entity shipEntity)
         {
-            _ = em;
-            _ = shipEntity;
-            return Identity;
+            if (ComputeEquipmentMeshKey(em, shipEntity) == 0 || !em.HasComponent<ShipState>(shipEntity))
+                return Identity;
+
+            // [TITAN-ORBIT] Titan parts are one-off catalog modules, not family part groups.
+            if (em.HasComponent<MegaShipState>(shipEntity)
+                && em.GetComponentData<MegaShipState>(shipEntity).IsMega)
+                return Identity;
+
+            ShipState ship = em.GetComponentData<ShipState>(shipEntity);
+            if (!ShipStatApplyLogic.TryResolveChassisId(
+                    em, shipEntity, ship.Team, ship.ShipLevel, ship.BranchIndex, out string chassisId)
+                || !ShipStatApplyLogic.TryGetChassisPartSum(
+                    em, shipEntity, chassisId, out ShipFamilyStatsCalculator.SumResult parts))
+                return Identity;
+
+            ShipStatApplyLogic.TryResolveFamilyForChassisId(chassisId, out ShipFamilyDefinition family);
+            return ComputeFromParts(parts, ship.ShipLevel, family);
         }
 
         /// <summary>
-        /// Per-part scale from a list of purchased component ids. Always <see cref="Identity"/>.
+        /// Growth from an already collected part list (hull rows, then store rows).
+        /// The hull-mass apply calls this directly so it does not walk the prefab twice.
         /// </summary>
-        /// <param name="chassisId">Unused. Signature kept for callers and tests.</param>
-        /// <param name="shipLevel">Unused. See <paramref name="chassisId"/>.</param>
-        /// <param name="extraComponentIds">Unused. See <paramref name="chassisId"/>.</param>
-        /// <param name="extraFamilyConfigIndices">Unused. See <paramref name="chassisId"/>.</param>
-        public static StoreVisualScaleFactors Compute(
-            string chassisId,
+        /// <param name="parts">Result of <see cref="ShipStatApplyLogic.TryGetChassisPartSum"/>.</param>
+        /// <param name="shipLevel">Live ship level.</param>
+        /// <param name="hullFamily">Hull family, for the hull parts' own fleet roll.</param>
+        public static StoreVisualScaleFactors ComputeFromParts(
+            in ShipFamilyStatsCalculator.SumResult parts,
             int shipLevel,
-            IReadOnlyList<string> extraComponentIds,
-            IReadOnlyList<int> extraFamilyConfigIndices = null)
+            ShipFamilyDefinition hullFamily)
         {
-            _ = chassisId;
-            _ = shipLevel;
-            _ = extraComponentIds;
-            _ = extraFamilyConfigIndices;
-            return Identity;
+            if (parts.MatchedComponentIds == null
+                || parts.PerComponentStats == null
+                || parts.StoreExtraStartIndex >= parts.MatchedComponentIds.Count)
+                return Identity;
+
+            return ComputeFromParts(
+                parts.MatchedComponentIds,
+                parts.PerComponentStats,
+                parts.StoreExtraStartIndex,
+                ShipStatApplyLogic.ResolvePartFleets(
+                    parts.PerComponentStats.Count, hullFamily, parts.ComponentFleetFamilyIndex),
+                shipLevel);
+        }
+
+        /// <summary>
+        /// Core rule: each part group grows by the average percentage its purchases add.
+        /// No ECS or asset access, so it can be tested on its own.
+        /// </summary>
+        public static StoreVisualScaleFactors ComputeFromParts(
+            IReadOnlyList<string> componentIds,
+            IReadOnlyList<ShipComponentAbilityStats> perComponentStats,
+            int storeExtraStartIndex,
+            IReadOnlyList<ShipFamilySpecialBonuses> perComponentFleet,
+            int shipLevel)
+        {
+            StoreVisualScaleFactors factors = Identity;
+            if (componentIds == null || storeExtraStartIndex >= componentIds.Count)
+                return factors;
+
+            var groups = new PartGroup[componentIds.Count];
+            for (int i = 0; i < groups.Length; i++)
+                groups[i] = ResolvePartGroup(componentIds[i]);
+
+            for (int i = storeExtraStartIndex; i < groups.Length; i++)
+            {
+                PartGroup group = groups[i];
+                if (group == PartGroup.None || Array.IndexOf(groups, group, storeExtraStartIndex) != i)
+                    continue; // Nothing to grow, or an earlier purchase already measured this group.
+
+                float added = ShipComponentExtraLevelMath.AverageAddedFraction(
+                    componentIds,
+                    perComponentStats,
+                    shipLevel,
+                    storeExtraStartIndex,
+                    perComponentFleet,
+                    index => groups[index] == group);
+                SetGroup(ref factors, group, 1f + added);
+            }
+
+            return Resolve(factors);
+        }
+
+        /// <summary>Mesh groups that grow together. Fins share the tail group.</summary>
+        enum PartGroup
+        {
+            None,
+            Cockpit,
+            Wing,
+            Weapon,
+            Engine,
+            Thruster,
+            Tail,
+            Part,
+        }
+
+        static PartGroup ResolvePartGroup(string componentId)
+        {
+            if (string.IsNullOrWhiteSpace(componentId)
+                || ShipFamilyPartCalcProfileSet.IsCosmeticPartName(componentId))
+                return PartGroup.None;
+
+            string type = ShipFamilyPartTypes.Normalize(
+                ShipComponentAbilityStats.ResolvePartTypeForSuggestedStats(componentId), componentId);
+            if (!ShipFamilyPartTypes.IsContributingProfile(type))
+                return PartGroup.None;
+            if (ShipFamilyPartTypes.IsWeapon(type))
+                return PartGroup.Weapon;
+            if (ShipFamilyPartTypes.IsEngineProfile(type))
+                return PartGroup.Engine;
+            if (ShipFamilyPartTypes.IsThrusterProfile(type))
+                return PartGroup.Thruster;
+            if (ShipFamilyPartTypes.IsTurn(type))
+                return PartGroup.Tail;
+            if (string.Equals(type, ShipFamilyPartTypes.Cockpit, StringComparison.OrdinalIgnoreCase))
+                return PartGroup.Cockpit;
+            if (string.Equals(type, ShipFamilyPartTypes.Wing, StringComparison.OrdinalIgnoreCase))
+                return PartGroup.Wing;
+            return PartGroup.Part;
+        }
+
+        static void SetGroup(ref StoreVisualScaleFactors factors, PartGroup group, float scale)
+        {
+            switch (group)
+            {
+                case PartGroup.Cockpit: factors.Cockpit = scale; break;
+                case PartGroup.Wing: factors.Wing = scale; break;
+                case PartGroup.Weapon: factors.Weapon = scale; break;
+                case PartGroup.Engine: factors.Engine = scale; break;
+                case PartGroup.Thruster: factors.Thruster = scale; break;
+                case PartGroup.Tail: factors.Tail = scale; break;
+                case PartGroup.Part: factors.Part = scale; break;
+            }
         }
 
         /// <summary>

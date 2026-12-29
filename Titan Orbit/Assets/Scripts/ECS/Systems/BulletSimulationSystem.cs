@@ -581,8 +581,9 @@ namespace TitanOrbit.ECS
         /// stay on the same ray when auto-aim is isolated. That holds while thrusting
         /// and while gliding when the cursor is in front of the nose; a shot that
         /// would leave backward falls back to the mount. While a player holds Shift,
-        /// shots leave along the barrel auto-aim already turned. An AI titan's
-        /// shots go to the point its brain chose, behind the nose included.
+        /// shots go to the mouse point, behind the nose included, or leave along the
+        /// barrel auto-aim already turned when the GameManager checkbox is on. An AI
+        /// titan's shots go to the point its brain chose, behind the nose included.
         /// Cannon lasers are not retargeted here. The mouse yaw
         /// is applied to a spawn copy only (mount pose stays independent). A full pool walks gun,
         /// laser, missile, sniper and fires every ready projectile on its own
@@ -749,10 +750,10 @@ namespace TitanOrbit.ECS
 
             int megaOwnerNet = ghostOwner.NetworkId;
             // Shift auto-targeting leaves both false: auto-aim already turned the mounts.
-            bool brainPointAim = MegaShipWeaponAim.IsBrainPointAim(in input);
+            bool pointAim = MegaShipWeaponAim.IsPointAim(in input);
             bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
                 in transform, in input, mapW, mapH, out _);
-            bool mouseAimShots = brainPointAim || idleMouseAim;
+            bool mouseAimShots = pointAim || idleMouseAim;
 
             var aims = state.EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega)
                 ? state.EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega)
@@ -810,7 +811,7 @@ namespace TitanOrbit.ECS
                         || ShipBulletFireAim.ShotLeavesForward(in transform, fireForward));
 
                 float interceptDistance = 0f;
-                if ((brainPointAim || aimedAtCursor)
+                if ((pointAim || aimedAtCursor)
                     && MegaShipWeaponAim.TryGetOwnerMouseAimPoint(
                         in transform, in input, out float3 mousePoint))
                 {

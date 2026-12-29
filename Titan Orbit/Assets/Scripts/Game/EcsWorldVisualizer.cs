@@ -80,9 +80,8 @@ namespace TitanOrbit.Game
         /// <summary>Optional single prefab override when shipFamily is unset.</summary>
         [SerializeField] GameObject shipVisualPrefab;
         /// <summary>
-        /// Level-1 presentation multiplier on top of ECS <see cref="LocalTransform.Scale"/>.
-        /// [TITAN-ORBIT] Tier growth is on <c>LocalTransform.Scale</c> (+10%/ship level via
-        /// <see cref="BodyCollisionMath.GetShipTierScale"/>) — final draw scale is Scale × this.
+        /// Presentation multiplier on top of ECS <see cref="LocalTransform.Scale"/>. That scale is 1
+        /// for regular ships (their parts grow instead), and the catalog size for Titans. Draw scale is Scale × this.
         /// </summary>
         [SerializeField] float shipVisualScale = BodyCollisionMath.ShipPresentationScale;
         /// <summary>Fallback muzzle offset when ship entity lacks <see cref="ShipWeaponConfig"/>.</summary>

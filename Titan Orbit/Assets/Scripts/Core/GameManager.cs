@@ -199,10 +199,11 @@ namespace TitanOrbit.Core
 
         // [TITAN-ORBIT] Titan projectile mounts track the cursor in front of the
         // nose while moving and while stopped. Holding Shift always locks the heading.
-        // This switch decides whether it also makes them auto-target, with a reticle
-        // per gun. Lasers always auto-aim while Fire is held.
+        // This switch decides what Shift does to the guns: off puts every gun and laser
+        // on the mouse in any direction, on makes them auto-target with a reticle each.
+        // With Shift up, lasers auto-aim while Fire is held.
         [Header("Mega Ships — Guns")]
-        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. Holding Shift locks the heading. On: Shift also makes those guns auto-target, with a cursor on each gun's target. Off: they keep aiming at the cursor while Shift is held. Cannon lasers always auto-aim. The client and the dedicated server each use the value they were built with, so rebuild both after changing it.")]
+        [Tooltip("Gun, missile, and sniper mounts aim at the cursor when it is in front of the nose, while the move button is held and while the hull is gliding. A point behind the nose keeps those guns forward. Holding Shift locks the heading. Off: while Shift is held every gun and laser aims at the mouse in any direction, including behind the ship. On: while Shift is held they all auto-target, with a cursor on each gun's target. With Shift up, cannon lasers auto-aim. The client and the dedicated server each use the value they were built with, so rebuild both after changing it.")]
         [SerializeField] bool megaShipProjectileAutoAim;
 
         /// <summary>
@@ -363,10 +364,9 @@ namespace TitanOrbit.Core
         public bool RegularShipGunsPoint => regularShipWeaponAim == RegularShipWeaponAim.Point;
 
         /// <summary>
-        /// Inspector flag for Titan projectile auto-aim. On, holding Shift makes the
-        /// projectile guns pick their own targets. Off, Shift only locks the heading
-        /// and they keep tracking the cursor in front of the nose.
-        /// Cannon lasers always auto-aim, including while the hull is stopped.
+        /// Inspector flag for Titan Shift aiming. On, holding Shift makes every gun pick
+        /// its own target. Off, it puts every gun and laser on the mouse in any direction.
+        /// Shift locks the heading either way. With Shift up, cannon lasers auto-aim.
         /// </summary>
         public bool MegaShipProjectileAutoAim => megaShipProjectileAutoAim;
 

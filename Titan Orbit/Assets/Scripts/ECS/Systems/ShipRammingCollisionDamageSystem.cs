@@ -23,9 +23,10 @@ namespace TitanOrbit.ECS
     /// counts. Stock cruise is max speed before Move Speed ability purchases, after the
     /// same mass tax and territory. At stock cruise the hit is 2× the chip. Going faster
     /// than that — upgrades or OVERDRIVE — raises the ram. A solver shove is not used.
-    /// Grind pulses while in contact and thrusting or moving — nose into the rock is not required.
+    /// Asteroid grind pulses only while in contact with Thrust held — nose into the rock is not
+    /// required. Coasting along or resting on a rock costs neither side any HP.
     /// Same helpers as the HUD (<see cref="ShipComponentRammingSuggestions"/>).
-    /// Bounce / PhysX still use <see cref="ShipMassLogic.ComputeRammingMass"/> elsewhere.
+    /// Bounces use <see cref="ShipMassLogic.ComputeShipMass(float, float, float)"/> elsewhere.
     /// </para>
     /// <para>
     /// Targets: asteroids (impact + grind) and enemy ships (impact on a new pair, then the
@@ -368,14 +369,14 @@ namespace TitanOrbit.ECS
                         gemPrefab, spawnServerTime, ecb, now, ref contact);
                 }
 
-                // --- Asteroid grind: 4 Hz while in contact and moving / thrusting ---
+                // --- Asteroid grind: 4 Hz while in contact with Thrust held ---
                 // [TITAN-ORBIT] Nose alignment is not required. A jammed push often has
                 // velocity 0 and a glancing forward — those still grind when Thrust is held.
+                // Drifting against the rock without Thrust does not.
                 // Skip if impact already killed the rock this tick (would double the kill boom).
                 if (!otherIsShip &&
                     !IsDeadAsteroid(ref state, other) &&
-                    ShipComponentRammingSuggestions.ShouldGrindFromMotion(
-                        input.Thrust, ReadPlanarSpeed(ref state, shipEntity)))
+                    ShipComponentRammingSuggestions.ShouldGrindAsteroid(input.Thrust))
                 {
                     TryPulseAsteroidGrind(
                         ref state, ref ship, shipEntity, other, normalShipFromOther,
@@ -674,8 +675,8 @@ namespace TitanOrbit.ECS
         /// <see cref="ShipPhysicsDriveLogic"/> / the speedometer.
         /// </summary>
         /// <param name="ship">Current vitals (gems / people).</param>
-        /// <param name="motor">Untaxed chassis baselines + HullMassReference (ComponentSize).</param>
-        /// <param name="totalMass">Gems×mG + people×mP + size×mCS. Used for gem-spray intensity and the impulse speed hint, not HP.</param>
+        /// <param name="motor">Untaxed chassis baselines + HullMassReference (hull mass from stats).</param>
+        /// <param name="totalMass">Hull mass + gems + people. Used for gem-spray intensity and the impulse speed hint, not HP.</param>
         /// <param name="taxedAccel">After-tax acceleration used only for the grind push gate.</param>
         /// <param name="taxedCruise">After-tax MaxSpeed before territory. The live cruise cap, including Move Speed purchases.</param>
         /// <param name="taxedBaseCruise">After-tax cruise with Move Speed purchases removed. The ram divisor before territory.</param>
@@ -687,20 +688,17 @@ namespace TitanOrbit.ECS
             out float taxedCruise,
             out float taxedBaseCruise)
         {
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float componentSize = motor.HullMassReference > 0f
-                ? motor.HullMassReference
-                : math.max(ShipMassLogic.MinMass, baseMass * ShipMassLogic.HullMassScale);
+            float hullMass = ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass);
 
-            // [TITAN-ORBIT] Same live tax as drive / speedometer. MEGAs skip mobility tax.
-            // Component size still feeds totalMass for bounce-adjacent intensity. It does not scale HP.
+            // [TITAN-ORBIT] Same live tax as drive / speedometer. MEGAs skip it on speed and turn.
+            // Hull mass still feeds totalMass for bounce-adjacent intensity. It does not scale HP.
             ShipMobilityResolution.TaxedMotorStats taxed = ShipMobilityResolution.ResolveLiveMotorStats(
                 motor.MaxSpeed,
                 motor.EngineThrust,
                 motor.RotationSpeed,
                 ship.CurrentGems,
                 ship.CurrentPeople,
-                componentSize,
+                hullMass,
                 skipMassTax: motor.SkipMassTax != 0);
             totalMass = taxed.TotalMass;
             taxedAccel = taxed.EngineThrust;
@@ -721,7 +719,7 @@ namespace TitanOrbit.ECS
                     motor.RotationSpeed,
                     ship.CurrentGems,
                     ship.CurrentPeople,
-                    componentSize,
+                    hullMass,
                     skipMassTax: motor.SkipMassTax != 0);
                 taxedBaseCruise = taxedBase.MaxSpeed;
             }
@@ -842,7 +840,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Sticky-path grind: re-reads motor / input and pulses if the hull is still
-        /// thrusting or sliding on this rock.
+        /// thrusting on this rock. Overlap alone does nothing.
         /// </summary>
         static void TryStickyAsteroidGrind(
             ref SystemState state,
@@ -870,8 +868,7 @@ namespace TitanOrbit.ECS
                 return;
 
             var input = state.EntityManager.GetComponentData<ShipInput>(shipEntity);
-            if (!ShipComponentRammingSuggestions.ShouldGrindFromMotion(
-                    input.Thrust, ReadPlanarSpeed(ref state, shipEntity)))
+            if (!ShipComponentRammingSuggestions.ShouldGrindAsteroid(input.Thrust))
                 return;
 
             var motor = state.EntityManager.GetComponentData<ShipMotorConfig>(shipEntity);
@@ -1022,7 +1019,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Quiet-tick ship grind. Same motion gate as a rock, then one chip into the other hull.
+        /// Quiet-tick ship grind. Thrusting or moving, then one chip into the other hull.
         /// </summary>
         static void TryStickyShipGrind(
             ref SystemState state,

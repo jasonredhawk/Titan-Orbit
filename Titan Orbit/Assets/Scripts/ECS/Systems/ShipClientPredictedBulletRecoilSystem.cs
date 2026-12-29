@@ -374,7 +374,7 @@ namespace TitanOrbit.ECS
             bool shiftAutoAim = MegaShipWeaponAim.IsShiftAutoAim(in input);
             bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
                 in transform, in input, mapW, mapH, out _);
-            bool mouseAimShots = MegaShipWeaponAim.IsBrainPointAim(in input) || idleMouseAim;
+            bool mouseAimShots = MegaShipWeaponAim.IsPointAim(in input) || idleMouseAim;
 
             for (int shot = 0; shot < shotCount; shot++)
             {

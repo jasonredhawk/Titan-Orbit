@@ -1816,7 +1816,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Hull radius that sizes a ship's damage spill. Ladder ships (levels 1 to 6) use the
-        /// world XZ radius of the live covering collider (chassis, tier scale, and attribute
+        /// world XZ radius of the live covering collider (chassis, hull scale, and attribute
         /// grow included). 0 when the entity has no transform.
         /// <para>
         /// [TITAN-ORBIT] Titans use the authored

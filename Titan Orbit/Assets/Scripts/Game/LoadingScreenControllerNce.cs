@@ -38,12 +38,13 @@ namespace TitanOrbit.Game
         // --- Centered content cluster ---
         // [TITAN-ORBIT] Pack labels + cards + bar toward screen center so large monitors
         // do not leave a huge empty gap between a top title and a bottom progress bar.
-        // Wide strip so each instruction image is physically larger (width × height), not
-        // just a taller empty frame around the same sprite.
-        const float ContentMaxWidth = 1770f; // ~1.5× original 1180 — bigger cards end-to-end
-        const float ContentWidthScreenFraction = 0.94f;
+        // These two widths set the card size: lower them for smaller cards, raise them for bigger.
+        const float ContentMaxWidth = 1600f;
+        const float ContentWidthScreenFraction = 0.86f;
         const float ContentSidePadding = 24f;
-        const float SectionGap = 14f;
+
+        /// <summary>Space between the stacked rows: heading, cards, controls line, title.</summary>
+        const float SectionGap = 22f;
         const float HowToHeight = 36f;
         const float ControlsHeight = 28f;
         const float TitleHeight = 40f;
@@ -53,8 +54,11 @@ namespace TitanOrbit.Game
         const float MaxClusterScreenFraction = 0.92f;
 
         // --- How-to-play card grid ---
-        /// <summary>Gap between cards, both across and down.</summary>
-        const float CardGap = 12f;
+        /// <summary>
+        /// Gap between cards, both across and down. [TITAN-ORBIT] Wide on purpose, so the six
+        /// pictures read as separate steps and not as one busy block.
+        /// </summary>
+        const float CardGap = 28f;
 
         /// <summary>
         /// Card height ÷ width. [TITAN-ORBIT] Matches the 1024×576 (16:9) art, so a picture fills

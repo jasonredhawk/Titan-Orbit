@@ -8,7 +8,7 @@ namespace TitanOrbit.UI
 {
     /// <summary>
     /// One loadout snapshot for the gear grid. Prepared when the store builds or
-    /// refreshes, then each card asks whether it is the best of its type.
+    /// refreshes, then each card asks whether it would beat the best owned piece of its type.
     /// On a Titan every non-weapon card is Extra: the hull already owns Base, and
     /// a purchase adds PerExtra × ship level only.
     /// Menu only — not a per-frame path.
@@ -103,7 +103,8 @@ namespace TitanOrbit.UI
                 PurchaseFleet,
                 Ids,
                 Stats,
-                Fleets);
+                Fleets,
+                Cache.StoreExtraStartIndex);
         }
 
         /// <summary>

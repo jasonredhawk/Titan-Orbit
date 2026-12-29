@@ -961,11 +961,11 @@ Only if `integratePosition == true`. **Ships pass false.**
 
 ---
 
-**Mass** comes from `ShipMassLogic.ComputeMovementMass` — heavier (more HP, more **current** gems and people) → slower acceleration via F/m. Mass alone does **not** lower MaxSpeed or turn.
+**Mass** is one number per ship: hull mass + **current** gems and people (`ShipMassLogic.ComputeShipMass`). Hull mass comes from the ship's final stats. `Assets/Resources/StatMassRates.asset` says how much one point of each stat weighs, and the total is the hull. Regular ships and Titans use the same table. The server sends hull mass to clients in `ShipState.HullMass`. Bounces, recoil, orbit, and the mass tax on speed, acceleration, brakes, and turn all use this total. Titans skip the tax on speed and turn, but still speed up and stop slower for their mass.
 
 **Capacity tax** (empty-hold identity) lives in `ShipMobilityResolution` + `ShipCargoMobilitySettings`: summed component `maxGems` / `maxPeople` automatically scale MaxSpeed, EngineThrust, and RotationSpeed before they land in `ShipMotorConfig`. People hit top speed harder; gems hit accel harder; turn has separate gem/people weights (same defaults for now). A freighter with a huge people hold is slow even when empty.
 
-**Current-load tax** uses the same MaxSpeed/turn weights on `CurrentGems` / `CurrentPeople` each motor tick (and on the speedometer). Accel when collecting still comes mainly from movement mass (F/m).
+**Current-load tax** uses the same MaxSpeed/turn weights on `CurrentGems` / `CurrentPeople` each motor tick (and on the speedometer). Accel and space brakes work differently: each is divided by `1 + mass × slowdown`, using `accelSlowdownPerMass` and `brakeSlowdownPerMass` in `Assets/Resources/ShipCargoMobilitySettings.asset`. At 0.003, a ship of mass 80 keeps 81% of both. Bots plan their stops with the same number.
 
 **Per-level mobility drag** is also on that settings asset: `levelMaxSpeedPenaltyFractionPerLevel` (default 0.11), `levelTurnPenaltyFractionPerLevel` (default 0.11), `levelAccelPenaltyFractionPerLevel` (default 0). Set any to **0** to disable that level effect.
 

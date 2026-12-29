@@ -458,9 +458,10 @@ namespace TitanOrbit.Data
         /// <summary>
         /// How a gear card should read against the ship the player already flies.
         /// <see cref="Unclassified"/> is a weapon (every barrel keeps Base) or a card
-        /// with no readable loadout. <see cref="Primary"/> is the current best of its
-        /// type, or an unowned part that would out-score that best at this moon.
-        /// <see cref="Each"/> is everything else of that type.
+        /// with no readable loadout. <see cref="Primary"/> is an upgrade: buying it would
+        /// out-score the best piece of its type already on the ship.
+        /// <see cref="Each"/> is everything else of that type, including a part the
+        /// player already owns.
         /// </summary>
         public enum GearCardRole
         {
@@ -483,19 +484,32 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
+        /// Same catalog part on the hull and in the store: the store copy must win by this
+        /// fraction to read as an upgrade. Prefab scales such as 0.9999999 would otherwise
+        /// make an identical part look better than itself.
+        /// </summary>
+        const float SamePartUpgradeMargin = 0.01f;
+
+        /// <summary>
         /// Store-card role for <paramref name="componentId"/>.
         /// Owned rows use <paramref name="ownedFleets"/> (parallel to the ids).
         /// The card itself is scored with <paramref name="purchaseFleet"/>, the moon
-        /// on screen. A tie with the current best stays with that best, so the card
-        /// is <see cref="GearCardRole.Each"/> unless it is already the winning row.
+        /// on screen. <see cref="GearCardRole.Primary"/> only when that score beats the
+        /// best owned piece, or when nothing of the type is owned. A tie, and a part
+        /// that already sits in a gear slot, are <see cref="GearCardRole.Each"/>.
         /// </summary>
+        /// <param name="storeExtraStartIndex">
+        /// First owned row that is purchased gear. Rows before it are chassis parts, which
+        /// can carry a smaller prefab scale than the store copy and so can be upgraded by it.
+        /// </param>
         public static GearCardRole ClassifyStoreCard(
             string componentId,
             in ShipComponentAbilityStats rawStats,
             ShipFamilySpecialBonuses purchaseFleet,
             IReadOnlyList<string> ownedIds,
             IReadOnlyList<ShipComponentAbilityStats> ownedStats,
-            IReadOnlyList<ShipFamilySpecialBonuses> ownedFleets)
+            IReadOnlyList<ShipFamilySpecialBonuses> ownedFleets,
+            int storeExtraStartIndex = int.MaxValue)
         {
             if (string.IsNullOrWhiteSpace(componentId) || ownedIds == null || ownedStats == null)
                 return GearCardRole.Unclassified;
@@ -506,20 +520,44 @@ namespace TitanOrbit.Data
             if (IsWeaponPoolKey(poolKey))
                 return GearCardRole.Unclassified;
 
-            bool anyOwned = TryFindBestOwned(
-                poolKey, ownedIds, ownedStats, ownedFleets, out int bestIndex, out float best);
-            if (!anyOwned)
-                bestIndex = -1;
+            // Already bought. The store refuses a second copy, so it is never an upgrade.
+            for (int i = Mathf.Max(0, storeExtraStartIndex); i < ownedIds.Count; i++)
+            {
+                if (IsSameCatalogPart(ownedIds[i], componentId))
+                    return GearCardRole.Each;
+            }
 
-            if (bestIndex >= 0
-                && string.Equals(ownedIds[bestIndex], componentId, StringComparison.OrdinalIgnoreCase))
+            if (!TryFindBestOwned(
+                    poolKey, ownedIds, ownedStats, ownedFleets, out int bestIndex, out float best))
                 return GearCardRole.Primary;
 
             float cardScore = ScorePart(poolKey, rawStats, purchaseFleet);
-            if (bestIndex < 0 || cardScore > best)
-                return GearCardRole.Primary;
+            if (cardScore <= best)
+                return GearCardRole.Each;
 
-            return GearCardRole.Each;
+            if (IsSameCatalogPart(ownedIds[bestIndex], componentId)
+                && cardScore - best <= Mathf.Abs(best) * SamePartUpgradeMargin)
+                return GearCardRole.Each;
+
+            return GearCardRole.Primary;
+        }
+
+        /// <summary>
+        /// True when both ids name one catalog row. Accepts the prefab spellings the family
+        /// lookup accepts (left/right suffixes, <c>Engine_1</c> and <c>Engine1</c>).
+        /// </summary>
+        static bool IsSameCatalogPart(string a, string b)
+        {
+            if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
+                return false;
+            if (string.Equals(a, b, StringComparison.OrdinalIgnoreCase))
+                return true;
+
+            string normalizedB = ShipFamilyDefinition.NormalizeComponentId(b);
+            return string.Equals(
+                       ShipFamilyDefinition.NormalizeComponentId(a), normalizedB, StringComparison.OrdinalIgnoreCase)
+                   || string.Equals(
+                       ShipFamilyDefinition.GetAlternateComponentIdForm(a), normalizedB, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>

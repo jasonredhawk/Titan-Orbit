@@ -4,13 +4,17 @@ using UnityEngine;
 namespace TitanOrbit.Data
 {
     /// <summary>
-    /// Pure cargo + ComponentSize → mobility tax shared by drive (live each tick), HUD, and tests.
+    /// Pure cargo + hull mass → mobility tax shared by drive (live each tick), HUD, and tests.
     /// <para>
-    /// [TITAN-ORBIT] One mass, then subtract:
-    /// <c>totalMass = gems×MassPerGem + people×MassPerPerson + componentSize×MassPerComponentSize</c>
-    /// <c>stat' = max(floor, untaxed − totalMass × WeightPerMass)</c>.
+    /// [TITAN-ORBIT] One mass:
+    /// <c>totalMass = gems×MassPerGem + people×MassPerPerson + hullMass×MassPerComponentSize</c>.
+    /// Speed and turn subtract: <c>stat' = max(floor, untaxed − totalMass × WeightPerMass)</c>.
+    /// Accel and brakes divide: <c>stat' = untaxed / (1 + totalMass × SlowdownPerMass)</c>.
+    /// Titans skip the subtraction. They still speed up and stop slower for their mass.
     /// Motor stores <b>untaxed</b> baselines; drive/HUD apply this live so collecting cargo updates
     /// Speed / Accel / Turn immediately. Burst overloads take plain floats (no ScriptableObject).
+    /// The <c>componentSize</c> parameters below are that hull mass: the ship's final stats run
+    /// through <see cref="StatMassRates"/>. They kept the name from when mass came from part scale.
     /// </para>
     /// <para>
     /// Turn uses the same units everywhere: family <c>turnSpeed</c>, motor
@@ -21,7 +25,7 @@ namespace TitanOrbit.Data
     public static class ShipMobilityResolution
     {
         /// <summary>
-        /// Result of subtractive mass tax on untaxed motor inputs.
+        /// Result of the mass tax on untaxed motor inputs.
         /// Units: MaxSpeed (world units/s), EngineThrust (= acceleration), RotationSpeed (°/s).
         /// </summary>
         public struct TaxedMotorStats
@@ -54,7 +58,43 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Builds totalMass from current gems/people and ComponentSize using cached settings.
+        /// [ECS/DOTS] Share of thrust or brake strength a ship keeps at this mass:
+        /// <c>1 / (1 + totalMass × slowdownPerMass)</c>. 1 = no loss.
+        /// Dividing instead of subtracting means it never reaches zero, and strong engines feel
+        /// the weight as much as weak ones do.
+        /// </summary>
+        /// <param name="totalMass">Hull + gems + people.</param>
+        /// <param name="slowdownPerMass">
+        /// <see cref="ShipCargoMobilitySettings.accelSlowdownPerMass"/> or
+        /// <see cref="ShipCargoMobilitySettings.brakeSlowdownPerMass"/>.
+        /// </param>
+        public static float ComputeMassSlowdown(float totalMass, float slowdownPerMass)
+        {
+            return 1f / (1f + math.max(0f, totalMass) * math.max(0f, slowdownPerMass));
+        }
+
+        /// <summary>
+        /// [ECS/DOTS] Space-brake deceleration for a ship of this mass. The motor, bots, and the
+        /// speedometer all come through here, so a bot plans the same stop the motor flies.
+        /// </summary>
+        /// <param name="brakeDeceleration">Authored strength from <see cref="ShipSpaceBrakeSettings"/>.</param>
+        /// <param name="totalMass">Hull + gems + people.</param>
+        /// <param name="brakeSlowdownPerMass"><see cref="ShipCargoMobilitySettings.brakeSlowdownPerMass"/>.</param>
+        /// <returns>
+        /// World units/s², never under <see cref="ShipSpaceBrakeSettings.MinBrakeDeceleration"/>.
+        /// </returns>
+        public static float ApplyMassToBrake(
+            float brakeDeceleration,
+            float totalMass,
+            float brakeSlowdownPerMass)
+        {
+            return math.max(
+                ShipSpaceBrakeSettings.MinBrakeDeceleration,
+                brakeDeceleration * ComputeMassSlowdown(totalMass, brakeSlowdownPerMass));
+        }
+
+        /// <summary>
+        /// Builds totalMass from current gems/people and hull mass using cached settings.
         /// </summary>
         public static float ComputeTotalMass(float gems, float people, float componentSize)
         {
@@ -108,7 +148,7 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Applies subtractive mass tax using cached settings.
+        /// Applies the mass tax using cached settings.
         /// </summary>
         public static TaxedMotorStats ApplyMassTax(
             float untaxedMaxSpeed,
@@ -125,14 +165,16 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Applies subtractive mass tax with an explicit settings instance.
+        /// Applies the mass tax with an explicit settings instance.
         /// </summary>
+        /// <param name="skipMassTax">True for Titans: only acceleration feels the mass.</param>
         public static TaxedMotorStats ApplyMassTax(
             float untaxedMaxSpeed,
             float untaxedAccel,
             float untaxedRotationSpeedDeg,
             float totalMass,
-            ShipCargoMobilitySettings settings)
+            ShipCargoMobilitySettings settings,
+            bool skipMassTax = false)
         {
             if (settings == null)
             {
@@ -142,11 +184,12 @@ namespace TitanOrbit.Data
                     untaxedRotationSpeedDeg,
                     totalMass,
                     speedWeightPerMass: 0.1f,
-                    accelWeightPerMass: 0.1f,
+                    accelSlowdownPerMass: 0.003f,
                     turnWeightPerMass: 0.5f,
                     minSpeed: 0.1f,
                     minAccel: 0.1f,
-                    minTurn: 1f);
+                    minTurn: 1f,
+                    skipMassTax);
             }
 
             return ApplyMassTaxBurst(
@@ -155,17 +198,18 @@ namespace TitanOrbit.Data
                 untaxedRotationSpeedDeg,
                 totalMass,
                 settings.speedWeightPerMass,
-                settings.accelWeightPerMass,
+                settings.accelSlowdownPerMass,
                 settings.turnWeightPerMass,
                 settings.minSpeed,
                 settings.minAccel,
-                settings.minTurn);
+                settings.minTurn,
+                skipMassTax);
         }
 
         /// <summary>
-        /// Live motor numbers for drive / HUD. MEGAs pass <paramref name="skipMassTax"/> and
-        /// keep chassis speed / accel / turn. Total mass is still gems + people + hull size
-        /// so collision force and gem spray see the Titan's weight.
+        /// Live motor numbers for HUD, bots, and ram math. MEGAs pass
+        /// <paramref name="skipMassTax"/> and keep chassis speed / turn, but their accel still
+        /// drops with mass. Total mass is gems + people + hull mass for every ship.
         /// </summary>
         public static TaxedMotorStats ResolveLiveMotorStats(
             float untaxedMaxSpeed,
@@ -177,18 +221,6 @@ namespace TitanOrbit.Data
             bool skipMassTax,
             ShipCargoMobilitySettings settings = null)
         {
-            if (skipMassTax)
-            {
-                settings ??= ShipCargoMobilitySettingsCache.ResolveOrDefault();
-                return new TaxedMotorStats
-                {
-                    MaxSpeed = math.max(0f, untaxedMaxSpeed),
-                    EngineThrust = math.max(0f, untaxedAccel),
-                    RotationSpeed = math.max(0f, untaxedRotationSpeedDeg),
-                    TotalMass = ComputeTotalMass(gems, people, componentSize, settings),
-                };
-            }
-
             return ApplyMassTaxFromCargo(
                 untaxedMaxSpeed,
                 untaxedAccel,
@@ -196,7 +228,8 @@ namespace TitanOrbit.Data
                 gems,
                 people,
                 componentSize,
-                settings);
+                settings,
+                skipMassTax);
         }
 
         /// <summary>
@@ -209,18 +242,19 @@ namespace TitanOrbit.Data
             float gems,
             float people,
             float componentSize,
-            ShipCargoMobilitySettings settings = null)
+            ShipCargoMobilitySettings settings = null,
+            bool skipMassTax = false)
         {
             settings ??= ShipCargoMobilitySettingsCache.ResolveOrDefault();
             float totalMass = ComputeTotalMass(gems, people, componentSize, settings);
             TaxedMotorStats taxed = ApplyMassTax(
-                untaxedMaxSpeed, untaxedAccel, untaxedRotationSpeedDeg, totalMass, settings);
+                untaxedMaxSpeed, untaxedAccel, untaxedRotationSpeedDeg, totalMass, settings, skipMassTax);
             taxed.TotalMass = totalMass;
             return taxed;
         }
 
         /// <summary>
-        /// [ECS/DOTS] Burst-safe subtractive tax — same formula as the managed overload.
+        /// [ECS/DOTS] Burst-safe mass tax — same formula as the managed overload.
         /// Called from server and predicted-client drive jobs each fixed step (plain floats,
         /// no ScriptableObject). HUD and ramming reuse this so the number on the chip matches
         /// the motor.
@@ -228,31 +262,49 @@ namespace TitanOrbit.Data
         /// <param name="untaxedMaxSpeed">Chassis MaxSpeed (world units/s) before cargo tax.</param>
         /// <param name="untaxedAccel">Chassis Accel (world units/s²) before cargo tax.</param>
         /// <param name="untaxedRotationSpeedDeg">Chassis yaw in degrees per second, before cargo tax.</param>
-        /// <param name="totalMass">gems + people + ComponentSize contribution.</param>
+        /// <param name="totalMass">gems + people + hull mass contribution.</param>
         /// <param name="speedWeightPerMass">MaxSpeed lost per unit totalMass (same units as MaxSpeed).</param>
-        /// <param name="accelWeightPerMass">Accel lost per unit totalMass (same units as Accel).</param>
+        /// <param name="accelSlowdownPerMass">Accel is divided by <c>1 + totalMass × this</c>.</param>
         /// <param name="turnWeightPerMass">Yaw lost per unit totalMass, in degrees per second.</param>
         /// <param name="minSpeed">Floor after Speed tax (world units/s).</param>
         /// <param name="minAccel">Floor after Accel tax (world units/s²).</param>
         /// <param name="minTurn">Floor after Turn tax, in degrees per second.</param>
+        /// <param name="skipMassTax">
+        /// True for Titans: speed and turn come back untouched. Accel still drops with mass.
+        /// </param>
         public static TaxedMotorStats ApplyMassTaxBurst(
             float untaxedMaxSpeed,
             float untaxedAccel,
             float untaxedRotationSpeedDeg,
             float totalMass,
             float speedWeightPerMass,
-            float accelWeightPerMass,
+            float accelSlowdownPerMass,
             float turnWeightPerMass,
             float minSpeed,
             float minAccel,
-            float minTurn)
+            float minTurn,
+            bool skipMassTax = false)
         {
             // --- Shared mass (never negative) ---
             float mass = math.max(0f, totalMass);
 
-            // --- Speed / Accel drag (same units as the chassis stat) ---
+            // --- Accel: heavier ships speed up more slowly, Titans included ---
+            float accel = math.max(
+                minAccel, untaxedAccel * ComputeMassSlowdown(mass, accelSlowdownPerMass));
+
+            if (skipMassTax)
+            {
+                return new TaxedMotorStats
+                {
+                    MaxSpeed = math.max(0f, untaxedMaxSpeed),
+                    EngineThrust = accel,
+                    RotationSpeed = math.max(0f, untaxedRotationSpeedDeg),
+                    TotalMass = mass,
+                };
+            }
+
+            // --- Speed drag (same units as the chassis stat) ---
             float speedDrag = mass * math.max(0f, speedWeightPerMass);
-            float accelDrag = mass * math.max(0f, accelWeightPerMass);
 
             // --- Turn tax is already °/s, same unit as motor RotationSpeed ---
             float turnDrag = ComputeTurnDragDegreesPerSecond(mass, turnWeightPerMass);
@@ -261,7 +313,7 @@ namespace TitanOrbit.Data
             return new TaxedMotorStats
             {
                 MaxSpeed = math.max(minSpeed, untaxedMaxSpeed - speedDrag),
-                EngineThrust = math.max(minAccel, untaxedAccel - accelDrag),
+                EngineThrust = accel,
                 RotationSpeed = math.max(minTurnDeg, untaxedRotationSpeedDeg - turnDrag),
                 TotalMass = mass,
             };

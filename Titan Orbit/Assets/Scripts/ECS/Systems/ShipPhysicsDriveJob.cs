@@ -45,22 +45,25 @@ namespace TitanOrbit.ECS
         /// <summary>Home planet level per TeamId byte index (length ≥ 6).</summary>
         [ReadOnly] public NativeArray<int> HomeLevelByTeam;
 
-        // --- Subtractive mass tax (from ShipCargoMobilitySettings, main-thread copy) ---
+        // --- Mass tax (from ShipCargoMobilitySettings, main-thread copy) ---
         public float MassPerGem;
         public float MassPerPerson;
         public float MassPerComponentSize;
         public float SpeedWeightPerMass;
-        public float AccelWeightPerMass;
+        public float AccelSlowdownPerMass;
         public float TurnWeightPerMass;
         public float MinSpeed;
         public float MinAccel;
         public float MinTurn;
 
         /// <summary>
-        /// Live space-brake deceleration from <see cref="ShipMassLogic.ResolveBrakeDeceleration"/>,
+        /// Authored space-brake deceleration from <see cref="ShipMassLogic.ResolveBrakeDeceleration()"/>,
         /// copied on the main thread — Burst cannot read ScriptableObjects.
         /// </summary>
         public float BrakeDeceleration;
+
+        /// <summary>How much each ship's mass weakens those brakes.</summary>
+        public float BrakeSlowdownPerMass;
 
         [ReadOnly] public ComponentLookup<PhysicsCollider> PhysicsColliders;
 
@@ -163,19 +166,24 @@ namespace TitanOrbit.ECS
                 MassPerPerson,
                 MassPerComponentSize,
                 SpeedWeightPerMass,
-                AccelWeightPerMass,
+                AccelSlowdownPerMass,
                 TurnWeightPerMass,
                 MinSpeed,
                 MinAccel,
                 MinTurn,
                 BrakeDeceleration,
+                BrakeSlowdownPerMass,
                 skipMassTax: motor.ValueRO.SkipMassTax != 0,
                 isMegaShip: megaState.ValueRO.IsMega,
                 shipPhysicsRadius: PhysicsColliders.HasComponent(entity)
                     ? ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(
                         PhysicsColliders[entity], transform.ValueRO)
                     : -1f,
-                pointGuns: PointGuns != 0);
+                pointGuns: PointGuns != 0,
+                shipHullHalfExtents: PhysicsColliders.HasComponent(entity)
+                    ? ShipPhysicsDriveLogic.MeasurePhysicsHullHalfExtentsXZ(
+                        PhysicsColliders[entity], transform.ValueRO)
+                    : float2.zero);
 
             CommitFlight(ref physicsVelocity, ref kinematics, physicsVelocity.ValueRO.Linear);
         }

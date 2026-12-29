@@ -108,7 +108,10 @@ namespace TitanOrbit.ECS
             float mapH,
             float dt)
         {
-            if (!orbitLookup.HasComponent(entity) || !orbitLookup[entity].UsingOrbitMotor)
+            // A hit lands after the motor ran, so the hold has to look at the knock itself.
+            if (!orbitLookup.HasComponent(entity)
+                || !orbitLookup[entity].UsingOrbitMotor
+                || orbitLookup[entity].KnockedLoose)
                 return;
             if (moonLookup.HasComponent(entity))
             {

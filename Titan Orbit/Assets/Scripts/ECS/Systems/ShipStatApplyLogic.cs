@@ -52,11 +52,18 @@ namespace TitanOrbit.ECS
         public uint AppliedMatchBonusSeed;
 
         /// <summary>
-        /// Which hull-mass formula wrote <see cref="ShipMotorConfig.HullMassReference"/>.
-        /// Older ships stored a client-only box volume. A mismatch forces one re-apply
-        /// so client and server share the prefab-scale mass.
+        /// <see cref="StatMassRates.Revision"/> this hull was weighed with. An Inspector edit
+        /// to the mass table in Play Mode raises that number, and the mismatch re-weighs the ship.
         /// </summary>
-        public byte AppliedHullMassFormula;
+        public int AppliedMassRatesRevision;
+
+        /// <summary>
+        /// <see cref="ShipHullColliderState.AppliedEquipmentScaleKey"/> seen at last apply.
+        /// Clients re-apply another player's ship when this differs, or its speed, turn, and
+        /// ram would stay at the pre-purchase values. Hull mass does not depend on this. It
+        /// arrives in <see cref="ShipState.HullMass"/>.
+        /// </summary>
+        public int AppliedHullGearKey;
     }
 
     /// <summary>
@@ -65,7 +72,8 @@ namespace TitanOrbit.ECS
     /// PerExtraLevel), and writes untaxed MaxSpeed / EngineThrust (= accel) / RotationSpeed onto
     /// ShipMotorConfig. Live subtractive mass tax
     /// (<see cref="ShipMobilityResolution"/> / <see cref="ShipCargoMobilitySettings"/>) runs each
-    /// drive tick from current gems/people + ComponentSize. Also writes ShipState, ShipWeaponConfig,
+    /// drive tick from current gems/people + hull mass. Hull mass is the same final stats run
+    /// through <see cref="StatMassRates"/>. Also writes ShipState, ShipWeaponConfig,
     /// and ShipVitalsConfig. Called by ShipStatApplySystem (server + client prediction),
     /// ShipAttributeUpgradeLogic (purchase), and respawn/rejoin flows.
     /// <para>
@@ -79,11 +87,6 @@ namespace TitanOrbit.ECS
         /// <summary>Scratch for "is this B-key bank still owned?" after a gear discard.</summary>
         static readonly int[] s_OwnedBankScratch = new int[16];
 
-        /// <summary>
-        /// Bumped when <see cref="ResolveSharedHullComponentSize"/> changes.
-        /// Ships still stamped with an older formula re-apply once.
-        /// </summary>
-        public const byte HullMassFormulaVersion = 1;
 
         static PlanetShipFamilyConfig s_config;
 
@@ -441,6 +444,12 @@ namespace TitanOrbit.ECS
 
             int equipmentFingerprint = ComputeEquippedLoadoutFingerprint(em, shipEntity);
 
+            // --- Hull mass from the final stats ---
+            // [TITAN-ORBIT] Every stat adds its own bit of weight (StatMassRates asset). Level,
+            // ability purchases, gear, and cards are already in these totals, so each of them
+            // makes the ship heavier without a rule of its own. Part scale is not read.
+            float hullMass = StatMassRates.Load().ComputeHullMass(in effective, isTitan: false);
+
             // --- ShipState caps (health, gems, energy, people) — server / authoritative only ---
             // [NETCODE] Client must not overwrite ghosted ShipState; snapshot owns Health/caps.
             if (writeGhostedShipState && em.HasComponent<ShipState>(shipEntity))
@@ -453,6 +462,7 @@ namespace TitanOrbit.ECS
                 ship.GemCapacity = Mathf.Max(0f, effective.maxGems);
                 ship.MaxEnergy = Mathf.Max(1f, effective.energyCap);
                 ship.PeopleCapacity = Mathf.Max(0, Mathf.RoundToInt(effective.maxPeople));
+                ship.HullMass = hullMass;
                 ship.ShipLevel = shipLevel;
                 ship.BranchIndex = branchIndex;
                 ship.Health = Mathf.Clamp(ship.Health, 0f, ship.MaxHealth);
@@ -664,31 +674,6 @@ namespace TitanOrbit.ECS
                     ? effective.accelerationCap
                     : moveVal);
 
-                // --- ComponentSize (prefab module scales × attribute grow × tier) ---
-                // [TITAN-ORBIT] One formula on the dedicated server and the client.
-                // Box-volume mass Instantiates and sees colliders the server build
-                // strips. The client then taxed cruise down to minSpeed (the chip
-                // showed 1) while the authoritative hull kept the light prefab mass
-                // and flew faster. Module scales exist on the prefab asset either way.
-                float liveComponentSize = ResolveSharedHullComponentSize(
-                    chassisId, hasAttrs ? attrs : default, shipLevel);
-                if (liveComponentSize <= 0.0001f)
-                    liveComponentSize = TryGetChassisComponentMass(chassisId);
-
-                float liveHullSize = ShipMassLogic.ComputeHullMassReference(
-                    liveComponentSize, ShipMassLogic.DefaultBaseMass);
-
-                // [TITAN-ORBIT] Mass reference uses level-1 Extra Level health (ability 0).
-                ShipComponentAbilityStats levelOneStats =
-                    partSum.MatchedComponentIds != null && partSum.MatchedComponentIds.Count > 0
-                        ? ShipComponentExtraLevelMath.AggregateAndEvaluate(
-                            partSum.MatchedComponentIds,
-                            partSum.PerComponentStats,
-                            shipLevel: 1,
-                            storeExtraStartIndex: partSum.StoreExtraStartIndex)
-                        : ShipComponentStoreData.GetEffectiveStatsAtShipLevel(summed, 1);
-                float referenceHealth = Mathf.Max(1f, levelOneStats.healthCap);
-
                 var motor = em.GetComponentData<ShipMotorConfig>(shipEntity);
                 motor.MaxSpeed = moveVal;
                 motor.BaseMaxSpeed = baseMoveVal;
@@ -696,11 +681,9 @@ namespace TitanOrbit.ECS
                 motor.RotationSpeed = turnVal;
                 // [TITAN-ORBIT] Space brakes come from ShipSpaceBrakeSettings, not the chassis.
                 motor.BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
-                // Regular hulls stay at bake mass (1). MEGA apply writes 220; leaving that
-                // after RestorePreviousHull made PhysicsMass / bounce still feel like a Titan.
-                motor.Mass = ShipMassLogic.DefaultBaseMass;
-                motor.HullMassReference = liveHullSize;
-                motor.ChassisReferenceHealth = referenceHealth;
+                // [NETCODE] The server also ghosts this as ShipState.HullMass. On a client this
+                // line is only the value until ShipStatApplySystem copies the server's over it.
+                motor.HullMassReference = hullMass;
                 // [TITAN-ORBIT] Ram/grind rating — Extra Level family sum (ship level +
                 // Fire Power purchases). Must overwrite MEGA leftovers: Titan apply stamps
                 // summed-part ram here, and a missing write left that rating on the L6 hull
@@ -753,17 +736,17 @@ namespace TitanOrbit.ECS
                     em.AddComponentData(shipEntity, new ShipVitalsState());
             }
 
-            // --- Whole-hull tier size (+10% per ship level above 1) ---
-            // [TITAN-ORBIT] Uniform LocalTransform.Scale — not per-component mesh grow.
+            // --- Whole-hull size: always 1× ---
+            // [TITAN-ORBIT] Ship levels, ability upgrades and GEAR grow the parts instead
+            // (ShipComponentAttributeScaleLogic).
+            // Still written here because this entity may have been a Titan, which uses its own scale.
             // Visual proxies use Scale × ShipPresentationScale; muzzles / hit radii read Scale too.
-            // Fire power is unchanged by this (family catalog stats + attrs).
             if (em.HasComponent<LocalTransform>(shipEntity))
             {
                 var lt = em.GetComponentData<LocalTransform>(shipEntity);
-                float tierScale = BodyCollisionMath.GetShipTierScale(shipLevel);
-                if (!Mathf.Approximately(lt.Scale, tierScale))
+                if (!Mathf.Approximately(lt.Scale, BodyCollisionMath.ShipHullScale))
                 {
-                    lt.Scale = tierScale;
+                    lt.Scale = BodyCollisionMath.ShipHullScale;
                     em.SetComponentData(shipEntity, lt);
                 }
             }
@@ -796,7 +779,8 @@ namespace TitanOrbit.ECS
                 AppliedAttributeSum = attributeSum,
                 AppliedEquipmentFingerprint = equipmentFingerprint,
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
-                AppliedHullMassFormula = HullMassFormulaVersion,
+                AppliedMassRatesRevision = StatMassRates.Revision,
+                AppliedHullGearKey = ReadHullGearKey(em, shipEntity),
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);
@@ -805,6 +789,15 @@ namespace TitanOrbit.ECS
             else
                 em.AddComponentData(shipEntity, chassisState);
         }
+
+        /// <summary>
+        /// Gear key the hull collider was last baked with. Reads one int, so
+        /// <see cref="ShipStatApplySystem"/> can check every ship without hashing its gear.
+        /// </summary>
+        public static int ReadHullGearKey(EntityManager em, Entity shipEntity) =>
+            em.HasComponent<ShipHullColliderState>(shipEntity)
+                ? em.GetComponentData<ShipHullColliderState>(shipEntity).AppliedEquipmentScaleKey
+                : 0;
 
         /// <summary>
         /// Hash of equipped store components + cards. Orbit purchases call ApplyToShip immediately;
@@ -902,7 +895,7 @@ namespace TitanOrbit.ECS
         /// Store extras resolve from any family catalog so a foreign engine keeps its PerExtra.
         /// Ship/ability scaling happens in ApplyToShip via AggregateAndEvaluate.
         /// </summary>
-        static bool TryGetChassisPartSum(
+        public static bool TryGetChassisPartSum(
             EntityManager em,
             Entity shipEntity,
             string chassisId,
@@ -990,7 +983,26 @@ namespace TitanOrbit.ECS
             ShipFamilyDefinition hullFamily,
             System.Collections.Generic.IReadOnlyList<int> componentFleetFamilyIndex)
         {
-            int count = stats != null ? stats.Count : 0;
+            System.Collections.Generic.List<ShipFamilySpecialBonuses> fleets = ResolvePartFleets(
+                stats != null ? stats.Count : 0, hullFamily, componentFleetFamilyIndex);
+
+            ShipComponentAbilityStats evaluated = ShipComponentExtraLevelMath.AggregateAndEvaluate(
+                ids, stats, shipLevel, in abilities, storeExtraStartIndex, fleets);
+            evaluated = ShipComponentExtraLevelMath.ApplyMobilityPenalties(evaluated, shipLevel);
+            if (hullFamily != null)
+                evaluated = ApplyHullFallbacksWithFleet(evaluated, hullFamily);
+            return evaluated;
+        }
+
+        /// <summary>
+        /// One fleet roll per part row: the hull's roll for chassis rows, the purchase
+        /// moon's roll for store rows.
+        /// </summary>
+        public static System.Collections.Generic.List<ShipFamilySpecialBonuses> ResolvePartFleets(
+            int count,
+            ShipFamilyDefinition hullFamily,
+            System.Collections.Generic.IReadOnlyList<int> componentFleetFamilyIndex)
+        {
             var fleets = new System.Collections.Generic.List<ShipFamilySpecialBonuses>(count);
             ShipFamilySpecialBonuses hullFleet = hullFamily != null
                 ? hullFamily.ResolveSpecialBonuses()
@@ -1006,12 +1018,7 @@ namespace TitanOrbit.ECS
                     : hullFleet);
             }
 
-            ShipComponentAbilityStats evaluated = ShipComponentExtraLevelMath.AggregateAndEvaluate(
-                ids, stats, shipLevel, in abilities, storeExtraStartIndex, fleets);
-            evaluated = ShipComponentExtraLevelMath.ApplyMobilityPenalties(evaluated, shipLevel);
-            if (hullFamily != null)
-                evaluated = ApplyHullFallbacksWithFleet(evaluated, hullFamily);
-            return evaluated;
+            return fleets;
         }
 
         /// <summary>
@@ -1214,80 +1221,6 @@ namespace TitanOrbit.ECS
                 in attrs,
                 fallbackDamage,
                 fallbackRate);
-        }
-
-        /// <summary>
-        /// Prefab module-scale mass with no attribute or tier grow.
-        /// Used when <see cref="ResolveSharedHullComponentSize"/> cannot see the chassis.
-        /// </summary>
-        static float TryGetChassisComponentMass(string chassisId)
-        {
-            var config = Config;
-            if (config == null || string.IsNullOrEmpty(chassisId))
-                return 0f;
-
-            var tier = config.GetTierEntryForChassisId(chassisId);
-            if (tier?.prefab == null)
-                return 0f;
-
-            string familyPrefix = "AstroEagle";
-            int underscore = chassisId.IndexOf('_');
-            if (underscore > 0)
-                familyPrefix = chassisId.Substring(0, underscore);
-
-            return ChassisComponentStats.ComputeComponentMassFromTransform(tier.prefab.transform, familyPrefix);
-        }
-
-        /// <summary>
-        /// Hull bulk for mass tax. Prefab module scales, times each part group's
-        /// attribute-grow factor, times ship-tier scale. No Instantiate, so the
-        /// dedicated server and the client write the same
-        /// <see cref="ShipMotorConfig.HullMassReference"/>.
-        /// </summary>
-        static float ResolveSharedHullComponentSize(
-            string chassisId,
-            in ShipAttributeUpgradeState attrs,
-            int shipLevel)
-        {
-            var config = Config;
-            if (config == null || string.IsNullOrEmpty(chassisId))
-                return 0f;
-
-            var tier = config.GetTierEntryForChassisId(chassisId);
-            if (tier?.prefab == null)
-                return 0f;
-
-            string familyPrefix = "AstroEagle";
-            int underscore = chassisId.IndexOf('_');
-            if (underscore > 0)
-                familyPrefix = chassisId.Substring(0, underscore);
-
-            ChassisComponentStats stats = ChassisComponentStats.FromTransform(
-                tier.prefab.transform, familyPrefix);
-            ShipComponentAttributeScaleLogic.ProfileScaleRates rates =
-                ShipComponentAttributeScaleLogic.BuildRatesFromProfileSet(
-                    ShipFamilyPartCalcProfileSet.LoadShared());
-            ShipComponentAttributeScaleLogic.ComputeScaleFactors(
-                attrs,
-                rates,
-                out float cockpitScale,
-                out float wingScale,
-                out float weaponScale,
-                out float engineScale,
-                out float thrusterScale,
-                out float tailScale,
-                out float partScale);
-
-            float tierScale = BodyCollisionMath.GetShipTierScale(shipLevel);
-            return stats.ComputeComponentMassWithUpgradeScale(
-                cockpitScale,
-                wingScale,
-                weaponScale,
-                engineScale,
-                thrusterScale,
-                tailScale,
-                partScale,
-                tierScale);
         }
     }
 }

@@ -3,16 +3,20 @@ using UnityEngine;
 namespace TitanOrbit.Data
 {
     /// <summary>
-    /// [UNITY] Designer-tunable cargo + hull size → mobility tax.
-    /// One mass number feeds Speed / Accel / Turn subtractive drag — no per-stat gem weights,
-    /// no ×10 thrust visibility, no F/m for flight accel. Turn tax is degrees per second,
-    /// the same unit as family <c>turnSpeed</c> and motor RotationSpeed.
+    /// [UNITY] Designer-tunable cargo + hull mass → mobility tax.
+    /// One mass number feeds Speed / Turn drag and the Accel / Brake slowdown — no per-stat gem
+    /// weights, no ×10 thrust visibility. Turn tax is degrees per second, the same unit as
+    /// family <c>turnSpeed</c> and motor RotationSpeed.
     /// <para>
     /// [TITAN-ORBIT] Mental model:
-    /// <c>totalMass = gems×MassPerGem + people×MassPerPerson + componentSize×MassPerComponentSize</c>
-    /// then <c>stat' = max(floor, untaxed − totalMass × WeightPerMass)</c>.
-    /// Gems/people are <b>current</b> counts at drive/HUD time; componentSize is live hull size
-    /// (box × attribute grow × tier, then hull scale — stored as HullMassReference).
+    /// <c>totalMass = gems×MassPerGem + people×MassPerPerson + hullMass×MassPerComponentSize</c>.
+    /// Speed and turn subtract: <c>stat' = max(floor, untaxed − totalMass × WeightPerMass)</c>.
+    /// Accel and brakes divide: <c>stat' = untaxed / (1 + totalMass × SlowdownPerMass)</c>, so a
+    /// heavy ship loses a share of its thrust and stopping power however big those numbers are.
+    /// Titans take the accel and brake part only.
+    /// Gems/people are <b>current</b> counts at drive/HUD time. hullMass is the ship's final
+    /// stats run through <see cref="StatMassRates"/> (stored as HullMassReference). Tune how
+    /// heavy ships are over there, and what that weight costs them here.
     /// </para>
     /// Sole asset: <c>Assets/Resources/ShipCargoMobilitySettings.asset</c>
     /// (Create via Assets → Create → Titan Orbit → Ship Cargo Mobility Settings).
@@ -57,20 +61,21 @@ namespace TitanOrbit.Data
         [Header("Mass contributors (build totalMass)")]
         [Tooltip(
             "How much one carried gem adds to totalMass. " +
-            "Also used by ShipMassLogic for orbit/recoil/ramming cargo weight.")]
+            "Bounces, recoil, and orbit use the same total.")]
         [Min(0f)]
         public float massPerGem = 0.01f;
 
         [Tooltip(
             "How much one carried person adds to totalMass. " +
-            "Also used by ShipMassLogic for orbit/recoil/ramming cargo weight. " +
+            "Bounces, recoil, and orbit use the same total. " +
             "Default higher than massPerGem so people haulers feel heavier.")]
         [Min(0f)]
         public float massPerPerson = 0.15f;
 
         [Tooltip(
-            "How much one unit of ComponentSize (live hull box size → HullMassReference) " +
-            "adds to totalMass. Bigger ships have more ComponentSize and pay more mass tax.")]
+            "Multiplier on every ship's hull mass when it goes into totalMass. " +
+            "1 = use the hull mass from the StatMassRates asset as it is. " +
+            "To change how much each stat weighs, edit StatMassRates instead.")]
         [Min(0f)]
         public float massPerComponentSize = 1f;
 
@@ -84,15 +89,28 @@ namespace TitanOrbit.Data
         public float speedWeightPerMass = 0.1f;
 
         [Tooltip(
-            "Acceleration lost per unit of totalMass (same units as chassis Accel / EngineThrust).")]
-        [Min(0f)]
-        public float accelWeightPerMass = 0.1f;
-
-        [Tooltip(
             "Yaw lost per unit of totalMass, in degrees per second. " +
             "Example: 0.05 with totalMass 50 → −2.5 °/s.")]
         [Min(0f)]
         public float turnWeightPerMass = 0.5f;
+
+        // --- Divide accel and brakes by (1 + totalMass × slowdown) ---
+
+        [Header("Heavier ships speed up and stop more slowly (all ships, Titans too)")]
+        [Tooltip(
+            "How much mass weakens acceleration: accel / (1 + totalMass × this). " +
+            "At 0.003, mass 80 keeps 81% and mass 200 keeps 63%. " +
+            "0 = mass does not change acceleration.")]
+        [Min(0f)]
+        public float accelSlowdownPerMass = 0.003f;
+
+        [Tooltip(
+            "How much mass weakens the space brakes: brakes / (1 + totalMass × this). " +
+            "At 0.003, mass 80 keeps 81% and mass 200 keeps 63%. " +
+            "The brake strength itself is on the ShipSpaceBrakeSettings asset. " +
+            "0 = every ship brakes the same.")]
+        [Min(0f)]
+        public float brakeSlowdownPerMass = 0.003f;
 
         // --- Absolute floors after subtract ---
 
@@ -104,8 +122,7 @@ namespace TitanOrbit.Data
         public float minSpeed = 0.1f;
 
         [Tooltip(
-            "Minimum acceleration after subtractive mass tax. " +
-            "0 allows mass tax to zero accel.")]
+            "Minimum acceleration after the mass slowdown, for regular ships and Titans.")]
         [Min(0f)]
         public float minAccel = 0.1f;
 
@@ -129,8 +146,9 @@ namespace TitanOrbit.Data
             massPerPerson = Mathf.Max(0f, massPerPerson);
             massPerComponentSize = Mathf.Max(0f, massPerComponentSize);
             speedWeightPerMass = Mathf.Max(0f, speedWeightPerMass);
-            accelWeightPerMass = Mathf.Max(0f, accelWeightPerMass);
             turnWeightPerMass = Mathf.Max(0f, turnWeightPerMass);
+            accelSlowdownPerMass = Mathf.Max(0f, accelSlowdownPerMass);
+            brakeSlowdownPerMass = Mathf.Max(0f, brakeSlowdownPerMass);
             minSpeed = Mathf.Max(0f, minSpeed);
             minAccel = Mathf.Max(0f, minAccel);
             minTurn = Mathf.Max(0f, minTurn);

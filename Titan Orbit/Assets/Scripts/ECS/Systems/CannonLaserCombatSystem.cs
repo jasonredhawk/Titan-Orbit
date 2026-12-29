@@ -301,10 +301,10 @@ namespace TitanOrbit.ECS
                             && TryValidateLock(
                                 mega, target, ship.Team, heal, muzzle, acquireRange,
                                 mapW, mapH, moonElapsed, focusHint, preferredAim, out aimPoint);
-            // Lasers auto-aim whether or not the hull is moving or Shift is held.
-            // Only an AI titan's chosen point steers a laser without a lock.
+            // With Shift up a laser needs a lock. Point aim (a player's Shift, or an AI
+            // titan) keeps the beam on along the aim line without one.
             bool canBurn = haveLock;
-            bool mouseStream = MegaShipWeaponAim.IsBrainPointAim(in input);
+            bool mouseStream = MegaShipWeaponAim.IsPointAim(in input);
             if (!canBurn && !mouseStream)
             {
                 WriteLaserOff(gunners, mountIndex, in mount);
@@ -331,7 +331,7 @@ namespace TitanOrbit.ECS
 
             // Energy is half of firePower × fireRate per second for the whole
             // burn. Damage still ramps 50%→500% of the full rate on a locked
-            // subject (a retarget is thin again). AI point aim with no lock
+            // subject (a retarget is thin again). Point aim with no lock
             // spends the same flat rate and deals no hitscan. A partial last
             // tick scales damage by the fraction of the energy slice the pool
             // could pay.
@@ -635,7 +635,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// AI titan point aim with no lock: keep the beam on along the aim ray
+        /// Point aim with no lock: keep the beam on along the aim ray
         /// (clamped to weapon range) so it matches the projectile guns.
         /// </summary>
         static void WriteMouseAim(

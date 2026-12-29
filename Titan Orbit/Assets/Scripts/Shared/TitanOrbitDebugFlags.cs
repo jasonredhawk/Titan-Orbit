@@ -91,8 +91,8 @@ namespace TitanOrbit
 
         /// <summary>
         /// When true, holding Shift on a Titan makes its gun, missile, and sniper mounts
-        /// auto-target. When false, Shift only locks the heading and they keep aiming at
-        /// the cursor in front of the nose. Cannon lasers always auto-aim. AI Titans
+        /// auto-target. When false, Shift puts every gun and laser on the mouse in any
+        /// direction. With Shift up, cannon lasers auto-aim either way. AI Titans
         /// ignore this. Written by GameManager (<c>Mega Ships — Guns</c>). Client and
         /// dedicated server must agree, or barrels and shots point different ways.
         /// </summary>

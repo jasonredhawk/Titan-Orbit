@@ -68,9 +68,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// MEGA fire origin and direction. An AI titan's point aim may shoot behind the
-        /// nose; idle point-aim that would leave backward stays on the mount. With
-        /// neither (a player holding Shift), the shot leaves along the mount as passed in.
+        /// MEGA fire origin and direction. Point aim (Shift, or an AI titan) may shoot
+        /// behind the nose; idle point-aim that would leave backward stays on the mount.
+        /// With neither (Shift auto-targeting), the shot leaves along the mount as passed in.
         /// </summary>
         public static void ResolveMega(
             in LocalTransform hull,

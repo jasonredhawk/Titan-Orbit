@@ -42,35 +42,27 @@ namespace TitanOrbit.Editor
             };
         }
 
+        /// <summary>
+        /// Says where ship mass comes from and links the asset. Mass has no per-family setting:
+        /// one table turns every ship's stats into mass.
+        /// </summary>
         private static void DrawMassSummary(ShipFamilyDefinition def)
         {
             if (def == null)
                 return;
 
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("Ship Mass (component scales)", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Ship Mass (from stats)", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "Total mass is the sum of average localScale (x+y+z)/3 per chassis part on the reference prefab ΓÇö " +
-                "same as Starship componentMass and the speedometer MASS line (before gems). " +
-                "Typical HUD hull mass Γëê total ├ù 0.7 (hullMassScale on the ship prefab).",
+                "Every stat point adds a little mass. The rates are in the Stat Mass Rates asset and " +
+                "apply to all ships, Titans included. Part scale does not change mass. " +
+                "To see one ship's hull mass, open its prefab and look at Ship Family Stats Preview.",
                 MessageType.None);
 
             using (new EditorGUI.DisabledScope(true))
             {
-                EditorGUILayout.FloatField("Total Component Mass", def.TotalComponentMass);
-                EditorGUILayout.FloatField(
-                    "HUD Hull Mass (est.)",
-                    def.ComputeHudHullMassFromTotal());
-            }
-
-            using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(def.familyId)))
-            {
-                if (GUILayout.Button("Recalculate Mass From Reference / Upgrade Tree"))
-                {
-                    Undo.RecordObject(def, "Recalculate Ship Family Mass");
-                    def.RecalculateTotalComponentMass();
-                    EditorUtility.SetDirty(def);
-                }
+                EditorGUILayout.ObjectField(
+                    "Stat Mass Rates", StatMassRates.Load(), typeof(StatMassRates), false);
             }
 
             EditorGUILayout.EndVertical();
@@ -219,8 +211,6 @@ namespace TitanOrbit.Editor
                     _upgradeTreeList.DoLayoutList();
                     continue;
                 }
-                if (prop.name == "totalComponentMass")
-                    continue;
                 EditorGUILayout.PropertyField(prop, true);
             }
         }
@@ -288,7 +278,6 @@ namespace TitanOrbit.Editor
                     // Flush pending Inspector edits before mutating the asset outside SerializedObject.
                     serializedObject.ApplyModifiedProperties();
                     ScanFolderAndPopulate(def);
-                    def.RecalculateTotalComponentMass();
                     EditorUtility.SetDirty(def);
                     serializedObject.Update();
                     GUIUtility.ExitGUI();
@@ -1190,8 +1179,7 @@ namespace TitanOrbit.Editor
                     chassisId = chassisId,
                     upgradeTreeShipName = GetUpgradeTreeShipNameFromPrefabName(prefab.name),
                     prefab = prefab,
-                    minHomePlanetLevel = currentLevel,
-                    componentMass = def.ComputeComponentMassFromPrefab(prefab)
+                    minHomePlanetLevel = currentLevel
                 };
                 if (!ShipFamilyPowerBarNorm.TryBuildBreakdown(
                         prefab, def, shipLevel: 1, default,
@@ -1203,7 +1191,6 @@ namespace TitanOrbit.Editor
             }
 
             RefreshMaxLevelPowerScores(def, familyId);
-            def.RecalculateTotalComponentMass();
             EditorUtility.SetDirty(def);
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
@@ -1289,7 +1276,6 @@ namespace TitanOrbit.Editor
 
             Undo.RecordObject(def, "Remove Unplayable Upgrade Tree Ships");
             def.upgradeTree = kept;
-            def.RecalculateTotalComponentMass();
             EditorUtility.SetDirty(def);
             if (saveAssets)
             {
@@ -1461,7 +1447,6 @@ namespace TitanOrbit.Editor
                     continue;
                 float power = breakdown.GetUpgradeTreeSortPowerScore();
                 tier.powerScoreBreakdown = breakdown;
-                tier.componentMass = def.ComputeComponentMassFromPrefab(tier.prefab);
 
                 if (!tier.lockedInUpgradeTree)
                     unlockedWithPrefab.Add((tier, power, breakdown));
@@ -1531,7 +1516,6 @@ namespace TitanOrbit.Editor
 
             def.upgradeTree = newTree;
             RefreshMaxLevelPowerScores(def, familyId);
-            def.RecalculateTotalComponentMass();
 
             EditorUtility.SetDirty(def);
             if (saveAssets)

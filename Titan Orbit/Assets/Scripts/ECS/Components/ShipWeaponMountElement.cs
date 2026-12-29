@@ -28,7 +28,8 @@ namespace TitanOrbit.ECS
     public struct ShipWeaponMountElement : IBufferElementData
     {
         /// <summary>
-        /// Unscaled hull-root local offset from the chassis prefab bake.
+        /// Hull-root local offset in prefab units, on the grown part
+        /// (<see cref="ShipHullColliderLogic.PlaceAttachments"/>).
         /// Presentation scale is applied in <see cref="ShipWeaponPose.TryResolve"/> — do not
         /// pre-multiply when writing the buffer.
         /// </summary>

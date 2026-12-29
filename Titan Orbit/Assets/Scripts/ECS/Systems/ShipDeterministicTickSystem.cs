@@ -1,6 +1,7 @@
 using TitanOrbit.Core;
 using TitanOrbit.Data;
 using TitanOrbit.Generation;
+using TitanOrbit.Shared;
 using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
@@ -42,6 +43,8 @@ namespace TitanOrbit.ECS
         NativeList<float3> _solveV;
         NativeList<float> _solveYaw;
         NativeList<int> _shipContactCount;
+        /// <summary>1 for each body another ship really hit this tick.</summary>
+        NativeList<byte> _shipHit;
         /// <summary>Earliest fresh-hit departure this tick. Later contacts must not rewind again.</summary>
         NativeList<float3> _freshP;
         /// <summary>Hit time of <see cref="_freshP"/>. 2 means no fresh hit yet.</summary>
@@ -101,6 +104,7 @@ namespace TitanOrbit.ECS
             _solveV = new NativeList<float3>(32, Allocator.Persistent);
             _solveYaw = new NativeList<float>(32, Allocator.Persistent);
             _shipContactCount = new NativeList<int>(32, Allocator.Persistent);
+            _shipHit = new NativeList<byte>(32, Allocator.Persistent);
             _freshP = new NativeList<float3>(32, Allocator.Persistent);
             _freshT = new NativeList<float>(32, Allocator.Persistent);
             _overlapP = new NativeList<float3>(32, Allocator.Persistent);
@@ -153,6 +157,8 @@ namespace TitanOrbit.ECS
                 _solveYaw.Dispose();
             if (_shipContactCount.IsCreated)
                 _shipContactCount.Dispose();
+            if (_shipHit.IsCreated)
+                _shipHit.Dispose();
             if (_freshP.IsCreated)
                 _freshP.Dispose();
             if (_freshT.IsCreated)
@@ -235,6 +241,7 @@ namespace TitanOrbit.ECS
                 simTick = predictTime.ServerTick.TickIndexForValidTick;
             }
 
+            Entity localShip = Entity.Null;
             _simTick = simTick;
             _clientBreaksActive = isClient;
             if (isClient)
@@ -255,13 +262,21 @@ namespace TitanOrbit.ECS
             var loadoutLookup = SystemAPI.GetComponentLookup<ShipLoadoutState>(true);
             var territoryLookup = SystemAPI.GetComponentLookup<ShipTerritoryBoostLatch>(true);
             var asteroidContactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
+            var orbitLookup = SystemAPI.GetComponentLookup<ShipOrbitState>(false);
             var remoteMotorLookup = SystemAPI.GetComponentLookup<ShipRemoteMotorState>(false);
             var remoteHistoryLookup = SystemAPI.GetBufferLookup<ShipRemoteMotorHistoryElement>(false);
             var inputLookup = SystemAPI.GetComponentLookup<ShipInput>(true);
 
             // Before the gather: a replayed hull's pose for this tick is the one that bounces below.
             if (isClient && forwardTick)
+            {
+                _rollingBack = false;
                 ReplayTouchedRemotes(ref state, simTick, dt, mapW, mapH, mobility);
+            }
+            else if (isClient)
+            {
+                StepRollbackHulls(ref state, simTick, dt, mapW, mapH, mobility);
+            }
 
             _bodies.Clear();
             foreach (var (transform, velocity, shipState, entity) in SystemAPI
@@ -326,7 +341,12 @@ namespace TitanOrbit.ECS
                     mobility, write: true, integrate: true, dt, mapW, mapH,
                     integratedVelocity: flight);
                 if (isClient)
-                    RememberLocalBody(simTick, _bodies[_bodies.Length - 1]);
+                {
+                    localShip = entity;
+                    RememberLocalBody(
+                        simTick, _bodies[_bodies.Length - 1],
+                        kinematicsLookup.HasComponent(entity) ? kinematicsLookup[entity] : default);
+                }
             }
 
             if (isClient)
@@ -355,7 +375,17 @@ namespace TitanOrbit.ECS
                 float3 motorVel = default;
                 LocalTransform bodyPose = transform.ValueRO;
                 bool writeRemote = false;
-                if (useMotor)
+                int rollback = useMotor && !forwardTick ? RollbackSlot(entity) : 0;
+                if (rollback != 0)
+                {
+                    // Rolling back with the local ship, so the two bounce off each other again.
+                    ShipRemoteMotorState rolled = _replayHulls[rollback - 1].Motor;
+                    motorPos = rolled.Position;
+                    motorVel = rolled.Velocity;
+                    bodyPose.Rotation = rolled.Rotation;
+                    writeRemote = true;
+                }
+                else if (useMotor)
                 {
                     ShipRemoteMotorState remoteMotor = remoteMotorLookup[entity];
                     motorPos = remoteMotor.Position;
@@ -386,6 +416,12 @@ namespace TitanOrbit.ECS
                     shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: writeRemote, integrate: false, dt, mapW, mapH,
                     remote: useMotor, usePose: useMotor, posePosition: motorPos, poseVelocity: motorVel);
+                if (rollback != 0)
+                {
+                    ShipTickBody rolledBody = _bodies[_bodies.Length - 1];
+                    rolledBody.Replay = rollback;
+                    _bodies[_bodies.Length - 1] = rolledBody;
+                }
             }
             }
 
@@ -399,6 +435,14 @@ namespace TitanOrbit.ECS
                 ReadSolveInputs(
                     ref body, megaLookup, motorLookup, shipLookup,
                     loadoutLookup, territoryLookup, asteroidContactLookup);
+                if (body.Replay != 0)
+                {
+                    // The stored contact is from the newest tick. This hull is back in an older one.
+                    ShipAsteroidContactState rock = _replayHulls[body.Replay - 1].RockContact;
+                    body.InRockContact = rock.InContact;
+                    body.PunchThrough = rock.PunchThrough;
+                }
+
                 _bodies[i] = body;
                 anyRemote |= body.Remote != 0;
             }
@@ -430,15 +474,16 @@ namespace TitanOrbit.ECS
                 Dt = dt,
                 MapW = mapW,
                 MapH = mapH,
-                Restitution = rockSettings.BounceRestitution,
-                MassPerSize = rockSettings.CollisionMassPerSize,
+                Tuning = ContactTuning.From(rockSettings),
                 Elapsed = elapsed,
             }.Run();
+            if (localShip != Entity.Null)
+                CueLocalShipHit(localShip, simTick, forwardTick);
 
             for (int i = 0; i < count; i++)
             {
                 ShipTickBody body = _bodies[i];
-                if (body.HasRockContact == 0 || body.PunchThrough == 0)
+                if (body.HasRockContact == 0 || body.PunchThrough == 0 || body.Replay != 0)
                     continue;
                 ShipAsteroidContactState contact = asteroidContactLookup[body.Entity];
                 contact.PunchThrough = 1;
@@ -450,6 +495,12 @@ namespace TitanOrbit.ECS
                 ShipTickBody body = _bodies[i];
                 if (body.Write == 0)
                     continue;
+                if (body.Replay != 0)
+                {
+                    StoreReplayBody(solver, _replayHulls, remoteHistoryLookup, i, dt, mapW, mapH);
+                    continue;
+                }
+
                 if (!transformLookup.HasComponent(body.Entity) || !kinematicsLookup.HasComponent(body.Entity))
                     continue;
                 // Interpolated remotes have no PhysicsVelocity. Predicted hulls still do.
@@ -473,7 +524,23 @@ namespace TitanOrbit.ECS
 
                 var kin = kinematicsLookup[body.Entity];
                 kin.Velocity = vel;
+                // A remote's count is on its motor. This copy is whatever the ghost last sent.
+                if (_shipHit[i] != 0 && body.Remote == 0)
+                {
+                    kin.ShipHits++;
+                    kin.LastShipHitBy = HardestHitPartner(i);
+                }
+
                 kinematicsLookup[body.Entity] = kin;
+
+                // Let go of the orbit ring, or it would delete the speed this hit just gave.
+                // Remotes keep theirs on the motor (ApplyRemoteHit).
+                if (_shipHit[i] != 0 && body.Remote == 0 && orbitLookup.HasComponent(body.Entity))
+                {
+                    ShipOrbitState orbit = orbitLookup[body.Entity];
+                    orbit.KnockedLoose = true;
+                    orbitLookup[body.Entity] = orbit;
+                }
 
                 if (velocityLookup.HasComponent(body.Entity))
                 {
@@ -512,6 +579,15 @@ namespace TitanOrbit.ECS
                 }
             }
 
+            if (_rollingBack)
+            {
+                WriteReplayHulls(ref state, mapW, mapH);
+                DropOldRemoteContacts(localShip);
+            }
+
+            if (localShip != Entity.Null)
+                KeepPredictedHits(ref state, localShip, simTick, forwardTick, mapW, mapH);
+
             // Forward tick only. A rollback must not wipe the live contact that the
             // remote position correction reads next tick.
             if (!isClient || forwardTick)
@@ -536,6 +612,7 @@ namespace TitanOrbit.ECS
                 SolveV = _solveV,
                 SolveYaw = _solveYaw,
                 ShipContactCount = _shipContactCount,
+                ShipHit = _shipHit,
                 FreshP = _freshP,
                 FreshT = _freshT,
                 OverlapP = _overlapP,
@@ -709,6 +786,23 @@ namespace TitanOrbit.ECS
             hull.InContactHull = 1;
             hull.HullOutwardNormal += outward;
             contacts[ship] = hull;
+        }
+
+        /// <summary>Hands the local ship's hardest bounce this tick to the crash sound. Client only.</summary>
+        void CueLocalShipHit(Entity localShip, uint tick, bool forwardTick)
+        {
+            float hardest = 0f;
+            for (int c = 0; c < _shipContacts.Length; c++)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = _shipContacts[c];
+                if (_bodies[contact.IndexA].Entity != localShip && _bodies[contact.IndexB].Entity != localShip)
+                    continue;
+                if (ShipCollisionImpulseLogic.IsShipShipHit(in contact))
+                    hardest = math.max(hardest, contact.HitSpeed);
+            }
+
+            if (hardest > 0f)
+                ShipShipBumpCue.NoteImpact(tick, hardest, forwardTick);
         }
 
         void FlushScratch(ref SystemState state)
@@ -909,6 +1003,7 @@ namespace TitanOrbit.ECS
             ReadHullFootprint(
                 entity, transform.Scale, hulls,
                 out float2 halfExtents, out float bevel, out float2 localCenter);
+            float mass = CollisionMass(entity, motors, ships, mobility);
             bodies.Add(new ShipTickBody
             {
                 Entity = entity,
@@ -916,7 +1011,8 @@ namespace TitanOrbit.ECS
                 PrePosition = start,
                 Velocity = velocity,
                 Rotation = transform.Rotation,
-                Mass = CollisionMass(entity, motors, ships, mobility),
+                Mass = mass,
+                ThrustStep = ThrustStep(entity, motors, mass, mobility, dt),
                 Radius = HullRadius(entity, transform.Scale, radii, colliders),
                 HullHalfExtents = halfExtents,
                 HullBevel = bevel,
@@ -964,11 +1060,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Mass for this tick's bounce. Same total the speed tax uses: hull reference
-        /// times the cargo weight per component size, plus gems and people. The ramming
-        /// figure (linear HP bulk and a 2.5× gem scale) made a loaded hull so heavy
-        /// that it stopped bouncing off ships and smaller rocks. Titans still floor
-        /// at the catalog hull mass; their cruise stays untaxed.
+        /// Mass for this tick's bounce: hull mass from stats, plus gems and people. The speed
+        /// tax, recoil, and orbit use the same total. Titans have no minimum here, so a light
+        /// Titan gets pushed like any other light ship.
         /// </summary>
         static float CollisionMass(
             Entity entity,
@@ -981,20 +1075,32 @@ namespace TitanOrbit.ECS
 
             ShipMotorConfig motor = motors[entity];
             ShipState ship = ships[entity];
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float componentSize = motor.HullMassReference > 0f
-                ? motor.HullMassReference
-                : math.max(ShipMassLogic.MinMass, baseMass * ShipMassLogic.HullMassScale);
-            float mass = ShipMobilityResolution.ComputeTotalMassBurst(
+            return ShipMassLogic.ComputeShipMass(
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 ship.CurrentGems,
                 ship.CurrentPeople,
-                componentSize,
                 mobility.massPerGem,
                 mobility.massPerPerson,
                 mobility.massPerComponentSize);
-            if (motor.SkipMassTax != 0)
-                mass = math.max(mass, MegaShipCatalog.MinHullCollisionMass);
-            return math.max(ShipCollisionImpulseLogic.MinCollisionMass, mass);
+        }
+
+        /// <summary>
+        /// Speed this ship's engine adds in one tick at its current weight. The solve uses it to
+        /// tell a held push from a hit. It does not depend on whether the player is thrusting
+        /// right now, so a late input cannot give client and server different bounces.
+        /// </summary>
+        internal static float ThrustStep(
+            Entity entity,
+            ComponentLookup<ShipMotorConfig> motors,
+            float mass,
+            ShipCargoMobilitySettings mobility,
+            float dt)
+        {
+            if (!motors.HasComponent(entity) || mobility == null)
+                return 0f;
+            return math.max(0f, motors[entity].EngineThrust)
+                / ShipMobilityResolution.ComputeMassSlowdown(mass, mobility.accelSlowdownPerMass)
+                * dt;
         }
 
         static GemCollectMath.HullCollectFootprint FootprintOf(in ShipTickBody body)
@@ -1116,6 +1222,7 @@ namespace TitanOrbit.ECS
             entry.AppliedYaw = 0f;
             entry.AppliedVX = 0f;
             entry.AppliedVZ = 0f;
+            entry.ShipHits = motor.ShipHits;
             history[slot] = entry;
         }
 
@@ -1129,6 +1236,8 @@ namespace TitanOrbit.ECS
             /// <summary>Yaw of the covering box. Asteroid tests use this, not a circle.</summary>
             public quaternion Rotation;
             public float Mass;
+            /// <summary>Speed the engine adds in one tick at this weight. Tells a held push from a hit.</summary>
+            public float ThrustStep;
             /// <summary>Planar circle used when the covering box is not baked yet.</summary>
             public float Radius;
             /// <summary>World XZ half extents of the covering collider. X is right, Y is forward.</summary>
@@ -1298,6 +1407,10 @@ namespace TitanOrbit.ECS
             public float BodyRadius;
             public float ShieldRadius;
             public TeamId Owner;
+            /// <summary>Weighs against the ship to soften a heavy ship's bounce. The body itself never moves.</summary>
+            public float Mass;
+            /// <summary>Orbit velocity of a moon. Zero for a planet.</summary>
+            public float3 Velocity;
         }
     }
 
