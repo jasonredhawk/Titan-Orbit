@@ -214,6 +214,13 @@ namespace TitanOrbit.ECS
         const float CombatFarLean = 1.1f;
         /// <summary>The same once regular guns are in range. Inside <see cref="CombatPointFireDot"/>.</summary>
         const float CombatNearLean = 0.6f;
+        /// <summary>
+        /// The same while strafing a titan (about 14 degrees). Sliding fast sideways moves the lead
+        /// up to 17 degrees the other way, and both have to fit inside <see cref="CombatPointFireDot"/>.
+        /// </summary>
+        const float TitanStrafeLean = 0.25f;
+        /// <summary>Gap kept between the hulls when flying past a titan.</summary>
+        const float TitanPassGap = 1.5f;
         /// <summary>Shortest look ahead for obstacles while breaking away.</summary>
         const float CombatBreakLook = 14f;
         /// <summary>
@@ -508,6 +515,10 @@ namespace TitanOrbit.ECS
             public float3 Position;
             /// <summary>Planar velocity from <see cref="ShipKinematics"/>. Zero when that component is missing.</summary>
             public float3 Velocity;
+            /// <summary>Farthest the hull sticks out from <see cref="Position"/>, from <see cref="MeasureHullReach"/>.</summary>
+            public float HullReach;
+            /// <summary>1 for a titan. Its hull is several times the size of a regular ship's.</summary>
+            public byte IsTitan;
             public byte Dead;
             public byte Landed;
             public int PeopleCapacity;
@@ -1109,12 +1120,7 @@ namespace TitanOrbit.ECS
                     isTitan = true;
                 }
                 // Any part of the hull inside the moon shell starts its landing.
-                float hullReach = 0f;
-                if (em.HasComponent<PhysicsCollider>(shipEntity) &&
-                    ShipPhysicsDriveLogic.TryGetHullOrbitBox(
-                        em.GetComponentData<PhysicsCollider>(shipEntity), shipTransform,
-                        out float3 hullCenter, out float2 hullHalf, out _))
-                    hullReach = math.length(hullHalf) + math.distance(hullCenter.xz, pos.xz);
+                float hullReach = MeasureHullReach(em, shipEntity, shipTransform);
                 float energyRegen = 5f;
                 float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
                 if (em.HasComponent<ShipVitalsConfig>(shipEntity))
@@ -1167,7 +1173,7 @@ namespace TitanOrbit.ECS
                 // throttle that close on the goal instead of orbiting it.
                 HoldFlightLine(
                     ref input, ref brain, motor, ship, brake, openAim, openThrust, slidingIntoMoon,
-                    fighting, titanGunAim, isTitan,
+                    fighting, titanGunAim, isTitan, hullReach,
                     landed, docking, inOrbit, pos, rotation, velocity, planets.AsArray(), ships.AsArray(),
                     gunRange, orbitElapsed, now, mapW, mapH);
                 // Fight headings are eased after asteroid steering, so a rock tangent
@@ -3264,7 +3270,7 @@ namespace TitanOrbit.ECS
                         marked.Dead == 0 &&
                         marked.Team != ship.Team &&
                         marked.Team != TeamId.None &&
-                        ToroidalMapEcs.ToroidalDistance(pos, marked.Position, mapW, mapH) <= AttackDetectRange(gunRange))
+                        EnemyDistance(pos, marked, mapW, mapH) <= AttackDetectRange(gunRange))
                     {
                         SetAttack(ref brain, marked, now);
                         return;
@@ -4035,7 +4041,10 @@ namespace TitanOrbit.ECS
                     aim = brain.Goal;
                     {
                         float dist = ToroidalMapEcs.ToroidalDistance(pos, aim, mapW, mapH);
-                        TickEngage(ref brain, now, dist, inOrbit, AttackDetectRange(gunRange), chaseAcrossMap);
+                        bool haveTarget = TryShip(ships, brain.GoalNetworkId, out ShipSnap aimed);
+                        TickEngage(
+                            ref brain, now, haveTarget ? EnemyDistance(pos, aimed, mapW, mapH) : dist,
+                            inOrbit, AttackDetectRange(gunRange), chaseAcrossMap);
                         bool trackingEnemy = brain.GoalNetworkId != 0;
                         // A ping with no hull still flies to the goal. A tracked hull
                         // uses the engage phase. Coasting inside a ring hands the ship
@@ -4052,9 +4061,7 @@ namespace TitanOrbit.ECS
 
                         PlanetSnap orbiting = default;
                         bool leavingRing = inOrbit && TryPlanet(planets, orbitPlanetId, out orbiting);
-                        float3 targetVel = float3.zero;
-                        if (TryShip(ships, brain.GoalNetworkId, out ShipSnap aimed))
-                            targetVel = aimed.Velocity;
+                        float3 targetVel = haveTarget ? aimed.Velocity : float3.zero;
                         float3 lead = LeadAim(
                             pos, velocity, brain.Goal, targetVel, bulletSpeed, gunRange, mapW, mapH);
                         // A bullet adds one latched drift, still on that ship, so the
@@ -4073,6 +4080,7 @@ namespace TitanOrbit.ECS
                             sbyte side = evading ? evadeSide : brain.ApproachSide;
                             aim = CombatFlightAim(
                                 ref brain, networkId, now, dt, pos, rotation, velocity, lead, dist, hold, detectRange,
+                                haveTarget ? FightRoom(hullReach, titanTurrets, aimed) : 0f,
                                 side, evading, titanTurrets, mapW, mapH);
                         }
 
@@ -4125,6 +4133,7 @@ namespace TitanOrbit.ECS
                             aim = CombatFlightAim(
                                 ref brain, networkId, now, dt, pos, rotation, velocity, defendLead, shotDist, hold,
                                 AttackDetectRange(gunRange),
+                                FightRoom(hullReach, titanTurrets, hostile),
                                 brain.ApproachSide, false, titanTurrets, mapW, mapH);
                             bool inRange = !inOrbit && shotDist <= gunRange;
                             if (titanTurrets && inRange)
@@ -4262,6 +4271,7 @@ namespace TitanOrbit.ECS
                     aim = CombatFlightAim(
                         ref brain, networkId, now, dt, pos, rotation, velocity, threatLead, threatDist,
                         CombatHoldDistance(AttackDetectRange(gunRange)), AttackDetectRange(gunRange),
+                        FightRoom(hullReach, titanTurrets, threat),
                         brain.ApproachSide, false,
                         false, mapW, mapH);
                     shootShip = true;
@@ -5001,6 +5011,7 @@ namespace TitanOrbit.ECS
             bool fighting,
             bool titanGunAim,
             bool isTitan,
+            float hullReach,
             bool landed,
             bool docking,
             bool inOrbit,
@@ -5109,19 +5120,35 @@ namespace TitanOrbit.ECS
                 float2 ownVelocity = hull.Velocity;
                 hull.Velocity -= new float2(enemy.Velocity.x, enemy.Velocity.z);
                 float dist = math.length(toGoal);
+                float room = FightRoom(hullReach, isTitan, enemy);
                 if (detour || inOrbit || dist < 0.05f)
                 {
+                    // Going around a rock is no reason to fly into a titan.
+                    if (!inOrbit && dist >= 0.05f && ShipSteeringLogic.KeepClear(
+                            in hull, toGoal / dist, dist, room,
+                            ref brain.ApproachSide, ref input.AimPlanarDir, ref input.Thrust))
+                        input.Overdrive &= input.Thrust;
                     brain.Steering.Thrusting = (byte)(input.Thrust ? 1 : 0);
                     return;
                 }
 
-                heading = ShipSteeringLogic.FightLean(
-                    in brain.Steering, in hull, ownVelocity, toGoal / dist, math.normalizesafe(heading),
-                    dist > gunRange || isTitan ? CombatFarLean : CombatNearLean);
+                float maxLean = dist > gunRange || isTitan ? CombatFarLean : CombatNearLean;
+                bool strafing = room > 0f && brain.Steering.Mode != ShipSteeringMode.BreakAway;
+                if (!strafing)
+                    heading = ShipSteeringLogic.FightLean(
+                        in brain.Steering, in hull, ownVelocity, toGoal / dist, math.normalizesafe(heading), maxLean);
                 thrust = input.Thrust && ShipSteeringLogic.FightThrust(
                     ref brain.Steering, in hull, toGoal / dist, dist,
                     CombatHoldDistance(AttackDetectRange(gunRange)),
                     heading, ownVelocity, now);
+                if (strafing)
+                    thrust = ShipSteeringLogic.Strafe(
+                        ref brain.Steering, in hull, toGoal / dist, dist, room, math.length(ownVelocity),
+                        dist > gunRange || isTitan ? CombatFarLean : TitanStrafeLean,
+                        now, ref brain.ApproachSide, ref heading);
+                if (ShipSteeringLogic.KeepClear(
+                        in hull, toGoal / dist, dist, room, ref brain.ApproachSide, ref heading, ref thrust))
+                    brain.Steering.Thrusting = (byte)(thrust ? 1 : 0);
             }
             else
             {
@@ -6185,7 +6212,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
-                ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
+                EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
                 bool locked = now < brain.CombatStickUntil;
@@ -6193,8 +6220,8 @@ namespace TitanOrbit.ECS
                     TryNearestEnemy(ships, from, team, selfId, SecondaryShotRange, mapW, mapH, out ShipSnap nearer) &&
                     nearer.NetworkId != current.NetworkId)
                 {
-                    float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
-                    float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
+                    float currentDist = EnemyDistance(from, current, mapW, mapH);
+                    float nearerDist = EnemyDistance(from, nearer, mapW, mapH);
                     if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
@@ -6297,7 +6324,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
-                ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
+                EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
                 bool locked = now < brain.CombatStickUntil;
@@ -6305,8 +6332,8 @@ namespace TitanOrbit.ECS
                     TryNearestEnemy(ships, from, team, selfId, EngageRange, mapW, mapH, out ShipSnap nearer) &&
                     nearer.NetworkId != current.NetworkId)
                 {
-                    float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
-                    float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
+                    float currentDist = EnemyDistance(from, current, mapW, mapH);
+                    float nearerDist = EnemyDistance(from, nearer, mapW, mapH);
                     if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
@@ -6982,7 +7009,7 @@ namespace TitanOrbit.ECS
                 engaged.Landed != 0)
                 return false;
 
-            float dist = ToroidalMapEcs.ToroidalDistance(from, engaged.Position, mapW, mapH);
+            float dist = EnemyDistance(from, engaged, mapW, mapH);
             if (dist <= gunRange + CombatDisengagePad)
                 return false;
 
@@ -7130,6 +7157,26 @@ namespace TitanOrbit.ECS
             return math.clamp(gunRange * 0.42f, 10f, 18f);
         }
 
+        /// <summary>
+        /// Center distance that keeps two fighting hulls apart when either one is a titan. 0
+        /// between regular ships: they are small enough for a normal pass to miss.
+        /// </summary>
+        static float FightRoom(float ownReach, bool ownTitan, in ShipSnap enemy)
+        {
+            return ownTitan || enemy.IsTitan != 0 ? ownReach + enemy.HullReach + TitanPassGap : 0f;
+        }
+
+        /// <summary>
+        /// Distance to an enemy for engage and break-off ranges. A titan counts from the edge of
+        /// its hull: flying clear of one already uses up most of a range measured from its center.
+        /// Map width and height come from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        static float EnemyDistance(float3 from, in ShipSnap enemy, float mapW, float mapH)
+        {
+            float dist = ToroidalMapEcs.ToroidalDistance(from, enemy.Position, mapW, mapH);
+            return enemy.IsTitan != 0 ? math.max(0f, dist - enemy.HullReach) : dist;
+        }
+
         /// <summary>Ship detect and attack reach. 30% under the hull's bullet range.</summary>
         static float AttackDetectRange(float gunRange)
         {
@@ -7185,7 +7232,9 @@ namespace TitanOrbit.ECS
         /// Flight point for a live ship fight. Outside gun range the hull still
         /// closes on the lead. Inside it, the nose weaves off the lead, then
         /// turns back so the guns can fire. Close in, the hull flies straight past and
-        /// comes back around (<see cref="ShipSteeringLogic.FightPass"/>). Map width and height come from
+        /// comes back around (<see cref="ShipSteeringLogic.FightPass"/>). With a titan in the fight,
+        /// <paramref name="room"/> (<see cref="FightRoom"/>) puts the whole run beside the hull
+        /// instead of at its center. Map width and height come from
         /// <see cref="MapStateSingleton"/>.
         /// </summary>
         static float3 CombatFlightAim(
@@ -7200,6 +7249,7 @@ namespace TitanOrbit.ECS
             float dist,
             float hold,
             float gunRange,
+            float room,
             sbyte side,
             bool evading,
             bool titanTurrets,
@@ -7224,10 +7274,11 @@ namespace TitanOrbit.ECS
             sbyte passSide = brain.ApproachSide;
             if (ShipSteeringLogic.FightPass(
                     ref brain.Steering, HullForward(rotation), new float2(velocity.x, velocity.z), dir, dist,
-                    hold * CombatBreakScale, gunRange * CombatReturnScale, now, dt, ref passSide, out float2 wayOut))
+                    hold * CombatBreakScale, gunRange * CombatReturnScale, room, now, dt, ref passSide, out float2 wayOut))
                 return pos + new float3(wayOut.x, 0f, wayOut.y) * math.max(len, CombatBreakLook);
             brain.ApproachSide = passSide;
-            if (!evading)
+            // Dodging to the other side of a titan means crossing in front of its hull.
+            if (!evading || room > 0f)
                 side = passSide;
             if (dist > gunRange)
                 return FocusEngageAim(pos, lead, side, evading, mapW, mapH);
@@ -7495,7 +7546,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
-                ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH) <= stickRange)
+                EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
                 // The lock is a clock compare. A closer hull waits it out, then still
@@ -7505,8 +7556,8 @@ namespace TitanOrbit.ECS
                     TryNearestEnemy(ships, from, team, selfId, gunRange, mapW, mapH, out ShipSnap nearer, skip) &&
                     nearer.NetworkId != current.NetworkId)
                 {
-                    float currentDist = ToroidalMapEcs.ToroidalDistance(from, current.Position, mapW, mapH);
-                    float nearerDist = ToroidalMapEcs.ToroidalDistance(from, nearer.Position, mapW, mapH);
+                    float currentDist = EnemyDistance(from, current, mapW, mapH);
+                    float nearerDist = EnemyDistance(from, nearer, mapW, mapH);
                     if (nearerDist + CombatSwitchMargin < currentDist)
                         best = nearer;
                 }
@@ -7668,6 +7719,20 @@ namespace TitanOrbit.ECS
             return list;
         }
 
+        /// <summary>
+        /// Distance from the ship's pivot to the farthest corner of its collider. 0 before the
+        /// collider is built.
+        /// </summary>
+        static float MeasureHullReach(EntityManager em, Entity ship, in LocalTransform transform)
+        {
+            if (!em.HasComponent<PhysicsCollider>(ship) ||
+                !ShipPhysicsDriveLogic.TryGetHullOrbitBox(
+                    em.GetComponentData<PhysicsCollider>(ship), transform,
+                    out float3 center, out float2 half, out _))
+                return 0f;
+            return math.length(half) + math.distance(center.xz, transform.Position.xz);
+        }
+
         NativeList<ShipSnap> GatherShips(EntityManager em)
         {
             using var states = _ships.ToComponentDataArray<ShipState>(Allocator.Temp);
@@ -7735,6 +7800,8 @@ namespace TitanOrbit.ECS
                     Team = states[i].Team,
                     Position = transforms[i].Position,
                     Velocity = velocity,
+                    HullReach = MeasureHullReach(em, entities[i], transforms[i]),
+                    IsTitan = (byte)(IsAlreadyTitan(em, entities[i]) ? 1 : 0),
                     Dead = (byte)(states[i].IsDead || states[i].AwaitingTeamSelection ? 1 : 0),
                     Landed = landed,
                     PeopleCapacity = states[i].PeopleCapacity,
@@ -8218,7 +8285,7 @@ namespace TitanOrbit.ECS
                     continue;
                 if (skipNetworkId != 0 && other.NetworkId == skipNetworkId)
                     continue;
-                float dist = ToroidalMapEcs.ToroidalDistance(from, other.Position, mapW, mapH);
+                float dist = EnemyDistance(from, other, mapW, mapH);
                 if (dist > bestDist)
                     continue;
                 bestDist = dist;

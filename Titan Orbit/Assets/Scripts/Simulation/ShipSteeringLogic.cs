@@ -163,6 +163,25 @@ namespace TitanOrbit.Simulation
         const float BreakAwaySeconds = 1.5f;
         /// <summary>Shortest attack pass, so a hull that could not get clear still shoots.</summary>
         const float PassMinSeconds = 1.5f;
+        // --- Fights with a titan in them ---
+        /// <summary>A strafing run slides past a titan this many times the room it needs.</summary>
+        const float StrafeScale = 1.6f;
+        /// <summary>Thrust, which pulls the run inward, stops this close to the strafing distance.</summary>
+        const float StrafeCoastScale = 1.15f;
+        /// <summary>Share of top speed a strafing run never coasts below, so it does not park.</summary>
+        const float StrafeMinSpeed = 0.5f;
+        /// <summary>A run that got this many times the room from a titan flies out at once.</summary>
+        const float TitanBreakScale = 1.1f;
+        /// <summary>Turn within one strafing run (about 125 degrees) that ends it.</summary>
+        const float StrafeSweep = 2.2f;
+        /// <summary>Angle off the titan when flying out (about 100 degrees): away, not past it.</summary>
+        const float StrafeExitAngle = 1.75f;
+        /// <summary>Swerve starts with this much more time than it needs.</summary>
+        const float ClearTimeMargin = 1.35f;
+        /// <summary>Least angle off the titan while swerving (about 80 degrees).</summary>
+        const float ClearAngle = 1.4f;
+        /// <summary>Nose must be this far to the outside (sine) before thrust helps a swerve.</summary>
+        const float ClearThrustSine = 0.3f;
 
         /// <summary>
         /// Heading and thrust for a trip to <see cref="ShipSteeringLeg.ToGoal"/>.
@@ -331,6 +350,8 @@ namespace TitanOrbit.Simulation
         /// <paramref name="side"/> comes in as the weave side and leaves as the side that
         /// unwinds the circling so far (+1 is left of the line to the enemy). Returns true
         /// while breaking away, and then <paramref name="heading"/> is the way out.
+        /// <paramref name="room"/> is the center distance that keeps both hulls apart when one
+        /// of them is a titan. 0 is a fight between regular hulls.
         /// </summary>
         public static bool FightPass(
             ref ShipSteeringMemory memory,
@@ -340,12 +361,17 @@ namespace TitanOrbit.Simulation
             float dist,
             float breakRange,
             float returnRange,
+            float room,
             float now,
             float dt,
             ref sbyte side,
             out float2 heading)
         {
             heading = toEnemy;
+            // Both ranges are center distances, and a titan's hull alone can reach past them.
+            float titanBreak = math.max(breakRange, room * TitanBreakScale);
+            returnRange += titanBreak - breakRange;
+            breakRange = titanBreak;
             float step = SignedAngle(memory.FightBearing, toEnemy);
             if (math.lengthsq(memory.FightBearing) < 0.5f || (math.abs(step) > 0.5f && dist > 4f))
             {
@@ -387,7 +413,7 @@ namespace TitanOrbit.Simulation
             else if (now >= memory.FightPhaseUntil &&
                      (dist <= breakRange ||
                       (dist <= returnRange &&
-                       math.abs(memory.FightSweep - memory.FightPassSweep) > PassSweep)))
+                       math.abs(memory.FightSweep - memory.FightPassSweep) > (room > 0f ? StrafeSweep : PassSweep))))
             {
                 memory.Mode = ShipSteeringMode.BreakAway;
                 memory.FightPhaseUntil = now + BreakAwaySeconds + memory.TurnaroundSeconds;
@@ -397,12 +423,117 @@ namespace TitanOrbit.Simulation
                 float off = SignedAngle(toEnemy, nose);
                 bool woundUp = math.abs(memory.FightSweep) > PassSweep;
                 float pass = !woundUp && math.abs(off) > PassCommit ? math.sign(off) : side;
-                memory.FightHeading = off * pass >= PassAngle ? nose : Rotate(toEnemy, PassAngle * pass);
+                float passAngle = PassAngle;
+                if (room > 0f)
+                {
+                    // Too big to cut across. Keep going the way the run was sliding, and out.
+                    float slide = toEnemy.x * ownVelocity.y - toEnemy.y * ownVelocity.x;
+                    pass = math.abs(slide) > 0.5f ? math.sign(slide) : side;
+                    passAngle = math.max(StrafeExitAngle, LaneAngle(room, dist));
+                }
+                memory.FightHeading = off * pass >= passAngle ? nose : Rotate(toEnemy, passAngle * pass);
             }
 
             if (memory.Mode != ShipSteeringMode.BreakAway)
                 return false;
             heading = memory.FightHeading;
+            return true;
+        }
+
+        /// <summary>
+        /// Angle off the enemy's center that flies past <paramref name="room"/> away from it.
+        /// 0 when there is no room to keep.
+        /// </summary>
+        public static float LaneAngle(float room, float dist) =>
+            room <= 0f ? 0f : math.asin(math.min(1f, room / math.max(dist, 0.05f)));
+
+        /// <summary>
+        /// Attack run on a titan. Flying past close enough to be worth it would point the nose
+        /// away from the hull, so the ship slides around it instead: in beside the hull, guns on
+        /// it, with thrust bending the path around. <see cref="FightPass"/> ends the run after
+        /// about a third of a lap. <paramref name="heading"/> comes in as the weave and stays
+        /// that way while the path already clears the hull. <paramref name="maxLean"/> keeps the
+        /// nose inside the shot cone. Returns the throttle.
+        /// </summary>
+        public static bool Strafe(
+            ref ShipSteeringMemory memory,
+            in ShipSteeringHull hull,
+            float2 toEnemy,
+            float dist,
+            float room,
+            float ownSpeed,
+            float maxLean,
+            float now,
+            ref sbyte side,
+            ref float2 heading)
+        {
+            float strafe = room * StrafeScale;
+            float closing = math.dot(hull.Velocity, toEnemy);
+            float across = toEnemy.x * hull.Velocity.y - toEnemy.y * hull.Velocity.x;
+            // Close in, the side the ship already slides to is the only one left.
+            if (dist < strafe * 1.6f && math.abs(across) > 0.5f)
+                side = across > 0f ? (sbyte)1 : (sbyte)-1;
+            float outside = side >= 0 ? 1f : -1f;
+
+            if (closing > 0f && dist * across * outside < strafe * math.length(hull.Velocity))
+            {
+                float2 lane = LeanAgainstDrift(in hull, Rotate(toEnemy, LaneAngle(strafe, dist) * outside));
+                heading = Rotate(toEnemy, math.clamp(SignedAngle(toEnemy, lane) * outside, 0f, maxLean) * outside);
+            }
+
+            if (now < memory.FightThrottleUntil)
+                return memory.Thrusting != 0;
+            bool coast = dist < strafe * StrafeCoastScale &&
+                         ownSpeed > hull.MaxSpeed * StrafeMinSpeed &&
+                         closing > -hull.MaxSpeed * 0.25f;
+            bool thrust = !coast && math.dot(hull.Nose, heading) >= ThrustOnDot;
+            if (thrust != (memory.Thrusting != 0))
+                memory.FightThrottleUntil = now + FightThrottleHold;
+            return Latch(ref memory, thrust);
+        }
+
+        /// <summary>
+        /// Swerves off a titan while there is still time. The nose can be clear of the hull
+        /// while the ship still slides at it, so this looks at where the ship is really going:
+        /// <see cref="ShipSteeringHull.Velocity"/> relative to the enemy. It acts only once
+        /// turning and thrusting sideways would take nearly all the time that is left, so an
+        /// attack run keeps its aim until then. Returns true while swerving.
+        /// </summary>
+        public static bool KeepClear(
+            in ShipSteeringHull hull,
+            float2 toEnemy,
+            float dist,
+            float room,
+            ref sbyte side,
+            ref float2 heading,
+            ref bool thrust)
+        {
+            if (room <= 0f)
+                return false;
+
+            float closing = math.dot(hull.Velocity, toEnemy);
+            if (closing <= 0.05f)
+                return false;
+
+            // Positive slides past on the left of the enemy. Go on around the side the ship is
+            // already sliding to: changing sides means crossing in front of the hull.
+            float across = toEnemy.x * hull.Velocity.y - toEnemy.y * hull.Velocity.x;
+            float outside = math.abs(across) > 0.5f ? math.sign(across) : side >= 0 ? 1f : -1f;
+            float shortBy = room - dist * across * outside / math.length(hull.Velocity);
+            if (shortBy <= 0f)
+                return false;
+
+            float2 outward = new float2(-toEnemy.y, toEnemy.x) * outside;
+            float turn = math.acos(math.clamp(math.dot(hull.Nose, outward), -1f, 1f));
+            float needed = turn / math.max(0.05f, hull.TurnRate) +
+                           math.sqrt(2f * shortBy / math.max(0.1f, hull.Acceleration));
+            if (math.max(0f, dist - room) > closing * needed * ClearTimeMargin)
+                return false;
+
+            side = (sbyte)outside;
+            heading = Rotate(toEnemy, math.max(ClearAngle, LaneAngle(room, dist)) * outside);
+            // Until the nose is on the outside, thrust only drives the ship in harder.
+            thrust = math.dot(hull.Nose, outward) > ClearThrustSine;
             return true;
         }
 
