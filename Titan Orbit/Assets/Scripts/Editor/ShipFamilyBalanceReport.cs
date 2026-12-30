@@ -282,6 +282,17 @@ namespace TitanOrbit.Editor
         static void AddPartIssues(ShipBalanceEntry entry)
         {
             ShipFamilyBalanceRankRow row = entry.row;
+
+            // [TITAN-ORBIT] A Titan pays its shot's damage in energy, and a gun waits until the whole
+            // shot is paid for. A shot that costs more than a full battery never comes.
+            if (row.family == null && row.biggestShot > row.energyCap)
+            {
+                Add(entry, ShipIssueKind.Problem, "gun too big for its battery",
+                    $"One shot of its biggest gun costs {row.biggestShot:0} energy, but a full battery holds "
+                    + $"{row.energyCap:0}. That gun never fires, and it holds up the other guns.",
+                    "Make the gun smaller in the prefab, or add parts that give energy.");
+            }
+
             if (row.family == null || row.partCount == 0)
                 return;
 

@@ -860,7 +860,8 @@ namespace TitanOrbit.ECS
             float cost;
             if (isMega)
             {
-                fireRate = math.max(0.15f, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
+                fireRate = math.max(
+                    MegaShipCatalog.MinGunFireRate, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
                 cost = math.max(0.01f, mount.FirePower);
                 damage = mount.FirePower;
             }
@@ -937,7 +938,8 @@ namespace TitanOrbit.ECS
                 float cost;
                 if (isMega)
                 {
-                    fireRate = math.max(0.15f, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
+                    fireRate = math.max(
+                        MegaShipCatalog.MinGunFireRate, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
                     cost = math.max(0.01f, mount.FirePower);
                     damage = mount.FirePower;
                 }
@@ -1005,7 +1007,8 @@ namespace TitanOrbit.ECS
             ResolveMountCombat(mount, fallbackDamage, fallbackFireRate,
                 out _, out float fireRate, out _, abilityAdd);
             if (isMega)
-                fireRate = math.max(0.15f, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
+                fireRate = math.max(
+                    MegaShipCatalog.MinGunFireRate, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
             // One full bar per fire interval: energy per second = shotCost × shots per second.
             float perSecond = cost * math.max(0.1f, fireRate);
             step = math.min(room, perSecond * math.max(0f, dt));
@@ -1295,7 +1298,8 @@ namespace TitanOrbit.ECS
             in ShipWeaponMountElement mount,
             float fallbackFireRate)
         {
-            float fireRate = math.max(0.15f, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
+            float fireRate = math.max(
+                MegaShipCatalog.MinGunFireRate, mount.FireRate > 0.01f ? mount.FireRate : fallbackFireRate);
             return new MountShot
             {
                 MountIndex = mountIndex,

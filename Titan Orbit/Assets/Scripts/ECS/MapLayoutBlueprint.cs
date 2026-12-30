@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
 using Unity.Collections;
@@ -14,7 +15,7 @@ namespace TitanOrbit.ECS
     /// RNG contract (must stay identical on both sides):
     /// 1. <see cref="MapGenerationLogic.RollParameters"/> from seed (separate Random).
     /// 2. Fresh <c>Random.CreateFromIndex(seed)</c> for placement.
-    /// 3. Homes → neutrals → starting-claim order → per-neutral ship-family rolls → asteroids.
+    /// 3. Homes → neutrals → starting-claim order → per-neutral ship-family draws (no repeats until all are used) → asteroids.
     /// 4. Neutral-planet bullet banks hash <c>matchSeed + planetId</c> (homes stay Laserbolt).
     /// </para>
     /// </summary>
@@ -153,12 +154,13 @@ namespace TitanOrbit.ECS
 
             claimWork.Dispose();
 
-            // --- Per-neutral ship-family rolls (same order as MapGenerationSystem spawn queue) ---
+            // --- Per-neutral ship-family draws (same order as MapGenerationSystem spawn queue) ---
+            var familyDeck = new List<byte>();
             int nextNeutralPlanetId = 100;
             for (int i = 0; i < neutralLayouts.Length; i++)
             {
                 var neutral = neutralLayouts[i];
-                byte family = PlanetShipFamilyAssignment.RollNeutralFamilyConfigIndex(ref rng);
+                byte family = PlanetShipFamilyAssignment.DrawNeutralFamilyConfigIndex(familyDeck, ref rng);
                 int planetId = nextNeutralPlanetId++;
                 bodies.Add(new Body
                 {

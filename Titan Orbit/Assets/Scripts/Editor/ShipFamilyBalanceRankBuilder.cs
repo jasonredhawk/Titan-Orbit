@@ -486,8 +486,7 @@ namespace TitanOrbit.Editor
 
                 if (!part.isWeapon && !ShipFamilyPartTypes.IsWeapon(part.partType))
                     continue;
-                MegaShipPartStats stats = catalog.ResolveRuntimeStats(part.stats);
-                if (stats.firePower <= 0.01f)
+                if (part.stats.firePower <= 0.01f)
                     continue;
 
                 row.gunCount += count.count;
@@ -497,8 +496,13 @@ namespace TitanOrbit.Editor
                     out string bankName, out float damageMul, out float rateMul);
                 if (!string.IsNullOrEmpty(bankName) && !bankNames.Contains(bankName))
                     bankNames.Add(bankName);
-                row.bankDps += count.count * damageMul * rateMul
-                    * ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(stats.firePower, stats.fireRate);
+                for (int copy = 0; copy < count.count; copy++)
+                {
+                    MegaShipPartStats gun = catalog.ResolveGunStats(part.stats, part.partType, count.GetScale(copy));
+                    row.biggestShot = Mathf.Max(row.biggestShot, gun.firePower);
+                    row.bankDps += damageMul * rateMul
+                        * ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(gun.firePower, gun.fireRate);
+                }
             }
 
             row.bankName = string.Join(", ", bankNames);

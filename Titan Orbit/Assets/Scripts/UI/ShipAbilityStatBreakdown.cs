@@ -2213,7 +2213,7 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Titan barrels from the catalog. Cycled guns take the selected bullet
         /// type's damage and fire rate (family level-7, or the catalog gun).
-        /// Copy count scales Fire Power, not shots per second. Lasers and other
+        /// Copies add Fire Power, not shots per second. Lasers and other
         /// authored banks keep their own rate and are not retuned by the B-key.
         /// </summary>
         static void CollectMegaDpsGuns(
@@ -2247,8 +2247,8 @@ namespace TitanOrbit.UI
                 bankRate = BulletBankCombatLogic.SafeMul(profile.statModifiers.fireRateMultiplier);
             }
 
-            // Family stat scale is health and energy only. Catalog shot damage
-            // stays the unique-component fire power. A B-key family weapon uses
+            // Family stat scale is health and energy only. Catalog shot damage is the
+            // unique-component fire power at the size of that gun. A B-key family weapon uses
             // that weapon's level-7 number instead of the Titan part.
             for (int i = 0; i < entry.componentCounts.Count; i++)
             {
@@ -2259,43 +2259,50 @@ namespace TitanOrbit.UI
                     || unique == null)
                     continue;
 
-                // Fire power stays the catalog number. Runtime resolve fills a missing
-                // rate only — it must not invent a second damage value. The family
-                // stat scale does not touch this shot.
-                MegaShipPartStats raw = unique.stats;
-                MegaShipPartStats stats = catalog.ResolveRuntimeStats(raw);
-                if (raw.firePower <= 0.01f)
+                if (unique.stats.firePower <= 0.01f)
                     continue;
 
+                // Copies can have different sizes, and a bigger gun hits harder but fires slower.
+                // The row shows the damage of one volley and the fire rate that gives the true DPS.
                 bool cycledGun = IsBulletGunPart(unique);
-                float shot;
-                float rate;
-                if (cycledGun && familyGun)
+                float volley = 0f;
+                float volleyDps = 0f;
+                for (int copy = 0; copy < count.count; copy++)
                 {
-                    shot = familyFirepower * bankFp;
-                    float partRate = familyFireRate > 0.01f
-                        ? familyFireRate
-                        : stats.fireRate * fireRateMul;
-                    rate = partRate * bankRate;
-                }
-                else if (cycledGun)
-                {
-                    shot = raw.firePower * firePowerMul * gearMul * bankFp;
-                    rate = Mathf.Max(0f, stats.fireRate) * fireRateMul * bankRate;
-                }
-                else
-                {
-                    // Cannons, lasers, missiles, snipers: no bullet-type scalar.
-                    // Copy count is applied below, same as each SCALE row's ADD.
-                    shot = raw.firePower * firePowerMul * gearMul;
-                    rate = Mathf.Max(0f, stats.fireRate) * fireRateMul;
+                    // Same numbers the match gives this barrel.
+                    MegaShipPartStats gun = catalog.ResolveGunStats(
+                        unique.stats, unique.partType, count.GetScale(copy));
+                    float shot;
+                    float rate;
+                    if (cycledGun && familyGun)
+                    {
+                        shot = familyFirepower * bankFp;
+                        float partRate = familyFireRate > 0.01f
+                            ? familyFireRate
+                            : gun.fireRate * fireRateMul;
+                        rate = partRate * bankRate;
+                    }
+                    else if (cycledGun)
+                    {
+                        shot = gun.firePower * firePowerMul * gearMul * bankFp;
+                        rate = gun.fireRate * fireRateMul * bankRate;
+                    }
+                    else
+                    {
+                        // Cannons, lasers, missiles, snipers: no bullet-type scalar.
+                        shot = gun.firePower * firePowerMul * gearMul;
+                        rate = gun.fireRate * fireRateMul;
+                    }
+
+                    volley += shot;
+                    volleyDps += shot * rate;
                 }
 
                 into.Add(new DpsGunRow
                 {
                     Name = count.displayName,
-                    FirePower = shot * count.count,
-                    FireRate = rate,
+                    FirePower = volley,
+                    FireRate = volley > 0.0001f ? volleyDps / volley : 0f,
                     XyScale = 1f,
                     RateScale = 1f,
                     AxisZ = 1f,
@@ -2564,10 +2571,6 @@ namespace TitanOrbit.UI
                 && catalog.TryGetEntry(live.MegaCatalogIndex, out entry)
                 && entry?.componentCounts != null;
 
-            // Family stat scale does not change shot damage. SCALE stays 1 so the
-            // grid ADD matches the DPS volley, which also leaves catalog fire power alone.
-            const float statScale = 1f;
-
             bool familyGun = TryReadSelectedFamilyGun(
                 in live, out string familyName, out float familyBase, out float familyPer, out _, out _);
             bool haveBulletGuns = haveEntry && CatalogHasBulletGun(catalog, entry);
@@ -2575,7 +2578,7 @@ namespace TitanOrbit.UI
 
             ShipStatTooltipChrome.AppendSectionBanner(
                 sb, "PARTS", "5B9BD5",
-                Tint(HexMute, "ROLE is the copy count. ADD = Base × scale × fleet × count."));
+                Tint(HexMute, "ROLE is the copy count. ADD = Base × part size × fleet × count."));
 
             bool wroteGun = false;
             float running = 0f;
@@ -2607,7 +2610,7 @@ namespace TitanOrbit.UI
                 else if (haveBulletGuns)
                 {
                     WriteMegaCatalogGunRows(
-                        sb, catalog, entry, fleet, statScale, bulletGuns: true, ref wroteGun, ref running);
+                        sb, catalog, entry, fleet, bulletGuns: true, ref wroteGun, ref running);
                 }
 
                 // Cannons, lasers, missiles, and snipers never take the B-key shot.
@@ -2615,7 +2618,7 @@ namespace TitanOrbit.UI
                 if (haveOwnGuns)
                 {
                     WriteMegaCatalogGunRows(
-                        sb, catalog, entry, fleet, statScale, bulletGuns: false, ref wroteGun, ref running);
+                        sb, catalog, entry, fleet, bulletGuns: false, ref wroteGun, ref running);
                 }
 
                 if (wroteGun)
@@ -2631,18 +2634,17 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// One grid row per barrel of each catalog weapon.
+        /// One grid row per catalog weapon.
         /// <paramref name="bulletGuns"/> selects the B-key guns; otherwise the Titan's
-        /// own cannons, lasers, missiles, and snipers. SCALE stays 1 — the family
-        /// stat scale does not change fire power, so ADD matches
-        /// <see cref="CollectMegaDpsGuns"/> for that barrel.
+        /// own cannons, lasers, missiles, and snipers. SCALE is the average damage factor
+        /// from the size of its copies, so ADD matches <see cref="CollectMegaDpsGuns"/>.
+        /// The family stat scale does not change fire power.
         /// </summary>
         static void WriteMegaCatalogGunRows(
             StringBuilder sb,
             MegaShipCatalog catalog,
             MegaShipCatalogEntry entry,
             float fleet,
-            float statScale,
             bool bulletGuns,
             ref bool wroteGun,
             ref float running)
@@ -2670,7 +2672,7 @@ namespace TitanOrbit.UI
                     useLevels: false,
                     0,
                     0,
-                    statScale,
+                    count.SumScale(unique.partType, ShipComponentScaleChannel.FirePower) / count.count,
                     fleet,
                     count.count);
             }
@@ -3328,7 +3330,8 @@ namespace TitanOrbit.UI
         /// a hull can carry 20 differently named pieces. ROLE is the copy count. ADD is
         /// <c>(Base + PerExtra × levels) × scale × fleet × count</c> when the stat sums.
         /// The largest ADD is first.
-        /// Health and energy use the family stat scale. Gems use Base + 2 × ship level.
+        /// Scale is the average part size on that row. Health and energy also use the family
+        /// stat scale. Gems use Base + 2 × ship level.
         /// Bullet range keeps the fastest single copy. The caller prints the live total.
         /// </summary>
         /// <returns>Sum of ADD, or the fastest ADD for range.</returns>
@@ -3390,7 +3393,9 @@ namespace TitanOrbit.UI
                 if (catalogBase <= 0.0001f && per <= 0.0001f)
                     continue;
 
-                AddMegaPartRow(rows, partType, count.displayName, catalogBase, per, useLevels, count.count);
+                AddMegaPartRow(
+                    rows, partType, count.displayName, catalogBase, per, useLevels, count.count,
+                    count.SumScale(partType, ToScaleChannel(field)));
             }
 
             if (rows.Count == 0)
@@ -3418,7 +3423,7 @@ namespace TitanOrbit.UI
                     row.UseLevels,
                     shipLevel,
                     0,
-                    statScale,
+                    statScale * row.AverageSize,
                     fleetMul,
                     i == 0 ? "PRI" : "+X",
                     abilityOnly: false,
@@ -3457,10 +3462,14 @@ namespace TitanOrbit.UI
             public float PerExtra;
             public bool UseLevels;
             public int Copies;
+            /// <summary>Size factor of every copy added up. Equals Copies when all are size 1.</summary>
+            public float SizeSum;
 
-            /// <summary>Row size before scale and fleet, which every row of one grid shares.</summary>
+            public float AverageSize => SizeSum / Copies;
+
+            /// <summary>What the row adds before family scale and fleet, which every row of one grid shares.</summary>
             public float SortWeight(int shipLevel) =>
-                (Base + (UseLevels ? PerExtra * shipLevel : 0f)) * Copies;
+                (Base + (UseLevels ? PerExtra * shipLevel : 0f)) * SizeSum;
         }
 
         /// <summary>Adds copies to the row for this type, or starts one. Different numbers never merge.</summary>
@@ -3471,7 +3480,8 @@ namespace TitanOrbit.UI
             float catalogBase,
             float per,
             bool useLevels,
-            int copies)
+            int copies,
+            float sizeSum)
         {
             for (int i = 0; i < rows.Count; i++)
             {
@@ -3482,6 +3492,7 @@ namespace TitanOrbit.UI
                     || !SameNumber(row.PerExtra, per))
                     continue;
                 row.Copies += copies;
+                row.SizeSum += sizeSum;
                 row.Label = partType;
                 rows[i] = row;
                 return;
@@ -3494,7 +3505,8 @@ namespace TitanOrbit.UI
                 Base = catalogBase,
                 PerExtra = per,
                 UseLevels = useLevels,
-                Copies = copies
+                Copies = copies,
+                SizeSum = sizeSum
             });
         }
 
@@ -3506,12 +3518,12 @@ namespace TitanOrbit.UI
             // Gems have no PERX column on a Titan, so the per-level step is spelled out.
             if (field == StatField.MaxGems)
                 return "ADD = (Base + " + FGrid(MegaShipStatsCalculator.HoldGemPerShipLevel)
-                    + " × ship level) × fleet × count";
+                    + " × ship level) × part size × fleet × count";
             if (field is StatField.HealthCap or StatField.HealthRegen or StatField.EnergyCap or StatField.EnergyRegen)
-                return "ADD = Base × scale × fleet × count. Scale is the family hull knob.";
+                return "ADD = Base × scale × fleet × count. Scale is part size × the family hull knob.";
             return fastestWins
                 ? "ADD is one copy × fleet. The largest is kept."
-                : "ADD = Base × fleet × count";
+                : "ADD = Base × part size × fleet × count";
         }
 
         /// <summary>
@@ -3656,7 +3668,7 @@ namespace TitanOrbit.UI
         {
             ShipStatTooltipChrome.AppendSectionBanner(
                 sb, "MOVE PARTS", "5B9BD5",
-                Tint(HexMute, "ROLE is the copy count. ADD is one copy × fleet."));
+                Tint(HexMute, "ROLE is the copy count. ADD is one copy × part size × fleet."));
             var catalog = MegaShipCatalog.Load();
             if (catalog == null
                 || !catalog.TryGetEntry(live.MegaCatalogIndex, out MegaShipCatalogEntry entry)
@@ -3672,6 +3684,7 @@ namespace TitanOrbit.UI
             float moveFleet = ReadMegaFleetMul(in live, StatField.MoveSpeed);
             float extraPercent = catalog.GetExtraEngineSpeedPercent();
             var moves = new List<float>(8);
+            var sizes = new List<float>(8);
             AppendPartsCalcHeader(sb, megaColumns: true);
             ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
             bool wroteMove = false;
@@ -3685,17 +3698,31 @@ namespace TitanOrbit.UI
                     || !MegaShipComponentInventory.ContributesCruiseMove(unique.stats))
                     continue;
 
-                int copies = count.count > 0 ? count.count : 1;
-                // Cruise still sees every engine. The grid shows them as one
+                // Cruise still sees every engine. The grid shows copies of one size as one
                 // "5x" row, and ADD stays one copy so it matches that formula.
-                float add = AppendCalcRow(
-                    sb, count.displayName, unique.stats.moveSpeed, 0f,
-                    useLevels: false, 0, 0, 1f, moveFleet,
-                    wroteMove ? "+X" : "PRI", abilityOnly: false,
-                    groupCount: copies, stackGroup: false, megaColumns: true);
-                for (int n = 0; n < copies; n++)
-                    moves.Add(add);
-                wroteMove = true;
+                sizes.Clear();
+                for (int n = 0; n < count.count; n++)
+                {
+                    sizes.Add(MegaShipPartStats.GetPartScaleMultiplier(
+                        unique.partType, count.GetScale(n), ShipComponentScaleChannel.MoveOrAccel));
+                }
+
+                sizes.Sort((a, b) => b.CompareTo(a));
+                for (int n = 0; n < sizes.Count;)
+                {
+                    int copies = 1;
+                    while (n + copies < sizes.Count && SameNumber(sizes[n + copies], sizes[n]))
+                        copies++;
+                    float add = AppendCalcRow(
+                        sb, count.displayName, unique.stats.moveSpeed, 0f,
+                        useLevels: false, 0, 0, sizes[n], moveFleet,
+                        wroteMove ? "+X" : "PRI", abilityOnly: false,
+                        groupCount: copies, stackGroup: false, megaColumns: true);
+                    for (int c = 0; c < copies; c++)
+                        moves.Add(add);
+                    wroteMove = true;
+                    n += copies;
+                }
             }
 
             if (wroteMove)

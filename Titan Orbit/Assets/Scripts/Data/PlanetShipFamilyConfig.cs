@@ -55,7 +55,7 @@ namespace TitanOrbit.Data
             /// <summary>
             /// True when the designer took the whole family out of the game. The row stays, because
             /// planets and ships remember a family by its place in this list. Neutral planets just
-            /// never get it (<see cref="PlanetShipFamilyAssignment.RollNeutralFamilyConfigIndex"/>).
+            /// never get it (<see cref="PlanetShipFamilyAssignment.DrawNeutralFamilyConfigIndex"/>).
             /// </summary>
             [Tooltip("Ticked = no planet gets this family. The Ship Families screen has a switch for it. "
                 + "Does nothing on the first row, because every team starts with that family.")]

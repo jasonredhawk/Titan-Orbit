@@ -502,6 +502,18 @@ namespace TitanOrbit.Data
         public static float GetScaleMultiplier(
             Vector3 localScale,
             string componentId,
+            ShipComponentScaleChannel channel) =>
+            GetScaleMultiplier(
+                localScale, IsWeaponComponent(componentId), IsPropulsionComponent(componentId), channel);
+
+        /// <summary>
+        /// Same rule for a part whose kind is already known. Titans use this one, because their
+        /// catalog stores the type of each part instead of reading it from the name.
+        /// </summary>
+        public static float GetScaleMultiplier(
+            Vector3 localScale,
+            bool isWeapon,
+            bool isPropulsion,
             ShipComponentScaleChannel channel)
         {
             // --- Same branches as ScaleStatsByTransform (keep these twins in lockstep) ---
@@ -509,7 +521,7 @@ namespace TitanOrbit.Data
             // factor to the XY average. Bullet speed and range stay catalog (×1) so a
             // bigger barrel does not fly faster or farther. Move, turn, and ramming on
             // a barrel still use the part's linear average size.
-            if (IsWeaponComponent(componentId))
+            if (isWeapon)
             {
                 if (channel == ShipComponentScaleChannel.FirePower)
                     return GetWeaponFirePowerScale(localScale);
@@ -524,8 +536,7 @@ namespace TitanOrbit.Data
             }
 
             // OVERDRIVE percent and drain are authored knobs. Move and accel are not.
-            if (IsPropulsionComponent(componentId)
-                && channel == ShipComponentScaleChannel.Overdrive)
+            if (isPropulsion && channel == ShipComponentScaleChannel.Overdrive)
                 return 1f;
 
             return GetAveragePrefabScale(localScale);

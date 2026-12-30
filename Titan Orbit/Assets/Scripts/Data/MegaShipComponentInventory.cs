@@ -47,17 +47,40 @@ namespace TitanOrbit.Data
         public List<string> prefabGuids = new List<string>();
     }
 
-    /// <summary>How many times a unique part name appears on one hull (no stats).</summary>
+    /// <summary>How many times a unique part name appears on one hull, and how big each copy is.</summary>
     [Serializable]
     public class MegaShipComponentCount
     {
         public string displayName;
         public int count;
+
+        /// <summary>
+        /// Size of each copy, in hierarchy order. Stored here because a dedicated server can lack the
+        /// hull prefab, and prices and stat cards should not have to walk it. An empty list
+        /// (a catalog from before sizes counted) means every copy is size 1.
+        /// </summary>
+        public List<Vector3> scales = new List<Vector3>();
+
+        /// <summary>Size of one copy. 1 when it was never stored.</summary>
+        public Vector3 GetScale(int copy) =>
+            scales != null && copy >= 0 && copy < scales.Count ? scales[copy] : Vector3.one;
+
+        /// <summary>
+        /// What one stat of all copies together is multiplied by: 3 for three copies at size 1, 1.5
+        /// for three at half size. Divide by <see cref="count"/> for the average copy.
+        /// </summary>
+        public float SumScale(string partType, ShipComponentScaleChannel channel)
+        {
+            float sum = 0f;
+            for (int i = 0; i < count; i++)
+                sum += MegaShipPartStats.GetPartScaleMultiplier(partType, GetScale(i), channel);
+            return sum;
+        }
     }
 
     /// <summary>
     /// Builds the catalog-wide unique component library from MEGA prefabs and
-    /// sums each hull from those shared rows × how many times the name appears.
+    /// sums each hull from those shared rows, once per copy at the size of that copy.
     /// Cruise speed is every unique part whose authored <c>moveSpeed</c> is &gt; 0
     /// (not only Engine / Thruster): fastest + extraEngineSpeedPercent of the rest.
     /// </summary>
@@ -202,11 +225,17 @@ namespace TitanOrbit.Data
             return sum;
         }
 
-        /// <summary>One part on a hull: the name its row is found by, and what its name says it is.</summary>
+        /// <summary>One part on a hull: the name its row is found by, what its name says it is, and its size.</summary>
         public struct PlacedPart
         {
             public string id;
             public string partType;
+
+            /// <summary>
+            /// The part's own size in the hull prefab. As on regular ships, resizing something the
+            /// part sits in does not count: a cylinder built into a half-size turret keeps its stats.
+            /// </summary>
+            public Vector3 scale;
         }
 
         /// <summary>Lists every gameplay part on a hull, one line per copy, in hierarchy order.</summary>
@@ -222,6 +251,7 @@ namespace TitanOrbit.Data
                     {
                         id = MegaShipPartClassifier.GetPrefabAssetName(all[i]),
                         partType = partType,
+                        scale = all[i].localScale,
                     });
                 }
             }
@@ -233,7 +263,7 @@ namespace TitanOrbit.Data
         /// </summary>
         /// <param name="catalog">Rows with the stats. Null gives a hull of zeros.</param>
         /// <param name="parts">From <see cref="CollectPlacedParts"/>.</param>
-        /// <param name="counts">Filled with how many copies of each name there are, A to Z.</param>
+        /// <param name="counts">Filled with the copies of each name and their sizes, A to Z.</param>
         public static MegaShipPartStats SumPlacedParts(
             MegaShipCatalog catalog, List<PlacedPart> parts, List<MegaShipComponentCount> counts)
         {
@@ -243,7 +273,7 @@ namespace TitanOrbit.Data
             bool anyThruster = false;
             if (catalog != null)
             {
-                var tallies = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+                var tallies = new Dictionary<string, MegaShipComponentCount>(StringComparer.OrdinalIgnoreCase);
                 for (int i = 0; i < parts.Count; i++)
                 {
                     string id = parts[i].id;
@@ -252,6 +282,9 @@ namespace TitanOrbit.Data
                         && row != null
                         ? row.stats
                         : catalog.GetStatsForPartType(partType);
+                    // Before anything is added up: cruise needs the speed of each engine at its size.
+                    string scaleType = string.IsNullOrEmpty(row?.partType) ? partType : row.partType;
+                    part = MegaShipPartStats.ApplyPartScale(part, scaleType, parts[i].scale);
 
                     // --- Cruise = any part that authored Move; Accel stays thruster-owned ---
                     // [TITAN-ORBIT] Regular ships mask Move to engines. Titans do not:
@@ -276,13 +309,17 @@ namespace TitanOrbit.Data
                     sum = MegaShipPartStats.Sum(sum, add);
 
                     string key = row != null ? row.displayName : id;
-                    if (!tallies.TryGetValue(key, out int n))
-                        n = 0;
-                    tallies[key] = n + 1;
+                    if (!tallies.TryGetValue(key, out MegaShipComponentCount tally))
+                    {
+                        tally = new MegaShipComponentCount { displayName = key };
+                        tallies[key] = tally;
+                        counts.Add(tally);
+                    }
+
+                    tally.count++;
+                    tally.scales.Add(parts[i].scale);
                 }
 
-                foreach (var pair in tallies)
-                    counts.Add(new MegaShipComponentCount { displayName = pair.Key, count = pair.Value });
                 counts.Sort((a, b) => string.Compare(a.displayName, b.displayName, StringComparison.OrdinalIgnoreCase));
             }
 
@@ -335,14 +372,17 @@ namespace TitanOrbit.Data
                     continue;
 
                 for (int n = 0; n < count.count; n++)
-                    into.Add(unique.stats.moveSpeed);
+                {
+                    into.Add(unique.stats.moveSpeed * MegaShipPartStats.GetPartScaleMultiplier(
+                        unique.partType, count.GetScale(n), ShipComponentScaleChannel.MoveOrAccel));
+                }
             }
 
             return true;
         }
 
         /// <summary>
-        /// Live Titan cruise from unique-library Move values × hull name counts.
+        /// Live Titan cruise from unique-library Move values, one per copy at its size.
         /// Same formula as <see cref="RecalcShipSum"/> so a stale stored
         /// <see cref="MegaShipCatalogEntry.summedStats"/> still picks up a wing
         /// (or any other part) the designer just gave moveSpeed.

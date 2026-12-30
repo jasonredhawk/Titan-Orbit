@@ -165,6 +165,12 @@ namespace TitanOrbit.Data
         /// <summary>Damage per second with the bullet type's damage and fire-rate multipliers.</summary>
         public float bankDps;
 
+        /// <summary>
+        /// Damage of the hardest-hitting gun, which is also the energy one of its shots costs.
+        /// Titan rows only.
+        /// </summary>
+        public float biggestShot;
+
         public float firePower;
         public float fireRate;
         public float healthCap;

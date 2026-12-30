@@ -394,12 +394,14 @@ namespace TitanOrbit.UI
 
                     // Raw unique-component numbers — hull-level defaults/minimums apply only
                     // to the summed chip total (MegaShipStatsCalculator), not each listed part.
-                    ShipComponentAbilityStats stats = unique.stats.ToAbilityStats();
+                    // Each copy is listed at the size it has on this hull, as on regular ships.
                     for (int n = 0; n < row.count; n++)
                     {
+                        Vector3 scale = row.GetScale(n);
                         cache.Ids.Add(row.displayName);
-                        cache.Stats.Add(stats);
-                        cache.LocalScales.Add(Vector3.one);
+                        cache.Stats.Add(MegaShipPartStats.ApplyPartScale(unique.stats, unique.partType, scale)
+                            .ToAbilityStats());
+                        cache.LocalScales.Add(scale);
                     }
                 }
             }

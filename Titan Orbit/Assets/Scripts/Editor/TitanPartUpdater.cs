@@ -53,7 +53,7 @@ namespace TitanOrbit.Editor
             }
 
             if (outdatedTitans.Count > 0)
-                lines.Add($"Titans: {outdatedTitans.Count} do not use the latest part stats yet: " + Shorten(outdatedTitans));
+                lines.Add($"Titans: {outdatedTitans.Count} do not use the latest part stats and sizes yet: " + Shorten(outdatedTitans));
         }
 
         static string Shorten(List<string> names)
@@ -346,6 +346,15 @@ namespace TitanOrbit.Editor
                 if (a[i].count != b[i].count
                     || !string.Equals(a[i].displayName, b[i].displayName, StringComparison.OrdinalIgnoreCase))
                     return false;
+
+                // One size per copy. A catalog from before sizes counted has none.
+                if (b[i].scales == null || b[i].scales.Count != a[i].scales.Count)
+                    return false;
+                for (int copy = 0; copy < a[i].scales.Count; copy++)
+                {
+                    if ((a[i].scales[copy] - b[i].scales[copy]).sqrMagnitude > 0.000001f)
+                        return false;
+                }
             }
 
             return true;

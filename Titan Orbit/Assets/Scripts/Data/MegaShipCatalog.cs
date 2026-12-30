@@ -953,9 +953,31 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// True sustained DPS for a MEGA: each unique gun's
-        /// <c>firePower × fireRate × copy count</c>. Runtime defaults fill a missing
-        /// rate so a designer-zero RoF still matches in-game guns.
+        /// Slowest a Titan gun can fire, in shots per second. The same floor as on regular ships.
+        /// The firing code uses it too, so the listed DPS is what the gun really does.
+        /// </summary>
+        public const float MinGunFireRate = 0.1f;
+
+        /// <summary>
+        /// What one Titan gun fires with at its size. The match, damage totals, and stat cards all
+        /// use this, so they agree.
+        /// </summary>
+        /// <param name="raw">Catalog stats of the gun, at size 1.</param>
+        /// <param name="partType">Gun type of the part.</param>
+        /// <param name="scale">Size of this copy on the hull.</param>
+        public MegaShipPartStats ResolveGunStats(in MegaShipPartStats raw, string partType, Vector3 scale)
+        {
+            // [TITAN-ORBIT] Missing values are filled in first and the size comes after. The other way
+            // round, the minimum fire rate would speed up a huge slow gun and give it free damage.
+            MegaShipPartStats gun = MegaShipPartStats.ApplyPartScale(ResolveRuntimeStats(raw), partType, scale);
+            gun.fireRate = Mathf.Max(MinGunFireRate, gun.fireRate);
+            return gun;
+        }
+
+        /// <summary>
+        /// True sustained DPS for a MEGA: <c>firePower × fireRate</c> of every gun at its
+        /// size. Runtime defaults fill a missing rate so a designer-zero RoF still matches
+        /// in-game guns.
         /// </summary>
         /// <param name="entry">Catalog hull row. Null returns 0.</param>
         /// <returns>Sum of per-gun DPS. 0 when the hull is unarmed or missing.</returns>
@@ -973,12 +995,14 @@ namespace TitanOrbit.Data
                 if (!TryGetUniqueComponent(count.displayName, out MegaShipComponentEntry row) || row == null)
                     continue;
 
-                MegaShipPartStats stats = ResolveRuntimeStats(row.stats);
-                if (stats.firePower <= 0.01f)
+                if (row.stats.firePower <= 0.01f)
                     continue;
 
-                dps += count.count * ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(
-                    stats.firePower, stats.fireRate);
+                for (int copy = 0; copy < count.count; copy++)
+                {
+                    MegaShipPartStats gun = ResolveGunStats(row.stats, row.partType, count.GetScale(copy));
+                    dps += ShipFamilyPowerScoreBreakdown.ComputeSustainedDps(gun.firePower, gun.fireRate);
+                }
             }
 
             // Family stat scale is health and energy only. Shot damage stays catalog.
@@ -996,8 +1020,8 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Contributed gems to buy the Titan in slot <paramref name="catalogIndex"/>.
-        /// Each unique part is priced from its own stats, then multiplied by how many
-        /// copies sit on that prefab. Missing hulls use the fallback field.
+        /// Every copy of a part is priced from its stats at the size it has on that prefab.
+        /// Missing hulls use the fallback field.
         /// </summary>
         /// <param name="catalogIndex">Index into <see cref="entries"/> (the planet's L7 slot).</param>
         /// <returns>Whole gems. Never zero — empty hulls fall back to <see cref="GetPurchaseGemCost()"/>.</returns>
@@ -1025,6 +1049,7 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Sums this hull's parts into a gem price using <see cref="StatGemRates"/>,
         /// the same table as regular gear. One plate at 15 gems, copied 15 times, adds 225.
+        /// A smaller plate gives fewer stats, so it costs less.
         /// Stats are the unique-component bases (not the hull-wide runtime floors).
         /// </summary>
         /// <param name="entry">Catalog hull row. Null or an empty part list uses the fallback field.</param>
@@ -1034,7 +1059,7 @@ namespace TitanOrbit.Data
             if (entry?.componentCounts == null || entry.componentCounts.Count == 0)
                 return Mathf.RoundToInt(GetPurchaseGemCost());
 
-            // --- Each named part × how many times it is bolted on ---
+            // --- Every copy of every part, at its size ---
             // [TITAN-ORBIT] Two Titans that share a visual family can still differ:
             // Kilnstar mounts fewer armor plates than the first Craizan hull, so it costs less.
             int total = 0;
@@ -1047,8 +1072,13 @@ namespace TitanOrbit.Data
                 if (!TryGetUniqueComponent(count.displayName, out MegaShipComponentEntry row) || row == null)
                     continue;
 
-                int oneCopy = ShipComponentStoreData.GetFrozenPartGemPrice(row.stats.ToAbilityStats());
-                total += oneCopy * count.count;
+                for (int copy = 0; copy < count.count; copy++)
+                {
+                    total += ShipComponentStoreData.GetFrozenPartGemPrice(
+                        MegaShipPartStats.ApplyPartScale(row.stats, row.partType, count.GetScale(copy))
+                            .ToAbilityStats());
+                }
+
                 pricedAnyPart = true;
             }
 

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
 using TitanOrbit.Simulation;
@@ -379,6 +380,8 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < neutralLayouts.Length; i++)
                 _neutralPlanetIdsByLayoutIndex.Add(0);
 
+            // One deck per map: no family repeats until every family has a planet.
+            var familyDeck = new List<byte>();
             for (int i = 0; i < neutralLayouts.Length; i++)
             {
                 var neutral = neutralLayouts[i];
@@ -391,7 +394,7 @@ namespace TitanOrbit.ECS
                     // Spawn unowned — claim phase assigns Team later.
                     Team = TeamId.None,
                     NeutralLayoutIndex = i,
-                    ShipFamilyConfigIndex = PlanetShipFamilyAssignment.RollNeutralFamilyConfigIndex(ref _rng),
+                    ShipFamilyConfigIndex = PlanetShipFamilyAssignment.DrawNeutralFamilyConfigIndex(familyDeck, ref _rng),
                 });
             }
 

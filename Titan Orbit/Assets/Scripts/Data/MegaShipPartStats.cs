@@ -92,6 +92,54 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
+        /// One part's stats at the size it has on a hull.
+        /// <para>
+        /// [TITAN-ORBIT] The same rule as for regular ships
+        /// (<see cref="ShipComponentAbilityStatsMath.ScaleStatsByTransform"/>): a wing at half size gives
+        /// half its stats. A bigger gun hits harder and fires slower, so an evenly resized gun keeps
+        /// its damage per second. Its bullet speed, range, energy, and turret speed do not change.
+        /// </para>
+        /// </summary>
+        /// <param name="stats">Catalog stats of the part, at size 1.</param>
+        /// <param name="partType">Part type (<see cref="ShipFamilyPartTypes"/>). Guns have their own rule.</param>
+        /// <param name="scale">Size on the hull (<see cref="MegaShipComponentInventory.PlacedPart.scale"/>).</param>
+        public static MegaShipPartStats ApplyPartScale(in MegaShipPartStats stats, string partType, Vector3 scale)
+        {
+            // [UNITY] == on vectors allows for rounding, so 0.99999 still counts as size 1.
+            if (scale == Vector3.one)
+                return stats;
+
+            float Mul(ShipComponentScaleChannel channel) => GetPartScaleMultiplier(partType, scale, channel);
+            float health = Mul(ShipComponentScaleChannel.Health);
+            float energy = Mul(ShipComponentScaleChannel.Energy);
+            float move = Mul(ShipComponentScaleChannel.MoveOrAccel);
+            float capacity = Mul(ShipComponentScaleChannel.Capacity);
+
+            var scaled = stats;
+            scaled.firePower *= Mul(ShipComponentScaleChannel.FirePower);
+            scaled.fireRate *= Mul(ShipComponentScaleChannel.FireRate);
+            scaled.bulletSpeed *= Mul(ShipComponentScaleChannel.BulletSpeed);
+            scaled.bulletRange *= Mul(ShipComponentScaleChannel.BulletRange);
+            scaled.rammingPower *= Mul(ShipComponentScaleChannel.Ramming);
+            scaled.healthCap *= health;
+            scaled.healthRegen *= health;
+            scaled.energyCap *= energy;
+            scaled.energyRegen *= energy;
+            scaled.moveSpeed *= move;
+            scaled.accelerationCap *= move;
+            scaled.turnSpeed *= Mul(ShipComponentScaleChannel.Turn);
+            scaled.maxPeople *= capacity;
+            scaled.maxGems *= capacity;
+            return scaled;
+        }
+
+        /// <summary>What one stat of a part is multiplied by at this size. 1 at size 1.</summary>
+        public static float GetPartScaleMultiplier(
+            string partType, Vector3 scale, ShipComponentScaleChannel channel) =>
+            ShipComponentAbilityStatsMath.GetScaleMultiplier(
+                scale, ShipFamilyPartTypes.IsWeapon(partType), ShipFamilyPartTypes.IsPropulsion(partType), channel);
+
+        /// <summary>
         /// Multiplies only the health and energy pools, plus their regen.
         /// A family with more plates would otherwise stack a much larger hull
         /// and battery from the same per-part numbers. Guns, ramming, cruise,

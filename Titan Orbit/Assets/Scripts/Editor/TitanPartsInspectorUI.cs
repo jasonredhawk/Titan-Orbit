@@ -53,7 +53,8 @@ namespace TitanOrbit.Editor
             EditorGUILayout.HelpBox(
                 "A part's name decides its type. To turn a part into an engine, rename its prefab to something like "
                 + "CraizanStar_Engine and press Update Everything. Open a row to change its stats. Every Titan with "
-                + "that part gets them when you press Update Everything.",
+                + "that part gets them when you press Update Everything. The stats are for a part at size 1: a "
+                + "bigger or smaller copy on a Titan gives more or less, the same as on regular ships.",
                 MessageType.None);
 
             BeginEdits();

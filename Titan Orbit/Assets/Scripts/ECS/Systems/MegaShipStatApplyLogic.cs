@@ -603,7 +603,7 @@ namespace TitanOrbit.ECS
                 ShipWeaponMountElement mount = mounts[i];
                 mount.FirePower *= firePower;
                 mount.ReferenceFirePower *= firePower;
-                mount.FireRate = math.max(0.15f, mount.FireRate * fireRate);
+                mount.FireRate = math.max(MegaShipCatalog.MinGunFireRate, mount.FireRate * fireRate);
                 mount.ReferenceFireRate = mount.FireRate;
                 mount.BulletSpeed = math.max(0.1f, mount.BulletSpeed * bulletSpeed);
                 mount.BulletRange = math.max(0.5f, mount.BulletRange * bulletRange);
@@ -649,6 +649,7 @@ namespace TitanOrbit.ECS
 
                 WriteMountCombat(
                     catalog, em, shipEntity, mounts, w, row, raw, partType,
+                    t.localScale,
                     MegaShipPartClassifier.GetPrefabAssetName(t));
                 w++;
             }
@@ -686,7 +687,7 @@ namespace TitanOrbit.ECS
                 for (int c = 0; c < copies && w < mounts.Length; c++)
                 {
                     WriteMountCombat(
-                        catalog, em, shipEntity, mounts, w, row, row.stats, row.partType);
+                        catalog, em, shipEntity, mounts, w, row, row.stats, row.partType, count.GetScale(c));
                     w++;
                 }
             }
@@ -694,7 +695,10 @@ namespace TitanOrbit.ECS
             return w;
         }
 
-        /// <summary>Writes one barrel's catalog / type-table combat fields and ghosted park yaw.</summary>
+        /// <summary>
+        /// Writes one barrel's catalog / type-table combat fields, at the size the gun has on the
+        /// hull, and its ghosted park yaw.
+        /// </summary>
         static void WriteMountCombat(
             MegaShipCatalog catalog,
             EntityManager em,
@@ -704,16 +708,18 @@ namespace TitanOrbit.ECS
             MegaShipComponentEntry row,
             in MegaShipPartStats raw,
             string partType,
+            Vector3 scale,
             string instanceName = null)
         {
             // Unique-row firePower stays raw (0 = authored unarmed). Type-table fallback
             // uses the resolved type numbers so dedicated barrels are never mute.
             // Family stat scale is health and energy only — a barrel keeps its
-            // catalog damage, cadence, speed, and range.
-            MegaShipPartStats resolved = catalog.ResolveRuntimeStats(raw);
+            // catalog damage, cadence, speed, and range. The gun's own size does count, as on
+            // regular ships: a bigger barrel hits harder and fires slower.
+            MegaShipPartStats resolved = catalog.ResolveGunStats(raw, partType, scale);
             var mount = mounts[mountIndex];
-            mount.FirePower = math.max(0f, raw.firePower);
-            mount.FireRate = math.max(0.15f, resolved.fireRate > 0.01f ? resolved.fireRate : raw.fireRate);
+            mount.FirePower = math.max(0f, resolved.firePower);
+            mount.FireRate = resolved.fireRate;
             mount.BulletRange = math.max(
                 4f, resolved.bulletRange > 0.5f ? resolved.bulletRange : raw.bulletRange);
             float partSpeed = resolved.bulletSpeed > 0.01f ? resolved.bulletSpeed : raw.bulletSpeed;
@@ -728,7 +734,8 @@ namespace TitanOrbit.ECS
                     partSpeed = missileSpeed;
             }
             mount.BulletSpeed = math.max(0.1f, partSpeed);
-            mount.ReferenceFirePower = math.max(0f, raw.firePower);
+            // The drawn bullet follows this, so a bigger barrel also fires a bigger bullet.
+            mount.ReferenceFirePower = mount.FirePower;
             mount.ReferenceFireRate = mount.FireRate;
             mount.FirePowerPerExtraLevel = 0f;
             mount.WeaponRotationSpeed = 0f;

@@ -440,8 +440,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Sums <see cref="GemCapPerHoldCopy"/> × copy count for every cockpit, wing,
-        /// and cargo row on the hull. Guns, engines, and armor add nothing.
+        /// Sums <see cref="GemCapPerHoldCopy"/> for every cockpit, wing, and cargo copy on the
+        /// hull. A half-size copy holds half. Guns, engines, and armor add nothing.
         /// </summary>
         public static float SumHoldGemCap(MegaShipCatalogEntry entry, MegaShipCatalog catalog, int shipLevel)
         {
@@ -456,7 +456,8 @@ namespace TitanOrbit.Data
                     continue;
                 if (!TryResolveHoldPartType(catalog, count.displayName, out string partType))
                     continue;
-                total += count.count * GemCapPerHoldCopy(catalog, partType, shipLevel);
+                total += count.SumScale(partType, ShipComponentScaleChannel.Capacity)
+                    * GemCapPerHoldCopy(catalog, partType, shipLevel);
             }
 
             return total;
