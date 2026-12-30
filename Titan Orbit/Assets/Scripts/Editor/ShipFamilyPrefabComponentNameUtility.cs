@@ -1,4 +1,5 @@
 using System;
+using System.IO;
 using System.Text.RegularExpressions;
 using TitanOrbit.Data;
 using UnityEditor;
@@ -9,7 +10,7 @@ namespace TitanOrbit.Editor
     /// <summary>
     /// Resolves ship-part identity from <b>nested prefab asset names</b>, not GameObject instance
     /// names. Unity appends <c> (1)</c>, <c> (2)</c> when hierarchy names collide — those must never
-    /// become component ids. Discover and Scan Folder share this helper.
+    /// become component ids. The ship checks and the part updater share this helper.
     /// </summary>
     public static class ShipFamilyPrefabComponentNameUtility
     {
@@ -92,6 +93,37 @@ namespace TitanOrbit.Editor
             if (UnityDuplicateSuffixRegex.IsMatch(instanceName))
                 return string.Empty;
             return instanceName;
+        }
+
+        /// <summary>
+        /// File name of the part prefab this object was placed from ("SpaceExcalibur_Engine"), or
+        /// null when it is not a placed part. The name shown inside the ship does not matter.
+        /// <para>
+        /// [UNITY] A ship can be a variant of another ship, so we follow the sources until we reach
+        /// the top object of a prefab file. An object that only sits inside a part never reaches
+        /// one, which keeps a part's own children from being counted as more parts.
+        /// </para>
+        /// </summary>
+        public static string FindPartPrefabName(Transform t)
+        {
+            string path = FindPartPrefabPath(t);
+            return path != null ? Path.GetFileNameWithoutExtension(path) : null;
+        }
+
+        /// <summary>Project path behind <see cref="FindPartPrefabName"/>, or null.</summary>
+        public static string FindPartPrefabPath(Transform t)
+        {
+            GameObject source = t != null ? t.gameObject : null;
+            while (source != null && source.transform.parent != null)
+                source = PrefabUtility.GetCorrespondingObjectFromSource(source);
+            if (source == null)
+                return null;
+
+            string path = AssetDatabase.GetAssetPath(source);
+            // A 3D model file is a mesh inside a part, not a part.
+            return path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase)
+                ? path
+                : null;
         }
 
         /// <summary>Strips trailing <c> (N)</c> that Unity adds for duplicate hierarchy names.</summary>

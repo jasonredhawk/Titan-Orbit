@@ -158,7 +158,7 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < neutralLayouts.Length; i++)
             {
                 var neutral = neutralLayouts[i];
-                byte family = (byte)(1 + rng.NextInt(0, PlanetShipFamilyAssignment.NonHomeFamilySlotCount));
+                byte family = PlanetShipFamilyAssignment.RollNeutralFamilyConfigIndex(ref rng);
                 int planetId = nextNeutralPlanetId++;
                 bodies.Add(new Body
                 {

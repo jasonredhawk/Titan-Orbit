@@ -9,8 +9,9 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Match-start roll: every planet gets three MEGA hulls drawn from the armed catalog
-    /// (firepower &gt; 0). Unarmed hulls stay in <see cref="MegaShipCatalog.entries"/> so
-    /// designers can add weapons later; they are never assigned to planet slots.
+    /// (firepower &gt; 0). Unarmed hulls, and hulls the designer excluded
+    /// (<see cref="MegaShipCatalogEntry.leaveOut"/>), stay in <see cref="MegaShipCatalog.entries"/>
+    /// but are never assigned to planet slots.
     /// Draws without replacement across the match so the same hull is not assigned twice
     /// until the armed pool is exhausted. Called from <see cref="GameBootstrapSystem"/>.
     /// </summary>
@@ -18,7 +19,7 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// Writes a 3-slot MEGA buffer onto every planet. Safe no-op when the catalog is
-        /// empty or every hull is unarmed — slots stay unassigned (no 0-FP fallback).
+        /// empty or every hull is unarmed or excluded — slots stay unassigned (no 0-FP fallback).
         /// </summary>
         public static void AssignAllPlanets(EntityManager em, ref Random rng)
         {
@@ -41,8 +42,8 @@ namespace TitanOrbit.ECS
             if (match.Count == 0)
             {
                 UnityEngine.Debug.LogWarning(
-                    "[MegaShipMatchRoll] No armed MEGA hulls (firepower > 0) — L7 slots stay unassigned. " +
-                    "Unarmed hulls remain in MegaShipCatalog for designers.");
+                    "[MegaShipMatchRoll] No MEGA hull is both armed (firepower > 0) and included — L7 slots stay " +
+                    "unassigned. Tick some Titans on the Ship Families screen.");
                 return;
             }
 

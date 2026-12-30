@@ -7,8 +7,8 @@ namespace TitanOrbit.Data
 {
     /// <summary>
     /// One discovered <b>prefab asset</b> part name (family-prefixed, e.g. AstroEagle_Cockpit)
-    /// and how Scan / VFX / attribute mesh-scale treat it. Filled by Discover &amp; Classify on
-    /// the shared ProfileSet.
+    /// and how stats / VFX / attribute mesh-scale treat it. Kept in step with the part prefabs by
+    /// the editor's <c>ShipFamilyPartUpdater</c> (the Update Everything button).
     /// <para>
     /// <see cref="partType"/> is the <b>group</b> (mesh-scale bucket + which Part Profile seeds
     /// a new row). <see cref="additionalPartTypes"/> add more Part Profiles onto this same part
@@ -23,6 +23,13 @@ namespace TitanOrbit.Data
         /// <summary>Full prefab part id including family, e.g. SpaceExcalibur_Thrusters_Big.</summary>
         public string discoveredName;
         /// <summary>
+        /// Asset GUIDs of the part prefabs behind this name (a mirrored copy counts as the same part).
+        /// [UNITY] A prefab keeps its GUID when it is renamed, so this is how the updater knows that
+        /// HyperFalcon_Weapon is the part that used to be HyperFalcon_Core. The game never reads it.
+        /// </summary>
+        [HideInInspector]
+        public List<string> prefabGuids = new List<string>();
+        /// <summary>
         /// Broad group key matching a Part Profile row (Engine, Thruster, Wing, Cockpit, Weapon, …).
         /// Also selects the attribute mesh-scale group at runtime.
         /// Extra stat groups belong in <see cref="additionalPartTypes"/> — they do not change the mesh group.
@@ -36,7 +43,7 @@ namespace TitanOrbit.Data
         [Tooltip("Extra Part Profiles added onto this part. Part Type above still picks the mesh-scale group.")]
         public List<string> additionalPartTypes = new List<string>();
         /// <summary>
-        /// When false, Scan writes zero ability stats (mass still comes from hierarchy scale).
+        /// When false, the part gets zero ability stats (mass still comes from hierarchy scale).
         /// Use for covers / plates / holders that share a group for visual grow only.
         /// </summary>
         public bool contributesAbilityStats = true;
@@ -44,11 +51,11 @@ namespace TitanOrbit.Data
         public bool enablePropulsionVfx;
         /// <summary>Relative particle scale (Big ≈ 1.5, Tiny ≈ 0.45, default 1).</summary>
         public float propulsionVfxScale = 1f;
-        /// <summary>Comma-separated family ids that contained this name (Discover fills).</summary>
+        /// <summary>Comma-separated family ids that contained this name.</summary>
         public string seenInFamilies = string.Empty;
         /// <summary>Optional designer note.</summary>
         public string notes = string.Empty;
-        /// <summary>When false, Scan Folder skips creating a component entry for this name.</summary>
+        /// <summary>When false, the part is left out of its family's Components list.</summary>
         public bool includeInPopulate = true;
         /// <summary>
         /// Master ability stats for this part name. Seeded from the Part Profile (version-adjusted)
@@ -321,7 +328,7 @@ namespace TitanOrbit.Data
         [Range(0f, 2f)]
         public float globalUpgradeScaleMultiplier = DefaultGlobalUpgradeScaleMultiplier;
 
-        [Header("Name inventory — one row per unique family-prefixed prefab part name (Discover & Classify)")]
+        [Header("Name inventory — one row per unique family-prefixed prefab part name")]
         [Tooltip("One row per prefab part id. partType is the group. baseStats is the master stat block for that part only (HyperFalcon_Cockpit and LightFox_Cockpit are independent).")]
         public List<ShipFamilyPartNameMapping> nameMappings = new List<ShipFamilyPartNameMapping>();
 
@@ -743,29 +750,6 @@ namespace TitanOrbit.Data
             mapping.baseStats = appliedStats;
             mapping.hasBaseStats = true;
             return true;
-        }
-
-        /// <summary>
-        /// Copies Part Profile stats (version-adjusted) onto name mappings.
-        /// <paramref name="overwrite"/> false keeps rows that already have a master block.
-        /// </summary>
-        /// <returns>How many mappings were written.</returns>
-        public int SeedNameMappingBaseStatsFromPartProfiles(bool overwrite)
-        {
-            if (nameMappings == null)
-                return 0;
-
-            int written = 0;
-            for (int i = 0; i < nameMappings.Count; i++)
-            {
-                ShipFamilyPartNameMapping mapping = nameMappings[i];
-                if (!TrySeedMappingFromPartProfile(mapping, overwrite))
-                    continue;
-                written++;
-            }
-
-            InvalidateLookups();
-            return written;
         }
 
         /// <summary>Copies Part Profile stats onto one name mapping, looked up by discovered name.</summary>

@@ -51,6 +51,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2660365579731593467}
     m_Modifications:
+    - target: {fileID: 4030756889084171829, guid: 00ae1091a457976479d2685e989c9456, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7130538442835425708, guid: 00ae1091a457976479d2685e989c9456, type: 3}
       propertyPath: m_Name
       value: StarForce_Thruster
@@ -185,6 +189,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 6601104939363626194, guid: c41deb7a79860e74cbae10dbe3e92139, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 8493360586339286139, guid: c41deb7a79860e74cbae10dbe3e92139, type: 3}
       propertyPath: m_Name
       value: StarForce_Body1
@@ -207,6 +215,10 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2660365579731593467}
     m_Modifications:
+    - target: {fileID: 4859527713866142441, guid: 3f52dd327656f8c4b8c3b4850ff6cdc8, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 5253912861064769547, guid: 3f52dd327656f8c4b8c3b4850ff6cdc8, type: 3}
       propertyPath: m_Name
       value: StarForce_Cockpit
@@ -289,6 +301,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Weapon
       objectReference: {fileID: 0}
+    - target: {fileID: 4948996738188465946, guid: 79d57d348bbeb624696fc3765bb48cad, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7526017006703933874, guid: 79d57d348bbeb624696fc3765bb48cad, type: 3}
       propertyPath: m_RootOrder
       value: 7
@@ -367,6 +383,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Weapon
       objectReference: {fileID: 0}
+    - target: {fileID: 4948996738188465946, guid: 79d57d348bbeb624696fc3765bb48cad, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7526017006703933874, guid: 79d57d348bbeb624696fc3765bb48cad, type: 3}
       propertyPath: m_RootOrder
       value: 8
@@ -441,6 +461,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2660365579731593467}
     m_Modifications:
+    - target: {fileID: 384104608442984690, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104608591200022, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609042521959, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 384104609201576872, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
       propertyPath: m_Name
       value: StarForce_EngineComp1
@@ -489,6 +521,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 384104609477556873, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609520012808, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609594474414, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -511,6 +555,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Wing
       objectReference: {fileID: 0}
+    - target: {fileID: 5141911306238665585, guid: cba837992d2fe7342a311880f43707b9, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7629827587127987744, guid: cba837992d2fe7342a311880f43707b9, type: 3}
       propertyPath: m_RootOrder
       value: 9
@@ -585,6 +633,18 @@ PrefabInstance:
     serializedVersion: 3
     m_TransformParent: {fileID: 2660365579731593467}
     m_Modifications:
+    - target: {fileID: 384104608442984690, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104608591200022, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609042521959, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 384104609201576872, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
       propertyPath: m_Name
       value: StarForce_EngineComp1
@@ -633,6 +693,18 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 384104609477556873, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609520012808, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
+    - target: {fileID: 384104609594474414, guid: 9632b8f04ccd5a4409db6eccbd6ed0e7, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -655,6 +727,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Wing
       objectReference: {fileID: 0}
+    - target: {fileID: 5141911306238665585, guid: cba837992d2fe7342a311880f43707b9, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7629827587127987744, guid: cba837992d2fe7342a311880f43707b9, type: 3}
       propertyPath: m_RootOrder
       value: 10
@@ -733,6 +809,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Wing
       objectReference: {fileID: 0}
+    - target: {fileID: 5141911306238665585, guid: cba837992d2fe7342a311880f43707b9, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 7629827587127987744, guid: cba837992d2fe7342a311880f43707b9, type: 3}
       propertyPath: m_RootOrder
       value: 11
@@ -867,6 +947,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: StarForce_Engine
       objectReference: {fileID: 0}
+    - target: {fileID: 8982326493631101466, guid: afc3de6886bf46a459356b53fa6abc11, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
@@ -929,6 +1013,10 @@ PrefabInstance:
       propertyPath: m_LocalEulerAnglesHint.z
       value: 0
       objectReference: {fileID: 0}
+    - target: {fileID: 4274505793388576443, guid: 42d8e08481782c4409ed73ceb71fc21a, type: 3}
+      propertyPath: m_Materials.Array.data[0]
+      value: 
+      objectReference: {fileID: 2100000, guid: 073069d755e3ccb4793daca52052ebb8, type: 2}
     - target: {fileID: 8547088207555201517, guid: 42d8e08481782c4409ed73ceb71fc21a, type: 3}
       propertyPath: m_Name
       value: StarForce_Body2

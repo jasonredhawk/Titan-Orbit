@@ -44,6 +44,28 @@ namespace TitanOrbit.Data
         static int[] s_SelectableDamageBanks;
 
         /// <summary>
+        /// Picks the ship family of one neutral planet. Families the designer excluded
+        /// (<see cref="PlanetShipFamilyConfig.ShipFamilyEntry.leaveOut"/>) are never picked.
+        /// <para>
+        /// [NETCODE] The server spawns the real planets and each client rebuilds the same map from
+        /// the same seed, so both must call this. It always takes exactly one number from
+        /// <paramref name="rng"/>. That keeps every later roll the same, so excluding a family
+        /// does not move a single asteroid.
+        /// </para>
+        /// </summary>
+        /// <param name="rng">Placement stream, right after the starting claims were rolled.</param>
+        /// <returns>Index into <see cref="PlanetShipFamilyConfig.families"/>.</returns>
+        public static byte RollNeutralFamilyConfigIndex(ref Random rng)
+        {
+            PlanetShipFamilyConfig config = PlanetShipFamilyConfig.LoadDefault();
+            int families = config != null ? config.GetNeutralFamilyCount() : 0;
+            // No list, or everything is excluded: a planet still needs some family.
+            if (families <= 0)
+                return (byte)(1 + rng.NextInt(0, NonHomeFamilySlotCount));
+            return (byte)config.GetNeutralFamilyConfigIndex(rng.NextInt(0, families));
+        }
+
+        /// <summary>
         /// Gun stamped onto a planet at spawn. Homes always return Laserbolt so starters
         /// stay familiar. Neutrals hash <paramref name="matchSeed"/> + <paramref name="planetId"/>.
         /// </summary>

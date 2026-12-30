@@ -360,13 +360,30 @@ namespace TitanOrbit.ECS
 
                 // Enemy hulls use the same 4 Hz chip as a rock. The impact burst stays
                 // once per new pair — repeating it was the stepped hit.
-                if (otherIsShip &&
-                    ShipComponentRammingSuggestions.ShouldGrindFromMotion(
-                        input.Thrust, ReadPlanarSpeed(ref state, shipEntity)))
+                // [TITAN-ORBIT] A touching pair is handled once per tick, and hitThisTick
+                // keeps the quiet-tick pass below off both hulls. Both grinds must run here,
+                // or the ship with the higher entity index never hurts the other one.
+                if (otherIsShip)
                 {
-                    TryPulseShipGrind(
-                        ref state, shipEntity, other, ramRating, taxedAccel,
-                        gemPrefab, spawnServerTime, ecb, now, ref contact);
+                    // Read both before either chip lands, so a ship killed by this pulse
+                    // still deals its own and entity order gives nobody an edge.
+                    bool shipGrinds = TryGetShipGrind(
+                        ref state, shipEntity, out float shipRating, out float shipAccel);
+                    bool otherGrinds = TryGetShipGrind(
+                        ref state, other, out float otherRating, out float otherAccel);
+                    if (shipGrinds)
+                    {
+                        TryPulseShipGrind(
+                            ref state, shipEntity, other, shipRating, shipAccel,
+                            gemPrefab, spawnServerTime, ecb, now, ref contact);
+                    }
+
+                    if (otherGrinds)
+                    {
+                        TryPulseOtherShipGrind(
+                            ref state, other, shipEntity, otherRating, otherAccel,
+                            gemPrefab, spawnServerTime, ecb, now);
+                    }
                 }
 
                 // --- Asteroid grind: 4 Hz while in contact with Thrust held ---
@@ -1019,6 +1036,36 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// The other hull's chip on a tick the pair is touching. Its pulse timer is in its own
+        /// contact buffer, which <see cref="MarkColliding"/> has already filled for this pair.
+        /// </summary>
+        static void TryPulseOtherShipGrind(
+            ref SystemState state,
+            Entity offender,
+            Entity victim,
+            float ramRating,
+            float taxedAccel,
+            Entity gemPrefab,
+            float spawnServerTime,
+            EntityCommandBuffer ecb,
+            double now)
+        {
+            if (!state.EntityManager.HasBuffer<ShipRamContactElement>(offender))
+                return;
+
+            var contacts = state.EntityManager.GetBuffer<ShipRamContactElement>(offender);
+            int index = FindContact(contacts, victim);
+            if (index < 0)
+                return;
+
+            var contact = contacts[index];
+            TryPulseShipGrind(
+                ref state, offender, victim, ramRating, taxedAccel,
+                gemPrefab, spawnServerTime, ecb, now, ref contact);
+            contacts[index] = contact;
+        }
+
+        /// <summary>
         /// Quiet-tick ship grind. Thrusting or moving, then one chip into the other hull.
         /// </summary>
         static void TryStickyShipGrind(
@@ -1031,27 +1078,47 @@ namespace TitanOrbit.ECS
             double now,
             ref ShipRamContactElement contact)
         {
+            if (!TryGetShipGrind(ref state, shipEntity, out float ramRating, out float taxedAccel))
+                return;
+
+            TryPulseShipGrind(
+                ref state, shipEntity, other, ramRating, taxedAccel,
+                gemPrefab, spawnServerTime, ecb, now, ref contact);
+        }
+
+        /// <summary>
+        /// True when this hull can grind an enemy it is touching: alive, in play, and thrusting
+        /// or moving. Also gives its grind rating and after-tax acceleration.
+        /// </summary>
+        static bool TryGetShipGrind(
+            ref SystemState state,
+            Entity shipEntity,
+            out float ramRating,
+            out float taxedAccel)
+        {
+            ramRating = 0f;
+            taxedAccel = 0f;
             if (!state.EntityManager.HasComponent<ShipState>(shipEntity) ||
                 !state.EntityManager.HasComponent<ShipMotorConfig>(shipEntity) ||
                 !state.EntityManager.HasComponent<ShipInput>(shipEntity))
-                return;
+                return false;
 
             var ship = state.EntityManager.GetComponentData<ShipState>(shipEntity);
             if (ship.IsDead || ship.AwaitingTeamSelection)
-                return;
+                return false;
             if (state.EntityManager.HasComponent<ShipTurretControlState>(shipEntity) &&
                 state.EntityManager.GetComponentData<ShipTurretControlState>(shipEntity).IsControlling)
-                return;
+                return false;
             if (IsMoonDockImmune(ref state, shipEntity))
-                return;
+                return false;
 
             var input = state.EntityManager.GetComponentData<ShipInput>(shipEntity);
             if (!ShipComponentRammingSuggestions.ShouldGrindFromMotion(
                     input.Thrust, ReadPlanarSpeed(ref state, shipEntity)))
-                return;
+                return false;
 
             var motor = state.EntityManager.GetComponentData<ShipMotorConfig>(shipEntity);
-            ResolveMobilityRamInputs(in ship, in motor, out _, out float taxedAccel, out _, out _);
+            ResolveMobilityRamInputs(in ship, in motor, out _, out taxedAccel, out _, out _);
             float familyRam = motor.RammingPower > 0.001f
                 ? motor.RammingPower
                 : ShipFamilyDefaultFallbackStats.CreateBaseline().rammingPower;
@@ -1060,10 +1127,8 @@ namespace TitanOrbit.ECS
                 ramBankIndex = BulletBankFireResolve.ResolveFireBankIndex(
                     state.EntityManager.GetComponentData<ShipLoadoutState>(shipEntity));
             familyRam *= BulletBankCombatLogic.GetRammingPowerMultiplier(ramBankIndex);
-            float ramRating = ShipComponentRammingSuggestions.ComputeDamageRatingFromFamilyPower(familyRam);
-            TryPulseShipGrind(
-                ref state, shipEntity, other, ramRating, taxedAccel,
-                gemPrefab, spawnServerTime, ecb, now, ref contact);
+            ramRating = ShipComponentRammingSuggestions.ComputeDamageRatingFromFamilyPower(familyRam);
+            return true;
         }
 
         /// <summary>

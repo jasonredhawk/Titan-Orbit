@@ -158,7 +158,7 @@ namespace TitanOrbit.Data
         /// Gems for one hull prefab at <paramref name="shipLevel"/>, using <paramref name="family"/>'s catalog.
         /// Each child is scaled, grown with Extra Level at that level plus maxed abilities, then
         /// multiplied by that family's bonuses. The upgrade-tree sort on the family inspector
-        /// and on ShipFamilyDefinitionCatalog both call this.
+        /// and the Update Everything button both call this.
         /// </summary>
         public static int PriceFamilyPrefab(GameObject prefab, ShipFamilyDefinition family, int shipLevel)
         {

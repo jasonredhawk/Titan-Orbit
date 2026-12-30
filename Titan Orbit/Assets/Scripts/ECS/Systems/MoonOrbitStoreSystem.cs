@@ -727,13 +727,13 @@ namespace TitanOrbit.ECS
                     return false;
                 }
 
-                // --- Unarmed hulls stay in the catalog, never in a match ---
-                // [TITAN-ORBIT] Match roll already skips firepower-0, but a stale slot or
-                // debug click must not spend gems or spawn an unarmed MEGA.
+                // --- Unarmed and excluded hulls stay in the catalog, never in a match ---
+                // [TITAN-ORBIT] Match roll already skips them, but a stale slot or debug click
+                // must not spend gems or spawn one.
                 var megaCatalog = MegaShipCatalog.Load();
                 if (megaCatalog == null || !megaCatalog.IsEligibleForMatch(megaCatalogIndex))
                 {
-                    message = "That Titan has no weapons.";
+                    message = "That Titan is not available.";
                     return false;
                 }
             }

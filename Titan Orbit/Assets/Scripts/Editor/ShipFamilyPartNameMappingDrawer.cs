@@ -24,7 +24,7 @@ namespace TitanOrbit.Editor
                 return line;
 
             // Foldout, identity fields, extra part-type rows, status line.
-            int rows = 10 + AdditionalTypeRowCount(property);
+            int rows = 9 + AdditionalTypeRowCount(property);
             string[] fields = AuthoringFields(property);
             if (fields.Length > 0)
                 rows += 2 + fields.Length; // header, stat rows, replace button
@@ -65,12 +65,13 @@ namespace TitanOrbit.Editor
 
             EditorGUI.indentLevel++;
             y = DrawProperty(position, y, width, line, gap, nameProp);
+            EditorGUI.BeginChangeCheck();
             y = DrawProperty(position, y, width, line, gap, partTypeProp);
+            bool typeChanged = EditorGUI.EndChangeCheck();
             y = DrawAdditionalPartTypes(position, y, width, line, gap, partTypeProp, extraTypesProp);
             y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("contributesAbilityStats"));
             y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("enablePropulsionVfx"));
             y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("propulsionVfxScale"));
-            y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("seenInFamilies"));
             y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("notes"));
             y = DrawProperty(position, y, width, line, gap, property.FindPropertyRelative("includeInPopulate"));
 
@@ -105,6 +106,31 @@ namespace TitanOrbit.Editor
 
             EditorGUI.indentLevel--;
             EditorGUI.EndProperty();
+            if (typeChanged)
+                TakeStatsOfNewType(property);
+        }
+
+        /// <summary>
+        /// A hull piece that becomes a weapon still has hull stats, which would leave it with no
+        /// damage at all. So a new type brings its own starting stats and jet effect setting.
+        /// </summary>
+        static void TakeStatsOfNewType(SerializedProperty property)
+        {
+            var set = property.serializedObject.targetObject as ShipFamilyPartCalcProfileSet;
+            string name = property.FindPropertyRelative("discoveredName").stringValue;
+            string partType = property.FindPropertyRelative("partType").stringValue;
+            property.FindPropertyRelative("enablePropulsionVfx").boolValue =
+                ShipFamilyPartTypes.IsThrusterProfile(partType);
+            property.serializedObject.ApplyModifiedProperties();
+            if (set == null)
+                return;
+
+            Undo.RecordObject(set, "Change Part Type");
+            set.InvalidateLookups();
+            // Does nothing for Ignore and Unmapped, which have no stats.
+            if (set.SeedNameMappingBaseStats(name, overwrite: true))
+                EditorUtility.SetDirty(set);
+            property.serializedObject.Update();
         }
 
         static int AdditionalTypeRowCount(SerializedProperty property)

@@ -37,6 +37,14 @@ namespace TitanOrbit.Data
 
         /// <summary>Per-name stats. Seeded from the type table; then hand-tunable.</summary>
         public MegaShipPartStats stats;
+
+        /// <summary>
+        /// Asset GUIDs of the part prefabs with this name. Empty for a plain object that is not a
+        /// prefab. [UNITY] A prefab keeps its GUID when it is renamed, so this is how the updater
+        /// knows that CraizanStar_Engine used to be CraizanStar_Thruster. The game never reads it.
+        /// </summary>
+        [HideInInspector]
+        public List<string> prefabGuids = new List<string>();
     }
 
     /// <summary>How many times a unique part name appears on one hull (no stats).</summary>
@@ -70,6 +78,7 @@ namespace TitanOrbit.Data
             var previousBanks = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
             var previousLaser = new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
             var previousWeapons = new Dictionary<string, MegaShipComponentEntry>(StringComparer.OrdinalIgnoreCase);
+            var previousPrefabs = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
             if (catalog.uniqueComponents != null)
             {
                 for (int i = 0; i < catalog.uniqueComponents.Count; i++)
@@ -84,6 +93,8 @@ namespace TitanOrbit.Data
                     }
 
                     previousLaser[old.displayName] = old.isLaser;
+                    if (old.prefabGuids != null)
+                        previousPrefabs[old.displayName] = old.prefabGuids;
 
                     // Reset/refresh must not drop guns just because tags are missing.
                     if (old.isWeapon || ShipFamilyPartTypes.IsWeapon(old.partType))
@@ -113,6 +124,8 @@ namespace TitanOrbit.Data
                     row.bulletPrefabIndex = keptBank;
                 if (previousLaser.TryGetValue(row.displayName, out bool keptLaser))
                     row.isLaser = keptLaser;
+                if (previousPrefabs.TryGetValue(row.displayName, out List<string> keptPrefabs))
+                    row.prefabGuids = keptPrefabs;
                 next.Add(row);
             }
 
@@ -136,11 +149,15 @@ namespace TitanOrbit.Data
                 }
             }
 
-            next.Sort(CompareUnique);
             catalog.uniqueComponents = next;
+            SortUniqueComponents(catalog);
             RecalcAllShipSums(catalog);
             return next.Count;
         }
+
+        /// <summary>Weapons first, then by part type, then A to Z.</summary>
+        public static void SortUniqueComponents(MegaShipCatalog catalog) =>
+            catalog?.uniqueComponents?.Sort(CompareUnique);
 
         /// <summary>
         /// Walks each hull prefab and writes raw sums (cruise = fastest part with
@@ -160,7 +177,7 @@ namespace TitanOrbit.Data
         /// Sums one hull from the unique library × prefab child names.
         /// Cruise is written after the walk: fastest authored Move + extra% of the rest,
         /// from every classified child that has moveSpeed (any part type).
-        /// Called from Refresh Unique Components and from
+        /// Called from the editor's Update Everything and from
         /// <see cref="MegaShipStatsCalculator.SumFromPrefab"/> when a stored sum is empty.
         /// </summary>
         /// <param name="catalog">Unique-component library and extra-percent.</param>
@@ -170,26 +187,67 @@ namespace TitanOrbit.Data
             MegaShipCatalog catalog,
             MegaShipCatalogEntry entry)
         {
-            var sum = default(MegaShipPartStats);
             if (entry == null)
-                return sum;
+                return default;
+
+            var parts = new List<PlacedPart>(64);
+            if (entry.prefab != null && catalog != null)
+                CollectPlacedParts(entry.prefab, parts);
 
             var counts = new List<MegaShipComponentCount>(16);
+            MegaShipPartStats sum = SumPlacedParts(catalog, parts, counts);
+            entry.componentCounts = counts;
+            entry.hasMissingStats = MegaShipPartStats.HasMissingNonFirepower(sum);
+            entry.summedStats = sum;
+            return sum;
+        }
+
+        /// <summary>One part on a hull: the name its row is found by, and what its name says it is.</summary>
+        public struct PlacedPart
+        {
+            public string id;
+            public string partType;
+        }
+
+        /// <summary>Lists every gameplay part on a hull, one line per copy, in hierarchy order.</summary>
+        public static void CollectPlacedParts(GameObject prefab, List<PlacedPart> into)
+        {
+            Transform root = prefab.transform;
+            Transform[] all = prefab.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (TryClassifyChild(all[i], root, out string partType, out _))
+                {
+                    into.Add(new PlacedPart
+                    {
+                        id = MegaShipPartClassifier.GetPrefabAssetName(all[i]),
+                        partType = partType,
+                    });
+                }
+            }
+        }
+
+        /// <summary>
+        /// Adds up a hull from its part list. Split from the prefab walk, which is the slow half, so
+        /// the editor can work out every Titan again after one stat was edited.
+        /// </summary>
+        /// <param name="catalog">Rows with the stats. Null gives a hull of zeros.</param>
+        /// <param name="parts">From <see cref="CollectPlacedParts"/>.</param>
+        /// <param name="counts">Filled with how many copies of each name there are, A to Z.</param>
+        public static MegaShipPartStats SumPlacedParts(
+            MegaShipCatalog catalog, List<PlacedPart> parts, List<MegaShipComponentCount> counts)
+        {
+            var sum = default(MegaShipPartStats);
             var cruiseMoves = new List<float>(8);
             float engineAccelSum = 0f;
             bool anyThruster = false;
-            if (entry.prefab != null && catalog != null)
+            if (catalog != null)
             {
                 var tallies = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-                var root = entry.prefab.transform;
-                var all = entry.prefab.GetComponentsInChildren<Transform>(true);
-                for (int i = 0; i < all.Length; i++)
+                for (int i = 0; i < parts.Count; i++)
                 {
-                    Transform t = all[i];
-                    if (!TryClassifyChild(t, root, out string partType, out _))
-                        continue;
-
-                    string id = MegaShipPartClassifier.GetPrefabAssetName(t);
+                    string id = parts[i].id;
+                    string partType = parts[i].partType;
                     MegaShipPartStats part = catalog.TryGetUniqueComponent(id, out MegaShipComponentEntry row)
                         && row != null
                         ? row.stats
@@ -233,10 +291,6 @@ namespace TitanOrbit.Data
                 : MegaShipCatalog.DefaultExtraEngineSpeedPercent);
             if (!anyThruster)
                 sum.accelerationCap += engineAccelSum;
-
-            entry.componentCounts = counts;
-            entry.hasMissingStats = MegaShipPartStats.HasMissingNonFirepower(sum);
-            entry.summedStats = sum;
             return sum;
         }
 
@@ -372,18 +426,23 @@ namespace TitanOrbit.Data
                 if (string.IsNullOrEmpty(id) || byName.ContainsKey(id))
                     continue;
 
-                byName[id] = new MegaShipComponentEntry
-                {
-                    displayName = id,
-                    partType = partType,
-                    isWeapon = isWeapon,
-                    isLaser = ShipFamilyPartTypes.IsWeaponCannonProfile(partType),
-                    bulletPrefabIndex = MegaShipCatalog.InheritTypeTableBankIndex,
-                    stats = catalog != null
-                        ? catalog.GetStatsForPartType(partType)
-                        : default,
-                };
+                byName[id] = new MegaShipComponentEntry { displayName = id };
+                TakeTypeDefaults(byName[id], catalog, partType, isWeapon);
             }
+        }
+
+        /// <summary>
+        /// Turns a row into a fresh part of one type: its stats, bullet type, and laser setting all
+        /// go back to what that type starts with.
+        /// </summary>
+        public static void TakeTypeDefaults(
+            MegaShipComponentEntry row, MegaShipCatalog catalog, string partType, bool isWeapon)
+        {
+            row.partType = partType;
+            row.isWeapon = isWeapon;
+            row.isLaser = ShipFamilyPartTypes.IsWeaponCannonProfile(partType);
+            row.bulletPrefabIndex = MegaShipCatalog.InheritTypeTableBankIndex;
+            row.stats = catalog != null ? catalog.GetStatsForPartType(partType) : default;
         }
 
         /// <summary>True when this child is a gameplay part (not a collider / turret base).</summary>

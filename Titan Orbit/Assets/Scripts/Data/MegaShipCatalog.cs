@@ -26,6 +26,14 @@ namespace TitanOrbit.Data
         public GameObject prefab;
 
         /// <summary>
+        /// True when the designer excluded this Titan. It keeps its row and its <c>MEGA_###</c> id,
+        /// but <see cref="MegaShipCatalog.IsEligibleForMatch(MegaShipCatalogEntry)"/> turns it away,
+        /// so no planet offers it. Set by the Use checkbox on the Ship Families screen.
+        /// </summary>
+        [Tooltip("Ticked = this Titan never appears in a match. The Ship Families screen has a checkbox for it.")]
+        public bool leaveOut;
+
+        /// <summary>
         /// Theatrical 3/4 hero thumbnail for the Orbit Menu ship upgrade tree.
         /// TeamA / first fallback when <see cref="teamMenuPreviewSprites"/> has no match.
         /// </summary>
@@ -89,10 +97,10 @@ namespace TitanOrbit.Data
     /// Regular families (AstroEagle, …) do not own these numbers — MEGAs are static
     /// (<see cref="MegaShipPartStats"/> has no Extra Level fields) and are not bottom-bar upgradable.
     /// <para>
-    /// [UNITY] Loaded from <c>Resources/MegaShipCatalog</c>. Inspector
-    /// <c>Refresh Hull Pool From Folders</c> (or menu
-    /// <c>Titan Orbit / Titan Ships / Refresh Hull Pool From Folders</c>) appends new
-    /// prefabs. <c>Rebuild Catalog From Folders</c> recreates the sorted, re-indexed list.
+    /// [UNITY] Loaded from <c>Resources/MegaShipCatalog</c>. Edit it on the Ship Families screen,
+    /// where Update Everything adds new Titan prefabs and follows renamed parts. The menu item
+    /// <c>Titan Orbit / Titan Ships / Rebuild Catalog From Folders</c> recreates the sorted,
+    /// re-indexed list.
     /// </para>
     /// </summary>
     [CreateAssetMenu(fileName = "MegaShipCatalog", menuName = "Titan Orbit/Titan Ship Catalog")]
@@ -140,7 +148,7 @@ namespace TitanOrbit.Data
             return Mathf.Min(leadDistance, travelCap);
         }
 
-        /// <summary>Default acquire + travel range for rapid MEGA guns (world units). Written by Apply Default Type-Table Stats.</summary>
+        /// <summary>Default acquire + travel range for rapid MEGA guns (world units). Used by a newly created catalog.</summary>
         public const float DefaultBulletAcquireRange = 20f;
 
         /// <summary>Default acquire + travel range for MEGA cannons (world units).</summary>
@@ -395,7 +403,7 @@ namespace TitanOrbit.Data
         [Tooltip("Clear color behind theatrical menu preview PNGs. Default is opaque black.")]
         public Color menuPreviewBackgroundColor = Color.black;
 
-        [Header("Shared MEGA part stats (static — no Extra Level)")]
+        [Header("Titan part types")]
         [Tooltip("Rapid guns / turret barrels.")]
         public MegaShipPartStats weaponBulletStats;
 
@@ -408,7 +416,7 @@ namespace TitanOrbit.Data
         [Tooltip("Sniper — high damage, high bullet speed, very slow fire rate.")]
         public MegaShipPartStats weaponSniperStats;
 
-        [Header("Weapon bullet banks")]
+        [Header("Bullet type of each kind of gun")]
         [Tooltip("BulletVfxBank category for rapid MEGA guns. Named default is Bullets.")]
         [BulletVfxBankCategory(true, "Default (Bullets)")]
         public int weaponBulletBankIndex = InheritTypeTableBankIndex;
@@ -462,11 +470,11 @@ namespace TitanOrbit.Data
         [Tooltip("Cargo / hold / storage parts on Titan hulls.")]
         public MegaShipPartStats cargoStats;
 
-        [Header("In-game default stats")]
+        [Header("Used when a Titan has none of a stat")]
         [Tooltip("Used in-game when a hull's summed stat is 0. Firepower stays 0. Catalog sums keep the raw 0.")]
         public MegaShipPartStats runtimeDefaultStats;
 
-        [Header("In-game minimum stats")]
+        [Header("Lowest value a Titan can have")]
         [Tooltip("Floor applied in-game after defaults. Non-zero sums below this are raised. Firepower is never floored.")]
         public MegaShipPartStats runtimeMinimumStats;
 
@@ -1266,7 +1274,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// True when this hull may enter a match (slots, purchase, spawn).
+        /// True when this hull may enter a match (slots, purchase, spawn): it is armed, and the
+        /// designer did not exclude it (<see cref="MegaShipCatalogEntry.leaveOut"/>).
         /// Armed = raw <see cref="MegaShipCatalogEntry.summedStats"/> firepower &gt; 0.01,
         /// or a unique-component weapon still has firepower when the stored sum is stale/zero.
         /// Does not use <see cref="ResolveRuntimeStats"/> — firepower is never defaulted from 0.
@@ -1278,9 +1287,18 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Same gate as <see cref="IsEligibleForMatch(int)"/> for an already-resolved hull.
-        /// Null entries are never playable. Unarmed hulls stay in <see cref="entries"/> for editors.
+        /// Null entries are never playable. Unarmed and excluded hulls stay in
+        /// <see cref="entries"/> for editors.
         /// </summary>
         public bool IsEligibleForMatch(MegaShipCatalogEntry entry)
+        {
+            return entry != null && !entry.leaveOut && IsArmed(entry);
+        }
+
+        /// <summary>
+        /// True when any of the hull's parts can do damage, whether or not the designer excluded it.
+        /// </summary>
+        public bool IsArmed(MegaShipCatalogEntry entry)
         {
             if (entry == null)
                 return false;
@@ -1323,7 +1341,7 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Every non-null catalog index — editor rebuild, unique-component refresh,
         /// theatrical previews, and visual-catalog bake. Match start uses
-        /// <see cref="CollectMatchIndices"/> so unarmed hulls are not rolled in.
+        /// <see cref="CollectMatchIndices"/> so unarmed and excluded hulls are not rolled in.
         /// </summary>
         public void CollectAllIndices(List<ushort> into)
         {
@@ -1340,8 +1358,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Armed hulls only (firepower &gt; 0). Used by match roll, purchase, and debug spawn.
-        /// Empty result means leave planet slots unassigned — do not fall back to unarmed hulls.
+        /// Armed hulls (firepower &gt; 0) the designer did not exclude. Used by the match roll.
+        /// Empty result means leave planet slots unassigned — do not fall back to other hulls.
         /// </summary>
         public void CollectMatchIndices(List<ushort> into)
         {
@@ -1376,9 +1394,8 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Fills designer-default static MEGA stats (slow, tanky, gem hold on cockpit / wing / cargo, high people)
         /// and seeds <see cref="runtimeDefaultStats"/> / <see cref="runtimeMinimumStats"/>.
-        /// After clicking this in the inspector, run Refresh Unique Components so stored
-        /// hull <c>summedStats</c> stay raw (zeros are not baked in).
-        /// Called by the editor rebuild when the asset is first created.
+        /// Only the editor calls this, for a newly created catalog. Update Everything then works out
+        /// each hull's <c>summedStats</c>, which stay raw (zeros are not baked in).
         /// </summary>
         public void ApplyDefaultStaticStats()
         {

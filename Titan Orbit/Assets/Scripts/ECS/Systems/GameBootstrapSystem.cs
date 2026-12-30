@@ -391,7 +391,7 @@ namespace TitanOrbit.ECS
                     // Spawn unowned — claim phase assigns Team later.
                     Team = TeamId.None,
                     NeutralLayoutIndex = i,
-                    ShipFamilyConfigIndex = (byte)(1 + _rng.NextInt(0, PlanetShipFamilyAssignment.NonHomeFamilySlotCount)),
+                    ShipFamilyConfigIndex = PlanetShipFamilyAssignment.RollNeutralFamilyConfigIndex(ref _rng),
                 });
             }
 

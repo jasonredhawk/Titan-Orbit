@@ -577,7 +577,8 @@ namespace TitanOrbit.Data
                 {
                     PlanetShipFamilyConfig.ShipFamilyEntry familySlot = config.families[familyIndex];
                     ShipFamilyDefinition def = familySlot?.shipFamilyDefinition;
-                    if (def?.components == null)
+                    // Nobody can buy parts of an excluded family, so they must not set the bar.
+                    if (def?.components == null || !config.IsFamilyInGame(familyIndex))
                         continue;
 
                     int bank = bankForFamilyConfigIndex != null
@@ -910,7 +911,7 @@ namespace TitanOrbit.Data
                 for (int i = 0; i < config.families.Count; i++)
                 {
                     ShipFamilyDefinition def = config.families[i]?.shipFamilyDefinition;
-                    if (def != null)
+                    if (def != null && config.IsFamilyInGame(i))
                         list.Add(def);
                 }
 

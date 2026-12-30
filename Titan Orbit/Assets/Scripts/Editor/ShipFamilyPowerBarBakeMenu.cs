@@ -97,7 +97,7 @@ namespace TitanOrbit.Editor
                 $"Resorted {unlocked} unlocked chassis across {updated} family asset(s).\n" +
                 "Each level is ordered by total gem cost, cheapest first.\n" +
                 "Price includes prefab scale, Extra Level, and the family bonuses.\n" +
-                "ShipFamilyDefinitionCatalog has the same resort on its Recalculate All button.",
+                "Update Everything on the Ship Families screen does the same resort.",
                 "OK");
         }
 

@@ -159,26 +159,26 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: cf1a6b5ff6b2e984abf79928abdb91d5, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
-  - componentId: HyperFalcon_Core
-    displayName: Core
-    statCategories: 01000000
+  - componentId: HyperFalcon_Weapon
+    displayName: Weapon
+    statCategories: 0000000002000000
     stats:
-      firePower: 0
-      firePowerPerExtraLevel: 0
-      bulletSpeed: 0
-      bulletSpeedPerExtraLevel: 0
-      bulletRange: 0
-      bulletRangePerExtraLevel: 0
-      fireRate: 0
+      firePower: 3
+      firePowerPerExtraLevel: 0.75
+      bulletSpeed: 12
+      bulletSpeedPerExtraLevel: 1
+      bulletRange: 20
+      bulletRangePerExtraLevel: 2
+      fireRate: 3
       fireRatePerExtraLevel: 0
       rammingPower: 0
       rammingPowerPerExtraLevel: 0
-      healthCap: 3.15
-      healthCapPerExtraLevel: 3.15
-      healthRegen: 0.11250001
-      healthRegenPerExtraLevel: 0.1125
-      energyCap: 0
-      energyCapPerExtraLevel: 0
+      healthCap: 0
+      healthCapPerExtraLevel: 0
+      healthRegen: 0
+      healthRegenPerExtraLevel: 0
+      energyCap: 18
+      energyCapPerExtraLevel: 9
       energyRegen: 0
       energyRegenPerExtraLevel: 0
       moveSpeed: 0
@@ -852,7 +852,1237 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: ac8f1c23ee18f4747ad58d1da38cbaad, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
-  upgradeTree: []
+  shipList:
+  - prefabGuid: a8fb0713a7ad077428a3ed7fe1ca0668
+    prefabName: HyperFalcon1
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 277a840a51163284ea97252d720efa6b
+    prefabName: HyperFalcon2
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 4c15461586cc7de458d46102889f56bc
+    prefabName: HyperFalcon3
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 1eef3e89af999f949aa549e74c2f6fa6
+    prefabName: HyperFalcon4
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 6389ce09cca5b9644b6d73f489bac766
+    prefabName: HyperFalcon5
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: a6c631a7746fa0a42a09b453f5b5e0d4
+    prefabName: HyperFalcon6
+    leaveOut: 0
+    chassisId: HyperFalcon_06
+    shipName: Hyper Falcon 6
+  - prefabGuid: b206e33fce1e6b44daaf46556935e93d
+    prefabName: HyperFalcon7
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 037a7dcb6e0cec94387a2bd1edf08003
+    prefabName: HyperFalcon8
+    leaveOut: 0
+    chassisId: HyperFalcon_08
+    shipName: Hyper Falcon 8
+  - prefabGuid: 3cc090703e1a49e47ac643564948af16
+    prefabName: HyperFalcon9
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: c72c1a77be40ed14c9b6636489953e99
+    prefabName: HyperFalcon10
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 87f60087839a46445a8ed1d801bcee36
+    prefabName: HyperFalcon11
+    leaveOut: 0
+    chassisId: HyperFalcon_11
+    shipName: Hyper Falcon 11
+  - prefabGuid: b564d0b79fca50044875a12618091502
+    prefabName: HyperFalcon12
+    leaveOut: 0
+    chassisId: HyperFalcon_12
+    shipName: Hyper Falcon 12
+  - prefabGuid: 22417459eeabaab4fbde70646b22af36
+    prefabName: HyperFalcon13
+    leaveOut: 0
+    chassisId: HyperFalcon_13
+    shipName: Hyper Falcon 13
+  - prefabGuid: b467109ddd3d9824eb2be5d19469da5f
+    prefabName: HyperFalcon14
+    leaveOut: 0
+    chassisId: HyperFalcon_14
+    shipName: Hyper Falcon 14
+  - prefabGuid: 64e0de8c10047bb42ba2aa2259899152
+    prefabName: HyperFalcon15
+    leaveOut: 0
+    chassisId: HyperFalcon_15
+    shipName: Hyper Falcon 15
+  - prefabGuid: f30e9f35a225a7246bfa1433ee328e82
+    prefabName: HyperFalcon16
+    leaveOut: 0
+    chassisId: HyperFalcon_16
+    shipName: Hyper Falcon 16
+  - prefabGuid: dbfe4a76bb22a324ab1f28de3232c253
+    prefabName: HyperFalcon17
+    leaveOut: 0
+    chassisId: HyperFalcon_17
+    shipName: Hyper Falcon 17
+  - prefabGuid: ceae9cd334d201b44b5be76e742aef4b
+    prefabName: HyperFalcon18
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 430ac99b2b75c9e4ea949e2b8edd34ae
+    prefabName: HyperFalcon19
+    leaveOut: 0
+    chassisId: HyperFalcon_18
+    shipName: Hyper Falcon 19
+  - prefabGuid: 5de2350b4bc3f544d881e40ab46c76bf
+    prefabName: HyperFalcon20
+    leaveOut: 0
+    chassisId: HyperFalcon_19
+    shipName: Hyper Falcon 20
+  - prefabGuid: 91e2482ebb4579741a0bf83be5c9b6e4
+    prefabName: HyperFalcon21
+    leaveOut: 0
+    chassisId: HyperFalcon_20
+    shipName: Hyper Falcon 21
+  - prefabGuid: 2995cad241581d7429743e272382e265
+    prefabName: HyperFalcon22
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: efb373a9127b64e4b96be7ee01bad55e
+    prefabName: HyperFalcon23
+    leaveOut: 0
+    chassisId: HyperFalcon_22
+    shipName: Hyper Falcon 23
+  - prefabGuid: e1c0042568af1da4cb6a06f73e6b7114
+    prefabName: HyperFalcon24
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 4ed6d5821c1a6d447856720a8e7419e8
+    prefabName: HyperFalcon25
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: fbd2e50d3d479ba449a8311410ce25ae
+    prefabName: HyperFalcon26
+    leaveOut: 0
+    chassisId: HyperFalcon_25
+    shipName: Hyper Falcon 26
+  - prefabGuid: 0f6f6d7657a46524fa07f4e0bd37bab8
+    prefabName: HyperFalcon27
+    leaveOut: 0
+    chassisId: HyperFalcon_26
+    shipName: Hyper Falcon 27
+  - prefabGuid: 87d4d74daaceb1942b5eb6fe27966f68
+    prefabName: HyperFalcon28
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 54791535a2946204c842caf310e8443b
+    prefabName: HyperFalcon29
+    leaveOut: 0
+    chassisId: HyperFalcon_28
+    shipName: Hyper Falcon 29
+  - prefabGuid: 58bada4cbfab29646841fa65e71e98a2
+    prefabName: HyperFalcon30
+    leaveOut: 0
+    chassisId: HyperFalcon_29
+    shipName: Hyper Falcon 30
+  - prefabGuid: b72b4fb5435c74a4fa7f6a8b1aaa9fcd
+    prefabName: HyperFalcon31
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: ee173eab3a318aa4799948b45aa2505e
+    prefabName: HyperFalcon32
+    leaveOut: 0
+    chassisId: HyperFalcon_31
+    shipName: Hyper Falcon 32
+  - prefabGuid: 1de890bc039874540af3c4702346c550
+    prefabName: HyperFalcon33
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 729a339786c2119439f25f8658848e50
+    prefabName: HyperFalcon34
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 405a53b017b990a4394fc24417e861cc
+    prefabName: HyperFalcon35
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: aa571949f3c607f4ba675292db4d3729
+    prefabName: HyperFalcon36
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 81c5e7e592397ed4ebed764b4dc8164a
+    prefabName: HyperFalcon37
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 3fc920a710b0f9b438fb97fcad5e6aa4
+    prefabName: HyperFalcon38
+    leaveOut: 0
+    chassisId: HyperFalcon_37
+    shipName: Hyper Falcon 38
+  - prefabGuid: 5b093404cf4d48642b63d6deb52eb4ad
+    prefabName: HyperFalcon39
+    leaveOut: 0
+    chassisId: HyperFalcon_38
+    shipName: Hyper Falcon 39
+  - prefabGuid: cc90ae724593c7641bc96e22413e509d
+    prefabName: HyperFalcon40
+    leaveOut: 0
+    chassisId: HyperFalcon_39
+    shipName: Hyper Falcon 40
+  upgradeTree:
+  - chassisId: HyperFalcon_16
+    upgradeTreeShipName: Hyper Falcon 16
+    prefab: {fileID: 3291292398803739974, guid: f30e9f35a225a7246bfa1433ee328e82, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 1
+    powerScore: 286.6056
+    powerScoreAtMaxLevel: 389.25052
+    powerScoreBreakdown:
+      offense: 89.5
+      defense: 44.362106
+      energy: 57
+      mobility: 54.690002
+      capacity: 105.69348
+      firePower: 7.5
+      bulletSpeed: 25
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 7
+      healthCap: 42.57331
+      healthRegen: 1.7887944
+      energyCap: 54
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 34
+      gemCap: 69.52258
+      peopleCap: 36.1709
+    powerScoreBreakdownAtShipLevel:
+      offense: 89.5
+      defense: 44.362106
+      energy: 57
+      mobility: 54.690002
+      capacity: 105.69348
+      firePower: 7.5
+      bulletSpeed: 25
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 7
+      healthCap: 42.57331
+      healthRegen: 1.7887944
+      energyCap: 54
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 34
+      gemCap: 69.52258
+      peopleCap: 36.1709
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_14
+    upgradeTreeShipName: Hyper Falcon 14
+    prefab: {fileID: 6431040843001023359, guid: b467109ddd3d9824eb2be5d19469da5f, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 2
+    powerScore: 346.60263
+    powerScoreAtMaxLevel: 684.8421
+    powerScoreBreakdown:
+      offense: 103
+      defense: 37.651352
+      energy: 135.5497
+      mobility: 21.512323
+      capacity: 107.53998
+      firePower: 15
+      bulletSpeed: 25
+      fireRate: 12
+      sustainedDps: 33.75
+      rammingPower: 7
+      healthCap: 36.133152
+      healthRegen: 1.5181996
+      energyCap: 129.6462
+      energyRegen: 5.903508
+      moveSpeed: 4.752324
+      turnSpeed: 14
+      gemCap: 67.95179
+      peopleCap: 39.588184
+    powerScoreBreakdownAtShipLevel:
+      offense: 112
+      defense: 62.054867
+      energy: 176.46928
+      mobility: 21.541842
+      capacity: 147.29129
+      firePower: 18
+      bulletSpeed: 26
+      fireRate: 12
+      sustainedDps: 40.5
+      rammingPower: 8
+      healthCap: 59.552654
+      healthRegen: 2.5022123
+      energyCap: 169.58186
+      energyRegen: 6.887426
+      moveSpeed: 4.7818418
+      turnSpeed: 14
+      gemCap: 98.802864
+      peopleCap: 48.48843
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_18
+    upgradeTreeShipName: Hyper Falcon 19
+    prefab: {fileID: 3571592331501742404, guid: 430ac99b2b75c9e4ea949e2b8edd34ae, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 2
+    powerScore: 330.28986
+    powerScoreAtMaxLevel: 715.3473
+    powerScoreBreakdown:
+      offense: 97.889046
+      defense: 47.713108
+      energy: 93.438095
+      mobility: 33.388657
+      capacity: 124.11321
+      firePower: 7.7473407
+      bulletSpeed: 26.94815
+      fireRate: 7.026353
+      sustainedDps: 11.25
+      rammingPower: 8.5418
+      healthCap: 45.789192
+      healthRegen: 1.9239154
+      energyCap: 87.438095
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 21.99728
+      gemCap: 79.43007
+      peopleCap: 44.683144
+    powerScoreBreakdownAtShipLevel:
+      offense: 110.62095
+      defense: 80.98538
+      energy: 126.65715
+      mobility: 35.030643
+      capacity: 179.51743
+      firePower: 9.937444
+      bulletSpeed: 29.0836
+      fireRate: 7.026353
+      sustainedDps: 13.5
+      rammingPower: 10.67725
+      healthCap: 77.71984
+      healthRegen: 3.2655387
+      energyCap: 119.65715
+      energyRegen: 7
+      moveSpeed: 4.8600006
+      turnSpeed: 23.37211
+      gemCap: 121.50563
+      peopleCap: 58.011787
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_22
+    upgradeTreeShipName: Hyper Falcon 23
+    prefab: {fileID: 4040490317261168550, guid: efb373a9127b64e4b96be7ee01bad55e, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 3
+    powerScore: 311.76172
+    powerScoreAtMaxLevel: 869.3489
+    powerScoreBreakdown:
+      offense: 89.5
+      defense: 48.63725
+      energy: 87
+      mobility: 37.7775
+      capacity: 109.514465
+      firePower: 7.5
+      bulletSpeed: 25
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 7
+      healthCap: 46.67607
+      healthRegen: 1.9611795
+      energyCap: 80
+      energyRegen: 7
+      moveSpeed: 4.8600006
+      turnSpeed: 25.5
+      gemCap: 70.15526
+      peopleCap: 39.35921
+    powerScoreBreakdownAtShipLevel:
+      offense: 104.5
+      defense: 114.82318
+      energy: 143
+      mobility: 44.9325
+      capacity: 196.54343
+      firePower: 10.5
+      bulletSpeed: 27
+      fireRate: 6
+      sustainedDps: 15.75
+      rammingPower: 9
+      healthCap: 110.193214
+      healthRegen: 4.6299667
+      energyCap: 132
+      energyRegen: 11
+      moveSpeed: 4.9799995
+      turnSpeed: 31.5
+      gemCap: 138.46579
+      peopleCap: 58.07763
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_17
+    upgradeTreeShipName: Hyper Falcon 17
+    prefab: {fileID: 8771789760030154906, guid: dbfe4a76bb22a324ab1f28de3232c253, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 3
+    powerScore: 338.0057
+    powerScoreAtMaxLevel: 846.36414
+    powerScoreBreakdown:
+      offense: 102.93822
+      defense: 35.20015
+      energy: 136
+      mobility: 37.617367
+      capacity: 89.326385
+      firePower: 13.926685
+      bulletSpeed: 25
+      fireRate: 13.011532
+      sustainedDps: 33.75
+      rammingPower: 7
+      healthCap: 33.78079
+      healthRegen: 1.4193609
+      energyCap: 130
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 25.39919
+      gemCap: 54.884254
+      peopleCap: 34.442127
+    powerScoreBreakdownAtShipLevel:
+      offense: 120.50889
+      defense: 77.57036
+      energy: 218
+      mobility: 44.684555
+      capacity: 147.06326
+      firePower: 19.497356
+      bulletSpeed: 27
+      fireRate: 13.011532
+      sustainedDps: 47.25
+      rammingPower: 9
+      healthCap: 74.44252
+      healthRegen: 3.127837
+      energyCap: 210
+      energyRegen: 8
+      moveSpeed: 4.89
+      turnSpeed: 31.375471
+      gemCap: 99.47376
+      peopleCap: 47.589504
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_26
+    upgradeTreeShipName: Hyper Falcon 27
+    prefab: {fileID: 4026155475119613285, guid: 0f6f6d7657a46524fa07f4e0bd37bab8, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 3
+    powerScore: 336.3756
+    powerScoreAtMaxLevel: 964.7344
+    powerScoreBreakdown:
+      offense: 89.5
+      defense: 58.60266
+      energy: 90.19276
+      mobility: 46.875206
+      capacity: 114
+      firePower: 7.5
+      bulletSpeed: 25
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 7
+      healthCap: 56.23965
+      healthRegen: 2.3630104
+      energyCap: 82.5155
+      energyRegen: 7.677251
+      moveSpeed: 5.330205
+      turnSpeed: 32
+      gemCap: 74
+      peopleCap: 40
+    powerScoreBreakdownAtShipLevel:
+      offense: 104.5
+      defense: 144.17953
+      energy: 148.12775
+      mobility: 51.696815
+      capacity: 210
+      firePower: 10.5
+      bulletSpeed: 27
+      fireRate: 6
+      sustainedDps: 15.75
+      rammingPower: 9
+      healthCap: 138.36584
+      healthRegen: 5.81369
+      energyCap: 136.06349
+      energyRegen: 12.06425
+      moveSpeed: 5.4618154
+      turnSpeed: 36
+      gemCap: 150
+      peopleCap: 60
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_28
+    upgradeTreeShipName: Hyper Falcon 29
+    prefab: {fileID: 6669698113847076527, guid: 54791535a2946204c842caf310e8443b, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 4
+    powerScore: 255.70045
+    powerScoreAtMaxLevel: 890.015
+    powerScoreBreakdown:
+      offense: 81.59626
+      defense: 31.614613
+      energy: 71.86348
+      mobility: 41.757008
+      capacity: 84.77042
+      firePower: 6.89202
+      bulletSpeed: 22.892336
+      fireRate: 5.513616
+      sustainedDps: 11.25
+      rammingPower: 5.865104
+      healthCap: 30.33983
+      healthRegen: 1.2747827
+      energyCap: 67.145706
+      energyRegen: 4.717776
+      moveSpeed: 3.2754848
+      turnSpeed: 30.03412
+      gemCap: 54.481384
+      peopleCap: 30.289032
+    powerScoreBreakdownAtShipLevel:
+      offense: 101.78594
+      defense: 99.29715
+      energy: 141.70508
+      mobility: 61.883797
+      capacity: 190.93393
+      firePower: 11.027232
+      bulletSpeed: 25.405952
+      fireRate: 5.513616
+      sustainedDps: 18
+      rammingPower: 8.37872
+      healthCap: 95.293236
+      healthRegen: 4.0039177
+      energyCap: 132.9435
+      energyRegen: 8.761584
+      moveSpeed: 3.396799
+      turnSpeed: 47.09636
+      gemCap: 138.35901
+      peopleCap: 52.57492
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_12
+    upgradeTreeShipName: Hyper Falcon 12
+    prefab: {fileID: 6227767746155620266, guid: b564d0b79fca50044875a12618091502, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 4
+    powerScore: 354.08905
+    powerScoreAtMaxLevel: 1345.6348
+    powerScoreBreakdown:
+      offense: 96.25
+      defense: 61.461273
+      energy: 102.33711
+      mobility: 36.85851
+      capacity: 119.42602
+      firePower: 11.25
+      bulletSpeed: 25
+      fireRate: 9
+      sustainedDps: 22.5
+      rammingPower: 7
+      healthCap: 58.982998
+      healthRegen: 2.4782772
+      energyCap: 97.81106
+      energyRegen: 4.5260534
+      moveSpeed: 3.1423743
+      turnSpeed: 25.969824
+      gemCap: 77.94081
+      peopleCap: 41.485207
+    powerScoreBreakdownAtShipLevel:
+      offense: 121
+      defense: 200.08975
+      energy: 202.73448
+      mobility: 42.684196
+      capacity: 279.7041
+      firePower: 18
+      bulletSpeed: 28
+      fireRate: 9
+      sustainedDps: 36
+      rammingPower: 10
+      healthCap: 192.02162
+      healthRegen: 8.068135
+      energyCap: 194.32895
+      energyRegen: 8.405527
+      moveSpeed: 3.2587585
+      turnSpeed: 30.839167
+      gemCap: 203.76328
+      peopleCap: 75.94081
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_19
+    upgradeTreeShipName: Hyper Falcon 20
+    prefab: {fileID: 5184615716735559179, guid: 5de2350b4bc3f544d881e40ab46c76bf, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 4
+    powerScore: 309.48538
+    powerScoreAtMaxLevel: 1142.0029
+    powerScoreBreakdown:
+      offense: 94.25
+      defense: 42.248573
+      energy: 66
+      mobility: 56.52121
+      capacity: 118
+      firePower: 8.25
+      bulletSpeed: 26
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 8
+      healthCap: 40.545002
+      healthRegen: 1.7035714
+      energyCap: 63
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 35.5618
+      gemCap: 76
+      peopleCap: 42
+    powerScoreBreakdownAtShipLevel:
+      offense: 131
+      defense: 130.73143
+      energy: 147
+      mobility: 76.08483
+      capacity: 274
+      firePower: 15
+      bulletSpeed: 32
+      fireRate: 6
+      sustainedDps: 18
+      rammingPower: 14
+      healthCap: 125.46001
+      healthRegen: 5.271429
+      energyCap: 144
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 52.247192
+      gemCap: 196
+      peopleCap: 78
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_37
+    upgradeTreeShipName: Hyper Falcon 38
+    prefab: {fileID: 9127035269459822782, guid: 3fc920a710b0f9b438fb97fcad5e6aa4, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 4
+    powerScore: 392.21155
+    powerScoreAtMaxLevel: 1621.104
+    powerScoreBreakdown:
+      offense: 94.63743
+      defense: 80.57506
+      energy: 84.84534
+      mobility: 48.72
+      capacity: 150.34116
+      firePower: 7.8951864
+      bulletSpeed: 26.36998
+      fireRate: 6.316149
+      sustainedDps: 11.25
+      rammingPower: 7.7376814
+      healthCap: 77.326065
+      healthRegen: 3.248994
+      energyCap: 78.84534
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 34
+      gemCap: 103.43333
+      peopleCap: 46.907833
+    powerScoreBreakdownAtShipLevel:
+      offense: 118.63913
+      defense: 271.14996
+      energy: 156.69067
+      mobility: 62.879997
+      capacity: 390.7187
+      firePower: 12.632298
+      bulletSpeed: 29.686129
+      fireRate: 6.316149
+      sustainedDps: 18
+      rammingPower: 11.053831
+      healthCap: 260.2165
+      healthRegen: 10.933465
+      energyCap: 147.69067
+      energyRegen: 9
+      moveSpeed: 4.92
+      turnSpeed: 46
+      gemCap: 299.41034
+      peopleCap: 91.30834
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_06
+    upgradeTreeShipName: Hyper Falcon 6
+    prefab: {fileID: 4919701350902243033, guid: a6c631a7746fa0a42a09b453f5b5e0d4, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 5
+    powerScore: 291.1477
+    powerScoreAtMaxLevel: 1344.406
+    powerScoreBreakdown:
+      offense: 62.66074
+      defense: 56.437714
+      energy: 72.15
+      mobility: 64.731
+      capacity: 82
+      firePower: 4.8244185
+      bulletSpeed: 17.849998
+      fireRate: 4.9363217
+      sustainedDps: 11.25
+      rammingPower: 3.1499999
+      healthCap: 54.162
+      healthRegen: 2.2757146
+      energyCap: 65.15
+      energyRegen: 7
+      moveSpeed: 4.8600006
+      turnSpeed: 46.600002
+      gemCap: 55.899998
+      peopleCap: 26.1
+    powerScoreBreakdownAtShipLevel:
+      offense: 81.720276
+      defense: 231.49028
+      energy: 164.35
+      mobility: 100.615
+      capacity: 239.2
+      firePower: 8.683954
+      bulletSpeed: 19.65
+      fireRate: 4.9363217
+      sustainedDps: 20.25
+      rammingPower: 4.95
+      healthCap: 222.15599
+      healthRegen: 9.334286
+      energyCap: 149.35
+      energyRegen: 15
+      moveSpeed: 5.1000004
+      turnSpeed: 77
+      gemCap: 182.7
+      peopleCap: 56.5
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_11
+    upgradeTreeShipName: Hyper Falcon 11
+    prefab: {fileID: 9077878636187395866, guid: 87f60087839a46445a8ed1d801bcee36, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 5
+    powerScore: 331.33414
+    powerScoreAtMaxLevel: 1443.2428
+    powerScoreBreakdown:
+      offense: 89.5
+      defense: 53.811737
+      energy: 87
+      mobility: 50.406044
+      capacity: 114
+      firePower: 7.5
+      bulletSpeed: 25
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 7
+      healthCap: 51.64191
+      healthRegen: 2.169828
+      energyCap: 80
+      energyRegen: 7
+      moveSpeed: 4.8600006
+      turnSpeed: 35.412403
+      gemCap: 74
+      peopleCap: 40
+    powerScoreBreakdownAtShipLevel:
+      offense: 119.5
+      defense: 206.88155
+      energy: 199
+      mobility: 76.03022
+      capacity: 306
+      firePower: 13.5
+      bulletSpeed: 29
+      fireRate: 6
+      sustainedDps: 20.25
+      rammingPower: 11
+      healthCap: 198.53955
+      healthRegen: 8.341997
+      energyCap: 184
+      energyRegen: 15
+      moveSpeed: 5.1000004
+      turnSpeed: 57.06202
+      gemCap: 226
+      peopleCap: 80
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_15
+    upgradeTreeShipName: Hyper Falcon 15
+    prefab: {fileID: 8844493127646110690, guid: 64e0de8c10047bb42ba2aa2259899152, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 5
+    powerScore: 351.36182
+    powerScoreAtMaxLevel: 1486.0343
+    powerScoreBreakdown:
+      offense: 96.25
+      defense: 53.12639
+      energy: 117.6688
+      mobility: 38.492996
+      capacity: 102.6138
+      firePower: 11.25
+      bulletSpeed: 25
+      fireRate: 9
+      sustainedDps: 22.5
+      rammingPower: 7
+      healthCap: 50.984196
+      healthRegen: 2.142193
+      energyCap: 109.8112
+      energyRegen: 7.8575997
+      moveSpeed: 6.3253684
+      turnSpeed: 25.043484
+      gemCap: 66.07916
+      peopleCap: 36.534634
+    powerScoreBreakdownAtShipLevel:
+      offense: 129.25
+      defense: 209.67677
+      energy: 251.8608
+      mobility: 58.080933
+      capacity: 274.81174
+      firePower: 20.25
+      bulletSpeed: 29
+      fireRate: 9
+      sustainedDps: 40.5
+      rammingPower: 11
+      healthCap: 201.22206
+      healthRegen: 8.454708
+      energyCap: 238.7648
+      energyRegen: 13.096
+      moveSpeed: 6.4825206
+      turnSpeed: 41.615578
+      gemCap: 202.23752
+      peopleCap: 72.57422
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_08
+    upgradeTreeShipName: Hyper Falcon 8
+    prefab: {fileID: 8502949886050205693, guid: 037a7dcb6e0cec94387a2bd1edf08003, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 5
+    powerScore: 327.1553
+    powerScoreAtMaxLevel: 1508.0687
+    powerScoreBreakdown:
+      offense: 84.09655
+      defense: 52.013577
+      energy: 92.399994
+      mobility: 51.688744
+      capacity: 105.2
+      firePower: 9.196432
+      bulletSpeed: 21.75
+      fireRate: 9.400116
+      sustainedDps: 22.500002
+      rammingPower: 5.25
+      healthCap: 49.916256
+      healthRegen: 2.0973215
+      energyCap: 88.549995
+      energyRegen: 3.85
+      moveSpeed: 2.6730003
+      turnSpeed: 38.199993
+      gemCap: 69.899994
+      peopleCap: 35.3
+    powerScoreBreakdownAtShipLevel:
+      offense: 111.45369
+      defense: 207.93472
+      energy: 213.4
+      mobility: 83.24375
+      capacity: 302
+      firePower: 16.553576
+      bulletSpeed: 24.75
+      fireRate: 9.400116
+      sustainedDps: 40.500004
+      rammingPower: 8.25
+      healthCap: 199.55026
+      healthRegen: 8.384464
+      energyCap: 205.15
+      energyRegen: 8.25
+      moveSpeed: 2.8049998
+      turnSpeed: 65
+      gemCap: 225.5
+      peopleCap: 76.5
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_25
+    upgradeTreeShipName: Hyper Falcon 26
+    prefab: {fileID: 1055186101455756137, guid: fbd2e50d3d479ba449a8311410ce25ae, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 5
+    powerScore: 363.53253
+    powerScoreAtMaxLevel: 1632.4755
+    powerScoreBreakdown:
+      offense: 94.000534
+      defense: 55.867554
+      energy: 111.00494
+      mobility: 51.31142
+      capacity: 111.4021
+      firePower: 11.076963
+      bulletSpeed: 24.400143
+      fireRate: 8.861571
+      sustainedDps: 22.5
+      rammingPower: 6.676999
+      healthCap: 53.61483
+      healthRegen: 2.252724
+      energyCap: 104.308334
+      energyRegen: 6.6965995
+      moveSpeed: 5.3907633
+      turnSpeed: 35.731903
+      gemCap: 73.68601
+      peopleCap: 37.71609
+    powerScoreBreakdownAtShipLevel:
+      offense: 126.12381
+      defense: 225.90489
+      energy: 239.66579
+      mobility: 78.327965
+      capacity: 328.35056
+      firePower: 19.938534
+      bulletSpeed: 28.215569
+      fireRate: 8.861571
+      sustainedDps: 40.5
+      rammingPower: 10.492427
+      healthCap: 216.79582
+      healthRegen: 9.109067
+      energyCap: 228.50479
+      energyRegen: 11.160999
+      moveSpeed: 5.524695
+      turnSpeed: 58.659508
+      gemCap: 245.32588
+      peopleCap: 83.02468
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_13
+    upgradeTreeShipName: Hyper Falcon 13
+    prefab: {fileID: 8437679288721851717, guid: 22417459eeabaab4fbde70646b22af36, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 326.23148
+    powerScoreAtMaxLevel: 1365.1078
+    powerScoreBreakdown:
+      offense: 96.25
+      defense: 38.74071
+      energy: 120.1069
+      mobility: 55.325943
+      capacity: 75.292
+      firePower: 11.25
+      bulletSpeed: 25
+      fireRate: 9
+      sustainedDps: 22.5
+      rammingPower: 7
+      healthCap: 37.178585
+      healthRegen: 1.5621254
+      energyCap: 111.72685
+      energyRegen: 8.38005
+      moveSpeed: 6.7459407
+      turnSpeed: 38
+      gemCap: 45.33024
+      peopleCap: 29.96176
+    powerScoreBreakdownAtShipLevel:
+      offense: 137.5
+      defense: 170.7247
+      energy: 290.02377
+      mobility: 102.43544
+      capacity: 175.1008
+      firePower: 22.5
+      bulletSpeed: 30
+      fireRate: 9
+      sustainedDps: 45
+      rammingPower: 12
+      healthCap: 163.84064
+      healthRegen: 6.8840594
+      energyCap: 274.66034
+      energyRegen: 15.363425
+      moveSpeed: 6.955442
+      turnSpeed: 78
+      gemCap: 120.88064
+      peopleCap: 54.22016
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_29
+    upgradeTreeShipName: Hyper Falcon 30
+    prefab: {fileID: 2774861179946976645, guid: 58bada4cbfab29646841fa65e71e98a2, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 320.83014
+    powerScoreAtMaxLevel: 1598.3721
+    powerScoreBreakdown:
+      offense: 88.26294
+      defense: 48.7432
+      energy: 104.62254
+      mobility: 53.41
+      capacity: 83.41422
+      firePower: 9.892863
+      bulletSpeed: 22.892336
+      fireRate: 9.179451
+      sustainedDps: 22.500002
+      rammingPower: 5.865104
+      healthCap: 46.77775
+      healthRegen: 1.9654515
+      energyCap: 98.62254
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 38
+      gemCap: 53.523426
+      peopleCap: 29.890797
+    powerScoreBreakdownAtShipLevel:
+      offense: 124.91324
+      defense: 232.47327
+      energy: 257.32678
+      mobility: 100.46
+      capacity: 257.15106
+      firePower: 19.785727
+      bulletSpeed: 27.081696
+      fireRate: 9.179451
+      sustainedDps: 45.000004
+      rammingPower: 10.054464
+      healthCap: 223.09935
+      healthRegen: 9.373922
+      energyCap: 246.32678
+      energyRegen: 11
+      moveSpeed: 4.9800005
+      turnSpeed: 78
+      gemCap: 190.73189
+      peopleCap: 66.41917
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_31
+    upgradeTreeShipName: Hyper Falcon 32
+    prefab: {fileID: 3336377244239477529, guid: ee173eab3a318aa4799948b45aa2505e, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 337.3937
+    powerScoreAtMaxLevel: 1839.543
+    powerScoreBreakdown:
+      offense: 84.625
+      defense: 63.683704
+      energy: 84.3
+      mobility: 51.095
+      capacity: 113.6
+      firePower: 7.125
+      bulletSpeed: 23.699999
+      fireRate: 5.7
+      sustainedDps: 11.25
+      rammingPower: 6.2999997
+      healthCap: 61.115814
+      healthRegen: 2.5678914
+      energyCap: 77.3
+      energyRegen: 7
+      moveSpeed: 4.8600006
+      turnSpeed: 36
+      gemCap: 74.6
+      peopleCap: 39
+    powerScoreBreakdownAtShipLevel:
+      offense: 119.75
+      defense: 304.20154
+      energy: 219.79999
+      mobility: 86.57
+      capacity: 371.6
+      firePower: 14.25
+      bulletSpeed: 28.199999
+      fireRate: 5.7
+      sustainedDps: 22.5
+      rammingPower: 10.799999
+      healthCap: 291.93536
+      healthRegen: 12.26619
+      energyCap: 202.79999
+      energyRegen: 17
+      moveSpeed: 5.1600003
+      turnSpeed: 66
+      gemCap: 277.6
+      peopleCap: 94
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_20
+    upgradeTreeShipName: Hyper Falcon 21
+    prefab: {fileID: 8958348208359009689, guid: 91e2482ebb4579741a0bf83be5c9b6e4, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 350.40903
+    powerScoreAtMaxLevel: 1720.3588
+    powerScoreBreakdown:
+      offense: 96.21318
+      defense: 48.37214
+      energy: 109
+      mobility: 53.41
+      capacity: 106.331894
+      firePower: 10.72741
+      bulletSpeed: 25
+      fireRate: 9.485766
+      sustainedDps: 22.5
+      rammingPower: 7
+      healthCap: 46.42165
+      healthRegen: 1.9504894
+      energyCap: 103
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 38
+      gemCap: 68.541626
+      peopleCap: 37.79027
+    powerScoreBreakdownAtShipLevel:
+      offense: 136.94058
+      defense: 217.89212
+      energy: 269
+      mobility: 100.46
+      capacity: 327.49133
+      firePower: 21.45482
+      bulletSpeed: 30
+      fireRate: 9.485766
+      sustainedDps: 45
+      rammingPower: 12
+      healthCap: 209.10616
+      healthRegen: 8.785972
+      energyCap: 258
+      energyRegen: 11
+      moveSpeed: 4.9800005
+      turnSpeed: 78
+      gemCap: 243.24971
+      peopleCap: 84.24162
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_38
+    upgradeTreeShipName: Hyper Falcon 39
+    prefab: {fileID: 9118843888163423454, guid: 5b093404cf4d48642b63d6deb52eb4ad, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 373.47327
+    powerScoreAtMaxLevel: 1956.258
+    powerScoreBreakdown:
+      offense: 106.9162
+      defense: 60.23548
+      energy: 89.90958
+      mobility: 59.38
+      capacity: 132.81915
+      firePower: 11.336643
+      bulletSpeed: 27.845348
+      fireRate: 10.386887
+      sustainedDps: 22.5
+      rammingPower: 8.532111
+      healthCap: 57.80663
+      healthRegen: 2.4288502
+      energyCap: 86.90958
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 38
+      gemCap: 86.56619
+      peopleCap: 46.252953
+    powerScoreBreakdownAtShipLevel:
+      offense: 152.6303
+      defense: 277.5849
+      energy: 234.75885
+      mobility: 106.28
+      capacity: 423.14026
+      firePower: 22.673286
+      bulletSpeed: 33.939713
+      fireRate: 10.386887
+      sustainedDps: 45
+      rammingPower: 14.626476
+      healthCap: 266.39197
+      healthRegen: 11.192938
+      energyCap: 231.75885
+      energyRegen: 3
+      moveSpeed: 10.8
+      turnSpeed: 78
+      gemCap: 317.50983
+      peopleCap: 105.63042
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_39
+    upgradeTreeShipName: Hyper Falcon 40
+    prefab: {fileID: 4820084036502920973, guid: cc90ae724593c7641bc96e22413e509d, type: 3}
+    menuPreviewSprite: {fileID: 0}
+    teamMenuPreviewSprites: []
+    theatricalMenuPreviewSprite: {fileID: 0}
+    teamTheatricalMenuPreviewSprites: []
+    minHomePlanetLevel: 6
+    powerScore: 372.2713
+    powerScoreAtMaxLevel: 2067.271
+    powerScoreBreakdown:
+      offense: 88.34626
+      defense: 64.353516
+      energy: 104.62254
+      mobility: 53.41
+      capacity: 119.24509
+      firePower: 10.64202
+      bulletSpeed: 22.892336
+      fireRate: 8.513617
+      sustainedDps: 22.5
+      rammingPower: 5.865104
+      healthCap: 61.758617
+      healthRegen: 2.5948994
+      energyCap: 98.62254
+      energyRegen: 6
+      moveSpeed: 4.8300004
+      turnSpeed: 38
+      gemCap: 81.13616
+      peopleCap: 38.10893
+    powerScoreBreakdownAtShipLevel:
+      offense: 125.74572
+      defense: 312.923
+      energy: 257.32678
+      mobility: 100.46
+      capacity: 417.89612
+      firePower: 21.28404
+      bulletSpeed: 27.081696
+      fireRate: 8.513617
+      sustainedDps: 45
+      rammingPower: 10.054464
+      healthCap: 300.30515
+      healthRegen: 12.617863
+      energyCap: 246.32678
+      energyRegen: 11
+      moveSpeed: 4.9800005
+      turnSpeed: 78
+      gemCap: 323.02975
+      peopleCap: 94.86637
+    lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red
     team: 1

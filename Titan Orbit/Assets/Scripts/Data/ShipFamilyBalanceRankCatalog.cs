@@ -5,134 +5,168 @@ using UnityEngine;
 namespace TitanOrbit.Data
 {
     /// <summary>
-    /// Editor snapshot of every regular-family chassis and every armed MEGA hull,
-    /// ranked by combat and mobility numbers so a designer can find outliers
-    /// (too many guns, huge DPS, tiny health, and so on).
+    /// The one asset to open for ship families: ships, parts, and part types all have a tab here.
+    /// It also stores the editor worksheet that lists every ship in every family folder, plus every Titan, with
+    /// what each one is missing and how strong it is. The custom inspector shows one family at a
+    /// time so a designer can find a broken or unfair ship, open it, and fix it.
     /// <para>
-    /// [TITAN-ORBIT] Combat, NetCode, and the Orbit Menu power bar never read this
-    /// asset. It is the same kind of authoring hub as
-    /// <see cref="ShipFamilyDefinitionCatalog"/> — a personal rebalance worksheet,
-    /// not a runtime table. Refresh it from the custom inspector after you edit
-    /// a prefab or family.
+    /// [TITAN-ORBIT] Combat, NetCode, and the Orbit Menu never read this asset. It lives outside
+    /// Resources, so it does not ship with the game either.
     /// </para>
-    /// Paired with editor builder <c>ShipFamilyBalanceRankBuilder</c> and
-    /// inspector <c>ShipFamilyBalanceRankCatalogEditor</c>.
+    /// Filled by editor builder <c>ShipFamilyBalanceRankBuilder</c> and drawn by
+    /// <c>ShipFamilyBalanceRankCatalogEditor</c>.
     /// </summary>
     [CreateAssetMenu(
         fileName = "ShipFamilyBalanceRankCatalog",
         menuName = "Titan Orbit/Ship Family Balance Rank Catalog")]
     public class ShipFamilyBalanceRankCatalog : ScriptableObject
     {
-        /// <summary>
-        /// When the last Refresh Snapshot finished (local editor clock).
-        /// Empty until the first refresh.
-        /// </summary>
-        [Tooltip("Set by Refresh Snapshot. Not used in play mode.")]
+        /// <summary>When Check All Ships last finished (local editor clock). Empty until then.</summary>
+        [Tooltip("Set by Check All Ships. Not used in play mode.")]
         public string lastRefreshedLocal;
 
-        /// <summary>How many regular + MEGA rows the last refresh wrote.</summary>
-        [Tooltip("Set by Refresh Snapshot so you can see the scan completed.")]
+        /// <summary>How many family + Titan rows the worksheet holds.</summary>
         public int lastRefreshRowCount;
 
         /// <summary>
-        /// Regular family upgrade-tree hulls (levels 1–6). Never mixed with MEGAs
-        /// so a 90-gun MEGA cannot hide which Astro Eagle is the strongest.
+        /// A ship is too strong at this many times the power of a typical ship of its level.
         /// </summary>
-        [Tooltip("One row per family chassis. Rebuilt by Refresh Snapshot.")]
+        [Tooltip("Too strong at this many times a typical ship of the same level.")]
+        [Range(1.1f, 4f)]
+        public float tooStrongAt = 1.5f;
+
+        /// <summary>
+        /// A ship is too weak at this fraction of the power of a typical ship of its level.
+        /// </summary>
+        [Tooltip("Too weak at this fraction of a typical ship of the same level.")]
+        [Range(0.1f, 0.9f)]
+        public float tooWeakAt = 0.6f;
+
+        /// <summary>One row per ship prefab in every family folder, usable or not.</summary>
         public List<ShipFamilyBalanceRankRow> regularRows = new List<ShipFamilyBalanceRankRow>();
 
         /// <summary>
-        /// Armed MEGA catalog hulls only. Separate list so you rebalance MEGAs
-        /// against other MEGAs, not against family starters.
+        /// One row per Titan. Kept apart so Titans are only compared with other Titans.
         /// </summary>
-        [Tooltip("One row per armed MEGA. Rebuilt by Refresh Snapshot.")]
         public List<ShipFamilyBalanceRankRow> megaRows = new List<ShipFamilyBalanceRankRow>();
+    }
 
-        /// <summary>
-        /// Replaces both lists and stamps the refresh time.
-        /// Called from the editor builder after a full project scan.
-        /// </summary>
-        /// <param name="regular">New family rows. Null becomes an empty list.</param>
-        /// <param name="mega">New MEGA rows. Null becomes an empty list.</param>
-        public void ReplaceSnapshot(
-            List<ShipFamilyBalanceRankRow> regular,
-            List<ShipFamilyBalanceRankRow> mega)
-        {
-            // --- Write the worksheet ---
-            // [EDITOR] The inspector sorts a display copy. These lists stay in scan
-            // order (family name, then tree level) so a refresh is reproducible.
-            regularRows = regular ?? new List<ShipFamilyBalanceRankRow>();
-            megaRows = mega ?? new List<ShipFamilyBalanceRankRow>();
-            lastRefreshRowCount = regularRows.Count + megaRows.Count;
-            lastRefreshedLocal = DateTime.Now.ToString("yyyy-MM-dd HH:mm");
-        }
+    /// <summary>Where a ship stands with the upgrade tree.</summary>
+    public enum ShipFamilyShipStatus
+    {
+        /// <summary>In one of the 21 slots, with the parts it needs. Players can buy it.</summary>
+        InGame = 0,
+
+        /// <summary>No weapon, or neither an engine nor a thruster. The tree cuts it.</summary>
+        MissingParts = 1,
+
+        /// <summary>A single merged mesh with no separate parts, so it can have no stats.</summary>
+        OnePieceModel = 2,
+
+        /// <summary>On the tree list, but after the last slot the game can show.</summary>
+        PastLastSlot = 3,
+
+        /// <summary>Has the parts it needs, but nobody put it in the tree.</summary>
+        NotInTree = 4,
+
+        /// <summary>The designer chose to leave it out.</summary>
+        LeftOut = 5,
     }
 
     /// <summary>
-    /// One hull on the balance worksheet: identity, gun count, family/MEGA bank
-    /// multipliers, hull DPS vs bank-adjusted DPS, and object links so you can
-    /// ping the prefab and delete extra guns.
+    /// One ship on the worksheet: who it is, where it stands, which parts it has, and its stats
+    /// at its tree level with every ability maxed.
     /// </summary>
     [Serializable]
     public class ShipFamilyBalanceRankRow
     {
-        /// <summary>Family folder id (<c>AstroEagle</c>) or <c>MEGA</c>.</summary>
-        [Tooltip("AstroEagle, SpaceExcalibur, MEGA, …")]
+        /// <summary>Family id (<c>AstroEagle</c>) or <c>MEGA</c> for Titans.</summary>
         public string familyId;
 
-        /// <summary>Upgrade-tree or catalog chassis id (<c>SpaceExcalibur_16</c>, <c>MEGA_007</c>).</summary>
+        /// <summary>Tree chassis id (<c>SpaceExcalibur_16</c>, <c>MEGA_007</c>). Empty if never in a tree.</summary>
         public string chassisId;
 
-        /// <summary>Orbit-menu label when authored; otherwise the chassis id.</summary>
+        /// <summary>Orbit Menu name.</summary>
         public string displayName;
 
-        /// <summary>Tree level 1–6 for family hulls. MEGAs use 7.</summary>
+        /// <summary>[UNITY] Asset GUID of the prefab. The inspector matches rows by this.</summary>
+        public string prefabGuid;
+
+        /// <summary>
+        /// Fingerprint of the prefab and family when the row was made. A different fingerprint
+        /// means someone saved a change, so the inspector checks the family again.
+        /// </summary>
+        public string checkedHash;
+
+        public ShipFamilyShipStatus status;
+
+        /// <summary>
+        /// Copy of the designer's choice to exclude this ship. The real one is on the family's ship
+        /// list or the Titan catalog. A family ship can be excluded and still <c>InGame</c>, until
+        /// its upgrade tree is rebuilt.
+        /// </summary>
+        public bool leaveOut;
+
+        /// <summary>0-based tree slot, or -1 when the ship is not on the tree list.</summary>
+        public int treeIndex = -1;
+
+        /// <summary>
+        /// Level the stats were worked out at: 1 to 6, or 7 for Titans. 0 when a ship has no parts.
+        /// </summary>
         public int treeLevel;
 
         /// <summary>
-        /// How many weapon mounts the prefab (or MEGA part list) actually has.
-        /// This is the column that catches an 18-gun Space Excalibur.
+        /// True when the ship has no tree slot, so <see cref="treeLevel"/> is a guess from its price.
         /// </summary>
-        [Tooltip("Weapon mounts with Fire Power. Cosmetic children are skipped.")]
+        public bool levelIsGuess;
+
+        /// <summary>Gem price at level 1. The tree sorts by this.</summary>
+        public int gemPrice;
+
+        // --- Parts ---
+        public int partCount;
+
+        /// <summary>Weapon parts on the model, including any that add no damage.</summary>
+        public int weaponPartCount;
+
+        /// <summary>Weapon parts that do damage.</summary>
         public int gunCount;
 
+        public int engineCount;
+        public int thrusterCount;
+        public int cockpitCount;
+        public int wingCount;
+        public int tailCount;
+
+        /// <summary>Why the tree cuts this ship ("no weapon"). Empty when it can be used.</summary>
+        public string cutReason;
+
+        /// <summary>Parts whose name in the ship belongs to a different part ("X is really Y").</summary>
+        public List<string> misnamedParts = new List<string>();
+
+        /// <summary>How many placed parts have that problem.</summary>
+        public int misnamedPartCount;
+
+        /// <summary>Parts on the prefab that the family's Components list does not know.</summary>
+        public List<string> unlistedParts = new List<string>();
+
         /// <summary>
-        /// BulletVfxBank category name(s). Families have one default bank.
-        /// MEGAs may list several (Bullets, Plasma, Laser) when gun types differ.
+        /// Stats no part supplies ("turn speed"). The game quietly uses the family default instead.
         /// </summary>
+        public List<string> defaultedStats = new List<string>();
+
+        // --- Stats at treeLevel ---
+        /// <summary>Bullet type name(s) this ship fires.</summary>
         public string bankName;
 
-        /// <summary>
-        /// Bank Fire Power multiplier (1 = unchanged). MEGA rows use the first
-        /// armed weapon's bank; <see cref="bankDps"/> still applies each gun's
-        /// own bank.
-        /// </summary>
-        public float bankFirePowerMul = 1f;
-
-        /// <summary>Bank shots-per-second multiplier (1 = unchanged).</summary>
-        public float bankFireRateMul = 1f;
-
-        /// <summary>Bank projectile-speed multiplier (1 = unchanged).</summary>
-        public float bankBulletSpeedMul = 1f;
-
-        /// <summary>
-        /// All-gun DPS after Extra Level, before the bullet bank
-        /// (<c>Σ firePower × fireRate</c>). Same score as the Orbit Menu bar.
-        /// </summary>
+        /// <summary>Damage per second of every gun, before the bullet type's multipliers.</summary>
         public float hullDps;
 
-        /// <summary>
-        /// <see cref="hullDps"/> with bank <c>firePower × fireRate</c>
-        /// multipliers. Families use one bank; MEGAs multiply per weapon type.
-        /// </summary>
+        /// <summary>Damage per second with the bullet type's damage and fire-rate multipliers.</summary>
         public float bankDps;
 
-        /// <summary>Primary / summed Fire Power after Extra Level (damage per shot).</summary>
         public float firePower;
-
-        /// <summary>Primary / damage-weighted Fire Rate (shots per second).</summary>
         public float fireRate;
-
         public float healthCap;
         public float healthRegen;
         public float energyCap;
@@ -141,176 +175,13 @@ namespace TitanOrbit.Data
         public float turnSpeed;
         public float bulletSpeed;
 
-        /// <summary>
-        /// Family asset that owns this chassis. Click in the inspector to open
-        /// the upgrade tree. Null on MEGA rows.
-        /// </summary>
+        // --- Links ---
+        /// <summary>Family asset that owns this ship. Null on Titan rows.</summary>
         public ShipFamilyDefinition family;
 
-        /// <summary>Chassis prefab — ping this, then delete extra Weapon children.</summary>
         public GameObject prefab;
 
-        /// <summary>MEGA catalog asset. Null on regular-family rows.</summary>
+        /// <summary>Titan catalog asset. Null on family rows.</summary>
         public MegaShipCatalog megaCatalog;
-
-        /// <summary>
-        /// Number used when the inspector sorts a display copy.
-        /// Strings (family / chassis / bank) sort alphabetically via a hash-free
-        /// compare in the editor; this method is for numeric columns only.
-        /// </summary>
-        /// <param name="key">Which column the inspector dropdown selected.</param>
-        /// <returns>Sort value. Missing rows compare as 0.</returns>
-        public float GetNumericSortValue(ShipFamilyBalanceRankSortKey key)
-        {
-            switch (key)
-            {
-                case ShipFamilyBalanceRankSortKey.BankDps: return bankDps;
-                case ShipFamilyBalanceRankSortKey.HullDps: return hullDps;
-                case ShipFamilyBalanceRankSortKey.Guns: return gunCount;
-                case ShipFamilyBalanceRankSortKey.FirePower: return firePower;
-                case ShipFamilyBalanceRankSortKey.FireRate: return fireRate;
-                case ShipFamilyBalanceRankSortKey.HealthCap: return healthCap;
-                case ShipFamilyBalanceRankSortKey.HealthRegen: return healthRegen;
-                case ShipFamilyBalanceRankSortKey.EnergyCap: return energyCap;
-                case ShipFamilyBalanceRankSortKey.EnergyRegen: return energyRegen;
-                case ShipFamilyBalanceRankSortKey.MoveSpeed: return moveSpeed;
-                case ShipFamilyBalanceRankSortKey.TurnSpeed: return turnSpeed;
-                case ShipFamilyBalanceRankSortKey.BulletSpeed: return bulletSpeed;
-                case ShipFamilyBalanceRankSortKey.TreeLevel: return treeLevel;
-                default: return bankDps;
-            }
-        }
-    }
-
-    /// <summary>
-    /// How a hull's Bank DPS sits versus the list average. Regular and MEGA
-    /// pools never share an average — a MEGA should not paint every family
-    /// row "too weak."
-    /// </summary>
-    public enum ShipFamilyBalanceRankOutlierKind
-    {
-        /// <summary>Inside the average band (not an outlier).</summary>
-        Typical = 0,
-        /// <summary>Bank DPS is at least <see cref="ShipFamilyBalanceRankDpsStats.StrongMul"/> × the list average.</summary>
-        TooStrong = 1,
-        /// <summary>Bank DPS is at most <see cref="ShipFamilyBalanceRankDpsStats.WeakMul"/> × the list average.</summary>
-        TooWeak = 2,
-    }
-
-    /// <summary>
-    /// Average Bank DPS and outlier cutoffs for one worksheet list
-    /// (regular families or MEGAs). The inspector colors rows from this.
-    /// <para>
-    /// [TITAN-ORBIT] Cutoffs are ratios of the mean, not standard deviation,
-    /// so "too strong" means "this hull deals 1.5× the typical DPS in this
-    /// pool" — easy to read while you delete extra guns.
-    /// </para>
-    /// </summary>
-    public struct ShipFamilyBalanceRankDpsStats
-    {
-        /// <summary>Bank DPS ≥ this × average is too strong (red).</summary>
-        public const float StrongMul = 1.5f;
-
-        /// <summary>Bank DPS ≤ this × average is too weak (blue).</summary>
-        public const float WeakMul = 0.5f;
-
-        /// <summary>How many rows went into <see cref="averageBankDps"/>.</summary>
-        public int sampleCount;
-
-        /// <summary>Mean Bank DPS of the list. 0 when the list is empty.</summary>
-        public float averageBankDps;
-
-        /// <summary><see cref="averageBankDps"/> × <see cref="StrongMul"/>.</summary>
-        public float strongThreshold;
-
-        /// <summary><see cref="averageBankDps"/> × <see cref="WeakMul"/>.</summary>
-        public float weakThreshold;
-
-        /// <summary>
-        /// Averages Bank DPS across every non-null row. Empty / all-null lists
-        /// stay at 0 so the inspector does not paint false outliers.
-        /// </summary>
-        /// <param name="rows">Regular or MEGA snapshot. Null is treated as empty.</param>
-        /// <returns>Pool stats used to color and label rows.</returns>
-        public static ShipFamilyBalanceRankDpsStats Compute(IReadOnlyList<ShipFamilyBalanceRankRow> rows)
-        {
-            var stats = new ShipFamilyBalanceRankDpsStats();
-            if (rows == null || rows.Count == 0)
-                return stats;
-
-            // --- Mean Bank DPS ---
-            // We include 0-DPS hulls so an unarmed family row pulls the average
-            // down and still classifies as too weak.
-            double sum = 0d;
-            int n = 0;
-            for (int i = 0; i < rows.Count; i++)
-            {
-                ShipFamilyBalanceRankRow row = rows[i];
-                if (row == null)
-                    continue;
-                sum += row.bankDps;
-                n++;
-            }
-
-            if (n <= 0)
-                return stats;
-
-            stats.sampleCount = n;
-            stats.averageBankDps = (float)(sum / n);
-            stats.strongThreshold = stats.averageBankDps * StrongMul;
-            stats.weakThreshold = stats.averageBankDps * WeakMul;
-            return stats;
-        }
-
-        /// <summary>
-        /// Classifies one hull against this pool. A missing average (empty list)
-        /// is always Typical so we do not color a blank worksheet.
-        /// </summary>
-        /// <param name="bankDps">That hull's bank-adjusted all-gun DPS.</param>
-        public ShipFamilyBalanceRankOutlierKind Classify(float bankDps)
-        {
-            if (sampleCount <= 0 || averageBankDps <= 0.0001f)
-                return ShipFamilyBalanceRankOutlierKind.Typical;
-            if (bankDps + 0.0001f >= strongThreshold)
-                return ShipFamilyBalanceRankOutlierKind.TooStrong;
-            if (bankDps <= weakThreshold + 0.0001f)
-                return ShipFamilyBalanceRankOutlierKind.TooWeak;
-            return ShipFamilyBalanceRankOutlierKind.Typical;
-        }
-
-        /// <summary>
-        /// How many times the average this DPS is (<c>2.4</c> means 240% of the
-        /// mean). 0 when the average is missing.
-        /// </summary>
-        public float RatioToAverage(float bankDps)
-        {
-            if (averageBankDps <= 0.0001f)
-                return 0f;
-            return bankDps / averageBankDps;
-        }
-    }
-
-    /// <summary>
-    /// Inspector sort columns for the balance worksheet.
-    /// Default is <see cref="BankDps"/> so the strongest gunboat is on top.
-    /// </summary>
-    public enum ShipFamilyBalanceRankSortKey
-    {
-        BankDps = 0,
-        HullDps = 1,
-        Guns = 2,
-        FirePower = 3,
-        FireRate = 4,
-        HealthCap = 5,
-        HealthRegen = 6,
-        EnergyCap = 7,
-        EnergyRegen = 8,
-        MoveSpeed = 9,
-        TurnSpeed = 10,
-        BulletSpeed = 11,
-        TreeLevel = 12,
-        FamilyId = 13,
-        ChassisId = 14,
-        BankName = 15,
     }
 }

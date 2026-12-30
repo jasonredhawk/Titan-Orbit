@@ -182,6 +182,20 @@ namespace TitanOrbit.Data
         [Header("Components")]
         public List<ShipFamilyComponentEntry> components = new List<ShipFamilyComponentEntry>();
 
+        /// <summary>
+        /// Every ship prefab in this family's folder, usable or not. The inspector keeps it in
+        /// step with the folder and shows which ships the upgrade tree will cut and why.
+        /// <para>
+        /// [TITAN-ORBIT] Stored as GUID text, not prefab references. A direct reference would pull
+        /// every unfinished ship into the player and server builds, because
+        /// <see cref="PlanetShipFamilyConfig"/> loads this asset from Resources. The game never
+        /// reads this list; it reads <see cref="upgradeTree"/>.
+        /// </para>
+        /// </summary>
+        [Header("Ship List")]
+        [Tooltip("Every ship prefab in this family's folder. Filled in automatically.")]
+        public List<ShipFamilyListedShip> shipList = new List<ShipFamilyListedShip>();
+
         [Header("Upgrade Tree")]
         public List<ShipFamilyChassisTierEntry> upgradeTree = new List<ShipFamilyChassisTierEntry>();
 
@@ -746,6 +760,31 @@ namespace TitanOrbit.Data
                 upgradeTree[i]?.TryPrepopulateUpgradeTreeShipName();
         }
 #endif
+    }
+
+    /// <summary>
+    /// One ship prefab from a family's folder, on <see cref="ShipFamilyDefinition.shipList"/>.
+    /// Holds the designer's choice (use it or leave it out) and remembers the chassis id and
+    /// ship name, so a ship that is cut and later repaired comes back as the same ship.
+    /// Editor authoring data only.
+    /// </summary>
+    [Serializable]
+    public class ShipFamilyListedShip
+    {
+        /// <summary>[UNITY] Asset GUID of the prefab. Survives a rename or a move.</summary>
+        public string prefabGuid;
+
+        /// <summary>Prefab file name, so the list still reads well if the prefab cannot load.</summary>
+        public string prefabName;
+
+        /// <summary>True when the designer does not want this ship in the upgrade tree.</summary>
+        public bool leaveOut;
+
+        /// <summary>Last chassis id this ship had in the tree. Empty if it was never in one.</summary>
+        public string chassisId;
+
+        /// <summary>Last Orbit Menu name this ship had in the tree (Astro Eagle Hawk).</summary>
+        public string shipName;
     }
 
     /// <summary>One upgrade-tree slot: chassis id, prefab, unlock level, and baked power breakdown.</summary>

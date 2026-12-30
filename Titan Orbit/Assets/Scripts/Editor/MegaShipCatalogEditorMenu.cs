@@ -11,6 +11,8 @@ namespace TitanOrbit.Editor
     /// <summary>
     /// Editor tools that scan <c>Assets/Prefabs/MEGA_Ships/</c> and write
     /// <c>Resources/MegaShipCatalog.asset</c>. Runtime never depends on this file.
+    /// Everyday changes go through Update Everything on the Ship Families screen
+    /// (<see cref="TitanPartUpdater"/>). The menu items here are for starting over.
     /// </summary>
     public static class MegaShipCatalogEditorMenu
     {
@@ -24,76 +26,49 @@ namespace TitanOrbit.Editor
             (MegaShipVisualFamily.GalacticOkamoto, "GalacticOkamoto (Mega)"),
         };
 
-        /// <summary>
-        /// Appends MEGA prefabs that are not already in the hull pool, then refreshes
-        /// unique components (keeps hand-edited stats) and every hull's summed stats.
-        /// Existing <c>catalogIndex</c> values stay put so <c>MEGA_###</c> ids do not shift.
-        /// </summary>
-        [MenuItem("Titan Orbit/Titan Ships/Refresh Hull Pool From Folders")]
-        public static void RefreshHullPoolFromFolders()
+        /// <summary>Titan prefabs in the three folders that the catalog does not have yet, A to Z.</summary>
+        internal static List<string> FindNewTitanPaths(MegaShipCatalog catalog)
         {
-            var catalog = LoadOrCreateCatalog();
-            if (catalog.weaponBulletStats.firePower <= 0.01f
-                && catalog.hullStats.healthCap <= 0.01f)
-            {
-                catalog.ApplyDefaultStaticStats();
-            }
-
-            Undo.RecordObject(catalog, "Refresh MEGA Hull Pool From Folders");
-
-            var knownPaths = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
+            var known = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < catalog.entries.Count; i++)
             {
-                MegaShipCatalogEntry existing = catalog.entries[i];
-                if (existing?.prefab == null)
-                    continue;
-                string path = AssetDatabase.GetAssetPath(existing.prefab);
-                if (!string.IsNullOrEmpty(path))
-                    knownPaths.Add(path);
+                if (catalog.entries[i]?.prefab != null)
+                    known.Add(AssetDatabase.GetAssetPath(catalog.entries[i].prefab));
             }
 
-            int added = 0;
-            ushort nextIndex = (ushort)catalog.entries.Count;
-
+            var paths = new List<string>();
             for (int f = 0; f < VisualFolders.Length; f++)
+                paths.AddRange(FindPrefabPathsInFolder(VisualFolders[f].folder).FindAll(path => !known.Contains(path)));
+            return paths;
+        }
+
+        /// <summary>
+        /// Puts new Titans at the end of the list, so the ones already there keep their
+        /// <c>MEGA_###</c> number. Their part counts and totals still have to be worked out.
+        /// </summary>
+        internal static void AddTitans(MegaShipCatalog catalog, List<string> paths)
+        {
+            for (int i = 0; i < paths.Count; i++)
             {
-                List<string> paths = FindPrefabPathsInFolder(VisualFolders[f].folder);
-                for (int i = 0; i < paths.Count; i++)
+                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(paths[i]);
+                if (prefab == null)
+                    continue;
+                int folder = System.Array.FindIndex(
+                    VisualFolders, item => paths[i].StartsWith(MegaRoot + "/" + item.folder + "/"));
+                catalog.entries.Add(new MegaShipCatalogEntry
                 {
-                    if (knownPaths.Contains(paths[i]))
-                        continue;
-
-                    var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(paths[i]);
-                    if (prefab == null)
-                        continue;
-
-                    catalog.entries.Add(new MegaShipCatalogEntry
-                    {
-                        catalogIndex = nextIndex,
-                        visualFamily = VisualFolders[f].family,
-                        displayName = prefab.name,
-                        prefab = prefab,
-                        teamMenuPreviewSprites = new List<ShipFamilyTeamMenuPreview>(),
-                    });
-                    knownPaths.Add(paths[i]);
-                    nextIndex++;
-                    added++;
-                }
+                    catalogIndex = (ushort)catalog.entries.Count,
+                    visualFamily = VisualFolders[Mathf.Max(0, folder)].family,
+                    displayName = prefab.name,
+                    prefab = prefab,
+                });
             }
-
-            int components = MegaShipComponentInventory.RefreshAll(catalog, keepManualStats: true);
-            EditorUtility.SetDirty(catalog);
-            AssetDatabase.SaveAssets();
-            MegaShipCatalog.InvalidateCache();
-            Debug.Log(
-                $"[MegaShipCatalog] Hull pool now {catalog.entries.Count} MEGA hulls " +
-                $"(+{added} new). Unique components={components}.");
         }
 
         /// <summary>
         /// Recreates the hull list from the three visual-family folders (sorted paths,
-        /// re-indexed). Preview sprites and display names are kept. Unique-component
-        /// rows are reset from the type table — use Refresh Hull Pool to keep hand-edits.
+        /// re-indexed). Preview sprites, display names, and exclusions are kept. Unique-component
+        /// rows are reset from the type table — use Update Everything to keep hand-edits.
         /// </summary>
         [MenuItem("Titan Orbit/Titan Ships/Rebuild Catalog From Folders")]
         public static void RebuildCatalogFromFolders()
@@ -109,6 +84,7 @@ namespace TitanOrbit.Editor
             var previousTeamSprites = new Dictionary<string, List<ShipFamilyTeamMenuPreview>>(
                 System.StringComparer.OrdinalIgnoreCase);
             var previousDisplayNames = new Dictionary<string, string>(System.StringComparer.OrdinalIgnoreCase);
+            var leftOut = new HashSet<string>(System.StringComparer.OrdinalIgnoreCase);
             for (int i = 0; i < catalog.entries.Count; i++)
             {
                 MegaShipCatalogEntry existing = catalog.entries[i];
@@ -123,6 +99,8 @@ namespace TitanOrbit.Editor
                     previousTeamSprites[keepPath] = existing.teamMenuPreviewSprites;
                 if (!string.IsNullOrWhiteSpace(existing.displayName))
                     previousDisplayNames[keepPath] = existing.displayName.Trim();
+                if (existing.leaveOut)
+                    leftOut.Add(keepPath);
             }
 
             catalog.entries.Clear();
@@ -146,6 +124,7 @@ namespace TitanOrbit.Editor
                         visualFamily = VisualFolders[f].family,
                         displayName = !string.IsNullOrWhiteSpace(keepName) ? keepName : prefab.name,
                         prefab = prefab,
+                        leaveOut = leftOut.Contains(paths[i]),
                         menuPreviewSprite = keepSprite,
                         teamMenuPreviewSprites = keepTeams ?? new List<ShipFamilyTeamMenuPreview>(),
                     });
@@ -160,72 +139,6 @@ namespace TitanOrbit.Editor
             Debug.Log(
                 $"[MegaShipCatalog] Rebuilt {catalog.entries.Count} MEGA hulls " +
                 $"({components} unique components) into {CatalogAssetPath}.");
-        }
-
-        /// <summary>Writes designer-default shared type-table stats (short gun ranges 16 / 20).</summary>
-        [MenuItem("Titan Orbit/Titan Ships/Apply Default Type-Table Stats")]
-        public static void ApplyDefaultTypeTableStats()
-        {
-            var catalog = AssetDatabase.LoadAssetAtPath<MegaShipCatalog>(CatalogAssetPath);
-            if (catalog == null)
-            {
-                Debug.LogError($"[MegaShipCatalog] Missing {CatalogAssetPath}. Run Rebuild Catalog From Folders first.");
-                return;
-            }
-
-            Undo.RecordObject(catalog, "Apply Default MEGA Type-Table Stats");
-            catalog.ApplyDefaultStaticStats();
-            EditorUtility.SetDirty(catalog);
-            AssetDatabase.SaveAssets();
-            MegaShipCatalog.InvalidateCache();
-            Debug.Log("[MegaShipCatalog] Applied designer default type-table stats (short gun ranges).");
-        }
-
-        /// <summary>
-        /// Re-scans every hull prefab into the unique component library. Matching names keep
-        /// hand-edited stats; new names get the type-table defaults; all hull sums are rewritten.
-        /// </summary>
-        [MenuItem("Titan Orbit/Titan Ships/Refresh Unique Components")]
-        public static void RefreshComponentStatsForAllShips()
-        {
-            var catalog = AssetDatabase.LoadAssetAtPath<MegaShipCatalog>(CatalogAssetPath);
-            if (catalog == null)
-            {
-                Debug.LogError($"[MegaShipCatalog] Missing {CatalogAssetPath}. Run Rebuild Catalog From Folders first.");
-                return;
-            }
-
-            Undo.RecordObject(catalog, "Refresh MEGA Unique Components");
-            int components = MegaShipComponentInventory.RefreshAll(catalog, keepManualStats: true);
-            EditorUtility.SetDirty(catalog);
-            AssetDatabase.SaveAssets();
-            MegaShipCatalog.InvalidateCache();
-            Debug.Log(
-                $"[MegaShipCatalog] Unique components={components}; " +
-                $"recalculated {catalog.entries.Count} hull sums. Hand-edited stats kept.");
-        }
-
-        /// <summary>
-        /// Rebuilds the unique library and overwrites every row from the type table, then
-        /// rewrites all hull sums. Use after changing the type-table defaults.
-        /// </summary>
-        [MenuItem("Titan Orbit/Titan Ships/Reset Unique Components From Type Table")]
-        public static void ResetComponentStatsFromTypeTable()
-        {
-            var catalog = AssetDatabase.LoadAssetAtPath<MegaShipCatalog>(CatalogAssetPath);
-            if (catalog == null)
-            {
-                Debug.LogError($"[MegaShipCatalog] Missing {CatalogAssetPath}. Run Rebuild Catalog From Folders first.");
-                return;
-            }
-
-            Undo.RecordObject(catalog, "Reset MEGA Unique Components From Type Table");
-            int components = MegaShipComponentInventory.RefreshAll(catalog, keepManualStats: false);
-            EditorUtility.SetDirty(catalog);
-            AssetDatabase.SaveAssets();
-            MegaShipCatalog.InvalidateCache();
-            Debug.Log(
-                $"[MegaShipCatalog] Reset {components} unique components from the type table.");
         }
 
         /// <summary>Renders 5-team theatrical 3/4 hero thumbs and assigns teamMenuPreviewSprites.</summary>

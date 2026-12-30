@@ -13,18 +13,26 @@ using TitanOrbit.Entities;
 namespace TitanOrbit.Editor
 {
     /// <summary>
-    /// Custom inspector for ShipFamilyDefinition.
-    /// Adds a button to scan a prefab folder, detect components by name (FamilyId_ComponentSuffix),
-    /// and auto-populate entries with heuristic stats (part type inferred from keywords in the suffix, e.g. Weapon1, weapon(1)).
+    /// Custom inspector for ShipFamilyDefinition. The Ship List at the top shows every ship in the
+    /// folder and which ones players can buy (<see cref="ShipFamilyShipListInspectorUI"/>).
+    /// The Components list is a copy of the family's part stats, filled by <see cref="ShipFamilyPartUpdater"/>.
     /// </summary>
     [CustomEditor(typeof(ShipFamilyDefinition))]
     public class ShipFamilyDefinitionEditor : UnityEditor.Editor
     {
         private ReorderableList _componentsList;
         private ReorderableList _upgradeTreeList;
+        private ShipFamilyShipListInspectorUI _shipListUI;
 
         private void OnEnable()
         {
+            // Sync first: serializedObject copies the asset, so it must see the synced list.
+            var def = target as ShipFamilyDefinition;
+            ShipFamilyShipListUtility.SyncShipList(def);
+            serializedObject.Update();
+            _shipListUI = new ShipFamilyShipListInspectorUI(def);
+            EditorApplication.projectChanged += OnProjectChanged;
+
             SerializedProperty componentsProp = serializedObject.FindProperty("components");
             _componentsList = new ReorderableList(serializedObject, componentsProp, true, true, true, true)
             {
@@ -40,6 +48,19 @@ namespace TitanOrbit.Editor
                 drawElementCallback = DrawUpgradeTreeListElement,
                 elementHeightCallback = GetUpgradeTreeListElementHeight
             };
+        }
+
+        private void OnDisable()
+        {
+            EditorApplication.projectChanged -= OnProjectChanged;
+        }
+
+        /// <summary>[UNITY] Runs when prefabs are saved, added, or deleted, so the Ship List stays right.</summary>
+        private void OnProjectChanged()
+        {
+            ShipFamilyShipListUtility.SyncShipList(target as ShipFamilyDefinition);
+            _shipListUI?.Invalidate();
+            Repaint();
         }
 
         /// <summary>
@@ -120,10 +141,10 @@ namespace TitanOrbit.Editor
         {
             EditorGUILayout.Space(4);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
-            EditorGUILayout.LabelField("Part Calc Profile Set", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Part Stats", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "Recalculate Component Stats reads this family's Part Calc Profile Set field. " +
-                "Leave empty to use the shared Resources/ShipFamilyPartCalcProfileSet.",
+                "Each part's type and stats are on the Parts tab of the Ship Families screen. " +
+                "The Components list above is a copy of them.",
                 MessageType.None);
 
             if (def != null && def.partCalcProfileSet == null)
@@ -135,7 +156,7 @@ namespace TitanOrbit.Editor
                     {
                         EditorUtility.DisplayDialog(
                             "Missing Profile Set",
-                            "Create Resources/ShipFamilyPartCalcProfileSet first (Open / Create Shared Profile Set).",
+                            "Resources/ShipFamilyPartCalcProfileSet is missing.",
                             "OK");
                     }
                     else
@@ -147,12 +168,8 @@ namespace TitanOrbit.Editor
                 }
             }
 
-            if (GUILayout.Button("Open / Create Shared Profile Set"))
-                ShipFamilyPartCalcProfileSetEditorUtility.PingOrCreateShared();
-            EditorGUILayout.HelpBox(
-                "On the ProfileSet: Discover All Ship Families scans Assets/Prefabs/Ships/* " +
-                "(every family folder), then export a prompt for Cursor — not ChatGPT.",
-                MessageType.None);
+            if (GUILayout.Button("Open This Family's Parts"))
+                ShipFamilyBalanceRankCatalogEditor.OpenParts(def != null ? def.familyId : null);
             EditorGUILayout.EndVertical();
         }
 
@@ -183,7 +200,8 @@ namespace TitanOrbit.Editor
         {
             SerializedProperty element = _upgradeTreeList.serializedProperty.GetArrayElementAtIndex(index);
             var label = new GUIContent($"Element {index}");
-            ShipFamilyUpgradeTreeEntryInspectorUI.Draw(rect, element, label, target as ShipFamilyDefinition);
+            ShipFamilyUpgradeTreeEntryInspectorUI.Draw(
+                rect, element, label, target as ShipFamilyDefinition, _shipListUI?.GetTreeWarning(index));
         }
 
         private float GetUpgradeTreeListElementHeight(int index)
@@ -199,7 +217,8 @@ namespace TitanOrbit.Editor
             while (prop.NextVisible(enterChildren))
             {
                 enterChildren = false;
-                if (prop.name == "m_Script")
+                // The Ship List has its own section at the top.
+                if (prop.name == "m_Script" || prop.name == "shipList")
                     continue;
                 if (prop.name == "components")
                 {
@@ -217,8 +236,12 @@ namespace TitanOrbit.Editor
 
         public override void OnInspectorGUI()
         {
-            serializedObject.Update();
             var def = target as ShipFamilyDefinition;
+
+            // Drawn before Update() because it edits the asset directly. Update() then picks that up.
+            if (def != null && !string.IsNullOrWhiteSpace(def.familyId))
+                _shipListUI?.Draw();
+            serializedObject.Update();
 
             EditorGUILayout.Space(2);
             EditorGUILayout.BeginVertical(EditorStyles.helpBox);
@@ -262,38 +285,24 @@ namespace TitanOrbit.Editor
                 "Bullet Prefab Index: index into CombatSystem's Bullet Prefab Bank (0 = first). The list of bullets lives only on CombatSystem; change the index here to pick which bullet this family uses.",
                 MessageType.None);
             EditorGUILayout.Space();
-            EditorGUILayout.LabelField("Auto Populate From Prefab Folder", EditorStyles.boldLabel);
+            EditorGUILayout.LabelField("Update This Family", EditorStyles.boldLabel);
             EditorGUILayout.HelpBox(
-                "Scans all prefabs in the family folder for child names like 'GalaxyRaptor_Wing2' or 'AstroEagle_Engine_2'. " +
-                "Uses the shared ShipFamilyPartCalcProfileSet. Each name mapping's base stats are the master for that part; " +
-                "a mapping with no stats yet is seeded from its Part Profile and the numbers are written onto the mapping. " +
-                "Recalculate copies those per-part stats onto every component (Energy Cap included) — " +
-                "it does not rebalance Cap from weapons (Scan Folder still does).",
+                "Finds new, renamed, and deleted part prefabs, copies each part's stats into the Components list, " +
+                "and sorts the upgrade tree by price. Part stats are edited on the Parts tab of the Ship Families " +
+                "screen. Its Update Everything button does this for every family.",
                 MessageType.Info);
 
             using (new EditorGUI.DisabledScope(string.IsNullOrWhiteSpace(def.familyId)))
             {
-                if (GUILayout.Button("Scan Folder And Auto-Populate Components"))
+                if (GUILayout.Button("Update Parts, Stats, And Upgrade Tree", GUILayout.Height(28)))
                 {
-                    // Flush pending Inspector edits before mutating the asset outside SerializedObject.
-                    serializedObject.ApplyModifiedProperties();
-                    ScanFolderAndPopulate(def);
-                    EditorUtility.SetDirty(def);
-                    serializedObject.Update();
-                    GUIUtility.ExitGUI();
-                }
-
-                if (GUILayout.Button("Recalculate Component Stats From Part Profiles"))
-                {
-                    // Flush Inspector edits, then recalculate on delayCall so DisplayDialog /
-                    // SerializedObject writes are not fighting mid-OnInspectorGUI.
+                    // Flush pending edits, then wait until drawing is done, because this changes the asset.
                     serializedObject.ApplyModifiedProperties();
                     ShipFamilyDefinition defCapture = def;
                     EditorApplication.delayCall += () =>
                     {
-                        if (defCapture == null)
-                            return;
-                        RecalculateComponentsFromProfiles(defCapture);
+                        if (defCapture != null)
+                            ShipFamilyPartUpdater.UpdateWithDialogs(new List<ShipFamilyDefinition> { defCapture });
                     };
                     GUIUtility.ExitGUI();
                 }
@@ -303,27 +312,9 @@ namespace TitanOrbit.Editor
                     ExportCanonicalComponentInventory(def);
                 }
 
-                if (GUILayout.Button("Build Upgrade Tree From Folder"))
-                {
-                    BuildUpgradeTreeFromFolder(def);
-                }
-
                 if (GUILayout.Button("Resort Upgrade Tree & Recalculate Power Scores"))
                 {
                     ResortUpgradeTreeAndRecalculateStats(def);
-                }
-
-                if (GUILayout.Button("Recalculate Stats & Resort Upgrade Tree"))
-                {
-                    serializedObject.ApplyModifiedProperties();
-                    ShipFamilyDefinition defCapture = def;
-                    EditorApplication.delayCall += () =>
-                    {
-                        if (defCapture == null)
-                            return;
-                        RecalculateAndResort(defCapture);
-                    };
-                    GUIUtility.ExitGUI();
                 }
 
                 if (GUILayout.Button("Rebalance Cockpit Ramming Stats (Lower For Heavy Ships)"))
@@ -405,7 +396,7 @@ namespace TitanOrbit.Editor
                 "Resort Upgrade Tree: recomputes power scores from prefabs, then places ships into levels by total gem cost " +
                 "(cheapest unlock earlier). Within each level, branch 0 is the cheapest hull at that level. " +
                 "Cost is prefab scale, then base + Per Extra at that ship level, then the family bonuses, then Stat Gem Rates. " +
-                "The catalog button Recalculate All Families From Profiles & Resort Upgrade Trees uses this same order. " +
+                "Update Everything uses this same order. " +
                 "Locked tiers keep their list index.",
                 MessageType.None);
             EditorGUILayout.Space();
@@ -535,152 +526,6 @@ namespace TitanOrbit.Editor
             EditorUtility.DisplayDialog("Done", $"Added ShipFamilyStatsPreview to {added} prefab(s), updated Ship Family on {updated} existing. All upgrade tree prefabs now use this definition for summed stats.", "OK");
         }
 
-        private static void ScanFolderAndPopulate(ShipFamilyDefinition def)
-        {
-            string startPath = Path.Combine(Application.dataPath, "Prefabs/Ships/" + def.familyId);
-            string folder = EditorUtility.OpenFolderPanel("Select Prefab Folder", startPath, "");
-            if (string.IsNullOrEmpty(folder))
-                return;
-
-            if (!folder.StartsWith(Application.dataPath, StringComparison.OrdinalIgnoreCase))
-            {
-                EditorUtility.DisplayDialog("Invalid Folder",
-                    "Folder must be inside the project's Assets folder.", "OK");
-                return;
-            }
-
-            string relativeFolder = "Assets" + folder.Substring(Application.dataPath.Length);
-
-            string familyId = def.familyId != null ? def.familyId.Trim() : string.Empty;
-            if (string.IsNullOrEmpty(familyId))
-            {
-                EditorUtility.DisplayDialog("Missing Family Id",
-                    "Please set 'familyId' on the ShipFamilyDefinition before scanning.", "OK");
-                return;
-            }
-
-            var scan = ScanCanonicalComponents(relativeFolder, familyId);
-            if (scan.Count == 0)
-            {
-                EditorUtility.DisplayDialog("No Components Detected",
-                    $"No child transforms with names starting with '{familyId}_' were found in prefabs under:\n{relativeFolder}",
-                    "OK");
-                return;
-            }
-
-            Undo.RecordObject(def, "Auto-Populate Ship Family Components");
-
-            if (def.components == null)
-                def.components = new List<ShipFamilyComponentEntry>();
-            else
-                def.components.Clear();
-
-            var profileSet = ShipFamilyPartCalcProfileSetEditorUtility.FindOrLoadShared();
-            if (profileSet != null)
-                Undo.RecordObject(profileSet, "Write Name Mapping Base Stats");
-            int skippedUnmapped = 0;
-            int nameMappingsStamped = 0;
-            foreach (var data in scan)
-            {
-                string componentId = data.canonicalId;
-                string type = data.partType;
-                int version = data.version;
-
-                // ProfileSet mapping wins for part type / include / VFX / cosmetic role.
-                bool contributesStats = true;
-                if (profileSet != null && profileSet.TryGetNameMapping(componentId, out var mapping) && mapping != null)
-                {
-                    if (!mapping.includeInPopulate
-                        || string.Equals(mapping.partType, "Ignore", StringComparison.OrdinalIgnoreCase))
-                    {
-                        skippedUnmapped++;
-                        continue;
-                    }
-
-                    if (!string.IsNullOrWhiteSpace(mapping.partType)
-                        && !string.Equals(mapping.partType, "Unmapped", StringComparison.OrdinalIgnoreCase))
-                        type = ShipFamilyPartTypes.Normalize(mapping.partType.Trim(), componentId);
-                    contributesStats = mapping.contributesAbilityStats;
-                }
-                else if (profileSet != null)
-                {
-                    contributesStats = profileSet.ContributesAbilityStats(componentId);
-                    if (string.IsNullOrEmpty(type) || string.Equals(type, "Unmapped", StringComparison.OrdinalIgnoreCase))
-                        type = profileSet.ResolvePartType(componentId);
-                }
-
-                // Normalize legacy labels; if still empty, infer from the prefab suffix name.
-                if (string.IsNullOrEmpty(type)
-                    || string.Equals(type, ShipFamilyPartTypes.Unmapped, StringComparison.OrdinalIgnoreCase))
-                    type = ShipFamilyPartTypes.InferFromComponentName(componentId);
-                else
-                    type = ShipFamilyPartTypes.Normalize(type, componentId);
-
-                List<ShipComponentStatCategory> categories;
-                if (!contributesStats)
-                    categories = new List<ShipComponentStatCategory>();
-                else if (profileSet != null)
-                    categories = profileSet.GetAuthoringCategories(componentId);
-                else
-                    categories = ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(
-                        string.IsNullOrEmpty(type) ? componentId : type,
-                        componentId);
-                if (contributesStats && (categories == null || categories.Count == 0))
-                    categories = ShipFamilyComponentPartKey.InferDefaultStatCategories(componentId);
-
-                ShipComponentAbilityStats stats = default;
-                if (contributesStats)
-                {
-                    stats = profileSet != null
-                        ? profileSet.SuggestStatsForComponent(componentId, categories)
-                        : SuggestStatsForComponent(componentId, type, version, categories);
-                    // Stamp the applied block onto this name so it becomes that part's master.
-                    if (profileSet != null && profileSet.TryWriteAppliedBaseStats(componentId, stats))
-                        nameMappingsStamped++;
-                }
-
-                bool enableVfx = false;
-                float vfxScale = 1f;
-                if (profileSet != null)
-                    enableVfx = profileSet.ShouldEnablePropulsionVfx(componentId, out vfxScale);
-
-                var entry = new ShipFamilyComponentEntry
-                {
-                    componentId = componentId,
-                    displayName = DisplayNameFormatting.FormatComponentDisplayName(componentId, familyId),
-                    statCategories = categories,
-                    stats = stats,
-                    enablePropulsionVfx = enableVfx,
-                    propulsionVfxScale = vfxScale,
-                };
-                def.components.Add(entry);
-            }
-
-            // [TITAN-ORBIT] Weapons: Cap battery (no Regen). Engines: Cap+Regen power plant.
-            ShipPropulsionAggregation.BalanceWeaponEnergyForComponents(def.components);
-            ShipPropulsionAggregation.ApplyThrusterTurnSuggestionsForComponents(def.components);
-            ShipPropulsionAggregation.BalanceEngineEnergyForComponents(def.components);
-
-            def.EnforceComponentStatCategories();
-            def.InvalidateComponentStatsLookup();
-            EditorUtility.SetDirty(def);
-            if (profileSet != null && nameMappingsStamped > 0)
-            {
-                profileSet.InvalidateLookups();
-                EditorUtility.SetDirty(profileSet);
-            }
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-
-            EditorUtility.DisplayDialog(
-                "Scan Complete",
-                $"Found {scan.Count} unique component(s); wrote {def.components.Count} (skipped {skippedUnmapped} Ignore/unmapped).\n" +
-                $"Name mappings newly stamped with those stats: {nameMappingsStamped}.\n" +
-                "Stats come from each name mapping (seeded from the Part Profile when that row had none). " +
-                "Engines Cap/Regen; weapons Cap-only (extra storage). VFX flags baked per name.",
-                "OK");
-        }
-
         /// <summary>
         /// Result of pushing each name mapping's base stats onto a family's component rows.
         /// </summary>
@@ -733,56 +578,11 @@ namespace TitanOrbit.Editor
         }
 
         /// <summary>
-        /// Recalculate component stats from profiles, then resort the upgrade tree and rewrite power scores.
-        /// Used by the per-family combined button and the catalog batch button.
-        /// </summary>
-        public static bool RecalculateAndResort(
-            ShipFamilyDefinition def,
-            ShipFamilyPartCalcProfileSet profileSet = null,
-            bool refreshProfiles = true,
-            bool showDialog = true,
-            bool saveAssets = true)
-        {
-            RecalculateComponentsResult recalc = RecalculateComponentsFromProfiles(
-                def, profileSet, refreshProfiles, showDialog: false, saveAssets: false);
-            if (!recalc.success)
-            {
-                if (showDialog)
-                    EditorUtility.DisplayDialog("Recalculate & Resort", recalc.error ?? "Recalculate failed.", "OK");
-                return false;
-            }
-
-            ResortUpgradeTreeResult resort = ResortUpgradeTreeAndRecalculateStats(
-                def, showDialog: false, saveAssets: saveAssets);
-            if (!resort.success)
-            {
-                if (showDialog)
-                    EditorUtility.DisplayDialog("Recalculate & Resort", resort.error ?? "Resort failed.", "OK");
-                return false;
-            }
-
-            if (showDialog)
-            {
-                EditorUtility.DisplayDialog(
-                    "Recalculate & Resort",
-                    $"Part profiles refreshed: {recalc.profilesUpdated}.\n" +
-                    $"Components with ability stats: {recalc.updated}. Cosmetics zeroed: {recalc.cosmetics}.\n" +
-                    $"Name mappings newly stamped with those stats: {recalc.nameMappingsStamped}.\n" +
-                    $"Rows without a matching Part Profile: {recalc.missingProfile}.\n" +
-                    $"Resorted {resort.resortedUnlocked} unlocked tier(s). " +
-                    $"{resort.lockedCount} locked. {resort.trailingNoPrefab} with no prefab appended.",
-                    "OK");
-            }
-
-            return true;
-        }
-
-        /// <summary>
         /// Pushes each name mapping's base stats onto every component row (categories + ability numbers + VFX).
         /// A mapping with no block yet is seeded from its Part Profile and those numbers are stored on the mapping.
         /// <para>
-        /// [TITAN-ORBIT] Unlike Scan Folder, this does <b>not</b> run weapon/engine energy rebalance
-        /// or thruster-turn overrides — Energy Cap / Regen come from the part's own stat block.
+        /// [TITAN-ORBIT] This does <b>not</b> run weapon/engine energy rebalance or thruster-turn
+        /// overrides — Energy Cap / Regen come from the part's own stat block.
         /// Writes through SerializedObject so the Inspector refreshes.
         /// </para>
         /// </summary>
@@ -796,7 +596,7 @@ namespace TitanOrbit.Editor
             var result = new RecalculateComponentsResult();
             if (def?.components == null || def.components.Count == 0)
             {
-                result.error = "No components on this family. Scan a folder first.";
+                result.error = "No components on this family. Press Update Parts first.";
                 if (showDialog)
                     EditorUtility.DisplayDialog("Recalculate", result.error, "OK");
                 return result;
@@ -807,7 +607,7 @@ namespace TitanOrbit.Editor
             if (profileSet == null)
             {
                 result.error =
-                    "Create Resources/ShipFamilyPartCalcProfileSet first (Open / Create Shared Profile Set).";
+                    "Resources/ShipFamilyPartCalcProfileSet is missing.";
                 if (showDialog)
                     EditorUtility.DisplayDialog("Missing Profile Set", result.error, "OK");
                 return result;
@@ -836,69 +636,28 @@ namespace TitanOrbit.Editor
                 if (old == null || string.IsNullOrWhiteSpace(old.componentId))
                     continue;
 
-                string componentId = old.componentId.Trim();
-
-                // Always re-resolve type / categories from ProfileSet + id (do not keep stale filters).
-                string partType = profileSet.ResolvePartType(componentId);
-                if (string.IsNullOrEmpty(partType)
-                    || string.Equals(partType, ShipFamilyPartTypes.Unmapped, StringComparison.OrdinalIgnoreCase))
-                    partType = ShipFamilyPartTypes.InferFromComponentName(componentId);
-                else
-                    partType = ShipFamilyPartTypes.Normalize(partType, componentId);
-
-                bool hasProfile = profileSet.TryGetProfile(partType, out _);
-                if (!hasProfile)
+                ShipFamilyComponentEntry next = BuildComponentEntry(old, profileSet, def.familyId);
+                if (!profileSet.TryGetProfile(profileSet.ResolveAuthoringPartType(next.componentId), out _))
                     missingProfile++;
-
-                List<ShipComponentStatCategory> categories;
-                ShipComponentAbilityStats stats;
-                string displayName = DisplayNameFormatting.FormatComponentDisplayName(componentId, def.familyId);
-
-                // Cosmetics stay in the family list for mass/scale grouping but get zero ability stats.
-                if (!profileSet.ContributesAbilityStats(componentId))
+                if (!profileSet.ContributesAbilityStats(next.componentId))
                 {
-                    categories = new List<ShipComponentStatCategory>();
-                    stats = default;
                     cosmetics++;
                 }
                 else
                 {
-                    // Categories from every part type on the name mapping (primary plus extras).
-                    categories = profileSet.GetAuthoringCategories(componentId);
-                    if (categories == null || categories.Count == 0)
-                        categories = ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(
-                            partType,
-                            componentId);
-
-                    stats = profileSet.SuggestStatsForComponent(componentId, categories);
-                    if (profileSet.TryWriteAppliedBaseStats(componentId, stats))
+                    if (profileSet.TryWriteAppliedBaseStats(next.componentId, next.stats))
                         nameMappingsStamped++;
                     updated++;
                 }
 
-                bool enableVfx = profileSet.ShouldEnablePropulsionVfx(componentId, out float scale);
-
                 // [UNITY] Replace the list element so SerializedObject.Update picks up a full rewrite
                 // (mutating nested struct fields alone can leave the Inspector showing stale floats).
-                def.components[i] = new ShipFamilyComponentEntry
-                {
-                    componentId = componentId,
-                    displayName = displayName,
-                    statCategories = categories,
-                    stats = stats,
-                    bulletPrefabIndex = old.bulletPrefabIndex,
-                    menuPreviewSprite = old.menuPreviewSprite,
-                    theatricalMenuPreviewSprite = old.theatricalMenuPreviewSprite,
-                    teamMenuPreviewSprites = old.teamMenuPreviewSprites,
-                    teamTheatricalMenuPreviewSprites = old.teamTheatricalMenuPreviewSprites,
-                    enablePropulsionVfx = enableVfx,
-                    propulsionVfxScale = scale,
-                };
+                def.components[i] = next;
             }
 
             // [TITAN-ORBIT] Do NOT run BalanceWeaponEnergy / BalanceEngineEnergy / thruster-turn
             // overrides here — those rewrite Cap/Regen from weapons and ignore Engine Part Profile
-            // Energy Cap. Scan Folder still runs the balancers; Recalculate = pure ProfileSet push.
+            // Energy Cap. Recalculate = pure ProfileSet push.
             def.EnforceComponentStatCategories();
 
             // Write every float through SerializedObject so the Inspector cannot keep stale values.
@@ -936,6 +695,33 @@ namespace TitanOrbit.Editor
             }
 
             return result;
+        }
+
+        /// <summary>
+        /// The Components row a part should have right now: type, categories, stats, and VFX from its
+        /// name mapping, plus the pictures and bullet choice already on <paramref name="old"/>.
+        /// </summary>
+        internal static ShipFamilyComponentEntry BuildComponentEntry(
+            ShipFamilyComponentEntry old, ShipFamilyPartCalcProfileSet profileSet, string familyId)
+        {
+            string componentId = old.componentId.Trim();
+            // Covers and plates stay on the list for grouping, with no categories and no stats.
+            List<ShipComponentStatCategory> categories = profileSet.GetAuthoringCategories(componentId);
+            bool enableVfx = profileSet.ShouldEnablePropulsionVfx(componentId, out float scale);
+            return new ShipFamilyComponentEntry
+            {
+                componentId = componentId,
+                displayName = DisplayNameFormatting.FormatComponentDisplayName(componentId, familyId),
+                statCategories = categories,
+                stats = profileSet.SuggestStatsForComponent(componentId, categories),
+                bulletPrefabIndex = old.bulletPrefabIndex,
+                menuPreviewSprite = old.menuPreviewSprite,
+                theatricalMenuPreviewSprite = old.theatricalMenuPreviewSprite,
+                teamMenuPreviewSprites = old.teamMenuPreviewSprites,
+                teamTheatricalMenuPreviewSprites = old.teamTheatricalMenuPreviewSprites,
+                enablePropulsionVfx = enableVfx,
+                propulsionVfxScale = scale,
+            };
         }
 
         /// <summary>
@@ -1080,133 +866,9 @@ namespace TitanOrbit.Editor
             return ShipFamilyPartCalcProfileSet.ExtractVersion(rest);
         }
 
-        private static void BuildUpgradeTreeFromFolder(ShipFamilyDefinition def)
-        {
-            string startPath = Path.Combine(Application.dataPath, "Prefabs/Ships/" + def.familyId);
-            string folder = EditorUtility.OpenFolderPanel("Select Family Prefab Folder", startPath, "");
-            if (string.IsNullOrEmpty(folder))
-                return;
-
-            if (!folder.StartsWith(Application.dataPath, StringComparison.OrdinalIgnoreCase))
-            {
-                EditorUtility.DisplayDialog("Invalid Folder",
-                    "Folder must be inside the project's Assets folder.", "OK");
-                return;
-            }
-
-            string relativeFolder = "Assets" + folder.Substring(Application.dataPath.Length);
-            string[] guids = AssetDatabase.FindAssets("t:GameObject", new[] { relativeFolder });
-            if (guids == null || guids.Length == 0)
-            {
-                EditorUtility.DisplayDialog("No Prefabs Found",
-                    $"No prefabs found under folder:\n{relativeFolder}", "OK");
-                return;
-            }
-
-            string familyId = def.familyId != null ? def.familyId.Trim() : string.Empty;
-            if (string.IsNullOrEmpty(familyId))
-            {
-                EditorUtility.DisplayDialog("Missing Family Id",
-                    "Please set 'familyId' on the ShipFamilyDefinition before building the upgrade tree.", "OK");
-                return;
-            }
-
-            // Collect prefab + power score (+ breakdown for inspector)
-            var list = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-            var skippedNoFamilyParts = new List<string>();
-            foreach (var guid in guids)
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guid);
-                if (string.IsNullOrEmpty(path) || !path.EndsWith(".prefab", StringComparison.OrdinalIgnoreCase))
-                    continue;
-
-                var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
-                if (prefab == null) continue;
-
-                if (!ShipFamilyPowerBarNorm.TryBuildBreakdown(
-                        prefab, def, shipLevel: 1, default,
-                        out _, out ShipFamilyPowerScoreBreakdown breakdown))
-                {
-                    skippedNoFamilyParts.Add(prefab.name);
-                    continue;
-                }
-                float power = breakdown.GetUpgradeTreeSortPowerScore();
-                list.Add((prefab, power, breakdown));
-            }
-
-            if (list.Count == 0)
-            {
-                EditorUtility.DisplayDialog("No Family Components Detected",
-                    $"No child transforms with names starting with '{familyId}_' were found in the prefabs under:\n{relativeFolder}",
-                    "OK");
-                return;
-            }
-
-            // Level placement by total gem cost, cheapest first. Within a level, cheapest branch first.
-            list.Sort((a, b) => CompareHullGemCost(def, a.prefab, b.prefab, shipLevel: 1, a.power, b.power));
-            var orderedForTree = OrderPrefabsIntoLevelsByGemCost(list, def);
-
-            Undo.RecordObject(def, "Build Ship Family Upgrade Tree");
-
-            if (def.upgradeTree == null)
-                def.upgradeTree = new List<ShipFamilyChassisTierEntry>();
-            else
-                def.upgradeTree.Clear();
-
-            int count = orderedForTree.Count;
-            int index = 0;
-            int currentLevel = 1;
-            int shipsAtCurrentLevel = 1;
-            int assignedAtThisLevel = 0;
-
-            for (int i = 0; i < count; i++)
-            {
-                var (prefab, power, breakdown) = orderedForTree[i];
-                if (prefab == null) continue;
-
-                if (assignedAtThisLevel >= shipsAtCurrentLevel)
-                {
-                    currentLevel++;
-                    shipsAtCurrentLevel++;
-                    assignedAtThisLevel = 0;
-                }
-
-                index++;
-                string chassisId = $"{familyId}_{index:00}";
-
-                var entry = new ShipFamilyChassisTierEntry
-                {
-                    chassisId = chassisId,
-                    upgradeTreeShipName = GetUpgradeTreeShipNameFromPrefabName(prefab.name),
-                    prefab = prefab,
-                    minHomePlanetLevel = currentLevel
-                };
-                if (!ShipFamilyPowerBarNorm.TryBuildBreakdown(
-                        prefab, def, shipLevel: 1, default,
-                        out ShipComponentAbilityStats stats, out _))
-                    stats = default;
-                AssignTierPowerScores(entry, stats, breakdown);
-                def.upgradeTree.Add(entry);
-                assignedAtThisLevel++;
-            }
-
-            RefreshMaxLevelPowerScores(def, familyId);
-            EditorUtility.SetDirty(def);
-            AssetDatabase.SaveAssets();
-            AssetDatabase.Refresh();
-
-            string skipNote = skippedNoFamilyParts.Count == 0
-                ? string.Empty
-                : $"\n\nSkipped {skippedNoFamilyParts.Count} prefab(s) with no matching {familyId}_ catalog parts: "
-                  + string.Join(", ", skippedNoFamilyParts);
-            EditorUtility.DisplayDialog(
-                "Upgrade Tree Built",
-                $"Added {def.upgradeTree.Count} chassis from {relativeFolder}.{skipNote}",
-                "OK");
-        }
-
         /// <summary>
-        /// Drops upgrade-tree hulls that cannot fight or fly, using one rule for every family.
+        /// Drops upgrade-tree hulls that cannot fight or fly, using one rule for every family
+        /// (<see cref="ShipFamilyShipAudit.CanBeUsed"/>). They stay visible in the Ship List.
         /// A prefab stays when it has a weapon and either an engine or a thruster.
         /// Thruster-only hulls stay. Tiers with no prefab stay for the resort pass.
         /// Locked tiers are removed too, so a broken hull cannot remain purchasable.
@@ -1255,13 +917,14 @@ namespace TitanOrbit.Editor
                     continue;
                 }
 
-                if (TryGetMissingKeyComponents(tier.prefab, familyId, profileSet, out string reason))
+                ShipFamilyShipAudit audit = ShipFamilyShipAuditor.Audit(tier.prefab, def, profileSet);
+                if (!audit.CanBeUsed)
                 {
                     removed++;
                     string shipName = !string.IsNullOrWhiteSpace(tier.prefab.name)
                         ? tier.prefab.name
                         : tier.chassisId;
-                    result.removedLabels.Add($"{shipName} — {reason}");
+                    result.removedLabels.Add($"{shipName} — {audit.CutReason}");
                     continue;
                 }
 
@@ -1274,6 +937,8 @@ namespace TitanOrbit.Editor
             if (removed == 0)
                 return result;
 
+            // Copy ids and names to the Ship List first, so a cut ship gets them back once it is fixed.
+            ShipFamilyShipListUtility.SyncShipList(def);
             Undo.RecordObject(def, "Remove Unplayable Upgrade Tree Ships");
             def.upgradeTree = kept;
             EditorUtility.SetDirty(def);
@@ -1288,107 +953,7 @@ namespace TitanOrbit.Editor
         }
 
         /// <summary>
-        /// True when <paramref name="prefab"/> is missing a weapon, or missing both an engine and a thruster.
-        /// Profile Set name mappings win; otherwise the part name is used (Weapon, Missile, Engine, Thruster, Exhaust).
-        /// Parts marked Ignore do not count. Hidden original-part stash copies do not count.
-        /// </summary>
-        static bool TryGetMissingKeyComponents(
-            GameObject prefab,
-            string familyId,
-            ShipFamilyPartCalcProfileSet profileSet,
-            out string reason)
-        {
-            reason = null;
-            bool hasWeapon = false;
-            bool hasEngine = false;
-            bool hasThruster = false;
-
-            if (prefab != null)
-            {
-                Transform[] transforms = prefab.GetComponentsInChildren<Transform>(true);
-                for (int i = 0; i < transforms.Length; i++)
-                {
-                    Transform t = transforms[i];
-                    if (t == null || t == prefab.transform)
-                        continue;
-                    if (IsUnderOriginalPartsStash(t))
-                        continue;
-
-                    string componentId = ShipFamilyDefinition.NormalizeComponentId(t.name);
-                    if (string.IsNullOrWhiteSpace(componentId))
-                        continue;
-                    if (!componentId.StartsWith(familyId + "_", StringComparison.OrdinalIgnoreCase))
-                        continue;
-                    // Covers, plates, and holders are not a gun or an engine.
-                    if (ShipFamilyPartCalcProfileSet.IsCosmeticPartName(componentId))
-                        continue;
-                    if (IsIgnoredPart(profileSet, componentId))
-                        continue;
-
-                    string partType = profileSet != null
-                        ? profileSet.ResolvePartType(componentId)
-                        : ShipComponentAbilityStats.ResolvePartTypeForSuggestedStats(componentId);
-                    partType = ShipFamilyPartTypes.Normalize(partType, componentId);
-
-                    if (ShipFamilyPartTypes.IsWeapon(partType)
-                        || ShipComponentAbilityStatsMath.IsWeaponComponent(componentId))
-                        hasWeapon = true;
-                    if (ShipFamilyPartTypes.IsEngineProfile(partType)
-                        || ShipFamilyPartTypes.IsEngineLikeName(componentId))
-                        hasEngine = true;
-                    if (ShipFamilyPartTypes.IsThrusterProfile(partType)
-                        || ShipFamilyPartTypes.IsThrusterLikeName(componentId))
-                        hasThruster = true;
-
-                    if (hasWeapon && (hasEngine || hasThruster))
-                        return false;
-                }
-            }
-
-            bool missingWeapon = !hasWeapon;
-            bool missingPropulsion = !hasEngine && !hasThruster;
-            if (!missingWeapon && !missingPropulsion)
-                return false;
-
-            if (missingWeapon && missingPropulsion)
-                reason = "no weapon, no engine or thruster";
-            else if (missingWeapon)
-                reason = "no weapon";
-            else
-                reason = "no engine or thruster";
-            return true;
-        }
-
-        static bool IsIgnoredPart(ShipFamilyPartCalcProfileSet profileSet, string componentId)
-        {
-            if (profileSet == null
-                || !profileSet.TryGetNameMapping(componentId, out ShipFamilyPartNameMapping mapping)
-                || mapping == null
-                || string.IsNullOrWhiteSpace(mapping.partType))
-                return false;
-
-            return string.Equals(
-                mapping.partType.Trim(),
-                ShipFamilyPartTypes.Ignore,
-                StringComparison.OrdinalIgnoreCase);
-        }
-
-        static bool IsUnderOriginalPartsStash(Transform t)
-        {
-            Transform walk = t;
-            while (walk != null)
-            {
-                if (walk.name == ShipFamilyPartMatch.OriginalStashName
-                    || walk.name.StartsWith(ShipFamilyPartMatch.OriginalStashName, StringComparison.Ordinal))
-                    return true;
-                walk = walk.parent;
-            }
-
-            return false;
-        }
-
-        /// <summary>
-        /// Reorders unlocked upgrade-tree entries using the same rules as <see cref="BuildUpgradeTreeFromFolder"/>.
+        /// Reorders unlocked upgrade-tree entries using the same rules as <see cref="ShipFamilyShipListUtility.BuildUpgradeTree"/>.
         /// Locked entries stay at their current list index; power scores are still refreshed for all tiers with prefabs.
         /// </summary>
         public static ResortUpgradeTreeResult ResortUpgradeTreeAndRecalculateStats(
@@ -1414,7 +979,7 @@ namespace TitanOrbit.Editor
 
             if (def.upgradeTree == null || def.upgradeTree.Count == 0)
             {
-                result.error = "Upgrade tree is empty. Build the upgrade tree from a folder first.";
+                result.error = "The upgrade tree is empty. Build it from the Ship List first.";
                 if (showDialog)
                     EditorUtility.DisplayDialog("No Upgrade Tree", result.error, "OK");
                 return result;
@@ -1585,41 +1150,11 @@ namespace TitanOrbit.Editor
             return orderedForTree;
         }
 
-        /// <summary>Same cost order for Build Upgrade Tree From Folder (prefab tuples).</summary>
-        static List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)> OrderPrefabsIntoLevelsByGemCost(
-            List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)> sortedByCost,
-            ShipFamilyDefinition family)
-        {
-            var orderedForTree = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-            if (sortedByCost == null || sortedByCost.Count == 0)
-                return orderedForTree;
-
-            int listIdx = 0;
-            int chunkSize = 1;
-            int level = 1;
-            while (listIdx < sortedByCost.Count)
-            {
-                var chunk = new List<(GameObject prefab, float power, ShipFamilyPowerScoreBreakdown breakdown)>();
-                for (int c = 0; c < chunkSize && listIdx < sortedByCost.Count; c++)
-                    chunk.Add(sortedByCost[listIdx++]);
-
-                int levelForCost = level;
-                chunk.Sort((a, b) => CompareHullGemCost(
-                    family, a.prefab, b.prefab, levelForCost, a.power, b.power));
-
-                orderedForTree.AddRange(chunk);
-                chunkSize++;
-                level++;
-            }
-
-            return orderedForTree;
-        }
-
         /// <summary>
         /// Cheap hulls sort first. Equal prices fall through to lower power, then name,
         /// so a resort does not shuffle identical stickers at random.
         /// </summary>
-        static int CompareHullGemCost(
+        internal static int CompareHullGemCost(
             ShipFamilyDefinition family,
             GameObject prefabA,
             GameObject prefabB,
@@ -1678,219 +1213,6 @@ namespace TitanOrbit.Editor
         private static ShipComponentAbilityStats SumStatsForPrefab(GameObject prefab, ShipFamilyDefinition def, string familyId)
         {
             return ShipFamilyUpgradeTreeStatScanner.SumStatsForPrefabAsset(prefab, def, familyId);
-        }
-
-        /// <summary>
-        /// Orbit Menu name from the prefab root: CamelCase, digits, and underscores
-        /// become spaces (SpaceExcalibur_7 → Space Excalibur 7).
-        /// </summary>
-        private static string GetUpgradeTreeShipNameFromPrefabName(string prefabRootName)
-        {
-            return DisplayNameFormatting.FormatPrefabShipName(prefabRootName);
-        }
-
-        /// <summary>Per-level stat terms are ~25% of the base value (within the 20ΓÇô30% design band).</summary>
-        private static float PerLevelFromBase(float baseValue) =>
-            baseValue * ShipPropulsionAggregation.PerLevelFractionOfBase;
-
-        /// <summary>People PerLevel from base × 25% — float only (no RoundToInt).</summary>
-        private static float PerLevelPeopleFromBase(float maxPeople) =>
-            Mathf.Max(0f, PerLevelFromBase(maxPeople));
-
-        private static ShipComponentAbilityStats SuggestStatsForComponent(
-            string componentId,
-            string type,
-            int version,
-            IReadOnlyList<ShipComponentStatCategory> categories)
-        {
-            var merged = new ShipComponentAbilityStats();
-            if (categories == null || categories.Count == 0)
-                categories = ShipFamilyComponentPartKey.InferDefaultStatCategories(componentId);
-
-            for (int i = 0; i < categories.Count; i++)
-            {
-                ShipComponentAbilityStats part = SuggestStatsForCategory(componentId, type, version, categories[i]);
-                merged = MergeSuggestedStats(merged, part);
-            }
-
-            return ShipComponentAbilityStats.KeepOnlyAuthoringFields(merged, categories, componentId);
-        }
-
-        private static ShipComponentAbilityStats MergeSuggestedStats(
-            ShipComponentAbilityStats target,
-            ShipComponentAbilityStats source)
-        {
-            if (source.firePower != 0f) target.firePower = source.firePower;
-            if (source.firePowerPerExtraLevel != 0f) target.firePowerPerExtraLevel = source.firePowerPerExtraLevel;
-            if (source.bulletSpeed != 0f) target.bulletSpeed = source.bulletSpeed;
-            if (source.bulletSpeedPerExtraLevel != 0f) target.bulletSpeedPerExtraLevel = source.bulletSpeedPerExtraLevel;
-            if (source.bulletRange != 0f) target.bulletRange = source.bulletRange;
-            if (source.bulletRangePerExtraLevel != 0f) target.bulletRangePerExtraLevel = source.bulletRangePerExtraLevel;
-            if (source.fireRate != 0f) target.fireRate = source.fireRate;
-            if (source.fireRatePerExtraLevel != 0f) target.fireRatePerExtraLevel = source.fireRatePerExtraLevel;
-            if (source.rammingPower != 0f) target.rammingPower = source.rammingPower;
-            if (source.rammingPowerPerExtraLevel != 0f) target.rammingPowerPerExtraLevel = source.rammingPowerPerExtraLevel;
-            if (source.healthCap != 0f) target.healthCap = source.healthCap;
-            if (source.healthCapPerExtraLevel != 0f) target.healthCapPerExtraLevel = source.healthCapPerExtraLevel;
-            if (source.healthRegen != 0f) target.healthRegen = source.healthRegen;
-            if (source.healthRegenPerExtraLevel != 0f) target.healthRegenPerExtraLevel = source.healthRegenPerExtraLevel;
-            if (source.energyCap != 0f) target.energyCap = source.energyCap;
-            if (source.energyCapPerExtraLevel != 0f) target.energyCapPerExtraLevel = source.energyCapPerExtraLevel;
-            if (source.energyRegen != 0f) target.energyRegen = source.energyRegen;
-            if (source.energyRegenPerExtraLevel != 0f) target.energyRegenPerExtraLevel = source.energyRegenPerExtraLevel;
-            if (source.moveSpeed != 0f) target.moveSpeed = source.moveSpeed;
-            if (source.moveSpeedPerExtraLevel != 0f) target.moveSpeedPerExtraLevel = source.moveSpeedPerExtraLevel;
-            if (source.accelerationCap != 0f) target.accelerationCap = source.accelerationCap;
-            if (source.accelerationCapPerExtraLevel != 0f) target.accelerationCapPerExtraLevel = source.accelerationCapPerExtraLevel;
-            if (source.extraSpeedPercent != 0f) target.extraSpeedPercent = source.extraSpeedPercent;
-            if (source.extraSpeedPercentPerExtraLevel != 0f)
-                target.extraSpeedPercentPerExtraLevel = source.extraSpeedPercentPerExtraLevel;
-            if (source.extraSpeedEnergyDrain != 0f)
-                target.extraSpeedEnergyDrain = source.extraSpeedEnergyDrain;
-            if (source.extraSpeedEnergyDrainPerExtraLevel != 0f)
-                target.extraSpeedEnergyDrainPerExtraLevel = source.extraSpeedEnergyDrainPerExtraLevel;
-            if (source.turnSpeed != 0f) target.turnSpeed = source.turnSpeed;
-            if (source.turnSpeedPerExtraLevel != 0f) target.turnSpeedPerExtraLevel = source.turnSpeedPerExtraLevel;
-            if (source.maxGems != 0f) target.maxGems = source.maxGems;
-            if (source.maxGemsPerExtraLevel != 0f) target.maxGemsPerExtraLevel = source.maxGemsPerExtraLevel;
-            if (source.tractorBeamDistance != 0f) target.tractorBeamDistance = source.tractorBeamDistance;
-            if (source.tractorBeamDistancePerExtraLevel != 0f) target.tractorBeamDistancePerExtraLevel = source.tractorBeamDistancePerExtraLevel;
-            if (source.tractorBeamPower != 0f) target.tractorBeamPower = source.tractorBeamPower;
-            if (source.tractorBeamPowerPerExtraLevel != 0f) target.tractorBeamPowerPerExtraLevel = source.tractorBeamPowerPerExtraLevel;
-            if (source.maxPeople != 0f) target.maxPeople = source.maxPeople;
-            if (source.maxPeoplePerExtraLevel != 0f) target.maxPeoplePerExtraLevel = source.maxPeoplePerExtraLevel;
-            return target;
-        }
-
-        private static ShipComponentAbilityStats SuggestStatsForCategory(
-            string componentId,
-            string type,
-            int version,
-            ShipComponentStatCategory category)
-        {
-            float v = Mathf.Max(1, version);
-            var stats = new ShipComponentAbilityStats();
-
-            switch (category)
-            {
-                case ShipComponentStatCategory.Offense:
-                    // Cockpit contributes ramming only. Other offense fields stay on the row at 0.
-                    if (string.Equals(type, "Cockpit", StringComparison.OrdinalIgnoreCase))
-                    {
-                        stats.rammingPower = ShipComponentRammingSuggestions.GetSuggestedRammingPower(version);
-                        stats.rammingPowerPerExtraLevel = ShipComponentRammingSuggestions.GetSuggestedRammingPowerPerLevel(version);
-                    }
-                    else
-                    {
-                        // Weapons focus on bullet speed. Fire power, range, and rate stay authored too.
-                        stats.bulletSpeed = ShipComponentWeaponSuggestions.GetSuggestedBulletSpeed(version);
-                        stats.bulletSpeedPerExtraLevel = ShipComponentWeaponSuggestions.GetSuggestedBulletSpeedPerLevel(version);
-                        stats.firePower = ShipComponentWeaponSuggestions.GetSuggestedFirePower(version);
-                        stats.firePowerPerExtraLevel = ShipComponentWeaponSuggestions.GetSuggestedFirePowerPerLevel(version);
-                        stats.bulletRange = ShipComponentWeaponSuggestions.GetSuggestedBulletRange(version);
-                        stats.bulletRangePerExtraLevel = ShipComponentWeaponSuggestions.GetSuggestedBulletRangePerLevel(version);
-                        stats.fireRate = ShipComponentWeaponSuggestions.FireRate;
-                        stats.fireRatePerExtraLevel = ShipComponentWeaponSuggestions.FireRatePerLevel;
-                    }
-                    break;
-
-                case ShipComponentStatCategory.Health:
-                    stats.healthCap = ShipComponentHealthSuggestions.GetSuggestedHealthCap(version);
-                    stats.healthRegen = ShipComponentHealthSuggestions.GetSuggestedHealthRegen(version);
-                    stats.healthCapPerExtraLevel = ShipComponentHealthSuggestions.GetSuggestedHealthCapPerLevel(version);
-                    stats.healthRegenPerExtraLevel = ShipComponentHealthSuggestions.GetSuggestedHealthRegenPerLevel(version);
-                    break;
-
-                case ShipComponentStatCategory.Energy:
-                    // [TITAN-ORBIT] Weapons: Cap-only battery. Engines: Cap+Regen (BalanceEngineEnergy after Scan).
-                    if (ShipFamilyPartTypes.IsWeapon(type)
-                        || ShipComponentAbilityStats.IsWeaponComponent(componentId))
-                    {
-                        // Fresh stats struct — seed Offense fields needed for Cap = firePower × fireRate.
-                        // Gun, cannon, and missile components share the one family weapon profile.
-                        stats.firePower = ShipComponentWeaponSuggestions.GetSuggestedFirePower(version);
-                        stats.fireRate = ShipComponentWeaponSuggestions.FireRate;
-                        ShipComponentWeaponSuggestions.ApplyWeaponBatteryCap(ref stats);
-                        // Do not leave Offense fields on the Energy-only fragment.
-                        stats.firePower = 0f;
-                        stats.fireRate = 0f;
-                        break;
-                    }
-
-                    if (ShipFamilyPartTypes.IsEngineLikeName(componentId)
-                        || string.Equals(type, "Engine", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(type, ShipFamilyPartTypes.Engine, StringComparison.OrdinalIgnoreCase))
-                    {
-                        // Placeholder until BalanceEngineEnergyForComponents runs (fleet-aware split).
-                        stats.energyCap = 20f * v;
-                        stats.energyRegen = 2.5f * v;
-                        stats.energyCapPerExtraLevel = PerLevelFromBase(stats.energyCap);
-                        stats.energyRegenPerExtraLevel = PerLevelFromBase(stats.energyRegen);
-                    }
-                    break;
-
-                case ShipComponentStatCategory.Movement:
-                    // [TITAN-ORBIT] Tail/Fin = turn package; thrusters = move/accel + Fin-scale turn;
-                    // engines = move/accel only (Energy category owns Cap/Regen).
-                    if (string.Equals(type, "Tail", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(type, "Fin", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(type, ShipFamilyPartTypes.Tail, StringComparison.OrdinalIgnoreCase))
-                    {
-                        stats.turnSpeed = ShipComponentTurnSpeedSuggestions.GetSuggestedTurnSpeed(version);
-                        stats.turnSpeedPerExtraLevel = ShipComponentTurnSpeedSuggestions.GetSuggestedTurnSpeedPerLevel(stats.turnSpeed);
-                    }
-                    else if (ShipFamilyPartTypes.IsThrusterLikeName(componentId)
-                        || string.Equals(type, "Thruster", StringComparison.OrdinalIgnoreCase))
-                    {
-                        stats.moveSpeed = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeed(version);
-                        stats.accelerationCap = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCap(version);
-                        stats.moveSpeedPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeedPerLevel(version);
-                        stats.accelerationCapPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCapPerLevel(version);
-                        // Fin-scale turn so Tail + thruster stacks without exploding the turn budget.
-                        stats.turnSpeed = ShipComponentTurnSpeedSuggestions.GetSuggestedFinTurnSpeed(version);
-                        stats.turnSpeedPerExtraLevel = ShipComponentTurnSpeedSuggestions.GetSuggestedTurnSpeedPerLevel(stats.turnSpeed);
-                    }
-                    else if (string.Equals(type, "Engine", StringComparison.OrdinalIgnoreCase)
-                        || string.Equals(type, ShipFamilyPartTypes.Engine, StringComparison.OrdinalIgnoreCase)
-                        || ShipFamilyPartTypes.IsEngineLikeName(componentId))
-                    {
-                        stats.moveSpeed = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeed(version);
-                        stats.accelerationCap = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCap(version);
-                        stats.moveSpeedPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeedPerLevel(version);
-                        stats.accelerationCapPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCapPerLevel(version);
-                        // [TITAN-ORBIT] OD drain PerExtraLevel uses the same fraction as moveSpeed (Move Speed HUD).
-                        stats.extraSpeedPercent = ShipFamilyOverdriveAbility.DefaultExtraSpeedPercent;
-                        stats.extraSpeedEnergyDrain = ShipFamilyOverdriveAbility.DefaultExtraSpeedEnergyDrain;
-                        stats.extraSpeedPercentPerExtraLevel = 0f;
-                        stats.extraSpeedEnergyDrainPerExtraLevel =
-                            stats.extraSpeedEnergyDrain * ShipPropulsionAggregation.PropulsionPerLevelFractionOfBase;
-                    }
-                    else
-                    {
-                        stats.moveSpeed = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeed(version);
-                        stats.accelerationCap = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCap(version);
-                        stats.moveSpeedPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionMoveSpeedPerLevel(version);
-                        stats.accelerationCapPerExtraLevel = ShipPropulsionAggregation.GetSuggestedPropulsionAccelerationCapPerLevel(version);
-                    }
-                    break;
-
-                case ShipComponentStatCategory.Capacity:
-                    stats.maxGems = 8f * v;
-                    stats.maxPeople = ShipComponentPeopleCapacitySuggestions.GetSuggestedPeopleCapacity(version);
-                    stats.maxGemsPerExtraLevel = PerLevelFromBase(stats.maxGems);
-                    stats.maxPeoplePerExtraLevel = ShipComponentPeopleCapacitySuggestions.GetSuggestedPeopleCapacityPerLevel(version);
-                    if (string.Equals(type, "Wing", StringComparison.OrdinalIgnoreCase) ||
-                        string.Equals(type, "Arm", StringComparison.OrdinalIgnoreCase))
-                    {
-                        stats.tractorBeamDistance = ShipComponentTractorBeamSuggestions.GetSuggestedTractorDistance(version);
-                        stats.tractorBeamPower = ShipComponentTractorBeamSuggestions.GetSuggestedTractorPower(version);
-                        stats.tractorBeamDistancePerExtraLevel = ShipComponentTractorBeamSuggestions.GetSuggestedTractorDistancePerLevel(version);
-                        stats.tractorBeamPowerPerExtraLevel = ShipComponentTractorBeamSuggestions.GetSuggestedTractorPowerPerLevel(version);
-                    }
-                    break;
-            }
-
-            return stats;
         }
 
         private static void ExportCanonicalComponentInventory(ShipFamilyDefinition def)
