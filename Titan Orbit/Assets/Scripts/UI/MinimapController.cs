@@ -392,8 +392,28 @@ namespace TitanOrbit.UI
         /// <summary>Gem-moon discs created per join-warmup tick.</summary>
         const int JoinWarmupMoonBlipsPerTick = 4;
 
-        /// <summary>Asteroid discs created per join-warmup tick (each stamps a texture).</summary>
-        const int JoinWarmupAsteroidBlipsPerTick = 8;
+        /// <summary>Asteroid discs created per join-warmup tick. They share one sprite, so each is cheap.</summary>
+        const int JoinWarmupAsteroidBlipsPerTick = 32;
+
+        /// <summary>
+        /// Opacity during the join rehearsal. High enough that Unity really draws the radar,
+        /// far too faint to see behind the loading screen.
+        /// </summary>
+        const float JoinRehearsalAlpha = 0.02f;
+
+        /// <summary>True while the hidden radar is being drawn at <see cref="JoinRehearsalAlpha"/>.</summary>
+        bool _joinRehearsing;
+
+        /// <summary>True after every home world had its rehearsal frame this session.</summary>
+        bool _joinRehearsalDone;
+
+        /// <summary>Index into <see cref="cachedHomePlanets"/> of the next home to rehearse.</summary>
+        int _joinRehearsalStep;
+
+        /// <summary>
+        /// Last <see cref="MinimapEcsEntitySync.ShipListGeneration"/> we copied lists for.
+        /// </summary>
+        int _copiedShipListGeneration;
 
         private readonly List<Transform> blipsToRemove = new List<Transform>();
         private readonly List<Transform> edgeMarkersToRemoveList = new List<Transform>();
@@ -1343,23 +1363,43 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// True when hidden join warmup created a blip for every known planet / home / moon
-        /// and enough asteroid discs (capped at <see cref="MaxAsteroidBlips"/>).
+        /// True when hidden join warmup created a blip for every known planet / home / moon /
+        /// asteroid and the radar was drawn once around each home world.
+        /// The caller (<see cref="MinimapJoinWarmup"/>) checks that the map itself is finished.
         /// </summary>
-        public bool IsJoinLoadWarmupComplete
+        public bool IsJoinLoadWarmupComplete =>
+            _joinRehearsalDone && IsOnCurrentPlaySession() && AreJoinWarmupBlipsBuilt();
+
+        /// <summary>True when every body we know about already has its blip.</summary>
+        bool AreJoinWarmupBlipsBuilt()
         {
-            get
-            {
-                CountJoinWarmupTargets(
-                    out int planetTargets, out int planetDone,
-                    out int moonTargets, out int moonDone,
-                    out int asteroidTargets, out int asteroidDone);
-                if (planetTargets <= 0)
-                    return false;
-                return planetDone >= planetTargets &&
-                       moonDone >= moonTargets &&
-                       asteroidDone >= asteroidTargets;
-            }
+            CountJoinWarmupTargets(
+                out int planetTargets, out int planetDone,
+                out int moonTargets, out int moonDone,
+                out int asteroidTargets, out int asteroidDone);
+            return planetTargets > 0 &&
+                   planetDone >= planetTargets &&
+                   moonDone >= moonTargets &&
+                   asteroidDone >= asteroidTargets;
+        }
+
+        /// <summary>
+        /// True once this minimap and its entity sync both dropped the previous match.
+        /// Until then, existing blips belong to a map that is already gone.
+        /// </summary>
+        bool IsOnCurrentPlaySession()
+        {
+            var sync = MinimapEcsEntitySync.Instance;
+            return sync != null && sync.IsOnCurrentPlaySession &&
+                   _playSessionGeneration == ClientTeamFlowState.PlaySessionGeneration;
+        }
+
+        /// <summary>Blip counts for the one Console line written when warmup finishes.</summary>
+        public string DescribeJoinLoadWarmup()
+        {
+            CountJoinWarmupTargets(
+                out _, out int planets, out _, out int moons, out _, out int asteroids);
+            return planets + " planets, " + moons + " moons, " + asteroids + " asteroids";
         }
 
         /// <summary>0–1 construction progress for the loading bar.</summary>
@@ -1394,7 +1434,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Join-load step: wake inactive HUD parents, upsert map-body anchors, then
-        /// Instantiates a budgeted batch of blips. Minimap stays alpha-0 until a team ship exists.
+        /// Instantiates a budgeted batch of blips. Once the map is finished and every blip
+        /// exists, rehearses the first visible frame. The player sees none of it.
         /// </summary>
         public void TickJoinLoadWarmup()
         {
@@ -1426,7 +1467,81 @@ namespace TitanOrbit.UI
             if (created >= JoinWarmupMoonBlipsPerTick)
                 return;
 
-            CreateMissingAsteroidBlips(worldToMinimapScale, JoinWarmupAsteroidBlipsPerTick);
+            created += CreateMissingAsteroidBlips(worldToMinimapScale, JoinWarmupAsteroidBlipsPerTick);
+            if (created > 0)
+                return;
+
+            // --- Everything exists: draw it once while nobody can see it ---
+            if (!_joinRehearsalDone && EcsGameBridge.IsMapFullyBuilt() &&
+                IsOnCurrentPlaySession() && AreJoinWarmupBlipsBuilt())
+                TickJoinRehearsal(worldToMinimapScale);
+        }
+
+        /// <summary>
+        /// Draws the radar around one home world per frame, almost fully transparent, behind
+        /// the loading screen.
+        /// <para>
+        /// [UNITY] Building UI objects is only half of the cost. The first <b>visible</b> frame
+        /// also enables every blip in range, lays out the planet numbers, builds the canvas
+        /// mesh, and compiles the disc shader. A canvas at alpha 0 is skipped by the renderer,
+        /// so that all landed on the first frame of play.
+        /// </para>
+        /// <para>
+        /// [TITAN-ORBIT] The team is not picked yet, so we visit every home world. That covers
+        /// each possible start and creates the off-screen planet arrows for all of them.
+        /// </para>
+        /// </summary>
+        /// <param name="worldToMinimapScale">Minimap pixels per world unit.</param>
+        void TickJoinRehearsal(float worldToMinimapScale)
+        {
+            // --- Last home was drawn in the previous frame: finish ---
+            if (_joinRehearsalStep >= cachedHomePlanets.Length)
+            {
+                CancelJoinRehearsal();
+                _joinRehearsalDone = true;
+                return;
+            }
+
+            // --- First step: stamp the ship icons, which need a ship to be created otherwise ---
+            if (_joinRehearsalStep == 0)
+            {
+                GetShipSquareCrossSprite();
+                GetMegaTriangleSprite();
+                GetOrCreateShipRoleDotSprite();
+            }
+
+            // --- Same body passes as UpdateBlips, centered on this home instead of a ship ---
+            MinimapBlipAnchor home = cachedHomePlanets[_joinRehearsalStep];
+            _joinRehearsalStep++;
+            if (home == null)
+                return;
+
+            Vector3 center = home.transform.position;
+            _orbitRingCrossesRadar.Clear();
+            foreach (var planet in cachedPlanets)
+            {
+                if (planet != null)
+                    UpdateCachedPlanetBlip(planet, center, worldToMinimapScale, isHome: false, planetColor);
+            }
+
+            foreach (var other in cachedHomePlanets)
+            {
+                if (other != null)
+                    UpdateCachedPlanetBlip(other, center, worldToMinimapScale, isHome: true, homePlanetColor);
+            }
+
+            UpdateGemMoonBlips(center, worldToMinimapScale);
+            UpdateBlipPositions(center, worldToMinimapScale);
+
+            _joinRehearsing = true;
+            SetMinimapVisible(false);
+        }
+
+        /// <summary>Ends the faint rehearsal draw and hides the radar completely.</summary>
+        public void CancelJoinRehearsal()
+        {
+            _joinRehearsing = false;
+            SetMinimapVisible(false);
         }
 
         /// <summary>
@@ -1498,20 +1613,20 @@ namespace TitanOrbit.UI
             moonTargets = CountLiveAnchors(cachedGemMoons);
             moonDone = CountExistingBlips(cachedGemMoons);
 
-            int liveAsteroids = 0;
-            if (cachedAsteroids != null)
+            // --- Every rock, not the first 80 ---
+            // [TITAN-ORBIT] MaxAsteroidBlips only limits one blip pass during play, so all of
+            // them were created anyway: 80 at a time, every 8 frames, right after spawning.
+            asteroidTargets = 0;
+            asteroidDone = 0;
+            for (int i = 0; i < cachedAsteroids.Length; i++)
             {
-                for (int i = 0; i < cachedAsteroids.Length; i++)
-                {
-                    if (cachedAsteroids[i] != null && !cachedAsteroids[i].IsDestroyed)
-                        liveAsteroids++;
-                }
+                MinimapBlipAnchor rock = cachedAsteroids[i];
+                if (rock == null || rock.IsDestroyed)
+                    continue;
+                asteroidTargets++;
+                if (blips.ContainsKey(rock.transform))
+                    asteroidDone++;
             }
-
-            asteroidTargets = Mathf.Min(liveAsteroids, MaxAsteroidBlips);
-            asteroidDone = CountExistingBlips(cachedAsteroids);
-            if (asteroidDone > asteroidTargets)
-                asteroidDone = asteroidTargets;
         }
 
         static int CountLiveAnchors(MinimapBlipAnchor[] anchors)
@@ -1598,26 +1713,15 @@ namespace TitanOrbit.UI
             return created;
         }
 
-        /// <summary>Creates up to <paramref name="budget"/> missing asteroid discs (capped).</summary>
+        /// <summary>Creates up to <paramref name="budget"/> missing asteroid discs.</summary>
+        /// <returns>How many were created. Zero means every live rock already has one.</returns>
         int CreateMissingAsteroidBlips(float worldToMinimapScale, int budget)
         {
             if (cachedAsteroids == null || budget <= 0)
                 return 0;
 
-            int existing = CountExistingBlips(cachedAsteroids);
-            int live = 0;
-            for (int i = 0; i < cachedAsteroids.Length; i++)
-            {
-                if (cachedAsteroids[i] != null && !cachedAsteroids[i].IsDestroyed)
-                    live++;
-            }
-
-            int target = Mathf.Min(live, MaxAsteroidBlips);
-            if (existing >= target)
-                return 0;
-
             int created = 0;
-            for (int i = 0; i < cachedAsteroids.Length && created < budget && existing + created < target; i++)
+            for (int i = 0; i < cachedAsteroids.Length && created < budget; i++)
             {
                 MinimapBlipAnchor a = cachedAsteroids[i];
                 if (a == null || a.IsDestroyed || blips.ContainsKey(a.transform))
@@ -1641,7 +1745,10 @@ namespace TitanOrbit.UI
                 if (canvasGroup == null)
                     canvasGroup = gameObject.AddComponent<CanvasGroup>();
             }
-            canvasGroup.alpha = visible ? 1f : 0f;
+            // Update hides the minimap every frame while there is no ship, so the rehearsal's
+            // faint alpha has to be applied here or it would be overwritten before drawing.
+            float hiddenAlpha = _joinRehearsing ? JoinRehearsalAlpha : 0f;
+            canvasGroup.alpha = visible ? 1f : hiddenAlpha;
             canvasGroup.interactable = visible;
             canvasGroup.blocksRaycasts = visible;
 
@@ -3432,9 +3539,15 @@ namespace TitanOrbit.UI
             // Normal 6s full refresh. Asteroid respawns do not wait on this — a mesh
             // create/park bumps MinimapEcsEntitySync.AsteroidListGeneration and we copy
             // just that list. Copying every blip list every frame was a hitch.
-            RefreshEntityCache(false);
-            bool asteroidAnchorsChanged = false;
+            // The first frame with our own ship also refreshes, so ships near the start show
+            // up together with us and not at the next 6s mark.
             var asteroidSync = MinimapEcsEntitySync.Instance;
+            bool shipsJustAdded = asteroidSync != null &&
+                                  asteroidSync.ShipListGeneration != _copiedShipListGeneration;
+            if (shipsJustAdded)
+                _copiedShipListGeneration = asteroidSync.ShipListGeneration;
+            RefreshEntityCache(shipsJustAdded);
+            bool asteroidAnchorsChanged = false;
             if (asteroidSync != null)
             {
                 // Same-frame draw: the new mesh landed last LateUpdate, so the diamond
@@ -3939,6 +4052,11 @@ namespace TitanOrbit.UI
         /// </summary>
         void ClearMinimapForNewMatch()
         {
+            // --- The next loading screen must build and rehearse its own map ---
+            _joinRehearsing = false;
+            _joinRehearsalDone = false;
+            _joinRehearsalStep = 0;
+
             foreach (var kv in blips)
             {
                 if (kv.Value != null)

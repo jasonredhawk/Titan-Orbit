@@ -539,7 +539,7 @@ namespace TitanOrbit.ECS
             if (canRemap)
             {
                 ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                    em, shipEntity, out var extras, out var extraFamilies);
+                    em, shipEntity, out var extras, out var extraFamilies, out _);
                 remap = ShipComponentVisualSwapLogic.WouldRemap(
                     hostFamily, extras, bankIndex, healing, em, shipEntity, extraFamilies);
             }

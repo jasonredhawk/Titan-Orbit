@@ -116,7 +116,8 @@ namespace TitanOrbit.ECS
     /// <para>
     /// [TITAN-ORBIT] One batch = one transport sphere carrying <c>Amount</c> people (scaled up).
     /// Load batch = <c>shipLevel × planetLevel</c> (L6 ship at L3 planet → one +18).
-    /// Unload uses the same packed size, one sphere every 0.5s.
+    /// Unload uses the same packed size, one sphere per
+    /// <see cref="PeopleTransportConstants.UnloadDispatchIntervalSeconds"/>.
     /// Packing into a single sphere cuts spawn/pose RPC traffic and client Instantiates vs N
     /// separate +1 flights.
     /// </para>
@@ -1598,7 +1599,8 @@ namespace TitanOrbit.ECS
             byte formationAnchor = transport.FormationAnchor;
             PeopleTransportEscortLogic.StepTroopDrone(
                 ref offset, ref offsetVel, ref prevIdle, ref ready, ref formationAnchor,
-                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel);
+                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel,
+                PeopleTransportMath.SpaceDropSpeedMultiplier);
             transport.FormationOffset = offset;
             transport.FormationVelocity = offsetVel;
             transport.FormationPrevIdle = prevIdle;
@@ -1732,7 +1734,7 @@ namespace TitanOrbit.ECS
                 transport.Returning = 0;
 
             // Inbound loads onto a hull inside its own team triangle cruise 50% faster.
-            // Recall and unload keep the normal 0.7 formation scale.
+            // Recall and unload keep the normal load/unload scale.
             float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
             if (isLoad && loadEligible &&
                 shipTransformByNetworkId.TryGetValue(transport.TargetShipNetworkId, out var boostXf) &&

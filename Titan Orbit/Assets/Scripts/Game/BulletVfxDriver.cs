@@ -2042,7 +2042,6 @@ namespace TitanOrbit.Game
             try
             {
                 int w = 0;
-                int localNetworkId = EcsGameBridge.GetLocalNetworkId();
                 for (int i = 0; i < _tracers.Count; i++)
                 {
                     var t = _tracers[i];
@@ -2059,10 +2058,8 @@ namespace TitanOrbit.Game
                         MaxDistance = t.MaxDistance,
                         ScaleMultiplier = t.ScaleMultiplier > 0f ? t.ScaleMultiplier : 1f,
                         OwnerNetworkId = t.OwnerNetworkId,
-                        LocalNetworkId = localNetworkId,
                         OwnerTeam = t.OwnerTeam,
                         DamageFilter = t.DamageFilter,
-                        HealFriendly = BulletBankCombatLogic.HasHealFriendly(t.BankIndex) ? (byte)1 : (byte)0,
                     };
                     w++;
                 }
@@ -2129,6 +2126,8 @@ namespace TitanOrbit.Game
         {
             // [HYBRID] Same obstacle set as server TryResolveBulletHit, including derived
             // planetary-defense pad spheres. Without those, tracers tunnel through guns.
+            // Ships are left out: their impact waits for HitRpc, so it always comes with the
+            // damage and the push. See BulletCosmeticSweepJob.PassesTeam.
             return BulletCosmeticHitQuery.TryHitSegment(
                 from,
                 to,
@@ -2143,7 +2142,8 @@ namespace TitanOrbit.Game
                 t.DamageFilter,
                 t.ScaleMultiplier,
                 t.BankIndex,
-                allowSelfHarm: TitanOrbitDebugFlags.IsHomingSelfHarmArmed(t.Homing, t.Age));
+                allowSelfHarm: TitanOrbitDebugFlags.IsHomingSelfHarmArmed(t.Homing, t.Age),
+                skipShips: true);
         }
 
         /// <summary>

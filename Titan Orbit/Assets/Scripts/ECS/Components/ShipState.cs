@@ -549,6 +549,14 @@ namespace TitanOrbit.ECS
         public float3 Velocity;
 
         /// <summary>
+        /// The part of <see cref="Velocity"/> that came from bullet hits and mines. The flight
+        /// step fades it by itself, so thrust, brakes, and top speed cannot cancel a hit.
+        /// Anything that sets a new velocity (a bounce, a respawn) has to clear it.
+        /// </summary>
+        [GhostField(Quantization = 1000)]
+        public float3 HitPush;
+
+        /// <summary>
         /// Planar formation heading (unit XZ, y unused) shared by parked troops and
         /// equipment drones. Ghosted so a yaw lags the same on every peer. Zero = nose.
         /// </summary>

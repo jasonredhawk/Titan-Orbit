@@ -31,9 +31,6 @@ namespace TitanOrbit.Game
     /// </summary>
     public static class PresentationJoinWarmup
     {
-        /// <summary>Seconds after the first tick before Join Team is released anyway.</summary>
-        const float TimeoutSeconds = 15f;
-
         /// <summary>Max unique materials drawn with <c>Camera.Render</c> this frame.</summary>
         const int MaterialsPerFrame = 4;
 
@@ -67,8 +64,11 @@ namespace TitanOrbit.Game
         /// <summary><see cref="Time.frameCount"/> of the last worker tick (dedupe dual callers).</summary>
         static int s_LastTickFrame = -1;
 
-        /// <summary>Realtime when warmup first ran this session. −1 = not started.</summary>
-        static float s_StartedRealtime = -1f;
+        /// <summary>Releases Join Team if warmup stops moving. Does not count time spent connecting.</summary>
+        static JoinWarmupStallClock s_StallClock;
+
+        /// <summary>Last fraction sent to the loading bar. The stall clock watches it for movement.</summary>
+        static float s_LastProgress;
 
         /// <summary>True after timeout / successful finish — do not keep Instantiates.</summary>
         static bool s_Finished;
@@ -132,9 +132,9 @@ namespace TitanOrbit.Game
         static int s_MaterialsRendered;
 
         /// <summary>
-        /// True after map proxies hit the Join Team ready ratio and we finished one full
-        /// scan of the live set. Distance-importance Instantiates after that must not
-        /// keep the gate open forever.
+        /// True after the map stopped growing (<see cref="EcsGameBridge.IsMapFullyBuilt"/>) and
+        /// we finished one full scan of the live set. Later Instantiates must not keep the
+        /// gate open forever.
         /// </summary>
         static bool s_ProxyScanClosed;
 
@@ -181,15 +181,13 @@ namespace TitanOrbit.Game
                 return;
             }
 
-            if (s_StartedRealtime < 0f)
-                s_StartedRealtime = Time.realtimeSinceStartup;
-
-            // --- Timeout so a missing prefab cannot soft-lock Join Team ---
-            if (Time.realtimeSinceStartup - s_StartedRealtime >= TimeoutSeconds)
+            // --- Give up only when stuck, so a missing prefab cannot soft-lock Join Team ---
+            if (s_StallClock.HasGivenUp(
+                    EcsGameBridge.IsMapFullyBuilt(), s_LastProgress, Time.realtimeSinceStartup))
             {
                 Debug.LogWarning(
-                    "[PresentationJoinWarmup] Timed out after " + TimeoutSeconds +
-                    "s — Join Team will open; leftover shaders compile on first spawn draw.");
+                    "[PresentationJoinWarmup] Gave up at " + Mathf.RoundToInt(s_LastProgress * 100f) +
+                    "% — Join Team will open; leftover shaders compile on first spawn draw.");
                 Finish(timedOut: true);
                 return;
             }
@@ -228,7 +226,8 @@ namespace TitanOrbit.Game
         {
             TeardownRig();
             s_LastTickFrame = -1;
-            s_StartedRealtime = -1f;
+            s_StallClock.Reset();
+            s_LastProgress = 0f;
             s_Finished = false;
             s_HullFamily = null;
             s_NextHullTeam = TeamId.TeamA;
@@ -260,8 +259,8 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// True when material / hull / VFX queues are idle. Proxy scans may still be mid-map;
-        /// we finish once every <b>currently live</b> proxy has been scanned and the draw queue
-        /// is empty — leftover Instantiates after Join Team compile on first nearby draw.
+        /// we finish once the map has stopped growing, every live proxy has been scanned, and
+        /// the draw queue is empty.
         /// </summary>
         static bool IsWorkComplete()
         {
@@ -281,10 +280,9 @@ namespace TitanOrbit.Game
                 return false;
 
             // --- Do not finish before one full scan of the ready map ---
-            // [TITAN-ORBIT] Instantiates of rocks continue until ~92% proxies. Completing
-            // earlier would miss the materials the spawn camera actually sees. After that
-            // first full scan we close — leftover distance-importance Instantiates must
-            // not hold Join Team open.
+            // [TITAN-ORBIT] The scan closes only after the map stops growing
+            // (EcsGameBridge.IsMapFullyBuilt). Closing at the 92% mark left the last planets
+            // and rocks to compile their materials in front of the player.
             if (!s_ProxyScanClosed)
                 return false;
 
@@ -292,7 +290,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>Tears down hidden GOs and publishes a terminal complete state.</summary>
-        /// <param name="timedOut">True when the 15s cap fired (Join Team must still open).</param>
+        /// <param name="timedOut">True when the stall clock gave up (Join Team must still open).</param>
         static void Finish(bool timedOut)
         {
             s_Finished = true;
@@ -369,6 +367,7 @@ namespace TitanOrbit.Game
             else if (materialTotal > 0 && s_MaterialsRendered < materialTotal)
                 status = "Warming up graphics..  " + s_MaterialsRendered + " / " + materialTotal;
 
+            s_LastProgress = combined;
             PresentationJoinWarmupGate.Publish(false, combined, status);
         }
 
@@ -500,14 +499,14 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Latches <see cref="s_ProxyScanClosed"/> once the map GO build is ready and every
+        /// Latches <see cref="s_ProxyScanClosed"/> once the map has stopped growing and every
         /// live proxy has been sampled. Further Instantiates are ignored for the gate.
         /// </summary>
         static void TryCloseProxyScan()
         {
             if (s_ProxyScanClosed)
                 return;
-            if (!EcsGameBridge.IsMapProxyCountReady(out _, out _, out _))
+            if (!EcsGameBridge.IsMapFullyBuilt())
                 return;
 
             var visualizer = EcsWorldVisualizer.Active;
@@ -847,7 +846,7 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Rebuilds at most one dirty planet <see cref="SgtPlanet"/> this frame.
-        /// After map proxies are ready, a full pass with no remaining dirty planets
+        /// After the map stops growing, a full pass with no remaining dirty planets
         /// latches <see cref="s_SgtPlanetsWarmed"/>. Asteroids are skipped — homes
         /// are what the spawn camera sees first.
         /// </summary>
@@ -859,7 +858,7 @@ namespace TitanOrbit.Game
             var visualizer = EcsWorldVisualizer.Active;
             if (visualizer == null)
             {
-                if (EcsGameBridge.IsMapProxyCountReady(out _, out _, out _))
+                if (EcsGameBridge.IsMapFullyBuilt())
                     s_SgtPlanetsWarmed = true;
                 return;
             }
@@ -900,7 +899,7 @@ namespace TitanOrbit.Game
                 s_SgtWarmedPlanets.Add(entity);
             }
 
-            if (!pending && EcsGameBridge.IsMapProxyCountReady(out _, out _, out _))
+            if (!pending && EcsGameBridge.IsMapFullyBuilt())
             {
                 bool allSeen = true;
                 for (int i = 0; i < s_PlanetEntityScratch.Count; i++)

@@ -236,6 +236,7 @@ namespace TitanOrbit.ECS
                 if (hit.Tick == tick)
                     motor.Position = ToroidalMapEcs.Wrap(motor.Position + hit.RemoteDeltaP, mapW, mapH);
                 motor.Velocity += hit.RemoteDeltaV;
+                motor.HitPush = float3.zero;
                 motor.ShipHits = hit.RemoteHits;
                 motor.Orbit.KnockedLoose = true;
                 // Same as a solved hit: the errors on file point at the path from before it.
@@ -327,6 +328,7 @@ namespace TitanOrbit.ECS
                 if (owed.Tick == tick)
                     pose.Position = ToroidalMapEcs.Wrap(pose.Position + owed.LocalDeltaP, mapW, mapH);
                 kin.Velocity += owed.LocalDeltaV;
+                kin.HitPush = float3.zero;
                 kin.ShipHits = owed.LocalHits;
                 landed = true;
             }

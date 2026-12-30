@@ -1,4 +1,5 @@
 using TitanOrbit.Core;
+using TitanOrbit.Game;
 using TitanOrbit.Input;
 using TitanOrbit.Shared;
 using TMPro;
@@ -13,6 +14,8 @@ namespace TitanOrbit.UI
     /// Phone combat overlay: floating left stick, FIRE hold, and a BRAKES / BOOST / ROCKET cluster.
     /// Builds missing chrome at runtime so SampleScene does not need a hand-authored button tree.
     /// Shows when <see cref="TitanOrbitTouchPlay.IsActive"/> or Force Mobile is on.
+    /// Stays hidden on the main menu, loading screen, and team pick. The controls appear with
+    /// the match HUD, once the local ship has spawned.
     /// Hides stick / FIRE while death, expanded map, comms, or the orbit station is open.
     /// Client presentation only — flight still goes through <see cref="PlayerInputHandler"/>.
     /// </summary>
@@ -106,7 +109,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Hides combat thumbs under full-screen overlays and shows the rotate veil in portrait.
+        /// Hides combat thumbs on the menus and under full-screen overlays, and shows the
+        /// rotate veil in portrait.
         /// Runs after HUDController flags have been written this frame.
         /// </summary>
         private void LateUpdate()
@@ -116,10 +120,14 @@ namespace TitanOrbit.UI
             if (!(TitanOrbitTouchPlay.IsActive || forceMobileControls))
                 return;
 
+            // The stick visual checks the same flag itself.
+            bool inMatch = NceGameFlowController.IsGameplayHudVisible;
+            mobileInputHandler.SetControlsShown(inMatch);
+
             ApplySafeArea();
             RefreshRotateVeil();
-            RefreshCombatChromeVisibility();
-            RefreshFullscreenChip();
+            RefreshCombatChromeVisibility(inMatch);
+            RefreshFullscreenChip(inMatch);
         }
 
         /// <summary>
@@ -516,18 +524,23 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Updates FULL / EXIT and publishes the chip rect for the WebGL gesture path.
-        /// Hidden only while the portrait rotate veil is up.
+        /// Hidden on the menus. The portrait rotate veil also blocks it.
         /// </summary>
-        void RefreshFullscreenChip()
+        /// <param name="inMatch">True while the match HUD is on screen.</param>
+        void RefreshFullscreenChip(bool inMatch)
         {
             if (_fullscreenRect == null)
                 return;
+
+            if (_fullscreenRect.gameObject.activeSelf != inMatch)
+                _fullscreenRect.gameObject.SetActive(inMatch);
 
             if (_fullscreenLabel != null)
                 _fullscreenLabel.text = TitanOrbitFullscreen.IsActive ? "EXIT" : "FULL";
 
             Canvas canvas = mobileTouchCanvas != null ? mobileTouchCanvas : GetComponentInParent<Canvas>();
-            bool publish = !TitanOrbitTouchPlay.IsPortrait;
+            // A hidden chip must not leave its tap area behind on the web page.
+            bool publish = inMatch && !TitanOrbitTouchPlay.IsPortrait;
             if (publish)
                 TitanOrbitFullscreen.PublishButtonRect(_fullscreenRect, canvas);
             else
@@ -590,15 +603,17 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Combat thumbs hide while death, expanded map, comms, or the moon store is up
-        /// so those screens stay tappable.
+        /// Combat thumbs hide on the menus, and while death, expanded map, comms, or the moon
+        /// store is up, so those screens stay tappable.
         /// </summary>
-        void RefreshCombatChromeVisibility()
+        /// <param name="inMatch">True while the match HUD is on screen.</param>
+        void RefreshCombatChromeVisibility(bool inMatch)
         {
             if (_combatGroup == null)
                 return;
 
-            bool hide = HUDController.LocalPlayerDeathHidesHud
+            bool hide = !inMatch
+                || HUDController.LocalPlayerDeathHidesHud
                 || HUDController.MinimapExpandedObscuresHud
                 || HUDController.CommsMatrixObscuresHud
                 || HUDController.ShipUpgradeTreeObscuresHud

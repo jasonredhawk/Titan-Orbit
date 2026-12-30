@@ -550,6 +550,10 @@ namespace TitanOrbit.ECS
                                 StoreCruiseError(ref motor, history, miss, yawErr, velErr, flight.Tick, subtractApplied: false);
                             }
                         }
+
+                        // A sample from before this hull's last bounce still holds a push the bounce ended.
+                        if (!IsBefore(flight.Tick, motor.CorrectionTrustTick))
+                            motor.HitPush = LiveHitPush(history, in flight, motor.IntegratedTick, Step.HitPushKeep);
                     }
                 }
 
@@ -608,6 +612,7 @@ namespace TitanOrbit.ECS
             motor.Position = sample.Position;
             motor.Rotation = sample.Rotation;
             motor.Velocity = sample.Velocity;
+            motor.HitPush = sample.HitPush;
             motor.IntegratedTick = sample.Tick;
             motor.Ship = ship;
             motor.MoonDock = moon;
@@ -685,11 +690,13 @@ namespace TitanOrbit.ECS
         /// </summary>
         /// <param name="tick">First server tick whose flight step starts with the push.</param>
         /// <param name="push">Planar velocity the server added.</param>
+        /// <param name="keep">Fraction of the push each flight step leaves.</param>
         internal static void ReceiveServerPush(
             ref ShipRemoteMotorState motor,
             DynamicBuffer<ShipRemoteMotorHistoryElement> history,
             uint tick,
-            float3 push)
+            float3 push,
+            float keep)
         {
             push.y = 0f;
             float speed = math.length(push);
@@ -719,10 +726,16 @@ namespace TitanOrbit.ECS
             // The flight step cuts speed at a ceiling. Rewrite with the same cut, or a hit
             // past it reads as extra speed the server never had and gets blended back out.
             float ceiling = motor.Territory.LastAppliedMaxSpeed * ShipPhysicsDriveLogic.ExplosiveCeilingMul;
+            bool sampleHasIt = !IsBefore(motor.SampleTick, tick);
+            float3 inSample = float3.zero;
             NetworkTick at = pushTick;
             for (int i = 0; i <= ticksFlown; i++, at.Increment())
             {
+                // Each step the server flew has already faded it a little.
+                push *= keep;
                 uint atTick = at.TickIndexForValidTick;
+                if (sampleHasIt && atTick == motor.SampleTick)
+                    inSample = push;
                 int atSlot = (int)(atTick % (uint)capacity);
                 ShipRemoteMotorHistoryElement entry = history[atSlot];
                 if (entry.Valid == 0 || entry.Tick != atTick)
@@ -733,9 +746,18 @@ namespace TitanOrbit.ECS
                 history[atSlot] = entry;
             }
 
-            motor.Velocity += AddUnderCeiling(motor.Velocity, push, ceiling);
+            push = AddUnderCeiling(motor.Velocity, push, ceiling);
+            motor.Velocity += push;
+            // A sample from this tick on already brought the push.
+            if (!sampleHasIt)
+            {
+                motor.HitPush += push;
+                return;
+            }
+
+            push = inSample;
             speed = math.length(push);
-            if (speed <= 1e-4f || IsBefore(motor.SampleTick, tick))
+            if (speed <= 1e-4f)
                 return;
 
             // --- A sample with the push in it was scored first ---
@@ -788,8 +810,40 @@ namespace TitanOrbit.ECS
             ShipRemoteMotorHistoryElement entry = history[(int)(tick % (uint)capacity)];
             if (entry.Tick != tick)
                 return;
-            motor.Velocity.x += entry.PushVX;
-            motor.Velocity.z += entry.PushVZ;
+            var push = new float3(entry.PushVX, 0f, entry.PushVZ);
+            motor.Velocity += push;
+            motor.HitPush += push;
+        }
+
+        /// <summary>
+        /// How much bullet push the live hull carries: what the server had at the sample, faded up
+        /// to now, plus every push recorded since. Asked again on each sample, so a push this
+        /// client never got a packet for is still flown like one.
+        /// </summary>
+        internal static float3 LiveHitPush(
+            DynamicBuffer<ShipRemoteMotorHistoryElement> history,
+            in ShipRemoteFlightSample sample,
+            uint liveTick,
+            float keep)
+        {
+            float3 push = sample.HitPush;
+            int capacity = ShipRemoteMotorHistoryElement.Capacity;
+            int ticks = new NetworkTick(liveTick).TicksSince(new NetworkTick(sample.Tick));
+            if (history.Length != capacity || ticks >= capacity)
+                return ticks > 0 ? float3.zero : push;
+
+            var at = new NetworkTick(sample.Tick);
+            for (int i = 0; i < ticks; i++)
+            {
+                at.Increment();
+                uint tick = at.TickIndexForValidTick;
+                ShipRemoteMotorHistoryElement entry = history[(int)(tick % (uint)capacity)];
+                if (entry.Tick == tick)
+                    push += new float3(entry.PushVX, 0f, entry.PushVZ);
+                push = ShipPhysicsDriveLogic.FadeHitPush(push, keep);
+            }
+
+            return push;
         }
 
         /// <summary>
@@ -956,7 +1010,13 @@ namespace TitanOrbit.ECS
         {
             if (hull.Turret.IsControlling || hull.Shock.IsActive(elapsed))
             {
-                motor.Velocity = float3.zero;
+                // A shocked hull still slides on the push of the shots that hit it.
+                motor.HitPush = hull.Turret.IsControlling
+                    ? float3.zero
+                    : ShipPhysicsDriveLogic.FadeHitPush(motor.HitPush, step.HitPushKeep);
+                motor.Velocity = motor.HitPush;
+                motor.Position = ToroidalMapEcs.Wrap(
+                    motor.Position + motor.Velocity * step.Dt, step.MapW, step.MapH);
                 motor.Ship.OverdriveBurstActive = false;
                 // Pinned: do not keep last tick's correction in the render lead or the history slot.
                 motor.CorrectionVelocity = float3.zero;
@@ -989,6 +1049,7 @@ namespace TitanOrbit.ECS
                 ref moon,
                 ref ship,
                 ref velocity,
+                ref motor.HitPush,
                 ref damping,
                 ref transform,
                 ref orbit,
@@ -1012,6 +1073,7 @@ namespace TitanOrbit.ECS
                 step.MinTurn,
                 step.BrakeDeceleration,
                 step.BrakeSlowdownPerMass,
+                step.HitPushKeep,
                 skipMassTax: hull.Config.SkipMassTax != 0,
                 isMegaShip: hull.IsMega,
                 shipPhysicsRadius: hull.Radius,
@@ -1267,6 +1329,8 @@ namespace TitanOrbit.ECS
         public float MinTurn;
         public float BrakeDeceleration;
         public float BrakeSlowdownPerMass;
+        /// <summary>Fraction of a hit's push left after one step.</summary>
+        public float HitPushKeep;
         public bool PointGuns;
         public float Dt;
         public float MapW;
@@ -1311,6 +1375,7 @@ namespace TitanOrbit.ECS
                 // Live space-brake asset — remotes must match owner prediction / server drive.
                 BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration(),
                 BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
+                HitPushKeep = ShipBulletRecoilLogic.ResolveHitPushKeep(dt),
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint,
                 Dt = dt,
                 MapW = mapW,
@@ -1422,6 +1487,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>Integrated planar velocity. Flight model only; cruise position correction is separate.</summary>
         public float3 Velocity;
+
+        /// <summary>Part of <see cref="Velocity"/> from bullet hits, like <see cref="ShipKinematics.HitPush"/>.</summary>
+        public float3 HitPush;
 
         /// <summary>
         /// Position error still to fly out, as a toroidal offset from <see cref="Position"/>

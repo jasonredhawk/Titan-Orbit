@@ -42,7 +42,7 @@ namespace TitanOrbit.Simulation
         public const float UnloadDeliveryMinTravelDistance = 0.3f;
         public const float TransportRadius = 0.25f;
         /// <summary>HP per person in sphere (legacy PeopleTransportProjectile.HealthPerShipLevel).</summary>
-        public const float HealthPerPeopleAmount = 4f;
+        public const float HealthPerPeopleAmount = 3f;
 
         /// <summary>
         /// Fraction of <see cref="ComputeMaxHealth"/> restored each second while the
@@ -148,14 +148,22 @@ namespace TitanOrbit.Simulation
         public const float EscortFollowCruiseMax = 6f;
 
         /// <summary>
-        /// Load and unload hops travel at 70% of drone formation speed.
+        /// Load and unload hops travel at 52.5% of drone formation speed.
         /// The ship↔planet gap is only a few world units, so the ramp off the hull
         /// sets the speed; acceleration scales with the square of this factor
-        /// inside the formation step so that ramp slows by the same 30%.
+        /// inside the formation step so that ramp slows by the same amount.
         /// An inbound load whose ship sits in its own team triangle multiplies this
         /// by <see cref="TeamTriangleLoadSpeedMultiplier"/> (50% faster).
         /// </summary>
-        public const float LoadUnloadSpeedMultiplier = 0.7f;
+        public const float LoadUnloadSpeedMultiplier = 0.525f;
+
+        /// <summary>
+        /// Formation speed for a hold-X or death drop drifting to its rest point.
+        /// Kept apart from <see cref="LoadUnloadSpeedMultiplier"/>: a slower drift
+        /// leaves the pod close to the hull when the self-scoop block ends, so a
+        /// ship that stays put could pull its own drop back in.
+        /// </summary>
+        public const float SpaceDropSpeedMultiplier = 0.7f;
 
         /// <summary>
         /// Extra cruise for a load hop flying onto a ship inside that ship's own

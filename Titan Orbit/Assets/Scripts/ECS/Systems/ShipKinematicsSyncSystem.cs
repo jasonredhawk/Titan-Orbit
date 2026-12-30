@@ -97,6 +97,7 @@ namespace TitanOrbit.ECS
             kinematics.ValueRW = new ShipKinematics
             {
                 Velocity = linear,
+                HitPush = kinematics.ValueRO.HitPush,
                 FormationHeading = PeopleTransportMath.StepEscortFormationHeading(
                     kinematics.ValueRO.FormationHeading, transform.ValueRO.Rotation, dt),
                 FormationOrigin = origin,

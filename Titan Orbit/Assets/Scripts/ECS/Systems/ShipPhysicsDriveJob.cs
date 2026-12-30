@@ -65,6 +65,9 @@ namespace TitanOrbit.ECS
         /// <summary>How much each ship's mass weakens those brakes.</summary>
         public float BrakeSlowdownPerMass;
 
+        /// <summary>Fraction of a hit's push left after this step. Same main-thread copy.</summary>
+        public float HitPushKeep;
+
         [ReadOnly] public ComponentLookup<PhysicsCollider> PhysicsColliders;
 
         /// <summary>
@@ -127,17 +130,20 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] Aim/Fire still flow through ShipInput for the pad; thrust = exit on server.
             if (turretControl.ValueRO.IsControlling)
             {
-                CommitFlight(ref physicsVelocity, ref kinematics, float3.zero);
+                CommitFlight(ref physicsVelocity, ref kinematics, float3.zero, float3.zero);
                 physicsDamping.ValueRW = default;
                 shipState.ValueRW.OverdriveBurstActive = false;
                 ShipPhysicsDriveLogic.ClearManualAim(ref shipState.ValueRW);
                 return;
             }
 
-            // --- Electric shock: lock thrust, turn, and leave velocity at zero ---
+            // --- Electric shock: lock thrust and turn, and drop the ship's own speed ---
+            // The push of the shots that shocked it still slides the dead hull.
+            float3 hitPush = kinematics.ValueRO.HitPush;
             if (electricShock.ValueRO.IsActive(Elapsed))
             {
-                CommitFlight(ref physicsVelocity, ref kinematics, float3.zero);
+                hitPush = ShipPhysicsDriveLogic.FadeHitPush(hitPush, HitPushKeep);
+                CommitFlight(ref physicsVelocity, ref kinematics, hitPush, hitPush);
                 physicsDamping.ValueRW = default;
                 shipState.ValueRW.OverdriveBurstActive = false;
                 ShipPhysicsDriveLogic.ClearManualAim(ref shipState.ValueRW);
@@ -150,6 +156,7 @@ namespace TitanOrbit.ECS
                 ref moonDock.ValueRW,
                 ref shipState.ValueRW,
                 ref physicsVelocity.ValueRW,
+                ref hitPush,
                 ref physicsDamping.ValueRW,
                 ref transform.ValueRW,
                 ref orbitState.ValueRW,
@@ -173,6 +180,7 @@ namespace TitanOrbit.ECS
                 MinTurn,
                 BrakeDeceleration,
                 BrakeSlowdownPerMass,
+                HitPushKeep,
                 skipMassTax: motor.ValueRO.SkipMassTax != 0,
                 isMegaShip: megaState.ValueRO.IsMega,
                 shipPhysicsRadius: PhysicsColliders.HasComponent(entity)
@@ -185,18 +193,23 @@ namespace TitanOrbit.ECS
                         PhysicsColliders[entity], transform.ValueRO)
                     : float2.zero);
 
-            CommitFlight(ref physicsVelocity, ref kinematics, physicsVelocity.ValueRO.Linear);
+            CommitFlight(ref physicsVelocity, ref kinematics, physicsVelocity.ValueRO.Linear, hitPush);
         }
 
         /// <summary>
         /// Stores the motor result on <see cref="ShipKinematics"/>. That is the value the next
         /// tick integrates. <see cref="PhysicsVelocity"/> is kept in step until the tick zeros it.
         /// </summary>
-        static void CommitFlight(ref RefRW<PhysicsVelocity> physicsVelocity, ref RefRW<ShipKinematics> kinematics, float3 linear)
+        static void CommitFlight(
+            ref RefRW<PhysicsVelocity> physicsVelocity,
+            ref RefRW<ShipKinematics> kinematics,
+            float3 linear,
+            float3 hitPush)
         {
             linear.y = 0f;
             var kin = kinematics.ValueRO;
             kin.Velocity = linear;
+            kin.HitPush = hitPush;
             kinematics.ValueRW = kin;
             var pv = physicsVelocity.ValueRO;
             pv.Linear = linear;

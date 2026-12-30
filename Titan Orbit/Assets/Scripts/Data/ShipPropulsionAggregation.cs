@@ -638,13 +638,15 @@ namespace TitanOrbit.Data
                     float partMove = ShipComponentExtraLevelMath.Evaluate(
                         Mathf.Max(0f, part.moveSpeed),
                         movePer,
-                        shipLevel,
+                        part.ResolveShipLevel(shipLevel),
                         abilityLevel: 0,
                         componentCount: 1,
                         includeExtraComponentLevels: true,
                         includeBase: includeMoveBase);
                     moveRaw += partMove;
-                    movePerSum += movePer;
+                    // A bought engine is fixed, so the next Move Speed upgrade adds nothing to it.
+                    if (!part.IsLocked)
+                        movePerSum += movePer;
                     if (!includeMoveBase)
                         extraMove += partMove;
                     moveCount++;
@@ -656,13 +658,14 @@ namespace TitanOrbit.Data
                     float partAccel = ShipComponentExtraLevelMath.Evaluate(
                         Mathf.Max(0f, GetPropulsionAccelerationContribution(part, 0)),
                         accelPer,
-                        shipLevel,
+                        part.ResolveShipLevel(shipLevel),
                         abilityLevel: 0,
                         componentCount: 1,
                         includeExtraComponentLevels: true,
                         includeBase: includeAccelBase);
                     accelRaw += partAccel;
-                    accelPerSum += accelPer;
+                    if (!part.IsLocked)
+                        accelPerSum += accelPer;
                     accelCount++;
                 }
 

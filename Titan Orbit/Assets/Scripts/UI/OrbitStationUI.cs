@@ -4650,8 +4650,7 @@ namespace TitanOrbit.UI
                     ApplyGearCardLevel(card.levelText, shipLevel);
                     if (componentEntry != null)
                     {
-                        if (!weapon)
-                            gearRole = GearStorePrimaryContext.Classify(componentEntry);
+                        gearRole = GearStorePrimaryContext.Classify(componentEntry);
                         gearAccent = ShipAbilityCategoryColors.GetPowerBreakdownStatColorForHud(
                             ShipComponentStoreData.GetAbilityColorStatIndex(componentEntry), 0.92f);
                         GearCardStripes stripes = StripesForComponent(componentEntry);
@@ -4761,8 +4760,9 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Fills the visible GEAR scroll for one hull family.
-        /// Drones, rockets, and mines go in the top block. Hull components go underneath,
+        /// Drones, rockets, and mines go in the top block. Ship components go underneath,
         /// ordered like the ship ability list: offense, health, energy, movement, cargo.
+        /// Hull parts are left out (<see cref="ShipComponentStoreData.IsSoldInOrbitMenu"/>).
         /// Runs when a family grid is first built and again when the card layout version changes.
         /// </summary>
         private void RebuildMoonDockEquipmentStore(ShipFamilyDefinition family)
@@ -4770,7 +4770,7 @@ namespace TitanOrbit.UI
             if (_moonDockStoreGridContent == null)
                 return;
 
-            // --- Drones, rockets, mines, then hull parts ---
+            // --- Drones, rockets, mines, then ship parts ---
             // A cached family may still be one flat grid. Split it before parenting cards,
             // or the section headers would be treated as extra tiles.
             EnsureMoonDockGearSplitGrids();
@@ -4798,8 +4798,9 @@ namespace TitanOrbit.UI
                 var sorted = new List<ShipFamilyComponentEntry>();
                 for (int i = 0; i < family.components.Count; i++)
                 {
-                    if (family.components[i] != null)
-                        sorted.Add(family.components[i]);
+                    ShipFamilyComponentEntry entry = family.components[i];
+                    if (entry != null && ShipComponentStoreData.IsSoldInOrbitMenu(entry.componentId))
+                        sorted.Add(entry);
                 }
                 // Same pair order as the ship ability bar. Name is only a tie-break inside a pair.
                 sorted.Sort(CompareMoonDockGearCards);
@@ -5287,8 +5288,6 @@ namespace TitanOrbit.UI
 
             ShipComponentStackAggregation.GearCardRole gearRole = GearStorePrimaryContext.Classify(entry);
             bool weapon = ShipComponentAbilityStats.IsWeaponComponent(entry.componentId);
-            if (weapon)
-                gearRole = ShipComponentStackAggregation.GearCardRole.Unclassified;
             if (titleTmp != null)
                 titleTmp.text = ShipComponentStoreData.GetDisplayName(entry);
             ApplyGearCardLevel(root.transform.Find("CardHeader/TitleRow/Level")?.GetComponent<TextMeshProUGUI>(), shipLevel);
@@ -6140,7 +6139,7 @@ namespace TitanOrbit.UI
         /// If that body is not in the ghost set, the name is still deterministic from
         /// the id (homes under 100, neutrals from 100 up).
         /// </summary>
-        static string ResolveGearSourcePlanetName(int planetId)
+        internal static string ResolveGearSourcePlanetName(int planetId)
         {
             if (planetId <= 0)
                 return string.Empty;

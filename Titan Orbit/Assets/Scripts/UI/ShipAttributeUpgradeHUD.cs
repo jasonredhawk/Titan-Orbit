@@ -2039,7 +2039,8 @@ namespace TitanOrbit.UI
             live.IsMega = mega;
             if (mega && TrySumLocalMegaWithGear(
                     megaIndex, ship.ShipLevel, ship.ShipFamilyConfigIndex,
-                    out ShipComponentAbilityStats megaStats, out float megaDps))
+                    out ShipComponentAbilityStats megaStats, out float megaDps,
+                    out float megaGearFirePowerMul))
             {
                 // --- MEGA: frozen catalog + PerExtra-only LOADOUT gear ---
                 // [TITAN-ORBIT] Team+level+branch would resolve a regular L7 family chassis
@@ -2048,6 +2049,7 @@ namespace TitanOrbit.UI
                 live.MegaCatalogIndex = megaIndex;
                 live.EffectiveStats = megaStats;
                 live.AllGunDps = megaDps;
+                live.MegaGearFirePowerMul = megaGearFirePowerMul;
                 live.ChassisMaxSpeed = megaStats.moveSpeed;
                 live.ChassisAccel = megaStats.accelerationCap > 0.1f
                     ? megaStats.accelerationCap
@@ -2110,17 +2112,19 @@ namespace TitanOrbit.UI
 
                     ApplyLocalCardStatModifiers(chassisId, ref effective);
 
-                    // --- Chassis-gun DPS for the Fire Power chip ---
-                    // Store weapons sit after StoreExtraStartIndex. They unlock a
-                    // bullet type; ApplyLiveCombatMuls scales this number when selected.
-                    float allGun = ShipWeaponDpsMath.SumAllGunDps(
+                    // --- All-gun DPS for the Fire Power chip ---
+                    // Store weapons sit after StoreExtraStartIndex. They never fire; the
+                    // chassis guns share their fire power. Each row carries its own fleet
+                    // roll, so the family multiplier is already inside these numbers.
+                    // ApplyLiveCombatMuls scales them for the selected bullet type.
+                    List<ShipFamilySpecialBonuses> partFleets = ShipStatApplyLogic.ResolvePartFleets(
+                        parts.Stats.Count, family, parts.ComponentFleetFamilyIndex);
+                    live.AllGunDps = ShipWeaponDpsMath.SumAllGunDps(
                         parts.Ids, parts.Stats, ship.ShipLevel, in abilityCounts,
-                        parts.StoreExtraStartIndex);
-                    float allGunNext = ShipWeaponDpsMath.SumAllGunDpsAtNextFirePower(
+                        parts.StoreExtraStartIndex, partFleets);
+                    live.AllGunDpsNextStep = ShipWeaponDpsMath.SumAllGunDpsAtNextFirePower(
                         parts.Ids, parts.Stats, ship.ShipLevel, in abilityCounts,
-                        parts.StoreExtraStartIndex);
-                    live.AllGunDps = ShipWeaponDpsMath.ApplyFamilyOffenseMuls(allGun, family);
-                    live.AllGunDpsNextStep = ShipWeaponDpsMath.ApplyFamilyOffenseMuls(allGunNext, family);
+                        parts.StoreExtraStartIndex, partFleets);
                 }
                 else if (ShipStatApplyLogic.TryGetBaseStatsForChassis(
                              chassisId, ship.ShipLevel, out ShipComponentAbilityStats levelOneSummed))
@@ -2305,36 +2309,45 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Catalog Titan totals plus PerExtra-only moon-store ship components on the local hull.
+        /// Catalog Titan totals plus moon-store ship components, each at the level it was bought at.
         /// Uses the seeded local-ship lookup — no extra archetype gather.
         /// </summary>
         /// <param name="megaIndex">Catalog row for the current Titan.</param>
         /// <param name="shipLevel">Ghosted ship level (7 on a live Titan).</param>
         /// <param name="familyConfigIndex">Planet family slot stamped on the Titan at purchase.</param>
         /// <param name="megaStats">Hull + gear totals when this returns true.</param>
+        /// <param name="megaDps">Every barrel's DPS with its share of the bought weapons.</param>
+        /// <param name="gearFirePowerMul">What the bought weapons multiply each barrel by. 1 with none.</param>
         static bool TrySumLocalMegaWithGear(
             ushort megaIndex,
             int shipLevel,
             int familyConfigIndex,
             out ShipComponentAbilityStats megaStats,
-            out float megaDps)
+            out float megaDps,
+            out float gearFirePowerMul)
         {
             megaStats = default;
             megaDps = 0f;
+            gearFirePowerMul = 1f;
             var extraIds = new List<string>(4);
             var gearFamilies = new List<int>(4);
-            CollectLocalStoreComponents(extraIds, gearFamilies);
+            var gearLevels = new List<int>(4);
+            CollectLocalStoreComponents(extraIds, gearFamilies, gearLevels);
             if (!MegaShipStatsCalculator.TrySumForCatalogIndex(
-                    megaIndex, extraComponentIds: null, shipLevel, out megaStats))
+                    megaIndex, shipLevel, out megaStats))
                 return false;
 
             // Titan roll on the catalog hull only. Each purchased part adds its own.
             megaStats = MegaShipStatsCalculator.ApplyFleetBonuses(megaStats, familyConfigIndex);
+            // Taken before the gear joins the total: this is what the barrels do bare.
+            gearFirePowerMul = ShipWeaponDpsMath.GearShareMultiplier(
+                megaStats.firePower,
+                MegaShipStatsCalculator.SumGearFirePower(extraIds, gearLevels, gearFamilies));
             MegaShipStatsCalculator.AddEquippedStoreComponents(
-                ref megaStats, extraIds, shipLevel, gearFamilies);
+                ref megaStats, extraIds, gearLevels, gearFamilies);
 
-            // Catalog barrels only. A purchased weapon does not add DPS; the
-            // selected bullet type's modifiers scale this after the snapshot fills.
+            // Catalog barrels, each with its share of the bought weapons. The selected
+            // bullet type's modifiers scale this after the snapshot fills.
             // Fire power and fire rate rolls scale the chip the same way shots do.
             var megaCat = MegaShipCatalog.Load();
             if (megaCat != null)
@@ -2342,7 +2355,7 @@ namespace TitanOrbit.UI
             ShipFamilySpecialBonuses fleet = MegaShipStatsCalculator.ResolveFleetBonuses(familyConfigIndex);
             float firePowerMul = fleet.firePowerMul > 0.0001f ? fleet.firePowerMul : 1f;
             float fireRateMul = fleet.fireRateMul > 0.0001f ? fleet.fireRateMul : 1f;
-            megaDps *= firePowerMul * fireRateMul;
+            megaDps *= firePowerMul * fireRateMul * gearFirePowerMul;
             return true;
         }
 
@@ -2350,10 +2363,12 @@ namespace TitanOrbit.UI
         /// Equipped moon-store ship-component ids on the local owner. Empty when the
         /// seed is missing (Join Team Instantiates) — chips then show catalog-only.
         /// </summary>
-        static void CollectLocalStoreComponents(List<string> extraIds, List<int> gearFamilies)
+        static void CollectLocalStoreComponents(
+            List<string> extraIds, List<int> gearFamilies, List<int> gearLevels)
         {
             extraIds.Clear();
             gearFamilies.Clear();
+            gearLevels.Clear();
             var world = EcsGameBridge.GetLocalPlayerShipWorld();
             if (world == null || !world.IsCreated)
                 return;
@@ -2365,18 +2380,19 @@ namespace TitanOrbit.UI
                 return;
 
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, ship, out List<string> ids, out List<int> families);
+                em, ship, out List<string> ids, out List<int> families, out List<int> levels);
             if (ids != null)
                 extraIds.AddRange(ids);
             if (families != null)
                 gearFamilies.AddRange(families);
+            if (levels != null)
+                gearLevels.AddRange(levels);
         }
 
         static List<string> CollectLocalStoreComponentIds()
         {
             var ids = new List<string>(4);
-            var families = new List<int>(4);
-            CollectLocalStoreComponents(ids, families);
+            CollectLocalStoreComponents(ids, new List<int>(4), new List<int>(4));
             return ids;
         }
 
@@ -2950,9 +2966,14 @@ namespace TitanOrbit.UI
                     _lastSlotVisualState[i] = slotState;
                 }
 
-                // After Ready paint — do not let a mid-press Maxed→Ready flip buy on release.
-                if (_resetPointerBlockIndex == i && buttons[i] != null && buttons[i].interactable)
-                    buttons[i].interactable = false;
+                // After Ready paint — a RESET press turns the button off so its release cannot buy
+                // (including a mid-press Maxed→Ready flip). Set it both ways every frame: the paint
+                // above only runs when the slot state changes, so a RESET tap on a slot that stays
+                // Ready would otherwise leave the button off until gems crossed the cost again.
+                bool canClick = slotState == UpgradeSlotVisualState.Ready
+                    && !ShouldSuppressUpgradeAfterReset(i);
+                if (buttons[i] != null && buttons[i].interactable != canClick)
+                    buttons[i].interactable = canClick;
             }
 
             _lastMaxUpgrades = maxUpgrades;

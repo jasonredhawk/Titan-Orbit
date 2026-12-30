@@ -1027,6 +1027,7 @@ namespace TitanOrbit.ECS
                 bool transferred = math.lengthsq(DeltaV[index]) > 1e-6f;
                 if (transferred)
                 {
+                    motor.HitPush = float3.zero;
                     // The impulse is the motor velocity now. Drop the stale speed
                     // blend so it cannot put the pre-hit velocity back. Drop the
                     // cruise error too: that offset still points at the path from

@@ -1144,6 +1144,13 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
+            // The menu hides Hull parts. An older client can still ask for one.
+            if (!ShipComponentStoreData.IsSoldInOrbitMenu(entry.componentId))
+            {
+                message = "Hull parts are not sold.";
+                return false;
+            }
+
             if (HasComponentEquipped(em, shipEntity, componentId))
             {
                 message = "Already equipped.";

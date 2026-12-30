@@ -10,20 +10,17 @@ namespace TitanOrbit.UI
     /// minimap blips exist <b>before</b> Join Team. First spawn used to hitch because those
     /// widgets built after the ship appeared.
     /// <para>
-    /// Dedicated servers skip this — they have no Orbit Menu. A 15s timeout still dismisses
-    /// loading if a prefab is missing so Join Team cannot soft-lock.
+    /// Dedicated servers skip this — they have no Orbit Menu. <see cref="JoinWarmupStallClock"/>
+    /// still dismisses loading if a prefab is missing so Join Team cannot soft-lock.
     /// </para>
     /// </summary>
     public partial class OrbitStationUI
     {
         /// <summary>
-        /// Seconds after the first warmup tick before we let Join Team through even if
-        /// some family grids are still missing. Show() still builds those as a fallback.
+        /// Lets Join Team through if menu building stops moving, even with some family grids
+        /// missing. Show() still builds those as a fallback. Ignores time spent connecting.
         /// </summary>
-        const float JoinLoadWarmupTimeoutSeconds = 15f;
-
-        /// <summary>Realtime when join warmup first ran this session. -1 = not started.</summary>
-        static float s_JoinWarmupStartedRealtime = -1f;
+        static JoinWarmupStallClock s_JoinWarmupStallClock;
 
         /// <summary>True after the timeout fired — loading must not wait forever.</summary>
         static bool s_JoinWarmupTimedOut;
@@ -56,7 +53,7 @@ namespace TitanOrbit.UI
         /// </summary>
         public static void ResetJoinWarmupSessionGate()
         {
-            s_JoinWarmupStartedRealtime = -1f;
+            s_JoinWarmupStallClock.Reset();
             s_JoinWarmupTimedOut = false;
             s_JoinWarmupCompleteLogged = false;
         }
@@ -190,19 +187,7 @@ namespace TitanOrbit.UI
             if (s_JoinWarmupTimedOut)
                 return;
 
-            if (s_JoinWarmupStartedRealtime < 0f)
-                s_JoinWarmupStartedRealtime = Time.realtimeSinceStartup;
-
-            if (Time.realtimeSinceStartup - s_JoinWarmupStartedRealtime >= JoinLoadWarmupTimeoutSeconds)
-            {
-                s_JoinWarmupTimedOut = true;
-                Debug.LogWarning(
-                    "[OrbitMenu] Join-load warmup timed out after " +
-                    JoinLoadWarmupTimeoutSeconds +
-                    "s — Join Team will open; leftover grids build while flying.");
-                return;
-            }
-
+            // --- One step per drawn frame ---
             OrbitStationUI ui = GetOrCreate();
             if (ui._joinWarmupLastTickFrame == Time.frameCount)
                 return;
@@ -211,6 +196,19 @@ namespace TitanOrbit.UI
             if (ui.IsJoinLoadWarmupComplete)
             {
                 LogJoinWarmupCompleteOnce(ui);
+                return;
+            }
+
+            // --- Give up only when stuck ---
+            if (s_JoinWarmupStallClock.HasGivenUp(
+                    EcsGameBridge.IsMapFullyBuilt(),
+                    GetJoinLoadWarmupProgress(),
+                    Time.realtimeSinceStartup))
+            {
+                s_JoinWarmupTimedOut = true;
+                Debug.LogWarning(
+                    "[OrbitMenu] Join-load warmup gave up (" + GetJoinLoadWarmupStatusLabel() +
+                    ") — Join Team will open; leftover grids build while flying.");
                 return;
             }
 

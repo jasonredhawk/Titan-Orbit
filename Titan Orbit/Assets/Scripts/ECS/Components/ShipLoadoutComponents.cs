@@ -107,8 +107,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Store purchase level at buy time: <c>min(ship, docked planet)</c> for drones,
-        /// rockets, mines, and extra components. [TITAN-ORBIT] Drones, rockets, and mines
-        /// lock combat stats to this level and do not auto-upgrade when the ship levels.
+        /// rockets, mines, and extra components. [TITAN-ORBIT] All of them lock their stats
+        /// to this level. A bought part does not grow when the ship levels or its abilities
+        /// are upgraded (<see cref="Data.ShipComponentAbilityStats.LockedAt"/>).
         /// </summary>
         [GhostField] public int ItemLevel;
 

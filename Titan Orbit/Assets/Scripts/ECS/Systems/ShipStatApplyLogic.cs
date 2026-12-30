@@ -341,7 +341,7 @@ namespace TitanOrbit.ECS
 
             // --- MEGA hulls: frozen catalog + PerExtra-only moon-store gear ---
             // [TITAN-ORBIT] Unique-component totals stay static. LOADOUT ShipComponent
-            // rows add PerExtra × shipLevel only (no second Base). The family index
+            // rows add their own stats at the level they were bought at. The family index
             // above is the fleet-bonus roll MegaShipStatApplyLogic multiplies in.
             if (em.Exists(shipEntity)
                 && em.HasComponent<MegaShipState>(shipEntity)
@@ -362,6 +362,7 @@ namespace TitanOrbit.ECS
             // --- Chassis parts (plus moon-store extras) then Extra Level ---
             // [TITAN-ORBIT] Primary Base + each part’s own PerExtra × (shipLevel + ability).
             // Extras do not add a second Base. Engine PerExtra ≠ thruster PerExtra.
+            // Bought parts are locked to their purchase level, so neither term grows them.
             if (!TryGetChassisPartSum(em, shipEntity, chassisId, out ShipFamilyStatsCalculator.SumResult partSum))
             {
                 // Fallback: baked breakdown / family defaults when prefab parts are unavailable.
@@ -919,12 +920,13 @@ namespace TitanOrbit.ECS
             // --- Optional moon-store equipment appended into the same part lists ---
             // Pre-resolved so a missing catalog id cannot shift the fleet stamp.
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies,
+                out List<int> extraLevels);
 
             if (extraIds.Count > 0)
             {
                 sum = ShipFamilyStatsCalculator.AppendExtraComponentsAndAggregate(
-                    raw, family, extraIds, shipLevel: 1);
+                    raw, family, extraIds, extraLevels, shipLevel: 1);
             }
             else
             {
@@ -1175,7 +1177,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Writes each weapon mount’s own firePower / fireRate from the chassis prefab Weapon
-        /// children (scale × ship level × Fire Power attributes). No-ops when mounts are missing —
+        /// children (scale × ship level × Fire Power attributes), then shares the fire power of
+        /// every purchased weapon over those mounts. No-ops when mounts are missing —
         /// <see cref="ShipChassisCatalogApplySystem"/> rebuilds poses after this system, then
         /// refreshes combat again.
         /// </summary>
@@ -1220,7 +1223,41 @@ namespace TitanOrbit.ECS
                 shipLevel,
                 in attrs,
                 fallbackDamage,
-                fallbackRate);
+                fallbackRate,
+                SumPurchasedWeaponFirePower(em, shipEntity));
+        }
+
+        /// <summary>
+        /// Fire power of every weapon bought at a moon store and equipped on a regular hull.
+        /// Each one stays at the level it was bought at: the number the store card showed before
+        /// its bullet type changes it. Ship level and Fire Power upgrades do not raise it.
+        /// It is the same amount the hull total carries in <see cref="ShipComponentExtraLevelMath.AggregateAndEvaluate"/>.
+        /// The chassis barrels share it; the bought gun does not fire.
+        /// </summary>
+        static float SumPurchasedWeaponFirePower(EntityManager em, Entity shipEntity)
+        {
+            ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
+                em, shipEntity, out List<string> ids, out List<int> purchaseFamilies,
+                out List<int> purchaseLevels);
+            if (ids.Count == 0)
+                return 0f;
+
+            var noAbilities = default(ShipAbilityLevelCounts);
+            float sum = 0f;
+            for (int i = 0; i < ids.Count; i++)
+            {
+                if (!ShipFamilyStatsCalculator.TryResolveComponentStats(
+                        null, ids[i], out ShipComponentAbilityStats raw))
+                    continue;
+
+                ShipFamilySpecialBonuses fleet =
+                    MegaShipStatsCalculator.ResolveFleetBonuses(purchaseFamilies[i]);
+                ShipComponentAbilityStats locked = raw.LockedAt(purchaseLevels[i]);
+                sum += ShipWeaponDpsMath.EvaluateGearFirePower(
+                    ids[i], in locked, locked.lockedLevel, in noAbilities, in fleet);
+            }
+
+            return sum;
         }
     }
 }

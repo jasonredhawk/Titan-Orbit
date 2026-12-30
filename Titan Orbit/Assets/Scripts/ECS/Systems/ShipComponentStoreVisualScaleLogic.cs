@@ -7,13 +7,18 @@ using UnityEngine;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Grows the ship's existing parts when Orbit Menu GEAR is bought.
-    /// [TITAN-ORBIT] A purchase adds stats but no second cockpit appears on the hull, so
+    /// Grows the ship's parts when extra Orbit Menu GEAR is stacked on them.
+    /// [TITAN-ORBIT] An extra cockpit adds stats but no second cockpit appears on the hull, so
     /// the cockpit that is already there gets bigger instead. The growth is the average
-    /// percentage the purchases add across that part type's stats
-    /// (<see cref="ShipComponentExtraLevelMath.AverageAddedFraction(IReadOnlyList{string}, IReadOnlyList{ShipComponentAbilityStats}, int, int, IReadOnlyList{ShipFamilySpecialBonuses}, Func{int, bool})"/>):
-    /// +30% average value makes the part 1.3× as big. Several purchases of one type add up.
+    /// percentage the extras add across that part type's stats
+    /// (<see cref="ShipComponentExtraLevelMath.AverageAddedFraction(IReadOnlyList{string}, IReadOnlyList{ShipComponentAbilityStats}, int, int, IReadOnlyList{ShipFamilySpecialBonuses}, Func{int, bool}, Func{int, bool})"/>):
+    /// +30% average value makes the part 1.3× as big. Several extras of one type add up.
     /// Parts never shrink below their hull size.
+    /// <para>
+    /// A purchase that becomes the primary has its own mesh swapped in
+    /// (<see cref="ShipComponentVisualSwapLogic"/>), and that mesh is 1×. Growing it for the
+    /// same stats would count the upgrade twice. Only the other purchases grow it.
+    /// </para>
     /// <para>
     /// The same factors drive the on-screen mesh
     /// (<see cref="ShipComponentAttributeScaleLogic"/>), the hull collider
@@ -34,7 +39,7 @@ namespace TitanOrbit.ECS
         const float GrowEpsilon = 0.001f;
 
         /// <summary>
-        /// [TITAN-ORBIT] Hard ceiling so a wildly stronger foreign cockpit cannot explode
+        /// [TITAN-ORBIT] Hard ceiling so a stack of strong extras cannot explode
         /// the mesh (playtest clamp — not a combat stat cap).
         /// </summary>
         public const float MaxGroupScale = 3f;
@@ -119,7 +124,8 @@ namespace TitanOrbit.ECS
 
             unchecked
             {
-                // PerExtra × ship level: the same purchase is worth more on a higher level.
+                // A purchase keeps its value, but the hull part it is measured against
+                // grows with the ship, so the added fraction still changes per level.
                 if (em.HasComponent<ShipState>(shipEntity))
                     key = key * 31 + em.GetComponentData<ShipState>(shipEntity).ShipLevel;
                 // [NETCODE] The seed can reach a client after its first apply.
@@ -230,8 +236,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Core rule: each part group grows by the average percentage its purchases add.
-        /// No ECS or asset access, so it can be tested on its own.
+        /// Core rule: each part group grows by the average percentage its extras add on top
+        /// of the part on show. No ECS or asset access, so it can be tested on its own.
         /// </summary>
         public static StoreVisualScaleFactors ComputeFromParts(
             IReadOnlyList<string> componentIds,
@@ -248,6 +254,9 @@ namespace TitanOrbit.ECS
             for (int i = 0; i < groups.Length; i++)
                 groups[i] = ResolvePartGroup(componentIds[i]);
 
+            bool[] swappedIn = FindSwappedInRows(
+                componentIds, perComponentStats, storeExtraStartIndex, perComponentFleet);
+
             for (int i = storeExtraStartIndex; i < groups.Length; i++)
             {
                 PartGroup group = groups[i];
@@ -260,11 +269,38 @@ namespace TitanOrbit.ECS
                     shipLevel,
                     storeExtraStartIndex,
                     perComponentFleet,
-                    index => groups[index] == group);
+                    index => groups[index] == group,
+                    index => swappedIn[index]);
                 SetGroup(ref factors, group, 1f + added);
             }
 
             return Resolve(factors);
+        }
+
+        /// <summary>
+        /// Marks each purchase whose own mesh replaced the hull part. Buying a part the hull
+        /// already has swaps nothing (<see cref="ShipComponentVisualSwapLogic"/> keeps the hull
+        /// mesh), so that one still shows as growth.
+        /// </summary>
+        static bool[] FindSwappedInRows(
+            IReadOnlyList<string> componentIds,
+            IReadOnlyList<ShipComponentAbilityStats> perComponentStats,
+            int storeExtraStartIndex,
+            IReadOnlyList<ShipFamilySpecialBonuses> perComponentFleet)
+        {
+            var swappedIn = new bool[componentIds.Count];
+            var primaries = new List<int>(4);
+            ShipComponentStackAggregation.CollectStoreRowsThatOwnPoolBase(
+                componentIds, perComponentStats, storeExtraStartIndex, primaries, perComponentFleet);
+            foreach (int row in primaries)
+            {
+                bool alreadyOnHull = false;
+                for (int i = 0; i < storeExtraStartIndex && !alreadyOnHull; i++)
+                    alreadyOnHull = ShipComponentStackAggregation.IsSameCatalogPart(componentIds[i], componentIds[row]);
+                swappedIn[row] = !alreadyOnHull;
+            }
+
+            return swappedIn;
         }
 
         /// <summary>Mesh groups that grow together. Fins share the tail group.</summary>
@@ -330,7 +366,7 @@ namespace TitanOrbit.ECS
             Entity shipEntity,
             out List<string> extraIds)
         {
-            CollectExtraComponents(em, shipEntity, out extraIds, out _);
+            CollectExtraComponents(em, shipEntity, out extraIds, out _, out _);
         }
 
         /// <summary>
@@ -339,15 +375,19 @@ namespace TitanOrbit.ECS
         /// the two lists stay aligned with
         /// <see cref="ShipFamilyStatsCalculator.AppendExtraComponentsAndAggregate"/>.
         /// <paramref name="familyConfigIndices"/> is −1 never — 0 means home (1×).
+        /// <paramref name="purchaseLevels"/> is the level each part was bought at. Its stats
+        /// stay at that level, so pass it on instead of the live ship level.
         /// </summary>
         public static void CollectExtraComponents(
             EntityManager em,
             Entity shipEntity,
             out List<string> extraIds,
-            out List<int> familyConfigIndices)
+            out List<int> familyConfigIndices,
+            out List<int> purchaseLevels)
         {
             extraIds = new List<string>(4);
             familyConfigIndices = new List<int>(4);
+            purchaseLevels = new List<int>(4);
             if (shipEntity == Entity.Null || !em.Exists(shipEntity))
                 return;
             if (!em.HasBuffer<EquippedEquipmentElement>(shipEntity))
@@ -368,6 +408,7 @@ namespace TitanOrbit.ECS
                     continue;
                 extraIds.Add(id);
                 familyConfigIndices.Add(e.SourceFamilyConfigIndex);
+                purchaseLevels.Add(Mathf.Max(1, e.ItemLevel));
             }
         }
 

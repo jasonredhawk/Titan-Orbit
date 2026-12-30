@@ -7,9 +7,9 @@ namespace TitanOrbit.Data
     /// <summary>
     /// Sums static MEGA / Titan part stats from the catalog unique-component library × prefab
     /// name counts. Hull parts stay frozen (no Extra Level, no bottom-bar abilities).
-    /// Moon-store LOADOUT extras add PerExtra × shipLevel only (no second Base) so a
-    /// purchased cockpit raises Titan health by that part’s Extra Level steps, not by
-    /// copying another catalog Base onto the frozen hull.
+    /// Moon-store LOADOUT extras add PerExtra × the level they were bought at (no second Base)
+    /// so a purchased cockpit raises Titan health by that part’s Extra Level steps, not by
+    /// copying another catalog Base onto the frozen hull. Weapons also bring their Base.
     /// HUD chips and orbit-menu power bars call here so they never Extra-Level the Titan hull
     /// as if it were a regular L7 family chassis.
     /// Gem cargo is the exception: each cockpit, wing, and cargo copy uses the regular
@@ -35,37 +35,30 @@ namespace TitanOrbit.Data
         /// Uses <see cref="MegaShipCatalogEntry.summedStats"/> when present; otherwise
         /// walks the prefab against the unique library. Gem cap is recomputed from
         /// cockpit / wing / cargo copy counts so a stored sum of 0 still holds cargo.
-        /// Catalog-only — no moon-store extras. Prefer
-        /// <see cref="SumFromEntry(MegaShipCatalogEntry, MegaShipCatalog, IReadOnlyList{string}, int, out ShipComponentAbilityStats)"/>
-        /// when the live ship has equipped gear.
+        /// Catalog-only. A live ship adds its bought parts afterwards with
+        /// <see cref="AddEquippedStoreComponents"/>.
         /// </summary>
         public static bool SumFromEntry(
             MegaShipCatalogEntry entry,
             MegaShipCatalog catalog,
             out ShipComponentAbilityStats summed)
         {
-            return SumFromEntry(entry, catalog, extraComponentIds: null, shipLevel: 7, out summed);
+            return SumFromEntry(entry, catalog, shipLevel: 7, out summed);
         }
 
         /// <summary>
-        /// Catalog hull sum plus equipped moon-store <see cref="StoreItemType.ShipComponent"/> rows.
-        /// Hull numbers stay frozen. Each extra adds <b>PerExtra × shipLevel only</b>
-        /// (no Base — the Titan already owns the hull Bases). Ability purchases stay 0.
-        /// Gem cap is the hold-part formula at <paramref name="shipLevel"/>, plus each
-        /// purchased cockpit, wing, or cargo's PerExtra × that level. Weapon extras add
-        /// fire power / rate steps and keep the fastest bullet speed / range instead of
-        /// summing travel stats.
+        /// Catalog hull sum. Hull numbers stay frozen. Gem cap is the hold-part formula at
+        /// <paramref name="shipLevel"/>. Bought parts are not in here: they have their own
+        /// purchase level and fleet roll, so <see cref="AddEquippedStoreComponents"/> adds them.
         /// </summary>
         /// <param name="entry">Catalog hull row.</param>
         /// <param name="catalog">Unique-component library used for runtime defaults.</param>
-        /// <param name="extraComponentIds">Equipped store component ids, or null when none.</param>
-        /// <param name="shipLevel">Titan chassis level (almost always 7). Hold gems and extras use this tier.</param>
-        /// <param name="summed">Resolved hull + gear totals, including gem cap.</param>
+        /// <param name="shipLevel">Titan chassis level (almost always 7). Hold gems use this tier.</param>
+        /// <param name="summed">Resolved hull totals, including gem cap.</param>
         /// <returns>True when the hull row existed and summed.</returns>
         public static bool SumFromEntry(
             MegaShipCatalogEntry entry,
             MegaShipCatalog catalog,
-            IReadOnlyList<string> extraComponentIds,
             int shipLevel,
             out ShipComponentAbilityStats summed)
         {
@@ -84,7 +77,6 @@ namespace TitanOrbit.Data
                         catalog, entry, out float cruise))
                     raw.moveSpeed = cruise;
                 summed = ResolveScaledHull(entry, catalog, raw, shipLevel);
-                AddEquippedStoreComponents(ref summed, extraComponentIds, shipLevel);
                 return true;
             }
 
@@ -98,7 +90,6 @@ namespace TitanOrbit.Data
             if (entry.componentCounts != null && entry.componentCounts.Count > 0)
                 walked.componentCounts = entry.componentCounts;
             summed = ResolveScaledHull(walked, catalog, walked.summedStats, shipLevel);
-            AddEquippedStoreComponents(ref summed, extraComponentIds, shipLevel);
             return true;
         }
 
@@ -195,22 +186,19 @@ namespace TitanOrbit.Data
         /// <returns>True when the catalog row existed and summed.</returns>
         public static bool TrySumForCatalogIndex(int catalogIndex, out ShipComponentAbilityStats summed)
         {
-            return TrySumForCatalogIndex(catalogIndex, extraComponentIds: null, shipLevel: 7, out summed);
+            return TrySumForCatalogIndex(catalogIndex, shipLevel: 7, out summed);
         }
 
         /// <summary>
-        /// Live Titan helper: catalog hull plus equipped moon-store extras Extra-Leveled
-        /// at <paramref name="shipLevel"/>. Orbit-menu tree bars keep the extras-free
-        /// overload so a docked Titan does not change the RANK 1 catalog ceiling.
+        /// Live Titan helper: catalog hull at <paramref name="shipLevel"/>, before bought parts.
+        /// Add those with <see cref="AddEquippedStoreComponents"/>.
         /// </summary>
         /// <param name="catalogIndex">Index into <see cref="MegaShipCatalog.entries"/>.</param>
-        /// <param name="extraComponentIds">Equipped store component ids, or null when none.</param>
-        /// <param name="shipLevel">Titan chassis level used to Extra-Level extras.</param>
-        /// <param name="summed">Hull + gear totals, including gem cap at <paramref name="shipLevel"/>.</param>
+        /// <param name="shipLevel">Titan chassis level, used for hold gems.</param>
+        /// <param name="summed">Hull totals, including gem cap at <paramref name="shipLevel"/>.</param>
         /// <returns>True when the catalog row existed and summed.</returns>
         public static bool TrySumForCatalogIndex(
             int catalogIndex,
-            IReadOnlyList<string> extraComponentIds,
             int shipLevel,
             out ShipComponentAbilityStats summed)
         {
@@ -220,26 +208,27 @@ namespace TitanOrbit.Data
                 || entry == null)
                 return false;
 
-            return SumFromEntry(entry, catalog, extraComponentIds, shipLevel, out summed);
+            return SumFromEntry(entry, catalog, shipLevel, out summed);
         }
 
         /// <summary>
-        /// Extra-Levels each moon-store ship component and adds it onto a frozen Titan hull.
+        /// Adds each moon-store ship component onto a frozen Titan hull, at the level it was
+        /// bought at. The Titan's own level does not raise it.
         /// <para>
-        /// [TITAN-ORBIT] Regular-ship stacked extras do not copy a second Base into the hull —
-        /// they add that part’s PerExtra × (shipLevel + ability). Titans have no ability
-        /// bar, so LOADOUT gear is <c>PerExtra × shipLevel</c> only. The catalog unique-parts
-        /// already own Base. <see cref="EvaluateLoadoutExtra"/> is the shared evaluate.
+        /// [TITAN-ORBIT] Stacked extras do not copy a second Base into the hull, on Titans or
+        /// on regular ships. The catalog unique-parts already own Base, so a bought part adds
+        /// <c>PerExtra × purchase level</c>. A weapon also brings its Base, because it does on
+        /// a regular ship and moving to a Titan must not weaken it.
+        /// <see cref="EvaluateLoadoutExtra"/> is the shared evaluate.
         /// </para>
-        /// Weapon extras do not add damage or cadence — they unlock a bullet type.
-        /// They still take the faster travel stats (max, not sum) so a long-range
-        /// store gun does not get added onto every Titan barrel's speed.
-        /// A purchased cockpit, wing, or cargo adds its gem PerExtra × ship level
+        /// Weapon extras add their fire power but no cadence or travel. They are not another
+        /// barrel: the Titan's own guns share that fire power (<see cref="SumGearFirePower"/>).
+        /// A purchased cockpit, wing, or cargo adds its gem PerExtra × purchase level
         /// on top of the hull hold. Other purchases add no gems.
         /// </summary>
         /// <param name="hull">In/out catalog totals. Hull gem cap is kept; hold gear adds to it.</param>
         /// <param name="extraComponentIds">Equipped store component ids.</param>
-        /// <param name="shipLevel">Titan chassis level (1-based).</param>
+        /// <param name="purchaseLevels">Level each one was bought at, parallel to the ids.</param>
         /// <param name="gearFamilyConfigIndices">
         /// Parallel to <paramref name="extraComponentIds"/>. Each entry is the
         /// purchase planet's family slot. Null leaves extras unscaled so a caller
@@ -249,7 +238,7 @@ namespace TitanOrbit.Data
         public static void AddEquippedStoreComponents(
             ref ShipComponentAbilityStats hull,
             IReadOnlyList<string> extraComponentIds,
-            int shipLevel,
+            IReadOnlyList<int> purchaseLevels,
             IReadOnlyList<int> gearFamilyConfigIndices = null)
         {
             if (extraComponentIds == null || extraComponentIds.Count == 0)
@@ -265,7 +254,8 @@ namespace TitanOrbit.Data
                 if (!ShipFamilyStatsCalculator.TryResolveComponentStats(null, id, out ShipComponentAbilityStats raw))
                     continue;
 
-                ShipComponentAbilityStats extra = EvaluateLoadoutExtra(raw, id, shipLevel);
+                ShipComponentAbilityStats extra = EvaluateLoadoutExtra(
+                    raw, id, PurchaseLevelAt(purchaseLevels, i));
 
                 // Purchase-moon fleet on this part's contribution. The Titan hull
                 // was already rolled. Do not multiply that hull by this part's bonus.
@@ -274,19 +264,6 @@ namespace TitanOrbit.Data
                     ShipFamilySpecialBonuses gearFleet = ResolveFleetBonuses(gearFamilyConfigIndices[i]);
                     if (!gearFleet.IsIdentity)
                         extra = gearFleet.Apply(extra);
-                }
-
-                // Purchased weapon: bullet-type unlock only on the frozen hull sum.
-                // Energy and other non-damage fields still merge. Catalog gun damage
-                // stays here. When that bank is selected, Titan shots use
-                // MegaShipStatApplyLogic.TryResolveTitanFamilyWeaponFirepower
-                // (base + per-extra × 14) instead of this hull firepower.
-                if (ShipComponentAbilityStats.IsWeaponComponent(id))
-                {
-                    extra.firePower = 0f;
-                    extra.firePowerPerExtraLevel = 0f;
-                    extra.fireRate = 0f;
-                    extra.fireRatePerExtraLevel = 0f;
                 }
 
                 // Gem cargo is cockpit, wing, and cargo only — an engine that authors
@@ -307,31 +284,88 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Extra Level for one LOADOUT ship component on a Titan: PerExtra × shipLevel,
-        /// no Base. Turn uses that same step as Move and Accel — a purchased fin adds
-        /// its <c>turnSpeedPerExtraLevel</c> × Titan tier, not its Turn Base.
-        /// Ability purchases stay 0. Weapons still use the weapon Extra Level
-        /// rules (bullet speed is ability-only, so a Titan extra does not add travel).
+        /// Fire power every purchased weapon brings to a Titan, added up:
+        /// <c>(Base + PerExtra × purchase level) × purchase-moon roll</c>, the same number it
+        /// brings to a regular ship. The Titan's barrels share it with <see cref="ShipWeaponDpsMath.GearShareMultiplier"/>.
+        /// Matches what <see cref="AddEquippedStoreComponents"/> puts in the hull total.
+        /// </summary>
+        /// <param name="extraComponentIds">Equipped store component ids. Non-weapons are skipped.</param>
+        /// <param name="purchaseLevels">Level each one was bought at, parallel to the ids.</param>
+        /// <param name="gearFamilyConfigIndices">Purchase planet's family slot per id, or null for 1×.</param>
+        public static float SumGearFirePower(
+            IReadOnlyList<string> extraComponentIds,
+            IReadOnlyList<int> purchaseLevels,
+            IReadOnlyList<int> gearFamilyConfigIndices)
+        {
+            if (extraComponentIds == null)
+                return 0f;
+
+            float sum = 0f;
+            for (int i = 0; i < extraComponentIds.Count; i++)
+            {
+                string id = extraComponentIds[i];
+                if (string.IsNullOrWhiteSpace(id) || !ShipComponentAbilityStats.IsWeaponComponent(id))
+                    continue;
+                if (!ShipFamilyStatsCalculator.TryResolveComponentStats(null, id, out ShipComponentAbilityStats raw))
+                    continue;
+
+                float firePower = EvaluateLoadoutExtra(
+                    raw, id, PurchaseLevelAt(purchaseLevels, i)).firePower;
+                if (gearFamilyConfigIndices != null && i < gearFamilyConfigIndices.Count)
+                {
+                    float roll = ResolveFleetBonuses(gearFamilyConfigIndices[i]).firePowerMul;
+                    if (roll > 0.0001f)
+                        firePower *= roll;
+                }
+
+                sum += Mathf.Max(0f, firePower);
+            }
+
+            return sum;
+        }
+
+        /// <summary>
+        /// What one LOADOUT ship component adds to a Titan: PerExtra × the level it was
+        /// bought at, no Base. Turn uses that same step as Move and Accel — a purchased fin
+        /// adds its <c>turnSpeedPerExtraLevel</c> × purchase level, not its Turn Base.
+        /// Ability purchases never count. A weapon also adds its Base, exactly like on a
+        /// regular ship, but no fire rate, bullet speed, or range: it never fires.
         /// </summary>
         /// <param name="raw">Catalog Base / PerExtra for this component id.</param>
         /// <param name="componentId">Store component id (picks weapon vs non-weapon pool).</param>
-        /// <param name="shipLevel">Titan chassis level (1-based).</param>
+        /// <param name="purchaseLevel">Level the part was bought at (1-based). Not the Titan's level.</param>
         public static ShipComponentAbilityStats EvaluateLoadoutExtra(
             in ShipComponentAbilityStats raw,
             string componentId,
-            int shipLevel)
+            int purchaseLevel)
         {
-            int level = Mathf.Max(1, shipLevel);
+            ShipComponentAbilityStats locked = raw.LockedAt(purchaseLevel);
             var noAbilities = default(ShipAbilityLevelCounts);
             bool weapon = ShipComponentAbilityStats.IsWeaponComponent(componentId);
-            return ShipComponentExtraLevelMath.EvaluatePool(
-                raw,
+            ShipComponentAbilityStats extra = ShipComponentExtraLevelMath.EvaluatePool(
+                in locked,
                 componentCount: 1,
-                level,
+                locked.lockedLevel,
                 in noAbilities,
                 isWeaponPool: weapon,
-                includeBase: false);
+                includeBase: weapon);
+
+            // A purchased weapon never fires itself, so it adds no cadence or travel.
+            // Its fire power stays in the hull total. The live barrels receive the same
+            // amount in MegaShipStatApplyLogic.ApplyGearFirePowerToMounts.
+            if (weapon)
+            {
+                extra.fireRate = 0f;
+                extra.bulletSpeed = 0f;
+                extra.bulletRange = 0f;
+            }
+
+            return extra;
         }
+
+        /// <summary>Purchase level for one gear row. A missing entry counts as level 1.</summary>
+        static int PurchaseLevelAt(IReadOnlyList<int> purchaseLevels, int index) =>
+            purchaseLevels != null && index < purchaseLevels.Count ? purchaseLevels[index] : 1;
 
         /// <summary>
         /// Fleet bonuses for the ship family a Titan was bought with.

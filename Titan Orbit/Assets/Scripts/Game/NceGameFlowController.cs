@@ -40,6 +40,20 @@ namespace TitanOrbit.Game
             (IsMainMenuVisible || (_joinBrowser != null && _joinBrowser.IsVisible)) &&
             !EcsGameBridge.IsNetworkInGame();
 
+        /// <summary>
+        /// True while the match HUD is on screen: the map is loaded and the local ship has spawned.
+        /// False on the main menu, join browser, loading screen, team pick, and victory screen.
+        /// The phone stick and buttons live on their own canvas, so they read this to match the HUD.
+        /// </summary>
+        public static bool IsGameplayHudVisible { get; private set; }
+
+        /// <summary>
+        /// [UNITY] Domain Reload off keeps statics across Play Mode. Clear so a second Play
+        /// starts on the menu with no match HUD.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetGameplayHudVisible() => IsGameplayHudVisible = false;
+
         /// <summary>Optional intermediate lobby (browser / relay) before team select.</summary>
         [SerializeField] GameObject lobbyPanel;
         /// <summary>Five-team picker shown after successful connect.</summary>
@@ -182,6 +196,12 @@ namespace TitanOrbit.Game
         void OnEnable()
         {
             Debug.Log("[NceGameFlow] OnEnable");
+        }
+
+        /// <summary>[UNITY] Nothing updates the flag while this is off, so do not leave it on.</summary>
+        void OnDisable()
+        {
+            IsGameplayHudVisible = false;
         }
 
         void Start()
@@ -1022,14 +1042,16 @@ namespace TitanOrbit.Game
         bool IsInGameFlow() => EcsGameBridge.IsNetworkInGame();
 
         /// <summary>
-        /// Turns the gameplay HUD on for play, or keeps it alive-but-invisible during
-        /// join warmup so <c>MinimapController</c> can Instantiates blips under the loading
-        /// overlay. Restores CanvasGroup alpha when the ship actually appears.
+        /// Turns the gameplay HUD on for play, or keeps it alive-but-invisible from connect
+        /// until the first ship, so its widgets are already built and laid out at spawn.
+        /// Restores CanvasGroup alpha when the ship actually appears.
         /// </summary>
         /// <param name="showGameplayHud">True when the player should see HUD chrome.</param>
-        /// <param name="keepAliveForWarmup">True while hidden minimap / menu / graphics warmup still needs the HUD object.</param>
+        /// <param name="keepAliveForWarmup">True while the player is connected but has no ship yet.</param>
         void ApplyGameplayHudRoot(bool showGameplayHud, bool keepAliveForWarmup)
         {
+            IsGameplayHudVisible = showGameplayHud;
+
             // --- Repair a shared-canvas fade from the first minimap-warmup bug ---
             // Fading Transform.root hid LoadingScreen + Join Team. Undo that every frame
             // until those overlays are visible again.
@@ -1517,10 +1539,10 @@ namespace TitanOrbit.Game
             // Keep HUD alive (hidden) while join warmup Instantiates minimap blips / TMP meshes
             // and while graphics warmup still draws cold shaders. The HUD used to stay inactive
             // until spawn, then the first visible frame created every disc and compiled HUD fonts.
-            bool keepHudAliveForWarmup =
-                (connecting || connected) &&
-                (!OrbitMenuJoinWarmupGate.IsCompleteOrNotNeeded ||
-                 !PresentationJoinWarmupGate.IsCompleteOrNotNeeded);
+            // [TITAN-ORBIT] Stay alive through Join Team too. Switching the HUD off here and back
+            // on at spawn re-ran OnEnable and a full layout for every widget in the first frame
+            // of play. Alpha 0 keeps it invisible and unclickable until the ship exists.
+            bool keepHudAliveForWarmup = (connecting || connected) && !_latchedHasShipThisSession;
 
             ApplyGameplayHudRoot(showGameplayHud, keepHudAliveForWarmup);
 

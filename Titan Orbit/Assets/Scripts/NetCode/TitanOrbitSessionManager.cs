@@ -2564,7 +2564,7 @@ namespace TitanOrbit.NetCode
                 }
 
                 // Member-only relay code — refresh after join so we never use a stale query snapshot.
-                lobby = await LobbyService.Instance.GetLobbyAsync(lobby.Id);
+                lobby = await TitanOrbitLobbyService.GetLobbyForJoinAsync(lobby.Id);
                 if (serial != _joinSerial)
                     return await AbandonJoinAsync(lobbyId);
                 if (lobby == null)

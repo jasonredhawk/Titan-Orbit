@@ -61,6 +61,17 @@ namespace TitanOrbit.Data
         public float MaxDeltaVPerShot = 0f;
 
         /// <summary>
+        /// How long a hit keeps pushing the ship, in seconds. The push fades smoothly and moves
+        /// the hull its starting speed times this in total, whatever the engines are doing.
+        /// </summary>
+        [Tooltip(
+            "How long a bullet's push lasts on the ship it hits. Each hit moves the ship " +
+            "(push speed x this) in total. 1 means a 2 units/sec push slides it 2 units. " +
+            "Engines, brakes and top speed do not cancel it.")]
+        [Min(0.05f)]
+        public float PushFadeSeconds = 1f;
+
+        /// <summary>
         /// Keeps Inspector numbers legal after an edit. Impulse, impact multiplier, and cap
         /// stay free-range above zero so 0 can mute a push without a code change.
         /// </summary>
@@ -71,6 +82,7 @@ namespace TitanOrbit.Data
             ImpulsePerDamage = Mathf.Max(0f, ImpulsePerDamage);
             ImpactImpulseMultiplier = Mathf.Max(0f, ImpactImpulseMultiplier);
             MaxDeltaVPerShot = Mathf.Max(0f, MaxDeltaVPerShot);
+            PushFadeSeconds = Mathf.Max(0.05f, PushFadeSeconds);
         }
 
         /// <summary>[UNITY] Inspector edit — keep authored values legal.</summary>

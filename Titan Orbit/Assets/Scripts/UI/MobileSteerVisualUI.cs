@@ -1,4 +1,5 @@
 using TitanOrbit.Core;
+using TitanOrbit.Game;
 using TitanOrbit.Input;
 using TitanOrbit.Shared;
 using UnityEngine;
@@ -143,7 +144,7 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// After input: draw the live stick, or a faint rest hint when the left thumb is idle.
-        /// Hides under death / map / comms / orbit / portrait.
+        /// Hides until the match HUD is up, and under death / map / comms / orbit / portrait.
         /// </summary>
         private void LateUpdate()
         {
@@ -151,7 +152,8 @@ namespace TitanOrbit.UI
                 return;
 
             // --- Overlay gates ---
-            if (HUDController.LocalPlayerDeathHidesHud
+            if (!NceGameFlowController.IsGameplayHudVisible
+                || HUDController.LocalPlayerDeathHidesHud
                 || HUDController.MinimapExpandedObscuresHud
                 || HUDController.CommsMatrixObscuresHud
                 || HUDController.ShipUpgradeTreeObscuresHud

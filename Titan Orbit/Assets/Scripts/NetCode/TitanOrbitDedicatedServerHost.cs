@@ -745,7 +745,9 @@ namespace TitanOrbit.NetCode
                     return;
                 }
 
-                bool ourLobbyJoinable = await TitanOrbitLobbyService.TryIsLobbyJoinableByIdAsync(_activeLobbyId);
+                // This loop keeps a latest game listed, so an older match does not count.
+                bool ourLobbyJoinable = await TitanOrbitLobbyService.TryIsLobbyJoinableByIdAsync(
+                    _activeLobbyId, requireLatest: true);
                 if (ourLobbyJoinable)
                 {
                     _localLobbyUnjoinableSinceUtc = null;

@@ -49,15 +49,26 @@ namespace TitanOrbit.UI
         };
 
         /// <summary>
+        /// Slot 0 on a gear card. The ship text describes DPS from firing guns, and a
+        /// bought weapon does not fire.
+        /// </summary>
+        const string GearFirePowerDescription =
+            "Damage per shot this weapon adds to the ship. Every gun already on the ship shares it, and a gun that hits harder gets a bigger share.";
+
+        /// <summary>
         /// TMP suffix painted after the number (same tokens as the in-flight chips).
-        /// Slot 0 uses DPS/s so Fire Power is not read as damage-per-hit.
+        /// Slot 0 uses DPS/s on ships so Fire Power is not read as damage-per-hit.
+        /// On gear it really is damage per shot, so it says that instead.
         /// </summary>
         /// <param name="statIndex">Power-bar slot 0–9.</param>
-        public static string GetUnitSuffix(int statIndex)
+        /// <param name="pool">Gear cards pass <see cref="ShipPowerBarComparisonPool.Components"/>.</param>
+        public static string GetUnitSuffix(
+            int statIndex,
+            ShipPowerBarComparisonPool pool = ShipPowerBarComparisonPool.Unset)
         {
             switch (statIndex)
             {
-                case 0: return " DPS/s";
+                case 0: return pool == ShipPowerBarComparisonPool.Components ? " per shot" : " DPS/s";
                 case 3:
                 case 5: return "/s";
                 case 7: return "°/s";
@@ -130,7 +141,7 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] Percent matches the colourful fill (this / poolMax).
             float safeMax = Mathf.Max(maxValue, ShipPowerBarStatMaxes.MinDenominator);
             int pct = Mathf.Clamp(Mathf.RoundToInt(100f * thisValue / safeMax), 0, 999);
-            string unit = GetUnitSuffix(statIndex);
+            string unit = GetUnitSuffix(statIndex, pool);
             sb.Append("<color=#AAEEDD>This card  ")
                 .Append(FormatValue(thisValue))
                 .Append(unit)
@@ -146,7 +157,9 @@ namespace TitanOrbit.UI
             sb.AppendLine();
 
             // --- What the stat is ---
-            string desc = GetDescription(statIndex);
+            string desc = statIndex == 0 && pool == ShipPowerBarComparisonPool.Components
+                ? GearFirePowerDescription
+                : GetDescription(statIndex);
             if (!string.IsNullOrEmpty(desc))
             {
                 sb.Append("<color=#D0D8E4>").Append(desc).Append("</color>");
@@ -220,7 +233,7 @@ namespace TitanOrbit.UI
                 thisIsLeader = thisValue + 0.0001f >= leader.value;
             }
 
-            string unit = GetUnitSuffix(statIndex);
+            string unit = GetUnitSuffix(statIndex, pool);
             if (singleLine)
             {
                 string winner = thisIsLeader

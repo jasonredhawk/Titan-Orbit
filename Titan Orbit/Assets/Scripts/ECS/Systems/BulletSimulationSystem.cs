@@ -1609,6 +1609,16 @@ namespace TitanOrbit.ECS
             if (bestKind == BulletHitKind.None || bestEntity == Entity.Null)
                 return false;
 
+            // A troop seat can win the scan and then lose to something nearer. Its ids would
+            // still fill the hit packet, and a ship hit has no other slot for its push.
+            if (bestKind != BulletHitKind.Transport)
+            {
+                s_TroopShipNetworkId = 0;
+                s_TroopSeatId = 0;
+                s_TroopHealthAfter = -1f;
+                s_TroopSequence = 0;
+            }
+
             // --- Pass 2: apply damage (or planet block) only to the nearest winner ---
             hitPoint = bestHit;
             // --- Target bonus ---
@@ -1832,7 +1842,7 @@ namespace TitanOrbit.ECS
                         float3 shipPosForFx = state.EntityManager.HasComponent<LocalTransform>(bestEntity)
                             ? state.EntityManager.GetComponentData<LocalTransform>(bestEntity).Position
                             : hitPoint;
-                        BulletBankHitEffects.ApplyShipOnHit(
+                        s_ShipPush += BulletBankHitEffects.ApplyShipOnHit(
                             state.EntityManager, ecb, bestEntity, in b, hitPoint, shipPosForFx,
                             profile, serverElapsed, mapW, mapH);
                     }

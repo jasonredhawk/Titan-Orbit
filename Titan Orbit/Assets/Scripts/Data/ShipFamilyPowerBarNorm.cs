@@ -17,8 +17,8 @@ namespace TitanOrbit.Data
     /// set the ceiling for an engine. Drones, rockets, and mines stay on the
     /// unsplit gear ceiling. A Titan's guns would squash regular bars, and a
     /// whole ship's health would squash a single part.
-    /// Slot 0 on a ship is sustained DPS from the barrels that fire. On gear that
-    /// lane stays empty: a bought weapon unlocks a bullet type, and ramming is not DPS.
+    /// Slot 0 on a ship is sustained DPS from the barrels that fire. On gear it is the
+    /// fire power a bought weapon shares over those barrels, so only weapons fill it.
     /// Paired with <see cref="UI.ShipUpgradeTreePowerBarUI"/>.
     /// </para>
     /// </summary>
@@ -78,8 +78,8 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Same lanes as <see cref="Absorb"/>, but slot 0 stays empty.
-        /// Gear does not add ship DPS. Ship bars must keep <see cref="Absorb"/> —
+        /// Same lanes as <see cref="Absorb"/>, but slot 0 is the fire power per shot a
+        /// weapon shares with the ship, not DPS. Ship bars must keep <see cref="Absorb"/> —
         /// a hull’s Fire Power lane is the guns that are actually firing.
         /// </summary>
         public void AbsorbComponentCompare(in ShipFamilyPowerScoreBreakdown breakdown)
@@ -822,7 +822,7 @@ namespace TitanOrbit.Data
         /// Ties keep the first winner so the tip does not flip between equals.
         /// </summary>
         /// <param name="useComponentCompare">
-        /// True for gear. Slot 0 stays empty (no added DPS). Ship walks leave this false.
+        /// True for gear. Slot 0 is then fire power per shot, not DPS. Ship walks leave this false.
         /// </param>
         static void AbsorbLeaders(
             ShipPowerBarStatLeader[] leaders,

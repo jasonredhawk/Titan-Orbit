@@ -44,10 +44,11 @@ namespace TitanOrbit.ECS
     /// locks so the next press re-acquires (to switch off a still-valid target).
     /// </para>
     /// <para>
-    /// A player's cannon laser takes one target per Fire press, ship, pad, moon or
-    /// rock. Nothing closer replaces it. Out of range the beam is off and comes back
-    /// when the same target does. When that target dies the barrel waits. Only
-    /// letting go of Fire and pressing again picks another
+    /// A player's cannon laser stays on its target while Fire is held, ship, pad, moon
+    /// or rock. Nothing closer replaces it. Out of range the beam is off and comes back
+    /// when the same target does. When that target dies the barrel picks the next
+    /// closest one, still on the same press. Letting go of Fire and pressing again
+    /// switches off a living target
     /// (<see cref="MegaShipAutoAimSlotElement.LaserPress"/>). Holding Shift to aim by
     /// mouse drops that rule: the lasers burn what is near the mouse line. AI titans never let go
     /// on purpose, so their lasers also retarget when another ship, pad, or moon is
@@ -245,7 +246,7 @@ namespace TitanOrbit.ECS
 
                 bool pointAim = IsPointAim(mega);
                 bool ownerWantsLocks = OwnerWantsLocks(mega);
-                // A player's lasers keep the target of this Fire press.
+                // A player's lasers keep a living target while Fire is held.
                 bool laserPressHeld = IsLaserPressHeld(mega);
                 bool idleProjectiles = false;
                 // [TITAN-ORBIT] Player Shift hands the projectile guns to auto-aim
@@ -427,7 +428,7 @@ namespace TitanOrbit.ECS
 
                     if (isCannon)
                     {
-                        // This press already has its target. Do not search again.
+                        // This press holds a living target. Do not search again.
                         if (laserPressHeld
                             && TryHoldLaserPress(
                                 mega, ship.Team, heal, muzzle, mapW, mapH, moonElapsed, ref slot))
@@ -1165,7 +1166,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True while a player's Fire press is still down on this titan, so its lasers
-        /// may not pick another target. False for AI titans.
+        /// may not leave a living target. False for AI titans.
         /// </summary>
         bool IsLaserPressHeld(Entity mega)
         {
@@ -1176,9 +1177,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Keeps the target this Fire press already chose. Range is not checked: the
-        /// burn stops outside acquire range and resumes on the same target. Once that
-        /// target is dead, captured or gone the press is spent and the barrel parks.
-        /// False when this press has not found a target yet, so the caller may search.
+        /// burn stops outside acquire range and resumes on the same target.
+        /// False when this press holds no target: none found yet, or the last one is
+        /// dead, captured or gone. The slot is then empty and the caller searches.
         /// Map size from <see cref="MapStateSingleton"/>.
         /// </summary>
         bool TryHoldLaserPress(
@@ -1202,8 +1203,9 @@ namespace TitanOrbit.ECS
                 return true;
             }
 
-            slot = MegaShipAutoAimSlotElement.AfterLaserTargetLost(in slot, self);
-            return true;
+            // Target gone. Search again this tick, with no new Fire press needed.
+            slot = default;
+            return false;
         }
 
         /// <summary>
@@ -1243,8 +1245,8 @@ namespace TitanOrbit.ECS
         /// distance. The current combat subject is kept until another is closer
         /// by <see cref="CannonLaserMath.CombatRetargetHysteresis"/>, or it leaves
         /// acquire range. Asteroids are used only when no combat subject is in range.
-        /// A player holding Fire only gets here until the press has a target
-        /// (<see cref="TryHoldLaserPress"/>).
+        /// A player holding Fire only gets here while the press holds no living
+        /// target (<see cref="TryHoldLaserPress"/>).
         /// </summary>
         bool TryUpdateCannonAim(
             Entity self,

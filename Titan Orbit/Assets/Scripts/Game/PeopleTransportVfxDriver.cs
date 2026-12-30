@@ -707,7 +707,10 @@ namespace TitanOrbit.Game
                 intent.HasHome = true;
             }
 
-            float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
+            // Same split as the server: space drops drift at their own speed.
+            float speedScale = f.TargetPlanetId < 0
+                ? PeopleTransportMath.SpaceDropSpeedMultiplier
+                : PeopleTransportMath.LoadUnloadSpeedMultiplier;
             if (isLoad && loadEligible &&
                 TryCachedShipFrame(f.TargetShipNetworkId, out var boostFrame))
             {

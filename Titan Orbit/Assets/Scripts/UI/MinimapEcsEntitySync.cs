@@ -94,6 +94,19 @@ namespace TitanOrbit.UI
         public int AsteroidListGeneration { get; private set; }
 
         /// <summary>
+        /// Bumps when ship anchors were added outside the 6 second rebuild, which happens when
+        /// the local ship spawns. The minimap copies its lists again when this changes.
+        /// </summary>
+        public int ShipListGeneration { get; private set; }
+
+        /// <summary>
+        /// True once anchors from the previous play session were dropped. Join warmup waits for
+        /// this, or it could count the last match's blips as finished work.
+        /// </summary>
+        public bool IsOnCurrentPlaySession =>
+            _seenPlaySessionGeneration == ClientTeamFlowState.PlaySessionGeneration;
+
+        /// <summary>
         /// Last <see cref="EcsWorldVisualizer.AsteroidProxyGeneration"/> already copied
         /// into <see cref="_asteroids"/>. −1 forces a catch-up after join.
         /// </summary>
@@ -607,6 +620,12 @@ namespace TitanOrbit.UI
                 t.localScale = scale;
         }
 
+        /// <summary>
+        /// Finds the local ship by network id when no anchor is flagged as ours, and creates its
+        /// anchor if the ship just spawned. Runs only while there is no local anchor, so the
+        /// ship query costs nothing during normal flight.
+        /// </summary>
+        /// <param name="em">Client EntityManager.</param>
         void TryResolveLocalPlayerByNetworkId(EntityManager em)
         {
             // --- Attempt resolution ---
@@ -630,6 +649,19 @@ namespace TitanOrbit.UI
             int newest = ShipGhostAge.IndexOfNewest(em, entities, owners, localId);
             if (newest < 0)
                 return;
+
+            // --- Our ship just spawned: add it now ---
+            // [TITAN-ORBIT] Ship anchors were only created by the 6 second rebuild, and the
+            // whole radar stays hidden until our own anchor exists. So the minimap appeared up
+            // to 6 seconds after the ship did.
+            if (!_anchors.ContainsKey(entities[newest]))
+            {
+                _rebuildAliveScratch.Clear();
+                SyncShips(em, _rebuildAliveScratch);
+                RebuildLists();
+                ShipListGeneration++;
+            }
+
             if (_anchors.TryGetValue(entities[newest], out var anchor))
             {
                 anchor.IsLocalPlayer = true;

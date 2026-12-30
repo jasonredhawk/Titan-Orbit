@@ -425,11 +425,10 @@ namespace TitanOrbit.ECS
                         mapW, mapH, moonElapsed, out _));
             if (subjectLost)
             {
-                // A player's press is spent by the kill. The barrel waits for the
-                // next Fire press instead of hopping to a neighbor.
+                // Free the slot. MegaShipAutoFireSystem picks the next target on the
+                // following tick, on the same Fire press.
                 if (aims.IsCreated && mountIndex < aims.Length)
-                    aims[mountIndex] = MegaShipAutoAimSlotElement.AfterLaserTargetLost(
-                        aims[mountIndex], mega);
+                    aims[mountIndex] = default;
                 WriteLaserOff(gunners, mountIndex, in mount);
                 ResetLaserRamp(mega, mountIndex, gunners);
                 return;

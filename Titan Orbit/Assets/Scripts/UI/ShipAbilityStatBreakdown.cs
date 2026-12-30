@@ -25,8 +25,8 @@ namespace TitanOrbit.UI
     /// merge by part type, because every Titan part of a type has the same stats.
     /// MASS TAX (Move / Accel / Turn): gems / troops / hull on one line, then drag → chip.
     /// MEGA hulls skip Extra Level on catalog parts and show static unique-component
-    /// sums (no +per-buy). Equipped moon-store gear adds PerExtra × shipLevel only
-    /// (no Base) and appears in a GEAR section on Titan cards.
+    /// sums (no +per-buy). Equipped moon-store gear appears in a GEAR section on Titan cards.
+    /// On every hull a bought part stays at the level it was bought at.
     /// Those Titan numbers include the purchase planet's fleet roll (home world ×1,
     /// every other family this match's bell curve). The MEGA part cache has no family
     /// asset, so the roll is <see cref="MegaShipStatsCalculator.ResolveFleetBonuses"/>
@@ -284,6 +284,8 @@ namespace TitanOrbit.UI
             {
                 case 0:
                     AppendTenPercentPipeline(sb, parts, live, attrs, StatField.FirePower, "Fire Power", lv, live.EffectiveStats.firePower);
+                    float gearShare = ResolveGearShare(in parts, in live, lv, out float gearFirePower);
+                    AppendGearShareLine(sb, gearFirePower, gearShare);
                     AppendFireDpsEquation(sb, in parts, in live, lv);
                     AppendRelatedFireExtras(sb, parts, live, lv);
                     BulletBankHudCopy.AppendFullSection(sb, in live, in attrs);
@@ -738,10 +740,12 @@ namespace TitanOrbit.UI
             // onto parts that did not buy them.
 
             float running = 0f;
+            bool anyBought = false;
             bool bulletSpeedWeaponLevels = field == StatField.BulletSpeed;
             for (int i = 0; i < rows.Count; i++)
             {
                 FieldPoolEval p = rows[i];
+                anyBought |= p.LockedLevel > 0;
                 // Cache stats are already catalog × prefab scale. Split them back apart
                 // so the row shows both factors and ADD is their product with levels and fleet.
                 float scale = p.Scale > 0.0001f ? p.Scale : 1f;
@@ -760,7 +764,8 @@ namespace TitanOrbit.UI
                 // so a long part name cannot clip either factor off the end of the row.
                 string name = p.PoolKey ?? "?";
 
-                string role = p.IsWeaponPool
+                // GUN is a barrel that fires. A bought weapon is an extra like any other gear.
+                string role = p.IsWeaponPool && !p.IsStoreWeapon
                     ? (p.IsDisplayPrimary ? "PRI" : "GUN")
                     : (p.IsDisplayPrimary ? "PRI" : "+X");
                 string roleHex = p.IsDisplayPrimary ? HexPrimary : HexCount;
@@ -779,7 +784,8 @@ namespace TitanOrbit.UI
                     sb,
                     bulletSpeedWeaponLevels && p.IsWeaponPool,
                     shipSteps,
-                    abilityLv);
+                    abilityLv,
+                    p.LockedLevel);
                 AppendGridCell(sb, HexScale, FormatScaleColumn(scale), GridScaleW, right: true);
                 AppendFleetBonusCell(sb, p.FleetMul > 0.0001f ? p.FleetMul : 1f);
                 AppendGridCell(sb, HexResult, FActual(addDisp), GridAddW, right: true, clip: false);
@@ -791,6 +797,11 @@ namespace TitanOrbit.UI
             if (!IsMassAffectedField(field) && Mathf.Abs(finalEffective - running) > 0.05f)
                 shownTotal = finalEffective;
             AppendGridTotal(sb, shownTotal, unitLabel);
+            if (anyBought)
+            {
+                AppendTint(sb, HexMute, "Bought parts stay at the level you bought them.");
+                sb.AppendLine();
+            }
         }
 
         /// <summary>
@@ -821,6 +832,8 @@ namespace TitanOrbit.UI
                     FieldPoolEval other = rows[j];
                     if (row.IncludeBase != other.IncludeBase
                         || row.IsWeaponPool != other.IsWeaponPool
+                        || row.IsStoreWeapon != other.IsStoreWeapon
+                        || row.LockedLevel != other.LockedLevel
                         || !string.Equals(row.PoolKey, other.PoolKey, StringComparison.OrdinalIgnoreCase)
                         || !SameNumber(row.Primary, other.Primary)
                         || !SameNumber(row.PerExtra, other.PerExtra)
@@ -1007,13 +1020,25 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// ×LV cell: blue shipLevel + green ability (weapon bullet speed is ability only).
+        /// A bought part prints the one level it is fixed at (<c>Lv1</c>).
         /// </summary>
         static void AppendGridLevelsCell(
             StringBuilder sb,
             bool abilityOnly,
             int shipSteps,
-            int abilityLv)
+            int abilityLv,
+            int lockedLevel = 0)
         {
+            if (lockedLevel > 0)
+            {
+                // Bullet speed only steps with an ability, and upgrades skip bought parts.
+                string text = abilityOnly
+                    ? "-"
+                    : "Lv" + lockedLevel.ToString(CultureInfo.InvariantCulture);
+                AppendGridCell(sb, HexCount, text, GridLvW, right: true);
+                return;
+            }
+
             if (abilityOnly)
             {
                 AppendGridCell(sb, HexAbility, abilityLv.ToString(CultureInfo.InvariantCulture), GridLvW, right: true);
@@ -1204,6 +1229,10 @@ namespace TitanOrbit.UI
             public int Levels;
             public float Evaluated;
             public bool IsWeaponPool;
+            /// <summary>True for a purchased weapon. It never fires; the hull's guns share its fire power.</summary>
+            public bool IsStoreWeapon;
+            /// <summary>Level a bought part is fixed at. 0 for hull parts, which grow with the ship.</summary>
+            public int LockedLevel;
             public bool IsDisplayPrimary;
             /// <summary>True when this row adds Base (primary, or every weapon barrel).</summary>
             public bool IncludeBase;
@@ -1373,12 +1402,6 @@ namespace TitanOrbit.UI
                     if (gi < 0 || gi >= parts.Stats.Count)
                         continue;
 
-                    // Bought guns are bullet types, not extra Fire Power on the DPS chip.
-                    if (isWeapon
-                        && gi >= parts.StoreExtraStartIndex
-                        && field == StatField.FirePower)
-                        continue;
-
                     // Cache stats are already catalog × starting scale (same as the motor).
                     ShipComponentAbilityStats s = parts.Stats[gi];
                     float primary = ReadField(s, field);
@@ -1393,9 +1416,12 @@ namespace TitanOrbit.UI
                     bool displayPrimary = field == StatField.TurnSpeed
                         ? includeBase
                         : primaryGlobals.Contains(gi);
-                    int levels = CountPoolLevels(isWeapon, field, shipLevel, abilityLv, 1);
+                    // A bought part uses its purchase level and no upgrades.
+                    int partShipLevel = s.ResolveShipLevel(shipLevel);
+                    int partAbilityLv = s.ResolveAbilityLevel(abilityLv);
+                    int levels = CountPoolLevels(isWeapon, field, partShipLevel, partAbilityLv, 1);
                     float evaluated = EvaluatePoolField(
-                        isWeapon, field, primary, perExtra, shipLevel, abilityLv, 1, includeBase);
+                        isWeapon, field, primary, perExtra, partShipLevel, partAbilityLv, 1, includeBase);
                     float scale = ShipComponentAbilityStatsMath.GetScaleMultiplier(
                         ReadLocalScale(in parts, gi), id, ToScaleChannel(field));
                     string label = ResolvePartName(parts.Family, id);
@@ -1419,6 +1445,8 @@ namespace TitanOrbit.UI
                         Levels = levels,
                         Evaluated = evaluated,
                         IsWeaponPool = isWeapon,
+                        IsStoreWeapon = isWeapon && gi >= parts.StoreExtraStartIndex,
+                        LockedLevel = s.lockedLevel,
                         IsDisplayPrimary = displayPrimary,
                         IncludeBase = includeBase,
                         FleetMul = fleetMul
@@ -2038,8 +2066,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Chassis barrels that feed all-gun DPS. Moon-store guns are skipped —
-        /// a purchase unlocks a bullet type and does not add a barrel.
+        /// Chassis barrels that feed all-gun DPS. A moon-store gun is not a barrel, so it
+        /// has no row. Its fire power is already shared into the rows that are here.
         /// Mega hulls walk the catalog instead of the family part cache.
         /// Rates here are hull cadence (family scalar included, bullet type not yet).
         /// </summary>
@@ -2120,6 +2148,66 @@ namespace TitanOrbit.UI
                     HasPrefabScale = true
                 });
             }
+
+            float share = ResolveGearShare(in parts, in live, firePowerAbilityLv, out _);
+            for (int i = 0; i < into.Count; i++)
+            {
+                DpsGunRow gun = into[i];
+                gun.FirePower *= share;
+                into[i] = gun;
+            }
+        }
+
+        /// <summary>
+        /// What purchased weapons multiply each gun's fire power by on a regular hull.
+        /// Same helper the DPS chip uses, so the card and the chip agree.
+        /// </summary>
+        /// <param name="gearFirePower">Fire power those weapons bring, before the bullet type.</param>
+        static float ResolveGearShare(
+            in ShipSpeedometerStatTooltips.PartCache parts,
+            in ShipSpeedometerStatTooltips.LiveContext live,
+            int firePowerAbilityLv,
+            out float gearFirePower)
+        {
+            gearFirePower = 0f;
+            if (!parts.Valid || parts.Ids == null || parts.Stats == null)
+                return 1f;
+
+            ShipFamilySpecialBonuses hullFleet = parts.Family != null
+                ? parts.Family.ResolveSpecialBonuses()
+                : ShipFamilySpecialBonuses.Identity;
+            var abilities = default(ShipAbilityLevelCounts);
+            abilities.FirePower = Mathf.Max(0, firePowerAbilityLv);
+            return ShipWeaponDpsMath.ResolveGearShareMultiplier(
+                parts.Ids,
+                parts.Stats,
+                Mathf.Max(1, live.Ship.ShipLevel),
+                in abilities,
+                parts.StoreExtraStartIndex,
+                BuildPartFleets(in parts, in hullFleet),
+                out gearFirePower);
+        }
+
+        /// <summary>
+        /// Explains where a bought weapon's row went: it does not fire, every gun hits
+        /// harder instead. Prints nothing when no weapon was bought.
+        /// </summary>
+        static void AppendGearShareLine(StringBuilder sb, float gearFirePower, float share)
+        {
+            if (gearFirePower <= 0.005f || share <= 1.00005f)
+                return;
+            AppendTint(sb, HexMute, "Bought weapons  ");
+            AppendTint(sb, HexResult, "+" + FResult(gearFirePower));
+            AppendTint(sb, HexMute, " Fire Power shared by every gun. Each hits ");
+            AppendTint(sb, HexResult, FResult((share - 1f) * 100f) + "%");
+            AppendTint(sb, HexMute, " harder.");
+            sb.AppendLine();
+        }
+
+        /// <summary>Bought-weapon multiplier on a Titan's barrels. An unset field is 1×.</summary>
+        static float MegaGearMul(in ShipSpeedometerStatTooltips.LiveContext live)
+        {
+            return live.MegaGearFirePowerMul > 0.0001f ? live.MegaGearFirePowerMul : 1f;
         }
 
         /// <summary>
@@ -2147,6 +2235,9 @@ namespace TitanOrbit.UI
             float fireRateMul = fleet.fireRateMul > 0.0001f ? fleet.fireRateMul : 1f;
             bool familyGun = TryReadSelectedFamilyGun(
                 in live, out _, out _, out _, out float familyFirepower, out float familyFireRate);
+            // Bought weapons raise every barrel by the same percent. The family gun's
+            // number comes from combat with that percent already in it.
+            float gearMul = MegaGearMul(in live);
             float bankFp = 1f;
             float bankRate = 1f;
             if (BulletBankCombatLogic.TryGetProfile(live.FireBankIndex, out BulletBankProfile profile)
@@ -2189,14 +2280,14 @@ namespace TitanOrbit.UI
                 }
                 else if (cycledGun)
                 {
-                    shot = raw.firePower * firePowerMul * bankFp;
+                    shot = raw.firePower * firePowerMul * gearMul * bankFp;
                     rate = Mathf.Max(0f, stats.fireRate) * fireRateMul * bankRate;
                 }
                 else
                 {
                     // Cannons, lasers, missiles, snipers: no bullet-type scalar.
                     // Copy count is applied below, same as each SCALE row's ADD.
-                    shot = raw.firePower * firePowerMul;
+                    shot = raw.firePower * firePowerMul * gearMul;
                     rate = Mathf.Max(0f, stats.fireRate) * fireRateMul;
                 }
 
@@ -2394,17 +2485,27 @@ namespace TitanOrbit.UI
                 return;
             }
 
+            float bareVolley = 0f;
             // Bullet speed follows the weapon this B-key bank fires. The last
             // number on that grid is the shot, after the bullet-type speed.
             if (field == StatField.BulletSpeed)
                 AppendMegaBulletSpeedGrid(sb, in live, chipVal);
             else if (field == StatField.FirePower)
-                AppendMegaGunFirepowerGrid(sb, in live);
+                bareVolley = AppendMegaGunFirepowerGrid(sb, in live);
             else
                 AppendMegaCatalogParts(sb, in live, field, unit);
 
             if (field != StatField.BulletSpeed)
-                AppendMegaGearParts(sb, in parts, in live, field, unit);
+            {
+                float gear = AppendMegaGearParts(sb, in parts, in live, field, unit);
+                if (field == StatField.FirePower && gear > 0.005f)
+                {
+                    // The gun grid totals bare barrels. This one is what they fire with.
+                    float mul = MegaGearMul(in live);
+                    AppendGridTotal(sb, bareVolley * mul, "Fire with gear", megaColumns: true);
+                    AppendGearShareLine(sb, gear, mul);
+                }
+            }
 
             // Fire Power's own grid already ends on its shot total. Bullet speed
             // ends on the fired speed. Every other chip ends on the live value.
@@ -2443,9 +2544,11 @@ namespace TitanOrbit.UI
         /// (ship 7 + ability 7) and prints ×1 in SCALE and BONUS — that shot replaces
         /// catalog damage, so the planet roll stays on the Titan's own cannons,
         /// lasers, missiles, and snipers.
-        /// Rebuilds when the selected bullet bank changes.
+        /// Rebuilds when the selected bullet bank changes. Bought weapons are not in here;
+        /// the GEAR section after it adds them.
         /// </summary>
-        static void AppendMegaGunFirepowerGrid(
+        /// <returns>Sum of the ADD cells: one volley of every barrel without gear.</returns>
+        static float AppendMegaGunFirepowerGrid(
             StringBuilder sb,
             in ShipSpeedometerStatTooltips.LiveContext live)
         {
@@ -2524,6 +2627,7 @@ namespace TitanOrbit.UI
 
             if (!wroteGun)
                 sb.AppendLine("<color=#5B7A94>No contributing parts.</color>");
+            return running;
         }
 
         /// <summary>
@@ -2574,7 +2678,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Selected family or gear gun, before the copy count. False on the Titan's own bullet bank,
-        /// which keeps each gun part's catalog firepower.
+        /// which keeps each gun part's catalog firepower. <paramref name="firepower"/> already
+        /// has the bought weapons' share in it. Base and per-extra are the bare weapon.
         /// </summary>
         static bool TryReadSelectedFamilyGun(
             in ShipSpeedometerStatTooltips.LiveContext live,
@@ -3426,7 +3531,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Equipped moon-store parts on the same columns as the hull.
-        /// BASE is 0. ADD is <c>PerExtra × ship level × that part's fleet</c>.
+        /// ADD is <c>PerExtra × the level it was bought at × that part's fleet</c>.
+        /// BASE is 0 except on a weapon, which brings its full fire power.
         /// A purchase stamp uses the moon it was bought at. Otherwise the Titan's roll.
         /// Hidden when this chip has no LOADOUT gear.
         /// </summary>
@@ -3449,7 +3555,6 @@ namespace TitanOrbit.UI
             if (start < 0 || start >= parts.Ids.Count)
                 return 0f;
 
-            int level = Mathf.Max(1, live.Ship.ShipLevel);
             bool wroteHeader = false;
             float running = 0f;
             int n = Mathf.Min(parts.Ids.Count, parts.Stats.Count);
@@ -3458,12 +3563,15 @@ namespace TitanOrbit.UI
                 string id = parts.Ids[i];
                 if (string.IsNullOrWhiteSpace(id))
                     continue;
+                // Only a weapon's fire power reaches the guns.
                 if (field == StatField.FirePower
-                    && ShipComponentAbilityStats.IsWeaponComponent(id))
+                    && !ShipComponentAbilityStats.IsWeaponComponent(id))
                     continue;
 
+                ShipComponentAbilityStats raw = parts.Stats[i];
+                int level = Mathf.Max(1, raw.lockedLevel);
                 ShipComponentAbilityStats extra = MegaShipStatsCalculator.EvaluateLoadoutExtra(
-                    parts.Stats[i], id, level);
+                    raw, id, level);
                 if (!MegaShipStatsCalculator.IsHoldComponent(id))
                     extra.maxGems = 0f;
                 float value = ReadField(extra, field);
@@ -3474,7 +3582,7 @@ namespace TitanOrbit.UI
                 {
                     ShipStatTooltipChrome.AppendSectionBanner(
                         sb, PartsTitle(field).Replace("PARTS", "GEAR"), "FFAA66",
-                        Tint(HexMute, "ADD = PerExtra × ship × fleet. Gear has no Base. Scale stays ×1."));
+                        Tint(HexMute, "Bought parts stay at the level you bought them. Scale stays ×1."));
                     AppendPartsCalcHeader(sb, megaColumns: true);
                     ShipStatTooltipChrome.AppendGridRule(sb, MegaPartsGridColumns);
                     wroteHeader = true;
@@ -3485,19 +3593,17 @@ namespace TitanOrbit.UI
                     && entry != null)
                     label = ShipComponentStoreData.GetDisplayName(entry);
 
-                // Show PerExtra and the ship level when that product is the gear
-                // value. Otherwise the evaluated number sits in BASE so ADD is still real.
-                float per = 0f;
-                bool useLevels = false;
-                float shownBase = value;
-                if (ShipFamilyStatsCalculator.TryResolveComponentStats(null, id, out ShipComponentAbilityStats raw))
+                // Show Base and PerExtra × purchase level when they make the gear value.
+                // Otherwise the evaluated number sits in BASE so ADD is still real.
+                float per = ReadPerExtraLevel(raw, field);
+                float shownBase = ShipComponentAbilityStats.IsWeaponComponent(id)
+                    ? ReadField(raw, field)
+                    : 0f;
+                bool useLevels = true;
+                if (Mathf.Abs(shownBase + per * level - value) > 0.05f)
                 {
-                    per = ReadPerExtraLevel(raw, field);
-                    if (per > 0.0001f && Mathf.Abs(per * level - value) <= 0.05f)
-                    {
-                        shownBase = 0f;
-                        useLevels = true;
-                    }
+                    shownBase = value;
+                    useLevels = false;
                 }
 
                 float fleetMul = GearFleetMul(in parts, in live, field, i);

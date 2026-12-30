@@ -1,3 +1,4 @@
+using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -57,6 +58,11 @@ namespace TitanOrbit.ECS
 
             if (pushes.Length > 0)
             {
+                int hz = SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate)
+                    ? tickRate.SimulationTickRate
+                    : 0;
+                float keep = ShipBulletRecoilLogic.ResolveHitPushKeep(
+                    1f / (hz > 0 ? hz : PlanetGemMoonOrbitClock.FallbackSimulationHz));
                 foreach (var (motor, history, owner) in SystemAPI
                              .Query<RefRW<ShipRemoteMotorState>, DynamicBuffer<ShipRemoteMotorHistoryElement>, RefRO<GhostOwner>>()
                              .WithAll<ShipTag>()
@@ -69,7 +75,7 @@ namespace TitanOrbit.ECS
                         ShipRemoteMotorSystem.ReceiveServerPush(
                             ref motor.ValueRW, history,
                             NearestTick(motor.ValueRO.IntegratedTick, pushes[i].TickLow),
-                            pushes[i].Velocity);
+                            pushes[i].Velocity, keep);
                     }
                 }
             }

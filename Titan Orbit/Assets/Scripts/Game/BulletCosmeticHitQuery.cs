@@ -802,7 +802,8 @@ namespace TitanOrbit.Game
             byte damageFilter = 0,
             float scaleMultiplier = 1f,
             int bankIndex = 0,
-            bool allowSelfHarm = false)
+            bool allowSelfHarm = false,
+            bool skipShips = false)
         {
             hitPoint = to;
             hitKind = ObstacleKind.Asteroid;
@@ -846,6 +847,8 @@ namespace TitanOrbit.Game
             {
                 int i = s_TestIndices[n];
                 var o = Obstacles[i];
+                if (skipShips && o.Kind == ObstacleKind.Ship)
+                    continue;
                 if (!PassesTeamFilter(
                         in o, ownerTeam, ownerNetworkId, localNetworkId, healFriendly, allowSelfHarm))
                     continue;

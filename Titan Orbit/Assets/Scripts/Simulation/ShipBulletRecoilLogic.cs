@@ -114,5 +114,16 @@ namespace TitanOrbit.Simulation
             maxDeltaVPerHit *= multiplier;
             return impulsePerDamage > 0.0001f;
         }
+
+        /// <summary>
+        /// Fraction of a hit's push left after one flight step. Main thread only: the flight jobs
+        /// get the number, because Burst cannot read the settings asset.
+        /// </summary>
+        /// <param name="dt">Fixed step in seconds.</param>
+        public static float ResolveHitPushKeep(float dt)
+        {
+            float fade = math.max(0.05f, ShipBulletRecoilSettingsCache.ResolveOrDefault().PushFadeSeconds);
+            return math.exp(-math.max(0f, dt) / fade);
+        }
     }
 }

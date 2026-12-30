@@ -13,7 +13,7 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Writes MEGA / Titan motor / weapon / vitals onto a ship. Hull parts stay frozen
     /// (no Extra Level, no attribute upgrades). Equipped moon-store ship components in
-    /// LOADOUT slots add PerExtra × shipLevel only (no Base) onto those frozen totals.
+    /// LOADOUT slots add their stats at the level they were bought at onto those frozen totals.
     /// Gem cargo uses the same cockpit / wing / cargo formula as a regular hull at this
     /// ship level, with no gem-ability purchases. Cannon / missile / sniper mounts fire the catalog unique-component
     /// (or type-table) bank. Titan Bullet mounts follow the B-key hull cycle
@@ -84,12 +84,18 @@ namespace TitanOrbit.ECS
         /// Base 3 and per-extra 0.75 is 13.5. Bullet speed, fire rate, and bullet range
         /// use that same maxed ship (<see cref="ShipAbilityLevelCounts.Maxed"/> at level 7)
         /// through each stat's own Extra Level rule. Regular ships never call this.
+        /// Purchased weapons then raise that firepower by the same percent as the Titan's
+        /// other barrels (<see cref="ShipWeaponMountElement.GearFirePowerMul"/>).
         /// </remarks>
         /// <param name="em">World that owns <paramref name="shipEntity"/>.</param>
         /// <param name="shipEntity">Titan whose B-key bank is firing.</param>
         /// <param name="bankIndex">Bullet bank this shot will use.</param>
-        /// <param name="firepower">Level-7 family firepower, or 0 when this shot keeps the catalog gun.</param>
-        /// <param name="baseFirePower">Authored family-weapon base (before Extra Level).</param>
+        /// <param name="firepower">
+        /// Level-7 family firepower with purchased weapons shared in
+        /// (<see cref="ShipWeaponMountElement.GearFirePowerMul"/>), or 0 when this shot
+        /// keeps the catalog gun.
+        /// </param>
+        /// <param name="baseFirePower">Authored family-weapon base (before Extra Level and gear).</param>
         /// <param name="perExtraLevel">Authored fire power per Extra Level.</param>
         /// <param name="fireRate">Maxed level-7 fire rate. 0 when this bank keeps the asset rate.</param>
         /// <param name="bulletSpeed">Maxed level-7 muzzle speed. 0 when this bank keeps the asset speed.</param>
@@ -136,7 +142,7 @@ namespace TitanOrbit.ECS
                 if (!s_FamilyWeaponFirepowerCache.Ok)
                     return false;
 
-                firepower = s_FamilyWeaponFirepowerCache.Firepower;
+                firepower = s_FamilyWeaponFirepowerCache.Firepower * ReadGearFirePowerMul(em, shipEntity);
                 baseFirePower = s_FamilyWeaponFirepowerCache.Base;
                 perExtraLevel = s_FamilyWeaponFirepowerCache.PerExtra;
                 fireRate = s_FamilyWeaponFirepowerCache.FireRate;
@@ -182,7 +188,23 @@ namespace TitanOrbit.ECS
                 BulletSpeed = bulletSpeed,
                 BulletRange = bulletRange,
             };
+            // Outside the cache: the cached number is the weapon alone, and the mounts
+            // can pick up new gear a tick later than the loadout fingerprint changes.
+            firepower *= ReadGearFirePowerMul(em, shipEntity);
             return ok;
+        }
+
+        /// <summary>
+        /// The percent purchased weapons added to this Titan's barrels. The same on every
+        /// barrel, so the first one answers for the hull. 1 when there are no mounts.
+        /// </summary>
+        public static float ReadGearFirePowerMul(EntityManager em, Entity shipEntity)
+        {
+            if (!em.HasBuffer<ShipWeaponMountElement>(shipEntity))
+                return 1f;
+            DynamicBuffer<ShipWeaponMountElement> mounts =
+                em.GetBuffer<ShipWeaponMountElement>(shipEntity, isReadOnly: true);
+            return mounts.Length > 0 ? ShipWeaponMountElement.ResolveGearFirePowerMul(mounts[0]) : 1f;
         }
 
         /// <summary>
@@ -214,13 +236,14 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipState>(shipEntity))
                 shipLevel = math.max(1, em.GetComponentData<ShipState>(shipEntity).ShipLevel);
             MegaShipStatsCalculator.SumFromEntry(
-                entry, catalog, extraComponentIds: null, shipLevel, out ShipComponentAbilityStats effective);
+                entry, catalog, shipLevel, out ShipComponentAbilityStats effective);
             ShipFamilySpecialBonuses fleet = MegaShipStatsCalculator.ResolveFleetBonuses(familyIndex);
             effective = fleet.Apply(effective);
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> gearFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> gearFamilies,
+                out List<int> gearLevels);
             MegaShipStatsCalculator.AddEquippedStoreComponents(
-                ref effective, extraIds, shipLevel, gearFamilies);
+                ref effective, extraIds, gearLevels, gearFamilies);
 
             // --- Hull mass from the final stats ---
             // [TITAN-ORBIT] Same table as regular ships, with no minimum weight. A Titan is
@@ -450,7 +473,8 @@ namespace TitanOrbit.ECS
         /// bank / tracer scale from the unique component named like that prefab child.
         /// Family combat apply runs first and would otherwise stamp regular-ship numbers
         /// onto MEGA barrels. After that catalog write, the planet family's fleet rolls
-        /// scale fire power, fire rate, bullet speed, and range on each barrel.
+        /// scale fire power, fire rate, bullet speed, and range on each barrel, and
+        /// purchased weapons share their fire power over all of them.
         /// <para>
         /// Dedicated IL2CPP (Docker / Edgegap) cannot use Editor PrefabUtility names. If the
         /// unique-row lookup misses, type-table stats (or <c>componentCounts</c> when the
@@ -511,6 +535,46 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipState>(shipEntity))
                 familyIndex = em.GetComponentData<ShipState>(shipEntity).ShipFamilyConfigIndex;
             ApplyFleetBonusesToMounts(mounts, MegaShipStatsCalculator.ResolveFleetBonuses(familyIndex));
+            ApplyGearFirePowerToMounts(em, shipEntity, mounts, armed);
+        }
+
+        /// <summary>
+        /// Shares the fire power of every purchased weapon over this Titan's barrels, in
+        /// proportion to what each one already does. Runs after the family fleet roll, so the
+        /// split uses the damage each barrel really fires with. The gear keeps its own moon's roll
+        /// and the level it was bought at.
+        /// </summary>
+        /// <param name="armed">
+        /// Barrels the catalog wrote on this call. A barrel past that count still holds its
+        /// old number, and multiplying it again on every apply would never stop growing.
+        /// </param>
+        static void ApplyGearFirePowerToMounts(
+            EntityManager em,
+            Entity shipEntity,
+            DynamicBuffer<ShipWeaponMountElement> mounts,
+            int armed)
+        {
+            int count = math.min(armed, mounts.Length);
+            float hullFirePower = 0f;
+            for (int i = 0; i < count; i++)
+                hullFirePower += mounts[i].FirePower;
+
+            ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
+                em, shipEntity, out List<string> gearIds, out List<int> gearFamilies,
+                out List<int> gearLevels);
+            float mul = ShipWeaponDpsMath.GearShareMultiplier(
+                hullFirePower,
+                MegaShipStatsCalculator.SumGearFirePower(gearIds, gearLevels, gearFamilies));
+
+            for (int i = 0; i < count; i++)
+            {
+                ShipWeaponMountElement mount = mounts[i];
+                mount.GearFirePowerMul = mul;
+                mount.FirePower *= mul;
+                // Same rule as the fleet roll: more damage, same tracer art size.
+                mount.ReferenceFirePower *= mul;
+                mounts[i] = mount;
+            }
         }
 
         /// <summary>

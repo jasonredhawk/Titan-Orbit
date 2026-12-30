@@ -45,6 +45,13 @@ namespace TitanOrbit.Data
         public float gemCap;
         public float peopleCap;
 
+        /// <summary>
+        /// Gear cards only: fire power a purchased weapon shares over the ship's guns, in
+        /// damage per shot. 0 on ships and on every other part. Built for the open store
+        /// page, never baked onto a chassis tier.
+        /// </summary>
+        [NonSerialized] public float gearFirePower;
+
         public float Total => offense + defense + energy + mobility + capacity;
 
         public float DisplayTotal =>
@@ -130,21 +137,21 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Gear-card comparison value for one bar lane (0–9).
-        /// Slot 0 stays 0. A purchased weapon unlocks a bullet type and a ram
-        /// part raises ramming; neither is added ship DPS. Other lanes are the
-        /// raw display fields (Health Cap, Move Speed, …). Paired with
-        /// <see cref="ShipFamilyPowerBarNorm.GetComponentMaxPerStat"/>.
+        /// Slot 0 is <see cref="gearFirePower"/>, so only weapons fill it. It is damage
+        /// per shot, not DPS: a bought gun does not fire, so its own fire rate adds
+        /// nothing. Other lanes are the raw display fields (Health Cap, Move Speed, …).
+        /// Paired with <see cref="ShipFamilyPowerBarNorm.GetComponentMaxPerStat"/>.
         /// </summary>
-        /// <param name="statIndex">0 = unused DPS lane … 9 = Troop Cap.</param>
+        /// <param name="statIndex">0 = Fire Power per shot … 9 = Troop Cap.</param>
         public float GetComponentCompareStatValue(int statIndex)
         {
             // --- Direct fields, not the legacy half-category split ---
-            // [TITAN-ORBIT] Slot 0 on a ship is the guns that are firing. On a
-            // gear card that same lane used to add this part's gun product and
-            // its ramming, so buying a weapon or a ram looked like +DPS.
+            // [TITAN-ORBIT] Slot 0 on a ship is the guns that are firing. On a gear
+            // card it is what the guns receive. Ramming stays out of it, because a
+            // ram part does not make any gun hit harder.
             switch (statIndex)
             {
-                case 0: return 0f;
+                case 0: return gearFirePower;
                 case 1: return bulletSpeed;
                 case 2: return healthCap;
                 case 3: return healthRegen;

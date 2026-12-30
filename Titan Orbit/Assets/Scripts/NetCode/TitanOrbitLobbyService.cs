@@ -487,7 +487,8 @@ namespace TitanOrbit.NetCode
         /// <summary>
         /// [NETCODE] Fetches a lobby by id and returns whether <see cref="IsDedicatedLobbyJoinable"/> accepts it.
         /// </summary>
-        public static async Task<bool> TryIsLobbyJoinableByIdAsync(string lobbyId)
+        /// <param name="requireLatest">See <see cref="IsDedicatedLobbyJoinable"/>.</param>
+        public static async Task<bool> TryIsLobbyJoinableByIdAsync(string lobbyId, bool requireLatest = false)
         {
             // --- TryIsLobbyJoinableByIdAsync ---
             if (string.IsNullOrWhiteSpace(lobbyId))
@@ -502,7 +503,7 @@ namespace TitanOrbit.NetCode
                         LobbyService.Instance.GetLobbyAsync(lobbyId.Trim()),
                         TimeSpan.FromSeconds(20),
                         "LobbyService.GetLobbyAsync(self_heal)");
-                    return lobby != null && IsDedicatedLobbyJoinable(lobby, out _);
+                    return lobby != null && IsDedicatedLobbyJoinable(lobby, out _, requireLatest);
                 }
                 finally
                 {
@@ -533,7 +534,13 @@ namespace TitanOrbit.NetCode
             }
         }
 
-        public static bool IsDedicatedLobbyJoinable(Lobby lobby, out string rejectReason)
+        /// <summary>True when this lobby is an open dedicated match whose server is still heartbeating.</summary>
+        /// <param name="requireLatest">
+        /// Also require IsLatest=1. A match loses that flag when a newer game opens, but it stays
+        /// open and running, and the players in it must be able to come back. Only pass true when
+        /// asking for the fresh game, never for a match the player picked or was dropped from.
+        /// </param>
+        public static bool IsDedicatedLobbyJoinable(Lobby lobby, out string rejectReason, bool requireLatest = false)
         {
             // --- IsDedicatedLobbyJoinable ---
             rejectReason = null;
@@ -562,7 +569,8 @@ namespace TitanOrbit.NetCode
                 return false;
             }
 
-            if (lobby.Data.TryGetValue(LobbyIsLatestKey, out DataObject latestObj) && latestObj != null &&
+            if (requireLatest &&
+                lobby.Data.TryGetValue(LobbyIsLatestKey, out DataObject latestObj) && latestObj != null &&
                 !string.Equals(latestObj.Value, "1", StringComparison.Ordinal))
             {
                 rejectReason = "lobby is no longer the active match";
@@ -656,7 +664,7 @@ namespace TitanOrbit.NetCode
                             LobbyService.Instance.QuickJoinLobbyAsync(quickOptions),
                             TimeSpan.FromSeconds(30),
                             "LobbyService.QuickJoinLobbyAsync");
-                        if (joined != null && IsDedicatedLobbyJoinable(joined, out _))
+                        if (joined != null && IsDedicatedLobbyJoinable(joined, out _, requireLatest: true))
                             return joined;
                     }
                     catch (Exception ex)
@@ -708,15 +716,17 @@ namespace TitanOrbit.NetCode
             if (!await UnityGameServicesBootstrap.EnsureGuestSessionForOnlineAsync())
                 return null;
 
+            // Takes LobbyApiGate itself, so it must run before this method does. Inside the gate it
+            // waited on itself, and picking the other match after a timeout hung on "Joining...".
+            if (!string.IsNullOrWhiteSpace(leavePreviousLobbyId) &&
+                !string.Equals(leavePreviousLobbyId, lobbyId, StringComparison.Ordinal))
+            {
+                await TryRemovePlayerFromLobbyAsync(leavePreviousLobbyId, "before_join");
+            }
+
             await AcquireLobbyApiGateAsync();
             try
             {
-                if (!string.IsNullOrWhiteSpace(leavePreviousLobbyId) &&
-                    !string.Equals(leavePreviousLobbyId, lobbyId, StringComparison.Ordinal))
-                {
-                    await TryRemovePlayerFromLobbyAsync(leavePreviousLobbyId, "before_join");
-                }
-
                 string id = lobbyId.Trim();
                 Lobby joined;
                 try
@@ -732,19 +742,13 @@ namespace TitanOrbit.NetCode
                         throw;
 
                     Debug.Log("[TitanOrbitLobbyService] Already a lobby member; using GetLobbyAsync for relay details.");
-                    joined = await WithLobbyApiTimeoutAsync(
-                        LobbyService.Instance.GetLobbyAsync(id),
-                        TimeSpan.FromSeconds(20),
-                        "LobbyService.GetLobbyAsync");
+                    joined = await GetLobbyForJoinAsync(id);
                 }
 
                 // RelayJoinCode is Member visibility; query responses may omit it until GetLobby.
                 if (joined == null || joined.Data == null || !joined.Data.ContainsKey(LobbyRelayCodeKey))
                 {
-                    joined = await WithLobbyApiTimeoutAsync(
-                        LobbyService.Instance.GetLobbyAsync(id),
-                        TimeSpan.FromSeconds(20),
-                        "LobbyService.GetLobbyAsync(relay_code)");
+                    joined = await GetLobbyForJoinAsync(id);
                 }
 
                 return joined;
@@ -752,6 +756,39 @@ namespace TitanOrbit.NetCode
             finally
             {
                 LobbyApiGate.Release();
+            }
+        }
+
+        /// <summary>
+        /// GetLobby for a join in progress. UGS allows about one GetLobby per second per player, and
+        /// a join can need two back to back, so a rate limit waits and asks again instead of
+        /// throwing the player back to the lobby list.
+        /// </summary>
+        public static async Task<Lobby> GetLobbyForJoinAsync(string lobbyId)
+        {
+            const int maxAttempts = 3;
+            const float retryWaitSeconds = 1.2f;
+            for (int attempt = 1; ; attempt++)
+            {
+                try
+                {
+                    return await WithLobbyApiTimeoutAsync(
+                        LobbyService.Instance.GetLobbyAsync(lobbyId),
+                        TimeSpan.FromSeconds(20),
+                        "LobbyService.GetLobbyAsync(join)");
+                }
+                catch (Exception e)
+                {
+                    if (attempt >= maxAttempts || !IsLobbyRateLimit(e))
+                        throw;
+                    Debug.Log("[TitanOrbitLobbyService] GetLobby rate limited during join; try " +
+                              (attempt + 1) + " of " + maxAttempts + ".");
+                }
+
+                // Task.Delay never resumes on WebGL.
+                float resumeAt = Time.realtimeSinceStartup + retryWaitSeconds;
+                while (Time.realtimeSinceStartup < resumeAt)
+                    await Task.Yield();
             }
         }
 
@@ -1123,8 +1160,13 @@ namespace TitanOrbit.NetCode
         /// <summary>True when UGS rejected the call for volume, not because the lobby is gone.</summary>
         static bool IsLobbyRateLimit(Exception exception)
         {
+            // The SDK's message is the service's own text ("request_rate_limited"), with no 429 in it.
+            if (exception is LobbyServiceException lobby && lobby.Reason == LobbyExceptionReason.RateLimited)
+                return true;
+
             string message = exception?.Message ?? string.Empty;
             return message.Contains("429") ||
+                   message.IndexOf("rate_limited", StringComparison.OrdinalIgnoreCase) >= 0 ||
                    message.IndexOf("Too Many Requests", StringComparison.OrdinalIgnoreCase) >= 0;
         }
 

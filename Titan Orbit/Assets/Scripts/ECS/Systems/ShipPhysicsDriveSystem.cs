@@ -102,6 +102,7 @@ namespace TitanOrbit.ECS
                 MinTurn = mobility.minTurn,
                 BrakeDeceleration = brakeDeceleration,
                 BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
+                HitPushKeep = ShipBulletRecoilLogic.ResolveHitPushKeep(SystemAPI.Time.DeltaTime),
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint ? (byte)1 : (byte)0,
             };

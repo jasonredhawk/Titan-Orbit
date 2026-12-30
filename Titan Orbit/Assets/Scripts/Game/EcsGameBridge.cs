@@ -1344,6 +1344,7 @@ namespace TitanOrbit.Game
             if (!s_WasNetworkInGame)
             {
                 s_MapLoadingLatchedComplete = false;
+                ResetMapTail();
                 s_JoinLoadSmoothStart = -1f;
                 s_ProxyPlateauCount = -1;
                 s_ProxyPlateauSince = -1f;
@@ -1360,6 +1361,64 @@ namespace TitanOrbit.Game
             if (complete)
                 s_MapLoadingLatchedComplete = true;
             return complete;
+        }
+
+        /// <summary>
+        /// True when the map has stopped growing, not just when it is good enough to dismiss.
+        /// <para>
+        /// [TITAN-ORBIT] <see cref="IsMapLoadingComplete"/> opens at 92% of planets and rocks,
+        /// because the last few can fail to arrive and used to hang loading at 314/315. The
+        /// remaining 8% then popped in after Join Team. The join warmups wait on this instead:
+        /// every body is in, or no new one has appeared for a short while.
+        /// </para>
+        /// </summary>
+        /// <returns>True once per session, then stays true until the session ends.</returns>
+        public static bool IsMapFullyBuilt()
+        {
+            // --- Read the latch only ---
+            // Calling IsMapLoadingComplete here would also advance its leave-session counter,
+            // which counts calls. NceGameFlowController already runs it every frame.
+            if (!s_MapLoadingLatchedComplete)
+            {
+                ResetMapTail();
+                return false;
+            }
+
+            if (s_MapFullyBuilt)
+                return true;
+
+            // --- Watch the highest count, not the current one ---
+            // Bots mine rocks while we load, so the live count goes up and down forever.
+            // The highest count can only rise until the map total, so this always finishes.
+            int proxies = EcsWorldVisualizer.MapLoadingProxyCount;
+            float now = Time.realtimeSinceStartup;
+            if (proxies > s_MapTailPeak)
+            {
+                s_MapTailPeak = proxies;
+                s_MapTailSince = now;
+                s_MapTailFrame = Time.frameCount;
+            }
+
+            int total = ResolveMapLoadingDenominator();
+            bool everyBodyIn = total > 0 && proxies >= total;
+
+            // Need both: one slow frame can use up the seconds without giving a body the
+            // chance to appear, and a fast PC can run through the frames in no time.
+            bool stoppedGrowing =
+                now - s_MapTailSince >= MapTailQuietSeconds &&
+                Time.frameCount - s_MapTailFrame >= MapTailQuietFrames;
+
+            s_MapFullyBuilt = everyBodyIn || stoppedGrowing;
+            return s_MapFullyBuilt;
+        }
+
+        /// <summary>Forgets the map-tail watch so the next session measures its own map.</summary>
+        static void ResetMapTail()
+        {
+            s_MapFullyBuilt = false;
+            s_MapTailPeak = -1;
+            s_MapTailSince = 0f;
+            s_MapTailFrame = 0;
         }
 
         /// <summary>
@@ -2292,6 +2351,24 @@ namespace TitanOrbit.Game
         /// <summary>Stays true after first successful <see cref="IsMapLoadingComplete"/> until session reset.</summary>
         static bool s_MapLoadingLatchedComplete;
 
+        /// <summary>Seconds without a new planet or rock before <see cref="IsMapFullyBuilt"/> is true.</summary>
+        const float MapTailQuietSeconds = 0.5f;
+
+        /// <summary>Frames without a new planet or rock, checked together with the seconds.</summary>
+        const int MapTailQuietFrames = 15;
+
+        /// <summary>Latched answer of <see cref="IsMapFullyBuilt"/> for this session.</summary>
+        static bool s_MapFullyBuilt;
+
+        /// <summary>Highest planet + rock GameObject count seen since the map became ready.</summary>
+        static int s_MapTailPeak = -1;
+
+        /// <summary>Realtime when <see cref="s_MapTailPeak"/> last rose.</summary>
+        static float s_MapTailSince;
+
+        /// <summary>Unity frame when <see cref="s_MapTailPeak"/> last rose.</summary>
+        static int s_MapTailFrame;
+
         /// <summary>
         /// Previous <see cref="IsNetworkInGame"/> sample — detects leave/enter so latches cannot
         /// survive a second Play or a reconnect without Domain Reload.
@@ -2352,6 +2429,7 @@ namespace TitanOrbit.Game
             s_RemoteMapAsteroidCount = -1;
             s_RemoteMapStableSince = -1f;
             s_MapLoadingLatchedComplete = false;
+            ResetMapTail();
             s_LatchedActiveTeamCount = 0;
             s_LatchedLoadingTotalSteps = 0;
             s_JoinLoadSmoothStart = -1f;

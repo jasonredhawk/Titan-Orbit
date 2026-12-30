@@ -31,9 +31,9 @@ namespace TitanOrbit.Game
     /// Beams stay on while a live lock (or point aim) is burning.
     /// Barrels the arsenal HUD muted (<see cref="ShipWeaponArmState"/>) stay dark
     /// even while Fire is held — local auto-lock used to draw every cannon.
-    /// The player's own lasers keep one target per Fire press, as on the server:
-    /// once a barrel has shown the server's lock, it never searches for another
-    /// until Fire is let go.
+    /// The server picks the player's laser targets, including the next one after a
+    /// kill. Once a barrel has shown a server lock, it only draws server locks and
+    /// never searches for its own until Fire is let go.
     /// <para>
     /// The Archanor line is world-space. Pose the root and snap the
     /// <see cref="LineRenderer"/> after hybrid hulls move — otherwise the beam sits
@@ -423,7 +423,7 @@ namespace TitanOrbit.Game
                         gunners[m].TargetGhostId,
                         gunners[m].AimWorldX,
                         gunners[m].AimWorldZ);
-                // One target per Fire press. The server decides when it is gone, so
+                // The server decides when a target is gone and which one is next, so
                 // this barrel must not find itself another one to draw.
                 bool pressHasTarget = false;
                 if (localFiring && !localMouseAim)

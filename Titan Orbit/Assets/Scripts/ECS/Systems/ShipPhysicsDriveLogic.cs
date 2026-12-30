@@ -98,6 +98,10 @@ namespace TitanOrbit.ECS
         /// </param>
         /// <param name="shipState">Death / team-select / mass contributors (HP, gems).</param>
         /// <param name="physicsVelocity">Read/write linear velocity handed to Unity Physics.</param>
+        /// <param name="hitPush">
+        /// Part of that velocity that came from bullet hits (<see cref="ShipKinematics.HitPush"/>).
+        /// Fades here on its own. The engine curves and the orbit ring only see the rest.
+        /// </param>
         /// <param name="physicsDamping">Cleared so package damping cannot fight motor curves.</param>
         /// <param name="transform">Position (read) and yaw (write); position integration is physics-owned.</param>
         /// <param name="orbitState">Replicated orbit ring context for HUD and people transports.</param>
@@ -133,6 +137,10 @@ namespace TitanOrbit.ECS
         /// This ship's mass is applied to it below.
         /// </param>
         /// <param name="brakeSlowdownPerMass">Brakes are divided by <c>1 + totalMass × this</c>.</param>
+        /// <param name="hitPushKeep">
+        /// Fraction of <paramref name="hitPush"/> left after this step, from
+        /// <see cref="ShipBulletRecoilLogic.ResolveHitPushKeep"/>.
+        /// </param>
         /// <param name="skipMassTax">
         /// True for MEGA hulls — keep chassis speed / turn. Accel and brakes still feel mass.
         /// </param>
@@ -162,6 +170,7 @@ namespace TitanOrbit.ECS
             ref ShipMoonDockState moonDock,
             ref ShipState shipState,
             ref PhysicsVelocity physicsVelocity,
+            ref float3 hitPush,
             ref PhysicsDamping physicsDamping,
             ref LocalTransform transform,
             ref ShipOrbitState orbitState,
@@ -185,6 +194,7 @@ namespace TitanOrbit.ECS
             float minTurn,
             float brakeDeceleration,
             float brakeSlowdownPerMass,
+            float hitPushKeep,
             bool skipMassTax = false,
             bool isMegaShip = false,
             float shipPhysicsRadius = -1f,
@@ -201,6 +211,7 @@ namespace TitanOrbit.ECS
             if (shipState.IsDead || shipState.AwaitingTeamSelection)
             {
                 physicsVelocity = PhysicsVelocity.Zero;
+                hitPush = float3.zero;
                 physicsDamping = default;
                 orbitState = default;
                 ClearTerritoryBoostLatch(ref territoryLatch);
@@ -244,6 +255,7 @@ namespace TitanOrbit.ECS
                         elapsedSeconds,
                         shipPhysicsRadius))
                 {
+                    hitPush = float3.zero;
                     physicsDamping = default;
                     orbitState = default;
                     ClearTerritoryBoostLatch(ref territoryLatch);
@@ -271,6 +283,7 @@ namespace TitanOrbit.ECS
                     mapH,
                     elapsedSeconds,
                     ResolveMoonAttachHullRadius(shipPhysicsRadius, transform));
+                hitPush = float3.zero;
                 physicsDamping = default;
                 orbitState = default;
                 ClearTerritoryBoostLatch(ref territoryLatch);
@@ -375,13 +388,20 @@ namespace TitanOrbit.ECS
                                  && (moonDock.LandingProgress > 0.001f || moonDock.IsFullyLanded);
             bool landingCapture = !moonDock.IsFullyLanded && (landingActive || inFriendlyMoonZone);
             bool moonDocking = landingCapture;
+            // [TITAN-ORBIT] Bullet hits ride on top of whatever moves the ship: engines, brakes, or
+            // the orbit ring. Thrust used to win a head-on hit back in a few ticks, the top-speed
+            // cut ate one from behind, and the ring deleted one toward or away from the planet.
+            // The first shot moved the ship and the next ones did nothing.
+            hitPush.y = 0f;
+            float3 ownVel = physicsVelocity.Linear - hitPush;
+            ownVel.y = 0f;
             // Knocked by another ship: fly free on the bounce, and let the planet catch the hull
             // again once its brakes bring it down to ring speed. Thrust or leaving the ring ends it.
             bool knockedLoose = orbitState.KnockedLoose
                                 && inOrbitRing
                                 && !input.Thrust
                                 && !moonDocking
-                                && math.length(physicsVelocity.Linear.xz)
+                                && math.length(ownVel.xz)
                                     > PlanetOrbitMath.GetOrbitRingSpeed(orbitPlanetTransform.Scale);
             bool useOrbit = inOrbitRing && !input.Thrust && !moonDocking && !knockedLoose;
             float3 moonApproachVel = friendlyMoonVel;
@@ -464,8 +484,7 @@ namespace TitanOrbit.ECS
             shipState.OverdriveBurstActive = overdriveActive;
 
             // --- Start from post-collision velocity (Unity Physics may have bounced us last tick) ---
-            float3 vel = physicsVelocity.Linear;
-            vel.y = 0f;
+            float3 vel = ownVel;
 
             float3 orbitDesiredVel = float3.zero;
             if (useOrbit)
@@ -506,6 +525,7 @@ namespace TitanOrbit.ECS
                 // inside the shell, without teleporting it onto another radius.
                 vel = moonApproachVel;
                 vel.y = 0f;
+                hitPush = float3.zero;
                 SettleInsideMoonDock(
                     ref transform,
                     ref vel,
@@ -547,6 +567,15 @@ namespace TitanOrbit.ECS
                 SnapBoostCapDrop(ref vel, previousMaxSpeed, maxSpeed);
             }
 
+            ownVel = vel;
+            hitPush = FadeHitPush(hitPush, hitPushKeep);
+            if (math.any(hitPush != float3.zero))
+            {
+                vel += hitPush;
+                ClampPlanarSpeed(ref vel, math.max(0.1f, maxSpeed) * ExplosiveCeilingMul);
+                hitPush = vel - ownVel;
+            }
+
             // Moon shield is a kinematic PhysX sphere (PlanetGemMoonShieldColliderTag).
             // Friendly ships omit that layer + GroupIndex; enemy bounce is AfterPhysics.
 
@@ -580,7 +609,7 @@ namespace TitanOrbit.ECS
             // OrbitLocked waits until velocity has captured the rail — ring tint uses this.
             bool transferring = useOrbit && orbitState.IsTransferringPeople;
             bool orbitLocked = PlanetOrbitMath.EvaluatePositiveOrbitLock(
-                useOrbit, vel, orbitDesiredVel, orbitState.OrbitLocked);
+                useOrbit, ownVel, orbitDesiredVel, orbitState.OrbitLocked);
             orbitState = new ShipOrbitState
             {
                 OrbitPlanetId = inOrbitRing ? orbitPlanetState.PlanetId : 0,
@@ -750,6 +779,17 @@ namespace TitanOrbit.ECS
             float mag = math.length(vel);
             if (mag > maxSpeed * ExplosiveCeilingMul)
                 vel *= (maxSpeed * ExplosiveCeilingMul) / mag;
+        }
+
+        /// <summary>
+        /// One step of a hit's push dying out. The last crumb goes to zero, so the ghost field
+        /// stops changing and costs nothing to send.
+        /// </summary>
+        public static float3 FadeHitPush(float3 hitPush, float keep)
+        {
+            hitPush.y = 0f;
+            hitPush *= math.saturate(keep);
+            return math.lengthsq(hitPush) < 0.005f * 0.005f ? float3.zero : hitPush;
         }
 
         /// <summary>

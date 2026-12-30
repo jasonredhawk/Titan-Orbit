@@ -236,6 +236,7 @@ namespace TitanOrbit.ECS
             {
                 var kinematics = em.GetComponentData<ShipKinematics>(ship);
                 kinematics.Velocity = float3.zero;
+                kinematics.HitPush = float3.zero;
                 ecb.SetComponent(ship, kinematics);
             }
 

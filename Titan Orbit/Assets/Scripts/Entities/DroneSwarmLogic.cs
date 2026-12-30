@@ -393,7 +393,7 @@ namespace TitanOrbit.Entities
         /// Both sides must pass ServerTick <paramref name="dt"/>.
         /// <paramref name="speedScale"/> multiplies top speed. Acceleration scales
         /// with its square so a slower cap keeps the same speed-versus-distance
-        /// shape (troop load/unload uses 0.7; drones leave this at 1).
+        /// shape (troop load/unload runs slower; drones leave this at 1).
         /// </summary>
         public static FormationAnchorState StepFormationOffset(
             FormationAnchorState state,

@@ -186,10 +186,16 @@ namespace TitanOrbit.Data
         /// does not borrow the hull family’s engine PerExtra). Store rows are appended after
         /// prefab children so Extra Level / HUD can score them against the chassis and keep the highest base as primary.
         /// </summary>
+        /// <param name="extraPurchaseLevels">
+        /// Level each extra was bought at, parallel to <paramref name="extraComponentIds"/>.
+        /// The row is locked to it (<see cref="ShipComponentAbilityStats.LockedAt"/>), so it
+        /// does not grow with the ship. A missing entry counts as level 1.
+        /// </param>
         public static SumResult AppendExtraComponentsAndAggregate(
             SumResult prefabSum,
             ShipFamilyDefinition family,
             IReadOnlyList<string> extraComponentIds,
+            IReadOnlyList<int> extraPurchaseLevels,
             int shipLevel = 1)
         {
             // --- Append store extras then re-aggregate ---
@@ -216,6 +222,11 @@ namespace TitanOrbit.Data
                     // Any-family first — extras are often a captured-moon foreign catalog id.
                     if (!TryResolveComponentStats(family, componentId, out ShipComponentAbilityStats stats))
                         continue;
+
+                    stats = stats.LockedAt(
+                        extraPurchaseLevels != null && i < extraPurchaseLevels.Count
+                            ? extraPurchaseLevels[i]
+                            : 1);
 
                     // [TITAN-ORBIT] Store buys have no prefab transform scale — catalog stats at ×1.
                     result.TotalStats.AddInPlace(stats);

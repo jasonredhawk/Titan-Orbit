@@ -12,13 +12,18 @@ namespace TitanOrbit.ECS
     /// Fills each <see cref="ShipWeaponMountElement"/> with Extra Level fire power / fire rate.
     /// <para>
     /// [TITAN-ORBIT] Each barrel keeps its own catalog fire power (Base + PerExtra ×
-    /// ship level), already multiplied by prefab start scale. That scale is the
+    /// ship level) × one family bonus, already multiplied by prefab start scale. That scale is the
     /// average of |X| and |Y|, raised to that same average (uniform 2 is 4×, not 2×).
     /// Fire rate does <b>not</b> grow with ship level or with how many barrels the
     /// hull has. It is the catalog rate × one family bonus × (1/|Z|) raised to the
     /// XY average. A larger Z fires slower. Uniform scale 2 is quarter rate.
     /// XY average 1 leaves Z linear (Z 0.9 is faster than 1).
     /// Every ready barrel then fires on that rate at the same time.
+    /// </para>
+    /// <para>
+    /// A weapon bought at a moon is not another barrel. Its fire power is shared over
+    /// the barrels already here in proportion to their own damage, so +8 on guns of
+    /// 8, 8, and 16 makes 10, 10, and 20 (<see cref="ShipWeaponDpsMath.GearShareMultiplier"/>).
     /// </para>
     /// <para>
     /// Combat stats are read from a fresh Instantiates of the chassis prefab — never from the
@@ -67,6 +72,10 @@ namespace TitanOrbit.ECS
         /// <param name="attrs">Bottom-bar attribute upgrades (Fire Power multiplies mount damage).</param>
         /// <param name="fallbackDamage">Used when a mount cannot resolve prefab stats.</param>
         /// <param name="fallbackFireRate">Used when a mount cannot resolve prefab stats.</param>
+        /// <param name="gearFirePower">
+        /// Fire power of every purchased weapon, added up. Shared over the barrels in
+        /// proportion to their own fire power. 0 when no weapon was bought.
+        /// </param>
         /// <returns>True when at least one mount received combat stats.</returns>
         public static bool TryApplyCombatStatsToMounts(
             EntityManager em,
@@ -76,7 +85,8 @@ namespace TitanOrbit.ECS
             int shipLevel,
             in ShipAttributeUpgradeState attrs,
             float fallbackDamage,
-            float fallbackFireRate)
+            float fallbackFireRate,
+            float gearFirePower = 0f)
         {
             // --- Guards ---
             if (!em.HasBuffer<ShipWeaponMountElement>(shipEntity))
@@ -91,8 +101,22 @@ namespace TitanOrbit.ECS
             if (chassisPrefab != null && family != null)
                 CollectWeaponCombatBases(chassisPrefab, family, CombatScratch);
 
+            // --- Planet family bonuses: one roll per stat for the whole hull ---
+            // Home planets are 1×. Other planets use this match's roll (0.5–2.0), not the asset.
+            // The DPS number already includes both, so the barrels must fire with both.
+            float familyPowerMul = 1f;
+            float familyRateMul = 1f;
+            if (family != null)
+            {
+                ShipFamilySpecialBonuses bonuses = family.ResolveSpecialBonuses();
+                if (bonuses.firePowerMul > 0.01f)
+                    familyPowerMul = bonuses.firePowerMul;
+                if (bonuses.fireRateMul > 0.01f)
+                    familyRateMul = bonuses.fireRateMul;
+            }
+
             // --- Each mount: own Base + PerExtra × (shipLevel + ability) — no (N−1) ---
-            float damageSum = 0f;
+            float hullFirePower = 0f;
             float rateSum = 0f;
             int armed = 0;
 
@@ -106,8 +130,11 @@ namespace TitanOrbit.ECS
 
                 if (TryFindCombatBase(CombatScratch, mount.CannonIndex, i, out WeaponCombatBase combat))
                 {
-                    basePower = combat.FirePower;
-                    powerPer = combat.FirePowerPerLevel;
+                    // Scaling Base and PerExtra together scales the leveled total by the same
+                    // amount, and keeps the fire sound's pitch range on this barrel's real
+                    // damage. The fallback damage is skipped: it already has this bonus in it.
+                    basePower = combat.FirePower * familyPowerMul;
+                    powerPer = combat.FirePowerPerLevel * familyPowerMul;
                     baseRate = combat.FireRate;
                     ratePer = combat.FireRatePerLevel;
                 }
@@ -133,15 +160,7 @@ namespace TitanOrbit.ECS
                 // Fire rate is not an Extra Level stat. A level-6 hull does not
                 // shoot faster than level 1, and extra barrels do not add rate
                 // here — each barrel keeps this rate and they fire together.
-                // One family fire-rate bonus, applied once. Home planets are 1×.
-                // Other planets use this match's roll (0.5–2.0), not the asset.
-                float familyRateMul = 1f;
-                if (family != null)
-                {
-                    float rolledRate = family.ResolveSpecialBonuses().fireRateMul;
-                    if (rolledRate > 0.01f)
-                        familyRateMul = rolledRate;
-                }
+                // The family fire-rate bonus is applied once.
                 float leveledRate = math.max(0.1f, baseRate * familyRateMul);
                 _ = ratePer;
 
@@ -151,12 +170,40 @@ namespace TitanOrbit.ECS
                 // Same cadence as live fire. Reference is not a slower level-1 rate.
                 mount.ReferenceFireRate = mount.FireRate;
                 mount.FirePowerPerExtraLevel = Mathf.Max(0f, powerPer);
+                mount.GearFirePowerMul = 1f;
                 mounts[i] = mount;
 
-                damageSum += mount.FirePower;
+                hullFirePower += mount.FirePower;
                 rateSum += mount.FireRate;
                 armed++;
             }
+
+            // --- Share purchased weapon fire power over the barrels ---
+            // [TITAN-ORBIT] Runs after every barrel is known, because each share depends on
+            // the total. FirePower was rewritten above, so re-applying cannot stack the gear.
+            // Reference fire power stays the bare barrel: the tracer grows with the gun.
+            // No catalog rows means every barrel used the fallback damage, which already
+            // includes this gear, so sharing it again would count it twice.
+            float gearMul = CombatScratch.Count > 0
+                ? ShipWeaponDpsMath.GearShareMultiplier(hullFirePower, gearFirePower)
+                : 1f;
+            if (gearMul > 1f)
+            {
+                for (int i = 0; i < mounts.Length; i++)
+                {
+                    ShipWeaponMountElement mount = mounts[i];
+                    // Same double-count for one barrel with no row of its own.
+                    if (!TryFindCombatBase(CombatScratch, mount.CannonIndex, i, out _))
+                        continue;
+                    mount.FirePower *= gearMul;
+                    mount.GearFirePowerMul = gearMul;
+                    mounts[i] = mount;
+                }
+            }
+
+            float damageSum = 0f;
+            for (int i = 0; i < mounts.Length; i++)
+                damageSum += mounts[i].FirePower;
 
             // --- Hull ShipWeaponConfig summary (HUD / fallback when a mount has no stats) ---
             // Average hit strength + average cadence — actual shots still use per-mount values.

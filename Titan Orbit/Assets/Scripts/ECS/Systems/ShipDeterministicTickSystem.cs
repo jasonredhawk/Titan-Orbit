@@ -524,6 +524,10 @@ namespace TitanOrbit.ECS
 
                 var kin = kinematicsLookup[body.Entity];
                 kin.Velocity = vel;
+                // A bounce owns the speed from here. Fading an old push out of it would pull the
+                // hull back toward what it just hit.
+                if (math.lengthsq(vel - body.Velocity) > 1e-6f)
+                    kin.HitPush = float3.zero;
                 // A remote's count is on its motor. This copy is whatever the ghost last sent.
                 if (_shipHit[i] != 0 && body.Remote == 0)
                 {

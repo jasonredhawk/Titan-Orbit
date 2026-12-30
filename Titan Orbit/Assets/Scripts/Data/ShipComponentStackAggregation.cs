@@ -387,14 +387,41 @@ namespace TitanOrbit.Data
         /// <summary>
         /// Moon-store component ids that won their pool’s Base and should replace the mesh.
         /// A purchase is included only when its fleet-adjusted score beats the hull and
-        /// every other owned part of that type. Weapons are omitted — a bought gun unlocks
-        /// a bullet type and does not take a barrel’s Base.
+        /// every other owned part of that type. Weapons are omitted — a bought gun shares its
+        /// fire power with the barrels already there and does not replace any of them.
         /// </summary>
         public static void CollectStoreExtrasThatOwnPoolBase(
             IReadOnlyList<string> componentIds,
             IReadOnlyList<ShipComponentAbilityStats> perComponentStats,
             int storeExtraStartIndex,
             List<string> into,
+            IReadOnlyList<ShipFamilySpecialBonuses> perComponentFleet = null)
+        {
+            if (into == null)
+                return;
+            into.Clear();
+
+            var rows = new List<int>(4);
+            CollectStoreRowsThatOwnPoolBase(
+                componentIds, perComponentStats, storeExtraStartIndex, rows, perComponentFleet);
+            for (int i = 0; i < rows.Count; i++)
+            {
+                string winner = componentIds[rows[i]];
+                if (!ContainsId(into, winner))
+                    into.Add(winner);
+            }
+        }
+
+        /// <summary>
+        /// Same pick as <see cref="CollectStoreExtrasThatOwnPoolBase"/>, as row indices.
+        /// The mesh swap and the gear size rule (<c>ShipComponentStoreVisualScaleLogic</c>)
+        /// both come through here, so they cannot disagree about which purchase is the primary.
+        /// </summary>
+        public static void CollectStoreRowsThatOwnPoolBase(
+            IReadOnlyList<string> componentIds,
+            IReadOnlyList<ShipComponentAbilityStats> perComponentStats,
+            int storeExtraStartIndex,
+            List<int> into,
             IReadOnlyList<ShipFamilySpecialBonuses> perComponentFleet = null)
         {
             if (into == null)
@@ -433,14 +460,8 @@ namespace TitanOrbit.Data
                 int primaryLocal = PickPrimaryLocalIndex(
                     pair.Key, pair.Value, perComponentStats, storeExtraStartIndex, perComponentFleet);
                 int primaryGlobal = pair.Value[primaryLocal];
-                if (primaryGlobal < storeExtraStartIndex)
-                    continue;
-
-                string winner = componentIds[primaryGlobal];
-                if (string.IsNullOrWhiteSpace(winner))
-                    continue;
-                if (!ContainsId(into, winner))
-                    into.Add(winner);
+                if (primaryGlobal >= storeExtraStartIndex)
+                    into.Add(primaryGlobal);
             }
         }
 
@@ -546,7 +567,7 @@ namespace TitanOrbit.Data
         /// True when both ids name one catalog row. Accepts the prefab spellings the family
         /// lookup accepts (left/right suffixes, <c>Engine_1</c> and <c>Engine1</c>).
         /// </summary>
-        static bool IsSameCatalogPart(string a, string b)
+        public static bool IsSameCatalogPart(string a, string b)
         {
             if (string.IsNullOrWhiteSpace(a) || string.IsNullOrWhiteSpace(b))
                 return false;

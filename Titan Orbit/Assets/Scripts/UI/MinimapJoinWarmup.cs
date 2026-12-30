@@ -10,25 +10,36 @@ namespace TitanOrbit.UI
     /// stayed inactive until the ship appeared, then <see cref="MinimapController"/> created
     /// every blip on the first visible frame.
     /// <para>
-    /// Dedicated servers skip this. A timeout still releases Join Team if the HUD prefab is
-    /// missing so loading cannot soft-lock.
+    /// [TITAN-ORBIT] "Complete" waits for the <b>whole map</b>. It used to compare blips against
+    /// the planets known so far, so one planet out of twelve already counted as finished, the
+    /// gate latched, and the rest of the radar was built in front of the player.
+    /// </para>
+    /// <para>
+    /// Dedicated servers skip this. If the minimap is missing or stops making progress we still
+    /// release Join Team, so loading cannot soft-lock.
     /// </para>
     /// </summary>
     public static class MinimapJoinWarmup
     {
-        /// <summary>Seconds after the first tick before we let Join Team through anyway.</summary>
-        const float TimeoutSeconds = 15f;
-
         /// <summary>
-        /// Seconds to wait for a <see cref="MinimapController"/> to exist. No HUD in the
-        /// scene means warmup is not needed.
+        /// Seconds to wait for a <see cref="MinimapController"/> to exist once the map is in.
+        /// No minimap in the scene means warmup is not needed.
         /// </summary>
         const float MissingControllerGraceSeconds = 3f;
 
-        /// <summary>Realtime when warmup first ran this session. -1 = not started.</summary>
-        static float s_StartedRealtime = -1f;
+        /// <summary>Realtime when we first looked for a minimap and found none. -1 = not waiting.</summary>
+        static float s_MissingSinceRealtime = -1f;
 
-        /// <summary>True after timeout / missing-HUD grace — do not block Join Team.</summary>
+        /// <summary>Releases Join Team if blip building stops moving. Ignores time spent connecting.</summary>
+        static JoinWarmupStallClock s_StallClock;
+
+        /// <summary>
+        /// <see cref="Time.frameCount"/> of the last step. The loading screen and
+        /// NceGameFlowController both tick us, and each step must be one drawn frame.
+        /// </summary>
+        static int s_LastTickFrame = -1;
+
+        /// <summary>True after we gave up or the scene has no minimap — do not block Join Team.</summary>
         static bool s_TimedOut;
 
         /// <summary>
@@ -39,7 +50,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Join-presentation gate piece: dedicated / timed-out / missing HUD are ready.
-        /// Otherwise the live minimap must finish hidden blip construction.
+        /// Otherwise the map must have stopped growing and the live minimap must have finished
+        /// every hidden blip for it.
         /// </summary>
         public static bool IsCompleteOrNotNeeded()
         {
@@ -48,10 +60,14 @@ namespace TitanOrbit.UI
             if (s_TimedOut)
                 return true;
 
-            MinimapController minimap = FindMinimap();
-            if (minimap == null)
+            // --- Whole map first ---
+            // Blip targets come from the bodies that have arrived. Before the map is finished
+            // "all blips built" only means "caught up so far".
+            if (!EcsGameBridge.IsMapFullyBuilt())
                 return false;
-            return minimap.IsJoinLoadWarmupComplete;
+
+            MinimapController minimap = FindMinimap();
+            return minimap != null && minimap.IsJoinLoadWarmupComplete;
         }
 
         /// <summary>0–1 fill for the loading bar's minimap slice.</summary>
@@ -84,43 +100,58 @@ namespace TitanOrbit.UI
                 return;
             if (s_TimedOut)
                 return;
+            // --- One step per drawn frame ---
+            if (s_LastTickFrame == Time.frameCount)
+                return;
+            s_LastTickFrame = Time.frameCount;
+
             // Already finished — do not wake the HUD or force CanvasGroup alpha 0 after spawn.
             if (IsCompleteOrNotNeeded())
                 return;
 
-            if (s_StartedRealtime < 0f)
-                s_StartedRealtime = Time.realtimeSinceStartup;
-
-            float elapsed = Time.realtimeSinceStartup - s_StartedRealtime;
+            float now = Time.realtimeSinceStartup;
+            bool mapReady = EcsGameBridge.IsMapFullyBuilt();
             MinimapController minimap = FindMinimap();
             if (minimap == null)
             {
-                if (elapsed >= MissingControllerGraceSeconds)
+                // --- No minimap in this scene ---
+                // Only judge that once the map is in; before that the player waits anyway.
+                if (!mapReady || s_MissingSinceRealtime < 0f)
+                    s_MissingSinceRealtime = now;
+                else if (now - s_MissingSinceRealtime >= MissingControllerGraceSeconds)
                     s_TimedOut = true;
                 return;
             }
 
-            if (elapsed >= TimeoutSeconds)
+            // --- Give up only when stuck ---
+            if (s_StallClock.HasGivenUp(mapReady, minimap.GetJoinLoadWarmupProgress(), now))
             {
                 s_TimedOut = true;
+                minimap.CancelJoinRehearsal();
                 Debug.LogWarning(
-                    "[Minimap] Join-load warmup timed out after " + TimeoutSeconds +
-                    "s — Join Team will open; leftover blips build on first show.");
+                    "[Minimap] Join-load warmup gave up (" + minimap.GetJoinLoadWarmupStatusLabel() +
+                    ") — Join Team will open; leftover blips build on first show.");
                 return;
             }
 
             minimap.TickJoinLoadWarmup();
+            if (IsCompleteOrNotNeeded())
+                Debug.Log("[Minimap] Join-load warmup complete (" + minimap.DescribeJoinLoadWarmup() + ").");
         }
 
         /// <summary>
         /// Session leave: clear timeout so the next join can retry. Built blips stay on
-        /// the minimap object.
+        /// the minimap object, which drops them itself when the new session starts.
+        /// The cached minimap also stays: this runs every frame on the main menu, and clearing it
+        /// forced a full scene search each time. [UNITY] A destroyed object compares equal to
+        /// null, so a stale cache is still noticed in <see cref="FindMinimap"/>.
         /// </summary>
         public static void ResetSession()
         {
-            s_StartedRealtime = -1f;
+            s_MissingSinceRealtime = -1f;
+            s_StallClock.Reset();
+            s_LastTickFrame = -1;
             s_TimedOut = false;
-            s_CachedMinimap = null;
         }
 
         /// <summary>

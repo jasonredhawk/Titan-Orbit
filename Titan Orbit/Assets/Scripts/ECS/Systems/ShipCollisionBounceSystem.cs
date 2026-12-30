@@ -309,6 +309,8 @@ namespace TitanOrbit.ECS
                 if (kinematicsLookup.HasComponent(e))
                 {
                     var kin = kinematicsLookup[e];
+                    if (math.lengthsq(bounced - kin.Velocity) > 1e-6f)
+                        kin.HitPush = float3.zero;
                     kin.Velocity = bounced;
                     kinematicsLookup[e] = kin;
                 }

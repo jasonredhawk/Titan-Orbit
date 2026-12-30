@@ -63,11 +63,48 @@ namespace TitanOrbit.ECS
 
             float3 push = ShipBulletRecoilLogic.ComputePushDeltaV(
                 bulletVelocity, damage, mass, impulsePerDamage, maxDeltaVPerHit);
-            AddVelocity(em, ship, push);
+            PushHull(em, ship, push);
             return push;
         }
 
-        /// <summary>False for a missing, dead, or team-picking hull. Those do not move.</summary>
+        /// <summary>
+        /// Shoves a hull with a set impulse, divided by its own mass. Concussive hits and mines.
+        /// </summary>
+        /// <param name="em">Server world that owns <paramref name="ship"/>.</param>
+        /// <param name="ship">Hull to push.</param>
+        /// <param name="direction">World direction of the shove (any length).</param>
+        /// <param name="impulse">Mass times velocity.</param>
+        /// <returns>Velocity added, or zero.</returns>
+        public static float3 ApplyImpulse(EntityManager em, Entity ship, float3 direction, float impulse)
+        {
+            if (!TryGetPushableMass(em, ship, out float mass))
+                return float3.zero;
+
+            float3 push = ShipBulletRecoilLogic.ComputePushDeltaV(direction, impulse, mass, 1f, 0f);
+            PushHull(em, ship, push);
+            return push;
+        }
+
+        /// <summary>
+        /// Adds a hit's velocity, and keeps the same amount in <see cref="ShipKinematics.HitPush"/>
+        /// so the flight step can tell it from engine speed. Without that, thrust won the lost
+        /// speed back, the top-speed cut took it, or the orbit ring deleted it, within a few ticks.
+        /// </summary>
+        static void PushHull(EntityManager em, Entity ship, float3 push)
+        {
+            if (math.lengthsq(push) < 1e-10f)
+                return;
+
+            var kin = em.GetComponentData<ShipKinematics>(ship);
+            kin.Velocity += push;
+            kin.Velocity.y = 0f;
+            kin.HitPush += push;
+            em.SetComponentData(ship, kin);
+        }
+
+        /// <summary>
+        /// False for a missing, dead, team-picking, or turret-stowed hull. Those do not move.
+        /// </summary>
         static bool TryGetPushableMass(EntityManager em, Entity ship, out float mass)
         {
             mass = ShipMassLogic.MinMass;
@@ -78,6 +115,9 @@ namespace TitanOrbit.ECS
 
             var shipState = em.GetComponentData<ShipState>(ship);
             if (shipState.IsDead || shipState.AwaitingTeamSelection)
+                return false;
+            if (em.HasComponent<ShipTurretControlState>(ship) &&
+                em.GetComponentData<ShipTurretControlState>(ship).IsControlling)
                 return false;
 
             mass = ResolveMovementMass(em, ship, in shipState);

@@ -9,8 +9,8 @@ namespace TitanOrbit.UI
     /// <summary>
     /// One loadout snapshot for the gear grid. Prepared when the store builds or
     /// refreshes, then each card asks whether it would beat the best owned piece of its type.
-    /// On a Titan every non-weapon card is Extra: the hull already owns Base, and
-    /// a purchase adds PerExtra × ship level only.
+    /// On a Titan every card is Extra: the hull already owns Base, and a purchase
+    /// adds PerExtra × purchase level. Weapons keep their full numbers.
     /// Menu only — not a per-frame path.
     /// </summary>
     static class GearStorePrimaryContext
@@ -53,7 +53,7 @@ namespace TitanOrbit.UI
 
             ShipState shipState = em.GetComponentData<ShipState>(ship);
             // Set before the part-cache check. A Titan with a cold cache still
-            // shows Extra, not a full Base, on every non-weapon gear card.
+            // shows Extra, not a full Base, on every gear card.
             TitanHull = EcsGameBridge.TryGetLocalMegaShipState(out MegaShipState mega)
                 && mega.IsMega;
             if (!TryResolveChassisId(shipState, out string chassisId))
@@ -84,12 +84,13 @@ namespace TitanOrbit.UI
                 return ShipComponentStackAggregation.GearCardRole.Unclassified;
 
             // Titan catalog parts already own Base. A purchase only adds that
-            // part's PerExtra × ship level, so the card reads Extra — never Primary.
-            // Weapons stay unlabeled: they unlock a bullet type and do not add damage.
+            // part's PerExtra × purchase level, so the card reads Extra — never Primary.
+            // A weapon brings its full fire power on every hull, so its card keeps the
+            // full numbers here too.
             if (TitanHull)
             {
-                if (ShipComponentAbilityStats.IsWeaponComponent(entry.componentId)
-                    || ShipFamilyPartCalcProfileSet.IsCosmeticPartName(entry.componentId))
+                if (ShipFamilyPartCalcProfileSet.IsCosmeticPartName(entry.componentId)
+                    || ShipComponentAbilityStats.IsWeaponComponent(entry.componentId))
                     return ShipComponentStackAggregation.GearCardRole.Unclassified;
                 return ShipComponentStackAggregation.GearCardRole.Each;
             }

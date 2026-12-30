@@ -1351,17 +1351,17 @@ namespace TitanOrbit.UI
                     // Frozen catalog hull, Titan fleet on that hull, then each
                     // purchased part with the moon it was bought at.
                     ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                        em, shipEntity, out var extraIds, out var gearFamilies);
+                        em, shipEntity, out var extraIds, out var gearFamilies, out var gearLevels);
                     if (MegaShipCatalog.TryParseCatalogIndex(chassisId, out ushort megaIdx))
                         MegaShipStatsCalculator.TrySumForCatalogIndex(
-                            megaIdx, extraComponentIds: null, ship.ShipLevel, out effectiveStats);
+                            megaIdx, ship.ShipLevel, out effectiveStats);
                     else
                         ShipStatApplyLogic.TryGetBaseStatsForChassis(
                             chassisId, ship.ShipLevel, out effectiveStats);
                     effectiveStats = MegaShipStatsCalculator.ApplyFleetBonuses(
                         effectiveStats, ship.ShipFamilyConfigIndex);
                     MegaShipStatsCalculator.AddEquippedStoreComponents(
-                        ref effectiveStats, extraIds, ship.ShipLevel, gearFamilies);
+                        ref effectiveStats, extraIds, gearLevels, gearFamilies);
                 }
                 else
                 {

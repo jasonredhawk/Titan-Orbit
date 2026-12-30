@@ -15,7 +15,8 @@ namespace TitanOrbit.ECS
     /// ship ghost (<see cref="PeopleEscortVitalElement"/> + the same slot pose drones use).
     /// Load hops join that slot when the batch opens a new escort. A batch that only
     /// tops up cargo homes on the parked capsule that grows. Unload hops leave a slot
-    /// toward the planet at 70% of drone formation speed, and a capture coasts them back.
+    /// toward the planet at <see cref="PeopleTransportMath.LoadUnloadSpeedMultiplier"/> of
+    /// drone formation speed, and a capture coasts them back.
     /// </summary>
     public static class PeopleTransportEscortLogic
     {
@@ -779,8 +780,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Formation speed for one hop. An inbound load onto a hull inside its own
-        /// team triangle cruises 50% faster. Unload, recall, and drops stay at
-        /// <see cref="PeopleTransportMath.LoadUnloadSpeedMultiplier"/>.
+        /// team triangle cruises 50% faster. Unload and recall stay at
+        /// <see cref="PeopleTransportMath.LoadUnloadSpeedMultiplier"/>. Space drops use
+        /// <see cref="PeopleTransportMath.SpaceDropSpeedMultiplier"/>.
         /// <paramref name="graphSide"/> is the published triangle cache for this world
         /// (server authority vs client presentation). A missing cache leaves the hop
         /// at the normal load speed.
@@ -807,8 +809,8 @@ namespace TitanOrbit.ECS
         /// One drone formation step. A new home rebases the offset so the sphere
         /// stays where it is and curves onto that home. Speed is kept — clearing
         /// it on a seat change braked every inbound load to a stop.
-        /// <paramref name="speedScale"/> is the formation cap (0.7, or 0.7×1.5 inside
-        /// a team triangle). Acceleration still scales with its square.
+        /// <paramref name="speedScale"/> is the formation cap (the load/unload speed, ×1.5
+        /// inside a team triangle). Acceleration still scales with its square.
         /// </summary>
         public static void StepTroopDrone(
             ref float3 offset,

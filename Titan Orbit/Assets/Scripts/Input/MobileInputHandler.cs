@@ -60,6 +60,11 @@ namespace TitanOrbit.Input
         private bool rocketTapLatched;
         /// <summary>True after <see cref="Initialize"/> — PlayerInputHandler then uses this path.</summary>
         private bool touchUiActive;
+        /// <summary>
+        /// False on the menus and loading screens, where the stick and buttons are hidden.
+        /// Touches there must not plant an invisible stick or hold FIRE.
+        /// </summary>
+        private bool controlsShown;
         /// <summary>Canvas used for Screen Space Camera rect tests. Overlay canvases use a null camera.</summary>
         private Canvas rootCanvas;
 
@@ -188,6 +193,28 @@ namespace TitanOrbit.Input
             Instance = this;
         }
 
+        /// <summary>
+        /// <c>MobileControls</c> calls this when the match HUD appears or goes away.
+        /// Hiding lets go of everything, so no thumb stays held into the next match.
+        /// </summary>
+        /// <param name="shown">True while the stick and buttons are part of the screen.</param>
+        public void SetControlsShown(bool shown)
+        {
+            if (controlsShown == shown)
+                return;
+            controlsShown = shown;
+            if (shown)
+                return;
+
+            ClearLeftAnchor();
+            ClearJoystickVisual();
+            isJoystickActive = false;
+            shootButtonHeld = false;
+            relayShootHeld = false;
+            overdriveHeld = false;
+            rocketTapLatched = false;
+        }
+
         /// <summary>FIRE button pointer down/up. Merged with Editor right-half click.</summary>
         public void SetShootHeld(bool held) => relayShootHeld = held;
 
@@ -288,12 +315,13 @@ namespace TitanOrbit.Input
 
         /// <summary>
         /// Samples touches (and Editor mouse) before PlayerInputHandler reads this frame.
-        /// Skips when the touch HUD is off so desktop play stays on mouse aim.
+        /// Skips when the touch HUD is off so desktop play stays on mouse aim, and on the
+        /// menus, where the controls are hidden.
         /// </summary>
         private void Update()
         {
             // --- Gate ---
-            if (!touchUiActive)
+            if (!touchUiActive || !controlsShown)
                 return;
             if (!(TitanOrbitTouchPlay.IsActive || ForceTouchSteer))
                 return;

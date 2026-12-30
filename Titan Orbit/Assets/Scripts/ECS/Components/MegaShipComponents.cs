@@ -107,8 +107,8 @@ namespace TitanOrbit.ECS
     /// when no enemy is in range) and keeps an enemy lock until it dies, leaves
     /// range, or Fire is released. An asteroid lock yields as soon as any enemy
     /// enters that muzzle's range, even if the rock is closer.
-    /// A player's cannon laser is stricter: one target per Fire press, rocks
-    /// included (<see cref="LaserPress"/>).
+    /// A player's cannon laser is stricter: while Fire is held it stays on its
+    /// target, rocks included, until that target is gone (<see cref="LaserPress"/>).
     /// Target == this hull means no current lock (hull-forward fire).
     /// <para>
     /// [TITAN-ORBIT] <see cref="AimPoint"/> is the lead intercept (target motion +
@@ -143,42 +143,22 @@ namespace TitanOrbit.ECS
         public int Focus;
 
         /// <summary>
-        /// Cannon laser on a player's titan: what this Fire press has already done.
-        /// <see cref="LaserPressFree"/>, <see cref="LaserPressLocked"/> or
-        /// <see cref="LaserPressSpent"/>. Only letting go of Fire goes back to free.
+        /// Cannon laser on a player's titan: whether this Fire press is holding a target.
+        /// <see cref="LaserPressFree"/> or <see cref="LaserPressLocked"/>. Goes back to
+        /// free when Fire is let go or the target is gone, so a held press moves on to
+        /// the next target after a kill.
         /// Projectile guns, Shift mouse aim, and AI titans stay free.
         /// </summary>
         public byte LaserPress;
 
-        /// <summary>No target yet on this press. The barrel may pick the closest one.</summary>
+        /// <summary>No target held. The barrel may pick the closest one.</summary>
         public const byte LaserPressFree = 0;
 
         /// <summary>
-        /// <see cref="Target"/> is the target of this press. It is kept out of range
-        /// too (the beam is off there), and nothing closer replaces it.
+        /// <see cref="Target"/> is held by this press. It is kept out of range
+        /// too (the beam is off there), and nothing closer replaces it while it lives.
         /// </summary>
         public const byte LaserPressLocked = 1;
-
-        /// <summary>The target of this press is gone. The barrel waits for a new press.</summary>
-        public const byte LaserPressSpent = 2;
-
-        /// <summary>
-        /// Slot after its laser target is gone. A locked press is spent, so the
-        /// beam does not hop to a neighbor. Any other slot is simply empty.
-        /// </summary>
-        /// <param name="slot">Slot that held the dead target.</param>
-        /// <param name="self">This titan. A parked slot targets its own hull.</param>
-        public static MegaShipAutoAimSlotElement AfterLaserTargetLost(
-            in MegaShipAutoAimSlotElement slot, Entity self)
-        {
-            if (slot.LaserPress == LaserPressFree)
-                return default;
-            return new MegaShipAutoAimSlotElement
-            {
-                Target = self,
-                LaserPress = LaserPressSpent,
-            };
-        }
     }
 
     /// <summary>

@@ -154,6 +154,7 @@ namespace TitanOrbit.ECS
                 MinTurn = mobility.minTurn,
                 BrakeDeceleration = brakeDeceleration,
                 BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
+                HitPushKeep = ShipBulletRecoilLogic.ResolveHitPushKeep(SystemAPI.Time.DeltaTime),
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
                 // Bots, and the owner while TheatricalAutopilot is set, are flown from
                 // the server flight sample. Running this motor on the owner's stick

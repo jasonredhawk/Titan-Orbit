@@ -73,7 +73,10 @@ namespace TitanOrbit.UI
             /// <summary>Matched prefab + store component ids (parallel to <see cref="Stats"/>).</summary>
             public List<string> Ids;
 
-            /// <summary>Level-1 scaled per-part stats (catalog × prefab start scale, pre Extra Level).</summary>
+            /// <summary>
+            /// Level-1 scaled per-part stats (catalog × prefab start scale, pre Extra Level).
+            /// Store rows are locked to the level they were bought at.
+            /// </summary>
             public List<ShipComponentAbilityStats> Stats;
 
             /// <summary>
@@ -195,6 +198,13 @@ namespace TitanOrbit.UI
             public float AllGunDpsNextStep;
 
             /// <summary>
+            /// Titans only: what purchased weapons multiply every barrel's fire power by
+            /// (1.25 = 25% more). 0 means unset and reads as 1×. Already inside
+            /// <see cref="AllGunDps"/>. Regular hulls work it out from the part cache.
+            /// </summary>
+            public float MegaGearFirePowerMul;
+
+            /// <summary>
             /// True when the local hull is a MEGA / Titan. Chips hide +per-buy. Details
             /// cards show frozen catalog parts plus PerExtra-only LOADOUT gear.
             /// </summary>
@@ -270,7 +280,8 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] Same merge as ShipStatApplyLogic so tooltip part lists match the motor.
             // Extras keep their catalog family’s PerExtra (any-family lookup inside Append).
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies,
+                out List<int> extraLevels);
             ShipFamilyStatsCalculator.SumResult sum =
                 ShipFamilyStatsCalculator.SumFromPrefabHierarchy(
                     tier.prefab, family, shipLevel: 1, applyPropulsionAndWeaponRules: false);
@@ -279,7 +290,7 @@ namespace TitanOrbit.UI
                 : 0;
             if (extraIds.Count > 0)
                 sum = ShipFamilyStatsCalculator.AppendExtraComponentsAndAggregate(
-                    sum, family, extraIds, shipLevel: 1);
+                    sum, family, extraIds, extraLevels, shipLevel: 1);
             else
                 ShipFamilyStatsCalculator.ApplySharedAggregationRules(ref sum, family, shipLevel: 1);
 
@@ -394,19 +405,20 @@ namespace TitanOrbit.UI
             }
 
             // --- Moon-store extras after hull rows (raw catalog stats, ×1 scale) ---
-            // [TITAN-ORBIT] Same append as regular ships. These rows Extra-Level as
-            // PerExtra × shipLevel only in MegaShipStatsCalculator.EvaluateLoadoutExtra.
+            // [TITAN-ORBIT] Same append as regular ships. MegaShipStatsCalculator.EvaluateLoadoutExtra
+            // evaluates these rows at the level they were bought at.
             // Do not Extra-Level the whole Titan list or hull parts inflate at shipLevel 7.
             int extraStart = cache.Ids.Count;
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies,
+                out List<int> extraLevels);
             for (int i = 0; i < extraIds.Count; i++)
             {
                 string id = extraIds[i];
                 if (!ShipFamilyStatsCalculator.TryResolveComponentStats(null, id, out ShipComponentAbilityStats extra))
                     continue;
                 cache.Ids.Add(id);
-                cache.Stats.Add(extra);
+                cache.Stats.Add(extra.LockedAt(extraLevels[i]));
                 cache.LocalScales.Add(Vector3.one);
             }
 

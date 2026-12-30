@@ -139,7 +139,12 @@ namespace TitanOrbit.Data
                 return default;
             ShipComponentAbilityStats effective = GetEffectiveStatsForDisplay(
                 entry, shipLevel, family, planetOrHullBankIndex);
-            return ShipFamilyPowerScoreBreakdown.FromSummedShipStats(effective);
+            ShipFamilyPowerScoreBreakdown breakdown =
+                ShipFamilyPowerScoreBreakdown.FromSummedShipStats(effective);
+            // The ship's guns share a bought weapon's fire power. No other part feeds them.
+            if (ShipComponentAbilityStats.IsWeaponComponent(entry.componentId))
+                breakdown.gearFirePower = Mathf.Max(0f, effective.firePower);
+            return breakdown;
         }
 
         /// <summary>Level-scaled stats plus optional bullet-bank profile overlay (currently no-op stub).</summary>
@@ -160,6 +165,27 @@ namespace TitanOrbit.Data
                 effective = family.ApplySpecialBonuses(effective);
             return BulletBankProfileUtility.ApplyProfileToComponentStats(
                 effective, entry, family, planetOrHullBankIndex);
+        }
+
+        /// <summary>
+        /// Orbit Menu catalog filter for family parts. Hull parts (Body, Armor, Core, Support, …)
+        /// still build ships, but their few points of health are not worth a gear slot, so no
+        /// planet sells them. The menu list and the server purchase both call this.
+        /// </summary>
+        /// <remarks>
+        /// The authored name mapping decides, not the name alone. SpaceExcalibur_Ammunition reads
+        /// like Hull but is a weapon; SpaceExcalibur_Missile reads like a weapon but is Hull.
+        /// </remarks>
+        /// <param name="componentId">Family part id (<c>AstroEagle_Part_1</c>).</param>
+        public static bool IsSoldInOrbitMenu(string componentId)
+        {
+            if (string.IsNullOrWhiteSpace(componentId))
+                return false;
+            ShipFamilyPartCalcProfileSet profileSet = ShipFamilyPartCalcProfileSet.LoadShared();
+            string partType = profileSet != null
+                ? profileSet.ResolvePartType(componentId)
+                : ShipComponentAbilityStats.ResolvePartTypeForSuggestedStats(componentId);
+            return !string.Equals(partType, ShipFamilyPartTypes.Hull, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -1205,7 +1231,7 @@ namespace TitanOrbit.Data
                 entry, family, planetOrHullBankIndex);
             int lv = Mathf.Max(1, shipLevel);
 
-            void Line(string label, float before, float after, bool abilityOnly)
+            void Line(string label, float before, float after, bool baseOnly)
             {
                 if (Mathf.Abs(before) < 0.05f && Mathf.Abs(after) < 0.05f)
                     return;
@@ -1213,16 +1239,14 @@ namespace TitanOrbit.Data
                     sb.Append('+').Append(FormatStatValue(before)).Append(' ').Append(label).Append(arrow);
                 else
                     sb.Append('+').Append(FormatStatValue(after)).Append(' ').Append(label);
-                sb.Append("  <color=#7EC8FF>·  Extra Lv ");
-                if (abilityOnly)
-                    sb.Append("(ability only)</color>\n");
-                else if (weapon && (label == "Fire Power" || label == "Fire Rate" || label == "Bullet Range"))
-                    sb.Append("(Base + PerExtra × shipLv)</color>\n");
-                else
-                    sb.Append("(Base + PerExtra × shipLv)</color>\n");
+                sb.Append("  <color=#7EC8FF>·  ")
+                    .Append(baseOnly ? "Base" : "Base + PerExtra × Lv")
+                    .Append("</color>\n");
             }
 
             Line("Fire Power", original.firePower, adjusted.firePower, false);
+            if (weapon)
+                sb.Append("<color=#AAEEDD>Shared by every gun on the ship. Harder-hitting guns get more.</color>\n");
             Line("Fire Rate", original.fireRate, adjusted.fireRate, false);
             Line("Bullet Range", original.bulletRange, adjusted.bulletRange, false);
             Line("Bullet Speed", original.bulletSpeed, adjusted.bulletSpeed, weapon);
@@ -1238,7 +1262,7 @@ namespace TitanOrbit.Data
                     sb.Append('+').Append(FormatStatValue(turnBefore)).Append(" Turn").Append(turnArrow);
                 else
                     sb.Append('+').Append(FormatStatValue(turnGain)).Append(" Turn");
-                sb.Append("  <color=#7EC8FF>·  Extra Lv (PerExtra × shipLv)</color>\n");
+                sb.Append("  <color=#7EC8FF>·  PerExtra × Lv</color>\n");
             }
             Line("Ramming", original.rammingPower, adjusted.rammingPower, false);
             Line("Gem Cap", original.maxGems, adjusted.maxGems, false);
@@ -1257,7 +1281,8 @@ namespace TitanOrbit.Data
                 }
             }
 
-            sb.Append("<color=#5B7A94>Lv ").Append(lv).Append(" purchase preview.</color>");
+            sb.Append("<color=#5B7A94>Stays at Lv ").Append(lv)
+                .Append(". Upgrading your ship does not change it.</color>");
             return sb.ToString().TrimEnd();
         }
     }
