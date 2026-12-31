@@ -6,7 +6,8 @@ using Unity.NetCode;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Server → client notify for planet ownership flips (capture / starting neutrals).
+    /// Server → client notify for planet ownership flips (capture, starting neutrals, and planets
+    /// that turn neutral when their team is knocked out).
     /// <para>
     /// [TITAN-ORBIT] Planet ghosts are low-Importance / rate-limited under MaxSendChunks, so
     /// connection lines and minimap triangles would lag on ghost snapshots alone. This RPC
@@ -24,7 +25,10 @@ namespace TitanOrbit.ECS
         /// </summary>
         /// <param name="ecb">Server command buffer (Playback later this system update).</param>
         /// <param name="planetId">Stable planet id.</param>
-        /// <param name="team">New owner.</param>
+        /// <param name="team">
+        /// New owner. <see cref="TeamId.None"/> means the world turned neutral because its team lost
+        /// its capital (<see cref="CaptureSystem"/>).
+        /// </param>
         /// <param name="population">Population after the flip.</param>
         /// <param name="planetLevel">Level at flip time.</param>
         /// <param name="topContributorNetworkId">Siege top troop contributor (0 = none).</param>
@@ -36,7 +40,7 @@ namespace TitanOrbit.ECS
             int planetLevel,
             int topContributorNetworkId = 0)
         {
-            if (planetId == 0 || team == TeamId.None)
+            if (planetId == 0)
                 return;
 
             byte teamByte = (byte)team;

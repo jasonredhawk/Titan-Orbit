@@ -6,14 +6,21 @@ using Unity.NetCode;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// [ECS/DOTS] Server win-condition check: if only one team color still owns planets, declare
-    /// the match won. Uncaptured (neutral) worlds do not block that. Runs after people transport
-    /// sim so a capture from population transfer is visible the same tick. Writes
-    /// <see cref="MatchStateSingleton.WinningTeam"/>. That singleton lives on the server world
-    /// and is not a ghost, so <see cref="MatchWinBroadcastSystem"/> mirrors the win onto the
-    /// host client and sends <see cref="MatchWonRpc"/> for everyone else. The congrats card
-    /// reads that. World: ServerSimulation. Group: SimulationSystemGroup, after
-    /// PeopleTransportSimulationSystem.
+    /// [ECS/DOTS] Server referee: the last capital standing wins.
+    /// <para>
+    /// A team is out the moment its <b>original</b> home planet belongs to someone else. Every other
+    /// planet it owned turns neutral in the same tick, and the teams left race to claim them. A
+    /// captured capital is a regular planet from then on (see <see cref="TeamElimination"/>). When one
+    /// team is left, it wins.
+    /// </para>
+    /// <para>
+    /// Runs after people transport sim, so a capital that fell to a troop landing is judged the same
+    /// tick. Writes <see cref="TeamStateSingleton.EliminatedTeamsMask"/> and
+    /// <see cref="MatchStateSingleton.WinningTeam"/>. The match singleton lives on the server world and
+    /// is not a ghost, so <see cref="MatchWinBroadcastSystem"/> mirrors the win onto the host client and
+    /// sends <see cref="MatchWonRpc"/> for everyone else. World: ServerSimulation. Group:
+    /// SimulationSystemGroup, after PeopleTransportSimulationSystem.
+    /// </para>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -21,68 +28,153 @@ namespace TitanOrbit.ECS
     public partial struct CaptureSystem : ISystem
     {
         /// <summary>
-        /// [ECS/DOTS] Each server tick: count which teams still own a planet. One owner sets
-        /// WinningTeam and GameState = 2. Two or more owners, with a rolled team at zero
-        /// worlds, latches <see cref="FirstTeamEliminatedServerSignal"/> once the map has
-        /// finished generating. Neutral worlds are skipped. No owned planets is not a win.
+        /// Each server tick: find capitals that changed hands, retire those teams, then check whether
+        /// one team is left. The scan reads about 12 planets, and the rest only runs on the tick a
+        /// capital falls.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
             // --- Singleton guards ---
-            if (!SystemAPI.TryGetSingletonRW<MatchStateSingleton>(out var match))
+            if (!SystemAPI.TryGetSingleton<MatchStateSingleton>(out var match))
                 return;
             // [STANDARD] Early exit — winner already decided this match.
-            if (match.ValueRO.WinningTeam != TeamId.None)
+            if (match.WinningTeam != TeamId.None)
                 return;
 
-            // Map not ready: homes have not been assigned to teams yet.
-            int activeTeams = SystemAPI.GetSingleton<TeamStateSingleton>().ActiveTeamCount;
+            // Map not ready: homes have not been assigned to teams yet. Homes spawn across the first
+            // generation ticks, so until LoadingComplete a "missing" capital only means "not built yet".
+            var teams = SystemAPI.GetSingleton<TeamStateSingleton>();
+            int activeTeams = teams.ActiveTeamCount;
             if (activeTeams <= 0)
                 return;
-
-            // Homes spawn across the first generation ticks. LoadingComplete means every
-            // team already owns its home, so a missing owner is a real elimination.
-            bool mapReady = SystemAPI.TryGetSingleton<MapStateSingleton>(out var map) && map.LoadingComplete;
-
-            // --- Which rolled teams still own a world ---
-            // Neutral (TeamId.None) is uncaptured, not an opposing faction. Those worlds
-            // stay in play and do not stop the win. A second owning color does.
-            int ownedMask = 0;
-            foreach (var planet in SystemAPI.Query<RefRO<PlanetState>>().WithAll<PlanetTag>())
-            {
-                int bit = (int)planet.ValueRO.Ownership;
-                if (bit < 1 || bit > activeTeams)
-                    continue;
-                ownedMask |= 1 << bit;
-            }
-
-            int teamsOwning = 0;
-            TeamId soleOwner = TeamId.None;
-            for (int bit = 1; bit <= activeTeams; bit++)
-            {
-                if ((ownedMask & (1 << bit)) == 0)
-                    continue;
-                teamsOwning++;
-                soleOwner = (TeamId)bit;
-            }
-
-            // First team out, match still going: the dedicated host opens the next IsLatest game.
-            // A 2-team map skips this — losing that team is the win below.
-            if (mapReady && teamsOwning >= 2 && teamsOwning < activeTeams)
-                FirstTeamEliminatedServerSignal.Mark();
-
-            if (teamsOwning != 1)
+            if (!SystemAPI.TryGetSingleton<MapStateSingleton>(out var map) || !map.LoadingComplete)
                 return;
 
-            match.ValueRW.WinningTeam = soleOwner;
-            match.ValueRW.GameState = 2;
-            LogMatchWon(soleOwner);
+            // --- Which capitals still stand, and which fell ---
+            int standing = 0;
+            int fallen = 0;
+            foreach (var planet in SystemAPI.Query<RefRO<PlanetState>>().WithAll<PlanetTag>())
+            {
+                TeamId original = TeamElimination.CapitalOf(planet.ValueRO);
+                if (original == TeamId.None || (int)original > activeTeams)
+                    continue;
+                if (TeamElimination.IsOut(teams.EliminatedTeamsMask, original))
+                    continue;
+
+                if (planet.ValueRO.Ownership == original)
+                    standing |= TeamElimination.Bit(original);
+                else
+                    fallen |= TeamElimination.Bit(original);
+            }
+
+            // --- Retire the fallen teams ---
+            if (fallen != 0)
+            {
+                // Two teams can take each other's capital in the same tick. Somebody has to win, so
+                // when nobody is left standing the lowest team letter keeps its place.
+                if (standing == 0)
+                {
+                    int survivor = fallen & -fallen;
+                    fallen &= ~survivor;
+                    standing = survivor;
+                }
+
+                var em = state.EntityManager;
+                for (int bit = 1; bit <= activeTeams; bit++)
+                {
+                    var team = (TeamId)bit;
+                    if ((fallen & TeamElimination.Bit(team)) == 0)
+                        continue;
+
+                    // Mark the team first. From here on it cannot land troops anywhere, so a pilot who
+                    // is still flying cannot claim a planet and bring the team back.
+                    teams.EliminatedTeamsMask |= TeamElimination.Bit(team);
+                    SystemAPI.SetSingleton(teams);
+
+                    int released = ReleasePlanets(em, team);
+                    MatchEventLog.TeamOut(match.MatchTimer, team, released);
+                    LogTeamOut(team, released);
+                }
+            }
+
+            // --- Two or more teams left: keep playing ---
+            int alive = Unity.Mathematics.math.countbits(standing);
+            if (alive >= 2)
+            {
+                // First team out, match still going: the dedicated host opens the next IsLatest game,
+                // so the players who are out have somewhere to go. A 2-team map skips this, because
+                // losing that team is the win below.
+                if (teams.EliminatedTeamsMask != 0)
+                    FirstTeamEliminatedServerSignal.Mark();
+                return;
+            }
+
+            if (alive != 1)
+                return;
+
+            // --- One capital left: that team wins ---
+            var winner = (TeamId)Unity.Mathematics.math.tzcnt(standing);
+            match.WinningTeam = winner;
+            match.GameState = 2;
+            SystemAPI.SetSingleton(match);
+            MatchEventLog.MatchWon(match.MatchTimer, winner);
+            LogMatchWon(winner);
+        }
+
+        /// <summary>
+        /// Turns every planet <paramref name="team"/> still owns neutral. The worlds keep their level,
+        /// their troops and their gems, so they are worth racing for. They lose their turrets, the same
+        /// as any planet that changes hands.
+        /// </summary>
+        /// <returns>How many planets were released.</returns>
+        static int ReleasePlanets(EntityManager em, TeamId team)
+        {
+            // --- Gather first, change after ---
+            // [ECS/DOTS] Wiping turrets can add buffers to the planet, and adding components while a
+            // query is being walked is not allowed. So copy the entity list out before touching anything.
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<PlanetTag>(), ComponentType.ReadOnly<PlanetState>());
+            using var planets = query.ToEntityArray(Allocator.Temp);
+            var ecb = new EntityCommandBuffer(Allocator.Temp);
+            int released = 0;
+
+            for (int i = 0; i < planets.Length; i++)
+            {
+                var planet = em.GetComponentData<PlanetState>(planets[i]);
+                if (planet.Ownership != team)
+                    continue;
+
+                planet.Ownership = TeamId.None;
+                // The old "Captured by" credit belongs to a team that no longer exists.
+                planet.TopContributorNetworkId = 0;
+                em.SetComponentData(planets[i], planet);
+                released++;
+
+                PlanetaryDefenseSlotSyncSystem.WipeSlotsForOwnershipChange(
+                    em, planets[i], TeamId.None, planet.PlanetLevel);
+
+                // Planet ghosts update slowly, so tell every client now. Their lines, triangles and
+                // minimap colors change this frame instead of seconds later.
+                PlanetOwnershipNetNotify.Send(
+                    ref ecb, planet.PlanetId, TeamId.None, planet.Population, planet.PlanetLevel);
+            }
+
+            ecb.Playback(em);
+            ecb.Dispose();
+            return released;
+        }
+
+        [Unity.Burst.BurstDiscard]
+        static void LogTeamOut(TeamId team, int released)
+        {
+            UnityEngine.Debug.Log(
+                $"[CaptureSystem] {team} lost its capital and is out — {released} planets turned neutral.");
         }
 
         [Unity.Burst.BurstDiscard]
         static void LogMatchWon(TeamId team)
         {
-            UnityEngine.Debug.Log($"[CaptureSystem] Match won by {team} — no other team still holds a planet.");
+            UnityEngine.Debug.Log($"[CaptureSystem] Match won by {team} — last capital standing.");
         }
     }
 
@@ -121,14 +213,14 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Set once when a team owns zero planets and at least two teams still hold worlds.
+    /// Set once when a team loses its capital and at least two teams are still in the match.
     /// The dedicated host reads this and spawns the next IsLatest game. Cleared when a new
     /// map starts rolling on this process. A match win does not set this — that path already
     /// opens the next game.
     /// </summary>
     public static class FirstTeamEliminatedServerSignal
     {
-        /// <summary>True after the first team on this map has lost every planet.</summary>
+        /// <summary>True after the first team on this map has lost its capital.</summary>
         public static bool IsSignaled { get; private set; }
 
         /// <summary>Latches the first elimination. Later ticks with the same map are no-ops.</summary>

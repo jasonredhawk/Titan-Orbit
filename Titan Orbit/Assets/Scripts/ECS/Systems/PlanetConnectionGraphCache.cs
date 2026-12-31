@@ -228,9 +228,11 @@ namespace TitanOrbit.ECS
             int population,
             int planetLevel)
         {
-            if (planetId == 0 || team == TeamId.None)
+            if (planetId == 0)
                 return;
 
+            // None is a real answer here: a fallen team's planets turn neutral, and their lines must
+            // disappear now instead of when the slow planet ghost catches up.
             s_ClientOwnershipOverrides[planetId] = new OwnershipOverride
             {
                 Team = team,

@@ -206,6 +206,12 @@ namespace TitanOrbit.ECS
                     continue;
                 int people = (int)math.round(math.max(0f, hop.Amount));
                 if (people <= 0)
+            // Teams that already lost their capital. Their surviving pilots may keep flying, but
+            // they cannot load or land troops any more.
+            int eliminatedTeams = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teamState)
+                ? teamState.EliminatedTeamsMask
+                : 0;
+
                     continue;
                 garrisonInbound.TryGetValue(hop.TargetPlanetId, out int sum);
                 garrisonInbound[hop.TargetPlanetId] = sum + people;
@@ -229,6 +235,13 @@ namespace TitanOrbit.ECS
                     }
 
                     orbit.ValueRW.IsTransferringPeople = false;
+                if (TeamElimination.IsOut(eliminatedTeams, shipState.ValueRO.Team))
+                {
+                    ResetTransferDwell(ref transfer);
+                    orbit.ValueRW.IsTransferringPeople = false;
+                    continue;
+                }
+
                     PeopleTransportEscortLogic.ClearAll(state.EntityManager, shipEntity);
                     continue;
                 }
@@ -984,6 +997,13 @@ namespace TitanOrbit.ECS
                 shipMoonDockByNetworkId[id] = moonDock.ValueRO;
                 shipInputByNetworkId[id] = shipInput.ValueRO;
                 shipOrbitByNetworkId[id] = shipOrbit.ValueRO;
+            int eliminatedTeams = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teamState)
+                ? teamState.EliminatedTeamsMask
+                : 0;
+            float matchClock = SystemAPI.TryGetSingleton<MatchStateSingleton>(out var matchState)
+                ? matchState.MatchTimer
+                : 0f;
+
             }
 
             var ecb = new EntityCommandBuffer(Allocator.Temp);
@@ -1284,10 +1304,13 @@ namespace TitanOrbit.ECS
                     {
                         // Ship already debited at dispatch — only apply planet-side outcome here.
                         var planetEntity = planetById[t.TargetPlanetId];
+                        TeamId ownerBefore = planetState.Ownership;
+                        bool wasCapital = TeamElimination.IsStandingCapital(planetState);
                         int planetMax = EffectiveMaxPopulation(
                             ref state, planetEntity, planetSize, planetState.PlanetLevel);
                         var unloadOutcome = DeliverUnload(
-                            ref planetState, t.Amount, team, planetMax);
+                            ref planetState, t.Amount, team, planetMax,
+                            canCapture: !TeamElimination.IsOut(eliminatedTeams, team));
 
                         // --- Per-planet siege ledger (hostile drain + the capturing unload) ---
                         // [TITAN-ORBIT] Top contributor = most troops delivered by the capturing team.
@@ -1304,6 +1327,13 @@ namespace TitanOrbit.ECS
                                 peopleScore,
                                 team);
                         }
+
+                            // Read the siege totals before the next line clears them.
+                            PlanetPeopleContributionLogic.Summarize(
+                                state.EntityManager, planetEntity, team, out int siegeShips, out float topShare);
+                            MatchEventLog.PlanetCaptured(
+                                matchClock, planetState.PlanetId, planetState.PlanetLevel, ownerBefore, team,
+                                siegeShips, topShare, wasCapital);
 
                         if (unloadOutcome == PeopleUnloadOutcome.Captured)
                         {
@@ -2034,7 +2064,17 @@ namespace TitanOrbit.ECS
             }
         }
 
-        static PeopleUnloadOutcome DeliverUnload(ref PlanetState planet, float amount, TeamId team, int maxPop)
+        /// <summary>
+        /// Applies one landed transport to its planet: reinforce a friendly world, drain a hostile one,
+        /// or take it when the last defender falls.
+        /// </summary>
+        /// <param name="maxPop">Effective cap (CAP + LINK), not the base size/level cap.</param>
+        /// <param name="canCapture">
+        /// False when this team already lost its capital. Its last transports still fight the garrison,
+        /// but they cannot claim the world, so a fallen team can never come back.
+        /// </param>
+        static PeopleUnloadOutcome DeliverUnload(
+            ref PlanetState planet, float amount, TeamId team, int maxPop, bool canCapture)
         {
             // --- DeliverUnload ---
             // maxPop is the effective cap (CAP + LINK), not the base size/level cap.
@@ -2048,7 +2088,9 @@ namespace TitanOrbit.ECS
             }
 
             planet.Population -= moved;
-            if (planet.Population <= 0)
+            if (planet.Population <= 0 && !canCapture)
+                planet.Population = 0;
+            else if (planet.Population <= 0)
             {
                 planet.Ownership = team;
                 planet.Population = 0;

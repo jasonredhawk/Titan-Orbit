@@ -68,6 +68,40 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Reads how a siege was won, without clearing it: how many ships landed troops, and how much
+        /// of the work the busiest one did. The match log uses it to spot planets taken by one ship.
+        /// Call before <see cref="ResolveTopAndClear"/>.
+        /// </summary>
+        /// <param name="ships">Ships of <paramref name="team"/> that landed at least one troop.</param>
+        /// <param name="topShare">0–1 share landed by the busiest ship. 1 means nobody helped.</param>
+        public static void Summarize(
+            EntityManager em, Entity planetEntity, TeamId team, out int ships, out float topShare)
+        {
+            ships = 0;
+            topShare = 0f;
+            if (planetEntity == Entity.Null || !em.Exists(planetEntity) ||
+                !em.HasBuffer<PlanetPeopleContributionElement>(planetEntity))
+                return;
+
+            int total = 0;
+            int best = 0;
+            var buffer = em.GetBuffer<PlanetPeopleContributionElement>(planetEntity, true);
+            for (int i = 0; i < buffer.Length; i++)
+            {
+                var entry = buffer[i];
+                if (entry.Team != (byte)team || entry.PeopleDelivered <= 0)
+                    continue;
+                ships++;
+                total += entry.PeopleDelivered;
+                if (entry.PeopleDelivered > best)
+                    best = entry.PeopleDelivered;
+            }
+
+            if (total > 0)
+                topShare = best / (float)total;
+        }
+
+        /// <summary>
         /// Picks the capturing team's top troop contributor, then clears the siege ledger.
         /// </summary>
         /// <param name="fallbackNetworkId">Used when the buffer is empty (capturing ship).</param>
