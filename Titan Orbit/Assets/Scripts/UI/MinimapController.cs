@@ -369,6 +369,9 @@ namespace TitanOrbit.UI
         /// <summary>Red alarm ring per planet disc, keyed by that disc. Made the first time it is attacked.</summary>
         readonly Dictionary<Transform, Image> _attackRings = new Dictionary<Transform, Image>();
 
+        /// <summary>Gold ring on the planet our commander picked, one per disc, built on first use.</summary>
+        readonly Dictionary<Transform, Image> _goalRings = new Dictionary<Transform, Image>();
+
         /// <summary>Alarm red, the same colour as the attack banner's rail.</summary>
         static readonly Color AttackFlashColor = new Color(0.95f, 0.30f, 0.20f, 1f);
 
@@ -3978,6 +3981,7 @@ namespace TitanOrbit.UI
                 ApplyRespawnSelectPlanetTint(blipRt, planet);
                 UpdateCapitalCrown(blipRt, planet, Mathf.Clamp(planetBlipSize * 0.6f, 11f, 30f), 0.5f, 0f);
                 UpdateAttackRing(blipRt, planet);
+                UpdateGoalRing(blipRt, planet);
             }
             else
             {
@@ -4023,6 +4027,36 @@ namespace TitanOrbit.UI
             rt.sizeDelta = new Vector2(width, width * CapitalCrownSprite.Aspect);
             rt.anchoredPosition = Vector2.zero;
             rt.localEulerAngles = new Vector3(0f, 0f, -iconAngle);
+        }
+
+        /// <summary>
+        /// Gold ring on the planet of the team's current goal. It breathes slowly, so it reads as
+        /// "go here" next to the fast flashing attack ring, which means "danger".
+        /// </summary>
+        /// <param name="disc">The planet's disc on the map.</param>
+        /// <param name="planet">Minimap anchor with the planet id.</param>
+        void UpdateGoalRing(RectTransform disc, MinimapBlipAnchor planet)
+        {
+            bool isGoal = planet.PlanetId != 0 && TeamObjectiveFeed.ActivePlanetId == planet.PlanetId;
+            _goalRings.TryGetValue(disc, out Image ring);
+            if (!isGoal)
+            {
+                if (ring != null && ring.gameObject.activeSelf)
+                    ring.gameObject.SetActive(false);
+                return;
+            }
+
+            if (ring == null)
+            {
+                ring = AddPlanetDiscLayer(
+                    disc, "GoalRing", GetPlanetDiscOutlineSprite(), TeamObjectiveCard.GoalColor, filled: false);
+                _goalRings[disc] = ring;
+            }
+
+            if (!ring.gameObject.activeSelf)
+                ring.gameObject.SetActive(true);
+            float scale = 1.30f + 0.08f * Mathf.Sin(Time.unscaledTime * 3f);
+            ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
         }
 
         /// <summary>
@@ -4179,6 +4213,7 @@ namespace TitanOrbit.UI
             edgeMarkerIsHomePlanet.Clear();
             _capitalCrowns.Clear();
             _attackRings.Clear();
+            _goalRings.Clear();
 
             ClearDeadAsteroidGhosts();
             lastFrameAsteroidInstanceIds.Clear();
@@ -5763,6 +5798,14 @@ namespace TitanOrbit.UI
                         // Off the radar is where a warning matters most, so the arrow flashes too.
                         UpdateCapitalCrown(
                             markerRect, planetAnchor, markerSize * 0.62f, 0f, angle * Mathf.Rad2Deg);
+                        // The team goal's arrow turns gold and grows, so pilots know which way to fly.
+                        if (img != null && TeamObjectiveFeed.ActivePlanetId == planetAnchor.PlanetId
+                            && planetAnchor.PlanetId != 0)
+                        {
+                            img.color = TeamObjectiveCard.GoalColor;
+                            markerRect.sizeDelta *= 1.35f;
+                        }
+
                         if (img != null && MatchAlertFeed.IsUnderAttack(planetAnchor.PlanetId))
                         {
                             float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);

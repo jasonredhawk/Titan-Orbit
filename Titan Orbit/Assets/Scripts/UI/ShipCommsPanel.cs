@@ -18,7 +18,7 @@ namespace TitanOrbit.UI
 {
     /// <summary>
     /// Hold-C comms matrix: a centered dark-glass HUD card with keyword tiles. The player
-    /// holds C, clicks 1–5 words in order (3 free; one ad unlocks the 4th and 5th), then releases C to send that sentence above
+    /// holds C, clicks 1–5 words in order (all five are free), then releases C to send that sentence above
     /// their ship. The left-column [C] COMMS MATRIX button (<see cref="ShipCommsLauncherHUD"/>)
     /// opens the same card and leaves it up — that session hangs SEND and CLOSE under the
     /// card, because a click has no key release to transmit. Granted extras keep a quiet brass hint (same idea as the Orbit Menu

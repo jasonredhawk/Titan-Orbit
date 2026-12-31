@@ -1017,6 +1017,57 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → one team: the goal their commander set, and how it is going. Sent when it
+    /// changes and every few seconds. Sent by <see cref="TeamObjectiveSystem"/>. Wire layout must
+    /// match Linux headless.
+    /// </summary>
+    public struct TeamObjectiveRpc : IRpcCommand
+    {
+        /// <summary><see cref="TeamObjectiveStatus"/> byte.</summary>
+        public byte Status;
+
+        /// <summary><see cref="BotTaskKind"/> byte. The same task the AI ships are flying.</summary>
+        public byte Task;
+
+        /// <summary><see cref="BotUpgradeNoun"/> when the task is Upgrade.</summary>
+        public byte UpgradeTarget;
+
+        /// <summary>Teammates near the goal planet right now, AI ships included.</summary>
+        public byte Helping;
+
+        /// <summary>Ships on the team.</summary>
+        public byte TeamSize;
+
+        /// <summary>Goal planet, or 0 for a goal with no planet, such as "Mine gems".</summary>
+        public int PlanetId;
+
+        /// <summary>Ship to follow or protect. 0 when unused.</summary>
+        public int SubjectNetworkId;
+
+        /// <summary>Player who gave the order.</summary>
+        public int CommanderNetworkId;
+
+        /// <summary>Seconds until the goal ends by itself.</summary>
+        public float SecondsLeft;
+
+        /// <summary>Gems players have put on this goal, all together.</summary>
+        public int Reward;
+
+        /// <summary>Gems this player was just paid. Only set with the Done status.</summary>
+        public int YourShare;
+    }
+
+    /// <summary>
+    /// [NETCODE] Client → server: put <see cref="TeamObjectiveRules.RewardStep"/> gems from my own
+    /// bank on my team's current goal. The server sets the amount, so a client cannot invent one.
+    /// </summary>
+    public struct AddOrderRewardCommand : IRpcCommand
+    {
+        /// <summary>Goal planet the player was looking at. Ignored when the goal has moved on.</summary>
+        public int PlanetId;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → the owning team only: enemies are hitting one of your planets (its moon, its
     /// turrets, or by landing troops). Repeats at most every few seconds per planet while it lasts.
     /// Sent by <see cref="PlanetAttackAlertSystem"/>. Wire layout must match Linux headless.

@@ -55,6 +55,10 @@ namespace TitanOrbit.Game
 
         static MatchAlertPresenter s_Instance;
 
+        /// <summary>True while the banner is on screen. The team goal card moves down to make room.</summary>
+        public static bool IsBannerShowing =>
+            s_Instance != null && s_Instance._group != null && s_Instance._group.gameObject.activeSelf;
+
         CanvasGroup _group;
         Image _rail;
         TextMeshProUGUI _caption;

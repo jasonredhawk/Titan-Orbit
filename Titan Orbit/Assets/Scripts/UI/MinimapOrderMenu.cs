@@ -1,0 +1,202 @@
+using TitanOrbit.Core;
+using TitanOrbit.ECS;
+using TitanOrbit.Game;
+using TMPro;
+using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
+
+namespace TitanOrbit.UI
+{
+    /// <summary>
+    /// Order by pointing: a commander clicks a planet on the minimap and picks one of two orders.
+    /// Enemy and neutral planets offer ATTACK and BRING TROOPS. Our own offer DEFEND and LEVEL UP.
+    /// <para>
+    /// [TITAN-ORBIT] The Comms Matrix stays the expert tool. This covers the four orders a team
+    /// needs most, in two clicks, without leaving the fight. It sends the same sentence the matrix
+    /// would (<see cref="TeamObjectiveRpcClient.TryOrder"/>), so nothing downstream is special.
+    /// </para>
+    /// One shared menu, opened by <see cref="MinimapPlanetHoverTip"/>. Client presentation only.
+    /// </summary>
+    [DisallowMultipleComponent]
+    public sealed class MinimapOrderMenu : MonoBehaviour
+    {
+        const float Width = 210f;
+        const float RowHeight = 40f;
+        const float Padding = 6f;
+
+        /// <summary>Closes by itself, so a forgotten menu never sits over the map.</summary>
+        const float OpenSeconds = 8f;
+
+        static readonly Color PanelFill = new Color(0.012f, 0.016f, 0.028f, 0.96f);
+        static readonly Color RowFill = new Color(0.10f, 0.16f, 0.24f, 0.98f);
+        static readonly Color CaptionColor = new Color(0.62f, 0.78f, 0.95f, 0.92f);
+
+        static MinimapOrderMenu s_Instance;
+
+        RectTransform _canvas;
+        RectTransform _panel;
+        TextMeshProUGUI _title;
+        readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[2];
+        readonly string[] _verbs = new string[2];
+        int _planetId;
+        Vector3 _planetPosition;
+        float _closeAt;
+        int _openedFrame;
+
+        /// <summary>Clears the static when entering Play without a domain reload.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_Instance = null;
+
+        /// <summary>
+        /// True when a click on a planet should open the menu: the player may order the whole team,
+        /// and the Comms Matrix is closed (there a planet click means "Here").
+        /// </summary>
+        public static bool CanOpen => !ShipCommsClientState.IsOpen && TeamObjectiveRpcClient.MayOrderTeam();
+
+        /// <summary>Opens the menu for one planet, next to the click.</summary>
+        /// <param name="planet">Minimap anchor of the planet that was clicked.</param>
+        /// <param name="planetName">Name to show as the title.</param>
+        /// <param name="screenPoint">Click position in screen pixels.</param>
+        public static void Open(MinimapBlipAnchor planet, string planetName, Vector2 screenPoint)
+        {
+            if (planet == null || planet.PlanetId <= 0 || !CanOpen)
+                return;
+            if (s_Instance == null)
+            {
+                var go = new GameObject("MinimapOrderMenu");
+                DontDestroyOnLoad(go);
+                s_Instance = go.AddComponent<MinimapOrderMenu>();
+                s_Instance.Build();
+            }
+
+            s_Instance.Show(planet, planetName, screenPoint);
+        }
+
+        /// <summary>Fills in the two orders that make sense for this owner and places the panel.</summary>
+        void Show(MinimapBlipAnchor planet, string planetName, Vector2 screenPoint)
+        {
+            bool ours = EcsGameBridge.TryGetLocalShipState(out ShipState ship) && planet.Team == ship.Team;
+            _planetId = planet.PlanetId;
+            _planetPosition = planet.transform.position;
+            _title.text = ShipCommsRpcClient.IsLocalShipJammed()
+                ? "JAMMED: LEAVE ENEMY SPACE"
+                : string.IsNullOrEmpty(planetName) ? "ORDER YOUR TEAM" : planetName.ToUpperInvariant();
+            SetRow(0, ours ? "Defend" : "Attack", ours ? "DEFEND" : "ATTACK");
+            SetRow(1, ours ? "Upgrade" : "Capture", ours ? "LEVEL UP" : "BRING TROOPS");
+
+            // --- Place beside the click, fully on screen ---
+            float scale = _canvas.localScale.x > 0f ? _canvas.localScale.x : 1f;
+            Vector2 size = _panel.sizeDelta * scale;
+            float x = Mathf.Clamp(screenPoint.x - size.x - 14f, 8f, Mathf.Max(8f, Screen.width - size.x - 8f));
+            float y = Mathf.Clamp(screenPoint.y + size.y * 0.5f, size.y + 8f, Mathf.Max(size.y + 8f, Screen.height - 8f));
+            _panel.position = new Vector3(x, y, 0f);
+
+            _closeAt = Time.unscaledTime + OpenSeconds;
+            _openedFrame = Time.frameCount;
+            _panel.gameObject.SetActive(true);
+        }
+
+        void SetRow(int row, string verb, string label)
+        {
+            _verbs[row] = verb;
+            _labels[row].text = label;
+        }
+
+        /// <summary>Closes on a click elsewhere, after a while, or when the player may no longer order.</summary>
+        void Update()
+        {
+            if (_panel == null || !_panel.gameObject.activeSelf || Time.frameCount == _openedFrame)
+                return;
+            Pointer pointer = Pointer.current;
+            bool clickedAway = pointer != null && pointer.press.wasPressedThisFrame &&
+                               !RectTransformUtility.RectangleContainsScreenPoint(_panel, pointer.position.ReadValue(), null);
+            if (clickedAway || Time.unscaledTime > _closeAt || !CanOpen)
+                _panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>Sends the chosen order. While jammed the menu stays open and its title says why.</summary>
+        void Choose(int row)
+        {
+            if (TeamObjectiveRpcClient.TryOrder(_verbs[row], _planetId, _planetPosition))
+                _panel.gameObject.SetActive(false);
+            else if (ShipCommsRpcClient.IsLocalShipJammed())
+                _title.text = "JAMMED: LEAVE ENEMY SPACE";
+        }
+
+        /// <summary>Builds the panel once: a title and two buttons.</summary>
+        void Build()
+        {
+            var canvas = gameObject.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = 245;
+            var scaler = gameObject.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+            gameObject.AddComponent<GraphicRaycaster>();
+            _canvas = (RectTransform)transform;
+
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Rajdhani-SemiBold SDF");
+            Image panel = Box(_canvas, "Panel", PanelFill);
+            _panel = panel.rectTransform;
+            _panel.pivot = new Vector2(0f, 1f);
+            _panel.sizeDelta = new Vector2(Width, Padding * 2f + 30f + (RowHeight + 4f) * _labels.Length);
+
+            Image rail = Box(_panel, "Rail", TeamObjectiveCard.GoalColor);
+            rail.raycastTarget = false;
+            Place(rail.rectTransform, 0f, 0f, Width, 2f);
+            _title = Label(_panel, font, 17f, CaptionColor);
+            Place(_title.rectTransform, Padding, Padding, Width - Padding * 2f, 28f);
+
+            for (int i = 0; i < _labels.Length; i++)
+            {
+                int row = i; // Each button needs its own copy of the number.
+                Image face = Box(_panel, "Order" + i, RowFill);
+                Place(face.rectTransform, Padding, Padding + 30f + i * (RowHeight + 4f), Width - Padding * 2f, RowHeight);
+                var button = face.gameObject.AddComponent<Button>();
+                button.targetGraphic = face;
+                button.navigation = new Navigation { mode = Navigation.Mode.None };
+                button.onClick.AddListener(() => Choose(row));
+                _labels[i] = Label(face.rectTransform, font, 21f, new Color(0.88f, 0.92f, 0.98f, 1f));
+                Place(_labels[i].rectTransform, 0f, 0f, Width - Padding * 2f, RowHeight);
+            }
+
+            _panel.gameObject.SetActive(false);
+        }
+
+        static Image Box(RectTransform parent, string name, Color color)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var image = go.AddComponent<Image>();
+            image.color = color;
+            return image;
+        }
+
+        static TextMeshProUGUI Label(RectTransform parent, TMP_FontAsset font, float size, Color color)
+        {
+            var go = new GameObject("Label", typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.alignment = TextAlignmentOptions.Center;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 11f;
+            text.fontSizeMax = size;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.color = color;
+            text.raycastTarget = false;
+            return text;
+        }
+
+        /// <summary>Places a child by its top left corner, measured down from the panel's top.</summary>
+        static void Place(RectTransform rt, float x, float down, float width, float height)
+        {
+            rt.anchorMin = rt.anchorMax = rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -down);
+            rt.sizeDelta = new Vector2(width, height);
+        }
+    }
+}

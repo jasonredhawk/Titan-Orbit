@@ -64,10 +64,14 @@ namespace TitanOrbit.Core
         static string s_PrefsKey = TeamOnlyPrefsKey;
 
         /// <summary>
-        /// Extra compose slots unlocked this match (0 or 2). One rewarded ad
-        /// unlocks both the 4th and 5th words. Default sentence is 3 words.
+        /// Compose slots past the first three. Always 2 now: all five words are free.
+        /// [TITAN-ORBIT] They used to cost an ad. A good leader keeps a whole team playing, so
+        /// charging the person who leads was the wrong trade. RECENT rows still use the ad.
         /// </summary>
-        static int s_ExtraKeywordSlots;
+        static int s_ExtraKeywordSlots = FreeExtraKeywordSlots;
+
+        /// <summary>Extra words every player has from the start (3 + 2 = the full five).</summary>
+        const int FreeExtraKeywordSlots = 2;
 
         /// <summary>
         /// True when one rewarded ad (or Orbit Unlocked) opened every RECENT row
@@ -118,7 +122,7 @@ namespace TitanOrbit.Core
         /// </summary>
         public const int FreeRecentRows = 3;
 
-        /// <summary>0 or 2 extra keyword slots unlocked this match via one rewarded ad.</summary>
+        /// <summary>Extra keyword slots past the first three. 2 = all five words, free for everyone.</summary>
         public static int ExtraKeywordSlots => s_ExtraKeywordSlots;
 
         /// <summary>
@@ -176,7 +180,7 @@ namespace TitanOrbit.Core
             s_ChannelLoaded = false;
             s_Channel = ShipCommsChannel.All;
             s_PrefsKey = TeamOnlyPrefsKey;
-            s_ExtraKeywordSlots = 0;
+            s_ExtraKeywordSlots = FreeExtraKeywordSlots;
             s_RecentRowsUnlocked = false;
             s_HasPendingWaypoint = false;
             s_PendingWaypoint = Vector3.zero;
@@ -212,12 +216,12 @@ namespace TitanOrbit.Core
         public static void SetOpen(bool open) => IsOpen = open;
 
         /// <summary>
-        /// Sets how many extra keyword slots this match has unlocked (0 or 2).
-        /// One rewarded ad grants both; Orbit Unlocked also grants both at once.
+        /// Kept for the ad and Orbit Unlocked paths, which still call it. It can never take the
+        /// free words away.
         /// </summary>
         public static void SetExtraKeywordSlots(int extraSlots)
         {
-            s_ExtraKeywordSlots = extraSlots >= 2 ? 2 : 0;
+            s_ExtraKeywordSlots = Mathf.Clamp(extraSlots, FreeExtraKeywordSlots, 2);
         }
 
         /// <summary>
