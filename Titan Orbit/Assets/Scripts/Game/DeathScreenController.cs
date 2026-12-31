@@ -35,6 +35,18 @@ namespace TitanOrbit.Game
         public static bool IsShowing { get; private set; }
 
         /// <summary>
+        /// How far down from the top edge this screen reaches right now, in 1920×1080 canvas units.
+        /// 0 while hidden. The capital alarm reads this so it can sit below instead of on top.
+        /// </summary>
+        public static float OverlayBottom { get; private set; }
+
+        /// <summary>Bottom edge of the countdown plaque: 28 from the top, 78 tall.</summary>
+        const float PlaqueBottom = 106f;
+
+        /// <summary>Bottom edge of the keep or forfeit card: 118 from the top, 214 tall.</summary>
+        const float ChoiceBottom = 332f;
+
+        /// <summary>
         /// Seconds until the player may click a friendly planet. 0 means the 10s beat is over.
         /// The expanded minimap reads this so clicks before the timer are ignored.
         /// </summary>
@@ -76,6 +88,7 @@ namespace TitanOrbit.Game
         public static void ClearShowingFlag()
         {
             IsShowing = false;
+            OverlayBottom = 0f;
             IsLoadoutChoiceResolved = false;
             KeepLoadoutOnRespawn = false;
             AutoRespawnClosest = false;
@@ -281,6 +294,7 @@ namespace TitanOrbit.Game
             PaintCountdown(remaining);
             PulseTimer(remaining);
             TickLoadoutChoice(remaining);
+            OverlayBottom = _choiceRoot != null && _choiceRoot.activeSelf ? ChoiceBottom : PlaqueBottom;
         }
 
         /// <summary>
@@ -360,6 +374,7 @@ namespace TitanOrbit.Game
             if (overlayRoot != null)
                 overlayRoot.SetActive(true);
             IsShowing = true;
+            OverlayBottom = PlaqueBottom;
         }
 
         /// <summary>
@@ -376,6 +391,7 @@ namespace TitanOrbit.Game
             AutoRespawnClosest = false;
             RemainingSeconds = ShipRespawnSystem.RespawnDelaySeconds;
             IsShowing = false;
+            OverlayBottom = 0f;
             ResetLoadoutChoice();
             _choiceStatusSticky = false;
             _gearStripPainted = false;
@@ -388,6 +404,7 @@ namespace TitanOrbit.Game
         {
             if (IsShowing)
                 IsShowing = false;
+            OverlayBottom = 0f;
         }
 
         /// <summary>

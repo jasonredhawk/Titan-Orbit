@@ -101,9 +101,12 @@ namespace TitanOrbit.UI
                 TakeNews();
 
             var status = (TeamObjectiveStatus)_shown.Status;
-            bool show = status == TeamObjectiveStatus.Active
-                        || ((status == TeamObjectiveStatus.Done || status == TeamObjectiveStatus.Ended)
-                            && Time.unscaledTime < _hideAt);
+            // The respawn countdown and the "keep your gear" card use this spot, and a dead pilot
+            // cannot help with a goal. The card comes back with the new ship.
+            bool show = !DeathScreenController.IsShowing
+                        && (status == TeamObjectiveStatus.Active
+                            || ((status == TeamObjectiveStatus.Done || status == TeamObjectiveStatus.Ended)
+                                && Time.unscaledTime < _hideAt));
             SetVisible(show);
             if (!show)
                 return;
@@ -207,6 +210,7 @@ namespace TitanOrbit.UI
             {
                 bool rich = MoonOrbitClientState.LastKnownContributedGems >= TeamObjectiveRules.RewardStep;
                 _rewardButton.interactable = rich;
+                _rewardLabel.color = rich ? GoalColor : OverColor;
                 _rewardLabel.text = rich
                     ? "ADD " + TeamObjectiveRules.RewardStep + " GEMS"
                     : "NEEDS " + TeamObjectiveRules.RewardStep + " BANKED";
@@ -317,6 +321,11 @@ namespace TitanOrbit.UI
             _rewardButton = face.gameObject.AddComponent<Button>();
             _rewardButton.targetGraphic = face;
             _rewardButton.navigation = new Navigation { mode = Navigation.Mode.None };
+            // Too poor to pay: keep the plate dark and dim the words. Unity's see-through disabled
+            // tint let the gold outline shine through, which looked more pressable, not less.
+            ColorBlock tint = _rewardButton.colors;
+            tint.disabledColor = Color.white;
+            _rewardButton.colors = tint;
             _rewardButton.onClick.AddListener(OnRewardClicked);
             _rewardLabel = Text(face.rectTransform, "Label", new Vector2(0f, 0f), new Vector2(150f, 40f), 17f, CaptionColor, font);
             _rewardLabel.alignment = TextAlignmentOptions.Center;

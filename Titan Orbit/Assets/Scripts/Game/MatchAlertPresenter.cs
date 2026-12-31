@@ -59,7 +59,11 @@ namespace TitanOrbit.Game
         public static bool IsBannerShowing =>
             s_Instance != null && s_Instance._group != null && s_Instance._group.gameObject.activeSelf;
 
+        /// <summary>Usual distance from the top edge, below the speed gauges.</summary>
+        const float BannerTop = 56f;
+
         CanvasGroup _group;
+        RectTransform _cardRt;
         Image _rail;
         TextMeshProUGUI _caption;
         TextMeshProUGUI _headline;
@@ -341,6 +345,10 @@ namespace TitanOrbit.Game
             if (_group == null || !_group.gameObject.activeSelf)
                 return;
 
+            // A dead pilot still needs the alarm, so it moves below the countdown instead of over it.
+            float below = DeathScreenController.OverlayBottom;
+            _cardRt.anchoredPosition = new Vector2(0f, -Mathf.Max(BannerTop, below > 0f ? below + 12f : 0f));
+
             float target = now < _bannerUntil ? 1f : 0f;
             _group.alpha = Mathf.MoveTowards(_group.alpha, target, Time.unscaledDeltaTime / FadeSeconds);
             if (target <= 0f && _group.alpha <= 0f)
@@ -380,8 +388,9 @@ namespace TitanOrbit.Game
             var cardRt = (RectTransform)card.transform;
             cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 1f);
             cardRt.pivot = new Vector2(0.5f, 1f);
-            cardRt.anchoredPosition = new Vector2(0f, -56f);
+            cardRt.anchoredPosition = new Vector2(0f, -BannerTop);
             cardRt.sizeDelta = new Vector2(640f, 124f);
+            _cardRt = cardRt;
             _group = card.AddComponent<CanvasGroup>();
             _group.interactable = false;
             _group.blocksRaycasts = false;

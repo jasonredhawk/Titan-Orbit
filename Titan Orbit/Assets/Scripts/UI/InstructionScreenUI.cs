@@ -53,7 +53,7 @@ namespace TitanOrbit.UI
                 "InstructionScreens/instruction_mining"),
             new InstructionStep(
                 "Upgrade",
-                "Spend gems to upgrade your ship and level up planets for a stronger fleet.",
+                "Spend gems on your ship and planets, or give them to teammates. You score when they use them.",
                 "InstructionScreens/instruction_upgrades"),
             new InstructionStep(
                 "Planet Ships",
