@@ -1054,85 +1054,6 @@ MonoBehaviour:
     chassisId: StarForce_43
     shipName: Star Force 40
   upgradeTree:
-  - chassisId: StarForce_40
-    upgradeTreeShipName: Star Force 36
-    prefab: {fileID: 4335416917315885079, guid: a3724ea279dea12449d80ae8cbb091d4, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
-    minHomePlanetLevel: 1
-    powerScore: 301.68732
-    powerScoreAtMaxLevel: 418.40207
-    powerScoreBreakdown:
-      offense: 51.922287
-      defense: 64.12681
-      energy: 96.03201
-      mobility: 19.64
-      capacity: 94.79651
-      firePower: 6.1978106
-      bulletSpeed: 12
-      fireRate: 8.224476
-      sustainedDps: 25.486874
-      rammingPower: 3.5
-      healthCap: 61.91554
-      healthRegen: 2.2112694
-      energyCap: 89.76001
-      energyRegen: 6.2720003
-      moveSpeed: 3.24
-      turnSpeed: 14
-      gemCap: 55.161263
-      peopleCap: 39.635246
-    powerScoreBreakdownAtShipLevel:
-      offense: 51.922287
-      defense: 64.12681
-      energy: 96.03201
-      mobility: 19.64
-      capacity: 94.79651
-      firePower: 6.1978106
-      bulletSpeed: 12
-      fireRate: 8.224476
-      sustainedDps: 25.486874
-      rammingPower: 3.5
-      healthCap: 61.91554
-      healthRegen: 2.2112694
-      energyCap: 89.76001
-      energyRegen: 6.2720003
-      moveSpeed: 3.24
-      turnSpeed: 14
-      gemCap: 55.161263
-      peopleCap: 39.635246
-    lockedInUpgradeTree: 0
   - chassisId: StarForce_39
     upgradeTreeShipName: Star Force 34
     prefab: {fileID: 330836131929609016, guid: 4fb6de7f99c4c5143bffeb8f211b0fcd, type: 3}
@@ -1170,47 +1091,126 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: f80e76e2f577fa544b219e9153b4bf26, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 262.26852
-    powerScoreAtMaxLevel: 533.97516
+    minHomePlanetLevel: 1
+    powerScore: 241.57089
+    powerScoreAtMaxLevel: 327.68024
     powerScoreBreakdown:
-      offense: 44.642143
+      offense: 44.36848
       defense: 58.62745
-      energy: 65.520004
-      mobility: 37.944
-      capacity: 82.292625
+      energy: 50.624004
+      mobility: 37.312077
+      capacity: 77.65837
       firePower: 3.4755619
       bulletSpeed: 12
-      fireRate: 3.666583
-      sustainedDps: 12.743437
-      rammingPower: 3.5
+      fireRate: 3.7224193
+      sustainedDps: 12.937499
+      rammingPower: 3.5665002
       healthCap: 56.605812
       healthRegen: 2.0216365
-      energyCap: 58.800003
+      energyCap: 43.904003
       energyRegen: 6.7200003
-      moveSpeed: 4.025
+      moveSpeed: 3.393075
       turnSpeed: 27.060001
       gemCap: 45.697983
-      peopleCap: 36.594643
+      peopleCap: 31.960388
     powerScoreBreakdownAtShipLevel:
-      offense: 47.837257
-      defense: 100.85335
-      energy: 82.240005
-      mobility: 41.488003
-      capacity: 107.61525
-      firePower: 4.1706743
+      offense: 44.36848
+      defense: 58.62745
+      energy: 50.624004
+      mobility: 37.312077
+      capacity: 77.65837
+      firePower: 3.4755619
       bulletSpeed: 12
-      fireRate: 3.666583
-      sustainedDps: 15.292124
-      rammingPower: 4
-      healthCap: 97.37565
-      healthRegen: 3.477702
-      energyCap: 74.4
-      energyRegen: 7.84
-      moveSpeed: 4.05
-      turnSpeed: 30.12
-      gemCap: 64.19596
-      peopleCap: 43.41929
+      fireRate: 3.7224193
+      sustainedDps: 12.937499
+      rammingPower: 3.5665002
+      healthCap: 56.605812
+      healthRegen: 2.0216365
+      energyCap: 43.904003
+      energyRegen: 6.7200003
+      moveSpeed: 3.393075
+      turnSpeed: 27.060001
+      gemCap: 45.697983
+      peopleCap: 31.960388
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_40
+    upgradeTreeShipName: Star Force 36
+    prefab: {fileID: 4335416917315885079, guid: a3724ea279dea12449d80ae8cbb091d4, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 270.57773
+    powerScoreAtMaxLevel: 591.4428
+    powerScoreBreakdown:
+      offense: 51.718033
+      defense: 64.12681
+      energy: 73.29281
+      mobility: 19.13132
+      capacity: 89.7772
+      firePower: 6.1978106
+      bulletSpeed: 12
+      fireRate: 8.349722
+      sustainedDps: 25.874998
+      rammingPower: 3.5665002
+      healthCap: 61.91554
+      healthRegen: 2.2112694
+      energyCap: 67.020805
+      energyRegen: 6.2720003
+      moveSpeed: 2.73132
+      turnSpeed: 14
+      gemCap: 55.161263
+      peopleCap: 34.615936
+    powerScoreBreakdownAtShipLevel:
+      offense: 55.431095
+      defense: 108.86504
+      energy: 96.947205
+      mobility: 19.16504
+      capacity: 123.1144
+      firePower: 7.4373727
+      bulletSpeed: 12
+      fireRate: 8.349722
+      sustainedDps: 31.049997
+      rammingPower: 4.076
+      healthCap: 105.11108
+      healthRegen: 3.7539668
+      energyCap: 88.8832
+      energyRegen: 8.064
+      moveSpeed: 2.76504
+      turnSpeed: 14
+      gemCap: 81.082535
+      peopleCap: 42.031868
     lockedInUpgradeTree: 0
   - chassisId: StarForce_32
     upgradeTreeShipName: Star Force 25
@@ -1250,46 +1250,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: b3a015bf78951c34d9d12c874afed910, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 316.26276
-    powerScoreAtMaxLevel: 668.859
+    powerScore: 282.05606
+    powerScoreAtMaxLevel: 606.3404
     powerScoreBreakdown:
-      offense: 52.535
+      offense: 52.305
       defense: 58.138824
-      energy: 107.21265
-      mobility: 21.554314
-      capacity: 98.82561
+      energy: 82.23216
+      mobility: 20.745087
+      capacity: 93.53118
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 4
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 4.076
       healthCap: 56.134037
       healthRegen: 2.0047872
-      energyCap: 98.607185
+      energyCap: 73.6267
       energyRegen: 8.605464
-      moveSpeed: 5.1543145
+      moveSpeed: 4.345087
       turnSpeed: 14
       gemCap: 57.01787
-      peopleCap: 41.80774
+      peopleCap: 36.51331
     powerScoreBreakdownAtShipLevel:
-      offense: 57.26
+      offense: 57.013
       defense: 99.03301
-      energy: 136.39366
-      mobility: 21.586329
-      capacity: 140.68121
+      energy: 104.383995
+      mobility: 20.772076
+      capacity: 133.86237
       firePower: 10.349999
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 30.58425
-      rammingPower: 5
+      fireRate: 6
+      sustainedDps: 31.05
+      rammingPower: 5.0950003
       healthCap: 95.61808
       healthRegen: 3.4149313
-      energyCap: 126.35395
+      energyCap: 94.344284
       energyRegen: 10.039708
-      moveSpeed: 5.186329
+      moveSpeed: 4.372075
       turnSpeed: 14
       gemCap: 86.83575
-      peopleCap: 53.845474
+      peopleCap: 47.026615
     lockedInUpgradeTree: 0
   - chassisId: StarForce_26
     upgradeTreeShipName: Star Force 17
@@ -1329,46 +1329,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: c65d425ea37d4b34680aac6404287258, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 317.37814
-    powerScoreAtMaxLevel: 828.54126
+    powerScore: 280.5116
+    powerScoreAtMaxLevel: 742.4293
     powerScoreBreakdown:
-      offense: 52.035
+      offense: 51.7955
       defense: 47.897625
-      energy: 128.82692
-      mobility: 23.026707
-      capacity: 82.54
+      energy: 99.44763
+      mobility: 21.986313
+      capacity: 77.9
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 3.5
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
       healthCap: 46.245983
       healthRegen: 1.6516423
-      energyCap: 115.97086
+      energyCap: 86.591576
       energyRegen: 12.85606
-      moveSpeed: 6.6267056
+      moveSpeed: 5.586313
       turnSpeed: 14
       gemCap: 45.9
-      peopleCap: 36.64
+      peopleCap: 32
     powerScoreBreakdownAtShipLevel:
-      offense: 60.485
+      offense: 60.1925
       defense: 107.41113
-      energy: 211.07898
-      mobility: 23.191622
-      capacity: 133.68
+      energy: 162.73419
+      mobility: 22.125336
+      capacity: 127.3
       firePower: 12.075
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 35.681625
-      rammingPower: 4.5
+      fireRate: 6
+      sustainedDps: 36.225
+      rammingPower: 4.5855002
       healthCap: 103.7073
       healthRegen: 3.703832
-      energyCap: 190.83469
+      energyCap: 142.4899
       energyRegen: 20.24429
-      moveSpeed: 6.791621
+      moveSpeed: 5.7253366
       turnSpeed: 14
       gemCap: 83.3
-      peopleCap: 50.379997
+      peopleCap: 44
     lockedInUpgradeTree: 0
   - chassisId: StarForce_42
     upgradeTreeShipName: Star Force 39
@@ -1408,125 +1408,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 4c791772d1648804da129adc803d98d8, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 336.52612
-    powerScoreAtMaxLevel: 831.2279
+    powerScore: 301.30023
+    powerScoreAtMaxLevel: 750.72754
     powerScoreBreakdown:
-      offense: 52.035
+      offense: 51.7955
       defense: 53.505005
-      energy: 114.48
-      mobility: 66.22253
-      capacity: 79.584
+      energy: 88.032005
+      mobility: 65.27464
+      capacity: 75.06
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 3.5
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
       healthCap: 51.660004
       healthRegen: 1.845
-      energyCap: 104.4
+      energyCap: 77.952
       energyRegen: 10.08
-      moveSpeed: 6.0375
+      moveSpeed: 5.0896125
       turnSpeed: 47.7896
       gemCap: 43.86
-      peopleCap: 35.724
+      peopleCap: 31.199999
     powerScoreBreakdownAtShipLevel:
-      offense: 60.485
+      offense: 60.1925
       defense: 123.975006
-      energy: 175.44
-      mobility: 73.16728
-      capacity: 128.226
+      energy: 134.40001
+      mobility: 72.20762
+      capacity: 122.020004
       firePower: 12.075
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 35.681625
-      rammingPower: 4.5
+      fireRate: 6
+      sustainedDps: 36.225
+      rammingPower: 4.5855002
       healthCap: 119.700005
       healthRegen: 4.275
-      energyCap: 162
+      energyCap: 120.96001
       energyRegen: 13.440001
-      moveSpeed: 6.1125
+      moveSpeed: 5.1528378
       turnSpeed: 53.763298
       gemCap: 79.22
-      peopleCap: 49.005997
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_29
-    upgradeTreeShipName: Star Force 21
-    prefab: {fileID: 8867327258245706847, guid: 5fbbd96bf7602344da631be953e0ebe3, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 313.6492
-    powerScoreAtMaxLevel: 861.1559
-    powerScoreBreakdown:
-      offense: 51.7987
-      defense: 48.602623
-      energy: 117.11293
-      mobility: 35.88486
-      capacity: 82.657974
-      firePower: 7.522755
-      bulletSpeed: 12
-      fireRate: 6.775942
-      sustainedDps: 25.486876
-      rammingPower: 3.5
-      healthCap: 46.92667
-      healthRegen: 1.6759527
-      energyCap: 106.67103
-      energyRegen: 10.441905
-      moveSpeed: 4.883079
-      turnSpeed: 24.6168
-      gemCap: 46.370377
-      peopleCap: 36.2876
-    powerScoreBreakdownAtShipLevel:
-      offense: 59.8078
-      defense: 114.94703
-      energy: 199.6588
-      mobility: 39.589684
-      capacity: 137.44795
-      firePower: 10.531857
-      bulletSpeed: 12
-      fireRate: 6.775942
-      sustainedDps: 35.68162
-      rammingPower: 4.5
-      healthCap: 110.98334
-      healthRegen: 3.9636898
-      energyCap: 181.77309
-      energyRegen: 17.885717
-      moveSpeed: 5.0492353
-      turnSpeed: 27.693901
-      gemCap: 86.75114
-      peopleCap: 50.69681
+      peopleCap: 42.8
     lockedInUpgradeTree: 0
   - chassisId: StarForce_41
     upgradeTreeShipName: Star Force 37
@@ -1565,47 +1486,126 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: ecc3064fbf49a014396c8911bf2d3820, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 292.67807
-    powerScoreAtMaxLevel: 1055.0824
+    minHomePlanetLevel: 3
+    powerScore: 257.9091
+    powerScoreAtMaxLevel: 751.7777
     powerScoreBreakdown:
-      offense: 51.420765
+      offense: 51.169594
       defense: 50.37585
-      energy: 115.68001
-      mobility: 20.5
-      capacity: 73.24222
+      energy: 88.928
+      mobility: 19.8563
+      capacity: 69.212944
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 2.8857641
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 2.9405937
       healthCap: 48.638752
       healthRegen: 1.7370983
-      energyCap: 105.600006
+      energyCap: 78.848
       energyRegen: 10.08
-      moveSpeed: 4.1000004
+      moveSpeed: 3.4563003
       turnSpeed: 14
       gemCap: 41.42485
-      peopleCap: 31.81737
+      peopleCap: 27.788095
     powerScoreBreakdownAtShipLevel:
-      offense: 63.83252
-      defense: 153.2048
-      energy: 251.52002
-      mobility: 20.8
-      capacity: 143.06577
-      firePower: 13.799999
+      offense: 59.387764
+      defense: 118.92849
+      energy: 158.81601
+      mobility: 20.024899
+      capacity: 114.225555
+      firePower: 12.075
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 40.779
-      rammingPower: 4.1225204
-      healthCap: 147.92188
-      healthRegen: 5.282924
-      energyCap: 228.00002
-      energyRegen: 23.52
-      moveSpeed: 4.3999996
+      fireRate: 6
+      sustainedDps: 36.225
+      rammingPower: 3.7807636
+      healthCap: 114.82751
+      healthRegen: 4.1009827
+      energyCap: 139.776
+      energyRegen: 19.04
+      moveSpeed: 3.6248994
       turnSpeed: 14
-      gemCap: 93.049706
-      peopleCap: 50.016056
+      gemCap: 75.84142
+      peopleCap: 38.38413
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_29
+    upgradeTreeShipName: Star Force 21
+    prefab: {fileID: 8867327258245706847, guid: 5fbbd96bf7602344da631be953e0ebe3, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 277.88593
+    powerScoreAtMaxLevel: 974.75183
+    powerScoreBreakdown:
+      offense: 51.572384
+      defense: 48.602623
+      energy: 90.0896
+      mobility: 35.118217
+      capacity: 78.06261
+      firePower: 7.522755
+      bulletSpeed: 12
+      fireRate: 6.8791285
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
+      healthCap: 46.92667
+      healthRegen: 1.6759527
+      energyCap: 79.6477
+      energyRegen: 10.441905
+      moveSpeed: 4.1164355
+      turnSpeed: 24.6168
+      gemCap: 46.370377
+      peopleCap: 31.69223
+    powerScoreBreakdownAtShipLevel:
+      offense: 63.50654
+      defense: 148.1192
+      energy: 185.36961
+      mobility: 40.636322
+      capacity: 157.51044
+      firePower: 12.036408
+      bulletSpeed: 12
+      fireRate: 6.8791285
+      sustainedDps: 41.399998
+      rammingPower: 5.0950003
+      healthCap: 143.01164
+      healthRegen: 5.1075587
+      energyCap: 163.762
+      energyRegen: 21.607622
+      moveSpeed: 4.3265395
+      turnSpeed: 29.23245
+      gemCap: 106.94151
+      peopleCap: 50.568924
     lockedInUpgradeTree: 0
   - chassisId: StarForce_30
     upgradeTreeShipName: Star Force 23
@@ -1645,46 +1645,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0346d98510cd04042868461967fc0877, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 277.88644
-    powerScoreAtMaxLevel: 961.76587
+    powerScore: 246.31847
+    powerScoreAtMaxLevel: 864.9841
     powerScoreBreakdown:
-      offense: 51.361797
+      offense: 51.148273
       defense: 46.63995
-      energy: 103.84
-      mobility: 41.488
-      capacity: 61.396484
+      energy: 79.520004
+      mobility: 40.85215
+      capacity: 57.824364
       firePower: 6.098796
       bulletSpeed: 12
-      fireRate: 8.358002
-      sustainedDps: 25.486874
-      rammingPower: 2.905
+      fireRate: 8.485281
+      sustainedDps: 25.874998
+      rammingPower: 2.960195
       healthCap: 45.031677
       healthRegen: 1.6082742
-      energyCap: 96
+      energyCap: 71.68
       energyRegen: 7.84
-      moveSpeed: 4.05
+      moveSpeed: 3.4141502
       turnSpeed: 30.12
       gemCap: 33.18905
-      peopleCap: 28.207434
+      peopleCap: 24.635313
     powerScoreBreakdownAtShipLevel:
-      offense: 62.266075
+      offense: 61.968204
       defense: 146.82005
-      energy: 204.16
-      mobility: 62.752
-      capacity: 116.05102
+      energy: 156.128
+      mobility: 62.092598
+      capacity: 110.52191
       firePower: 9.758073
       bulletSpeed: 12
-      fireRate: 8.358002
-      sustainedDps: 40.778996
-      rammingPower: 4.15
+      fireRate: 8.485281
+      sustainedDps: 41.399994
+      rammingPower: 4.2288504
       healthCap: 141.7573
       healthRegen: 5.06276
-      energyCap: 189.6
+      energyCap: 141.56801
       energyRegen: 14.56
-      moveSpeed: 4.2
+      moveSpeed: 3.5405998
       turnSpeed: 48.48
       gemCap: 72.390114
-      peopleCap: 43.660904
+      peopleCap: 38.131794
     lockedInUpgradeTree: 0
   - chassisId: StarForce_13
     upgradeTreeShipName: Star Force 4
@@ -1724,46 +1724,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: a0677317087b6c842b5e57c90fb6a6bb, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 356.7743
-    powerScoreAtMaxLevel: 1244.9292
+    powerScore: 324.21036
+    powerScoreAtMaxLevel: 1145.4376
     powerScoreBreakdown:
-      offense: 52.035
+      offense: 51.7955
       defense: 70.56612
-      energy: 104.23041
-      mobility: 86.54907
-      capacity: 80.454094
+      energy: 79.83137
+      mobility: 85.90687
+      capacity: 75.98125
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 3.5
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
       healthCap: 68.132805
       healthRegen: 2.4333138
-      energyCap: 96.312004
+      energyCap: 71.912964
       energyRegen: 7.918401
-      moveSpeed: 4.0905
+      moveSpeed: 3.4482913
       turnSpeed: 65.47579
       gemCap: 45.134
-      peopleCap: 35.320095
+      peopleCap: 30.847246
     powerScoreBreakdownAtShipLevel:
-      offense: 64.71
+      offense: 64.391
       defense: 235.43678
-      energy: 204.90561
-      mobility: 100.818794
-      capacity: 163.74162
+      energy: 156.7216
+      mobility: 100.1528
+      capacity: 156.50606
       firePower: 13.799999
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 40.779
-      rammingPower: 5
+      fireRate: 6
+      sustainedDps: 41.399998
+      rammingPower: 5.0950003
       healthCap: 227.31827
       healthRegen: 8.118508
-      energyCap: 190.20001
+      energyCap: 142.016
       energyRegen: 14.7056
-      moveSpeed: 4.2419996
+      moveSpeed: 3.5760057
       turnSpeed: 77.7525
       gemCap: 106.60556
-      peopleCap: 57.136063
+      peopleCap: 49.900494
     lockedInUpgradeTree: 0
   - chassisId: StarForce_14
     upgradeTreeShipName: Star Force 7
@@ -1803,46 +1803,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: aba5010cb2454d544966cc65bf3611d0, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 300.85312
-    powerScoreAtMaxLevel: 1114.2028
+    powerScore: 268.81815
+    powerScoreAtMaxLevel: 1016.4819
     powerScoreBreakdown:
-      offense: 56.250782
+      offense: 55.97152
       defense: 69.46484
-      energy: 103.84
-      mobility: 34.81623
-      capacity: 67.22853
+      energy: 79.520004
+      mobility: 34.180378
+      capacity: 63.189384
       firePower: 15.451922
       bulletSpeed: 12
-      fireRate: 3.2988608
-      sustainedDps: 25.48687
-      rammingPower: 3.5
+      fireRate: 3.3490973
+      sustainedDps: 25.874994
+      rammingPower: 3.5665002
       healthCap: 67.0695
       healthRegen: 2.3953393
-      energyCap: 96
+      energyCap: 71.68
       energyRegen: 7.84
-      moveSpeed: 4.05
+      moveSpeed: 3.4141502
       turnSpeed: 24.42976
       gemCap: 35.33322
-      peopleCap: 31.895308
+      peopleCap: 27.856165
     powerScoreBreakdownAtShipLevel:
-      offense: 73.021935
+      offense: 72.66318
       defense: 236.2649
-      energy: 204.16
-      mobility: 40.2339
-      capacity: 124.52985
+      energy: 156.128
+      mobility: 39.574497
+      capacity: 118.331345
       firePower: 24.723076
       bulletSpeed: 12
-      fireRate: 3.2988608
-      sustainedDps: 40.778996
-      rammingPower: 5
+      fireRate: 3.3490973
+      sustainedDps: 41.399994
+      rammingPower: 5.0950003
       healthCap: 228.11783
       healthRegen: 8.147065
-      energyCap: 189.6
+      energyCap: 141.56801
       energyRegen: 14.56
-      moveSpeed: 4.2
+      moveSpeed: 3.5405998
       turnSpeed: 29.010342
       gemCap: 75.58305
-      peopleCap: 48.94679
+      peopleCap: 42.748287
     lockedInUpgradeTree: 0
   - chassisId: StarForce_37
     upgradeTreeShipName: Star Force 32
@@ -1882,125 +1882,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 30b846cd9d84822458d28fd12c157360, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 393.91586
-    powerScoreAtMaxLevel: 1641.6436
+    powerScore: 339.87354
+    powerScoreAtMaxLevel: 1435.7991
     powerScoreBreakdown:
-      offense: 65.81068
+      offense: 65.71118
       defense: 57.69335
-      energy: 182.30402
-      mobility: 39.5475
-      capacity: 77.20198
+      energy: 138.8016
+      mobility: 38.689102
+      capacity: 72.958275
       firePower: 13.120539
       bulletSpeed: 12
-      fireRate: 15.540139
-      sustainedDps: 50.97375
-      rammingPower: 3.1499999
+      fireRate: 15.776791
+      sustainedDps: 51.75
+      rammingPower: 3.20985
       healthCap: 55.703926
       healthRegen: 1.9894258
-      energyCap: 171.72002
+      energyCap: 128.2176
       energyRegen: 10.584001
-      moveSpeed: 5.4675
+      moveSpeed: 4.6091027
       turnSpeed: 27.2
       gemCap: 43.691345
-      peopleCap: 33.510635
+      peopleCap: 29.26693
     powerScoreBreakdownAtShipLevel:
-      offense: 86.10711
+      offense: 85.89781
       defense: 216.31891
-      energy: 419.04
-      mobility: 54.5375
-      capacity: 180.91788
+      energy: 318.62878
+      mobility: 53.63671
+      capacity: 173.27136
       firePower: 23.616972
       bulletSpeed: 12
-      fireRate: 15.540139
-      sustainedDps: 91.75275
-      rammingPower: 4.95
+      fireRate: 15.776791
+      sustainedDps: 93.15
+      rammingPower: 5.04405
       healthCap: 208.85963
       healthRegen: 7.4592714
-      energyCap: 396.36002
+      energyCap: 295.9488
       energyRegen: 22.68
-      moveSpeed: 5.7374997
+      moveSpeed: 4.8367124
       turnSpeed: 40
       gemCap: 120.53671
-      peopleCap: 60.381172
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_43
-    upgradeTreeShipName: Star Force 40
-    prefab: {fileID: 729361060419847743, guid: eb334845144045c4590466bdb9237451, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 377.1239
-    powerScoreAtMaxLevel: 1600.8687
-    powerScoreBreakdown:
-      offense: 52.035
-      defense: 69.46111
-      energy: 121.63226
-      mobility: 65.276695
-      capacity: 95.03
-      firePower: 8.625
-      bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 3.5
-      healthCap: 67.0659
-      healthRegen: 2.3952105
-      energyCap: 110.10108
-      energyRegen: 11.531184
-      moveSpeed: 6.9066987
-      turnSpeed: 46.799995
-      gemCap: 56.100002
-      peopleCap: 38.93
-    powerScoreBreakdownAtShipLevel:
-      offense: 68.935
-      defense: 280.00482
-      energy: 248.66597
-      mobility: 101.32829
-      capacity: 247.27002
-      firePower: 15.525
-      bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 45.876373
-      rammingPower: 5.5
-      healthCap: 270.3495
-      healthRegen: 9.655338
-      energyCap: 229.44733
-      energyRegen: 19.21864
-      moveSpeed: 7.078294
-      turnSpeed: 78
-      gemCap: 171.70001
-      peopleCap: 75.57
+      peopleCap: 52.73465
     lockedInUpgradeTree: 0
   - chassisId: StarForce_28
     upgradeTreeShipName: Star Force 20
@@ -2040,46 +1961,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 283f77018a6bfc14f9693d1242517c7d, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 421.66113
-    powerScoreAtMaxLevel: 1786.5157
+    powerScore: 366.14792
+    powerScoreAtMaxLevel: 1566.277
     powerScoreBreakdown:
-      offense: 66.12771
+      offense: 66.03135
       defense: 56.310417
-      energy: 186.25568
-      mobility: 53.403847
-      capacity: 90.42372
+      energy: 141.93578
+      mobility: 52.57358
+      capacity: 85.60068
       firePower: 13.31813
       bulletSpeed: 12
-      fireRate: 15.309582
-      sustainedDps: 50.97375
-      rammingPower: 3.5
+      fireRate: 15.542723
+      sustainedDps: 51.75
+      rammingPower: 3.5665002
       healthCap: 54.36868
       healthRegen: 1.9417384
-      energyCap: 174.94696
+      energyCap: 130.62706
       energyRegen: 11.308722
-      moveSpeed: 5.288307
+      moveSpeed: 4.458043
       turnSpeed: 38.205887
       gemCap: 52.33827
-      peopleCap: 38.085453
+      peopleCap: 33.262405
     powerScoreBreakdownAtShipLevel:
-      offense: 86.78221
+      offense: 86.57986
       defense: 212.5735
-      energy: 444.28387
-      mobility: 64.747955
-      capacity: 224.23862
+      energy: 338.68164
+      mobility: 63.861183
+      capacity: 215.20337
       firePower: 23.972633
       bulletSpeed: 12
-      fireRate: 15.309582
-      sustainedDps: 91.75275
-      rammingPower: 5.5
+      fireRate: 15.542723
+      sustainedDps: 93.15
+      rammingPower: 5.6045003
       healthCap: 205.24338
       healthRegen: 7.33012
-      energyCap: 416.8509
+      energyCap: 311.24866
       energyRegen: 27.432976
-      moveSpeed: 5.6482234
+      moveSpeed: 4.761452
       turnSpeed: 47.75736
       gemCap: 152.89134
-      peopleCap: 71.34727
+      peopleCap: 62.312027
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_43
+    upgradeTreeShipName: Star Force 40
+    prefab: {fileID: 729361060419847743, guid: eb334845144045c4590466bdb9237451, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 339.73074
+    powerScoreAtMaxLevel: 1481.2374
+    powerScoreBreakdown:
+      offense: 51.7955
+      defense: 69.46111
+      energy: 93.73999
+      mobility: 64.192345
+      capacity: 90.100006
+      firePower: 8.625
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
+      healthCap: 67.0659
+      healthRegen: 2.3952105
+      energyCap: 82.20881
+      energyRegen: 11.531184
+      moveSpeed: 5.822347
+      turnSpeed: 46.799995
+      gemCap: 56.100002
+      peopleCap: 34
+    powerScoreBreakdownAtShipLevel:
+      offense: 68.5895
+      defense: 280.00482
+      energy: 190.53932
+      mobility: 100.217
+      capacity: 237.70001
+      firePower: 15.525
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 46.575
+      rammingPower: 5.6045003
+      healthCap: 270.3495
+      healthRegen: 9.655338
+      energyCap: 171.32068
+      energyRegen: 19.21864
+      moveSpeed: 5.9670014
+      turnSpeed: 78
+      gemCap: 171.70001
+      peopleCap: 66
     lockedInUpgradeTree: 0
   - chassisId: StarForce_21
     upgradeTreeShipName: Star Force 11
@@ -2119,46 +2119,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0df67b4ad9e62fb4f9d8965ff8038b47, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 415.11334
-    powerScoreAtMaxLevel: 1810.7961
+    powerScore: 348.53336
+    powerScoreAtMaxLevel: 1544.5518
     powerScoreBreakdown:
-      offense: 80.92007
+      offense: 80.933495
       defense: 53.432816
-      energy: 222.59926
-      mobility: 18.817326
-      capacity: 77.93591
+      energy: 167.62701
+      mobility: 18.437805
+      capacity: 73.57922
       firePower: 20.901476
       bulletSpeed: 12
-      fireRate: 22.518593
-      sustainedDps: 76.460625
-      rammingPower: 3.5
+      fireRate: 22.861515
+      sustainedDps: 77.625
+      rammingPower: 3.5665002
       healthCap: 51.590305
       healthRegen: 1.8425109
-      energyCap: 216.99567
+      energyCap: 162.02342
       energyRegen: 5.6035857
-      moveSpeed: 2.4173257
+      moveSpeed: 2.0378056
       turnSpeed: 14
       gemCap: 43.533085
-      peopleCap: 34.40283
+      peopleCap: 30.046139
     powerScoreBreakdownAtShipLevel:
-      offense: 107.64125
+      offense: 107.548676
       defense: 207.9062
-      energy: 530.2359
-      mobility: 19.021872
-      capacity: 187.22978
+      energy: 399.6505
+      mobility: 18.610239
+      capacity: 179.23024
       firePower: 37.622658
       bulletSpeed: 12
-      fireRate: 22.518593
-      sustainedDps: 137.62912
-      rammingPower: 5.5
+      fireRate: 22.861515
+      sustainedDps: 139.72499
+      rammingPower: 5.6045003
       healthCap: 200.73703
       healthRegen: 7.169179
-      energyCap: 515.4686
+      energyCap: 384.88324
       energyRegen: 14.767272
-      moveSpeed: 2.6218722
+      moveSpeed: 2.2102382
       turnSpeed: 14
       gemCap: 124.06099
-      peopleCap: 63.168797
+      peopleCap: 55.169254
     lockedInUpgradeTree: 0
   - chassisId: StarForce_24
     upgradeTreeShipName: Star Force 15
@@ -2198,46 +2198,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 66f6397f0af10b74eadf24222a9becdd, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 435.19403
-    powerScoreAtMaxLevel: 1848.2322
+    powerScore: 365.20682
+    powerScoreAtMaxLevel: 1574.5935
     powerScoreBreakdown:
-      offense: 81.604996
+      offense: 81.555
       defense: 47.99821
-      energy: 234.22081
-      mobility: 20.531
-      capacity: 86.56921
+      energy: 176.91072
+      mobility: 19.882433
+      capacity: 81.70438
       firePower: 25.875
       bulletSpeed: 12
-      fireRate: 17.73
-      sustainedDps: 76.460625
-      rammingPower: 4
+      fireRate: 18
+      sustainedDps: 77.625
+      rammingPower: 4.076
       healthCap: 46.3431
       healthRegen: 1.6551108
-      energyCap: 226.22401
+      energyCap: 168.91393
       energyRegen: 7.9968
-      moveSpeed: 4.1309996
+      moveSpeed: 3.4824326
       turnSpeed: 14
       gemCap: 48.15385
-      peopleCap: 38.415356
+      peopleCap: 33.55053
     powerScoreBreakdownAtShipLevel:
-      offense: 114.305
+      offense: 114.187
       defense: 180.34344
-      energy: 541.728
-      mobility: 20.735
-      capacity: 225.87225
+      energy: 408.83136
+      mobility: 20.054405
+      capacity: 215.5626
       firePower: 46.575
       bulletSpeed: 12
-      fireRate: 17.73
-      sustainedDps: 137.62912
-      rammingPower: 8
+      fireRate: 18
+      sustainedDps: 139.72499
+      rammingPower: 8.152
       healthCap: 174.12471
       healthRegen: 6.218739
-      energyCap: 524.59204
+      energyCap: 391.69537
       energyRegen: 17.136
-      moveSpeed: 4.335
+      moveSpeed: 3.654405
       turnSpeed: 14
       gemCap: 144.46155
-      peopleCap: 81.41071
+      peopleCap: 71.10106
     lockedInUpgradeTree: 0
   - chassisId: StarForce_01
     upgradeTreeShipName: Star Force 1
@@ -2277,46 +2277,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 4e10b450f6abb8d47af4384a0e86a7fc, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 313.36844
-    powerScoreAtMaxLevel: 1647.0613
+    powerScore: 277.46362
+    powerScoreAtMaxLevel: 1483.1528
     powerScoreBreakdown:
-      offense: 51.69284
+      offense: 51.459583
       defense: 51.591908
-      energy: 119.91477
-      mobility: 38.007053
-      capacity: 74.08815
+      energy: 92.29292
+      mobility: 37.360542
+      capacity: 69.904434
       firePower: 7.836167
       bulletSpeed: 12
-      fireRate: 6.5049343
-      sustainedDps: 25.486877
-      rammingPower: 3.3517401
+      fireRate: 6.6039944
+      sustainedDps: 25.875002
+      rammingPower: 3.4154234
       healthCap: 49.812878
       healthRegen: 1.7790313
-      energyCap: 109.0336
+      energyCap: 81.41175
       energyRegen: 10.881172
-      moveSpeed: 4.1178837
+      moveSpeed: 3.471376
       turnSpeed: 27.145359
       gemCap: 41.051178
-      peopleCap: 33.036972
+      peopleCap: 28.853252
     powerScoreBreakdownAtShipLevel:
-      offense: 71.92311
+      offense: 71.555336
       defense: 236.05687
-      energy: 367.48862
-      mobility: 62.990612
-      capacity: 197.81357
+      energy: 283.83755
+      mobility: 62.251568
+      capacity: 189.43414
       firePower: 15.672334
       bulletSpeed: 12
-      fireRate: 6.5049343
-      sustainedDps: 50.973755
-      rammingPower: 5.74584
+      fireRate: 6.6039944
+      sustainedDps: 51.750004
+      rammingPower: 5.8550115
       healthCap: 227.91698
       healthRegen: 8.139893
-      energyCap: 330.20157
+      energyCap: 246.5505
       energyRegen: 37.287037
-      moveSpeed: 4.7073
+      moveSpeed: 3.968254
       turnSpeed: 48.35766
       gemCap: 131.64494
-      peopleCap: 66.16863
+      peopleCap: 57.7892
     lockedInUpgradeTree: 0
   - chassisId: StarForce_36
     upgradeTreeShipName: Star Force 31
@@ -2356,46 +2356,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0ba79a04547a5bb4d86e381d31665d94, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 334.2862
-    powerScoreAtMaxLevel: 1669.6622
+    powerScore: 297.9475
+    powerScoreAtMaxLevel: 1496.1462
     powerScoreBreakdown:
-      offense: 52.035
+      offense: 51.7955
       defense: 46.375175
-      energy: 130.944
-      mobility: 53.464764
-      capacity: 75.732704
+      energy: 101.0912
+      mobility: 52.627956
+      capacity: 71.46813
       firePower: 8.625
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 25.486876
-      rammingPower: 3.5
+      fireRate: 6
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
       healthCap: 44.77603
       healthRegen: 1.5991437
-      energyCap: 117.840004
+      energyCap: 87.9872
       energyRegen: 13.104001
-      moveSpeed: 5.329999
+      moveSpeed: 4.4931893
       turnSpeed: 38.41742
       gemCap: 42.057262
-      peopleCap: 33.67544
+      peopleCap: 29.410868
     powerScoreBreakdownAtShipLevel:
-      offense: 73.16
+      offense: 72.788
       defense: 206.9999
-      energy: 392.864
-      mobility: 80.10302
-      capacity: 208.71448
+      energy: 304.03522
+      mobility: 79.16416
+      capacity: 199.98074
       firePower: 17.25
       bulletSpeed: 12
-      fireRate: 5.91
-      sustainedDps: 50.97375
-      rammingPower: 6
+      fireRate: 6
+      sustainedDps: 51.75
+      rammingPower: 6.1140003
       healthCap: 199.86197
       healthRegen: 7.137926
-      energyCap: 350.64
+      energyCap: 261.81122
       energyRegen: 42.223995
-      moveSpeed: 5.9800005
+      moveSpeed: 5.0411406
       turnSpeed: 61.0159
       gemCap: 139.74814
-      peopleCap: 68.96633
+      peopleCap: 60.232605
     lockedInUpgradeTree: 0
   - chassisId: StarForce_35
     upgradeTreeShipName: Star Force 29
@@ -2435,46 +2435,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 62707ce8b188d5d4e9c6f8c3e7cb6367, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 355.21204
-    powerScoreAtMaxLevel: 1812.6997
+    powerScore: 318.36398
+    powerScoreAtMaxLevel: 1670.1909
     powerScoreBreakdown:
-      offense: 51.872337
+      offense: 51.66471
       defense: 61.185875
-      energy: 121.09947
-      mobility: 59.829742
-      capacity: 86.619995
+      energy: 93.28513
+      mobility: 58.912785
+      capacity: 81.979996
       firePower: 6.3693075
       bulletSpeed: 12
-      fireRate: 8.003028
-      sustainedDps: 25.486876
-      rammingPower: 3.5
+      fireRate: 8.124902
+      sustainedDps: 25.875
+      rammingPower: 3.5665002
       healthCap: 59.07602
       healthRegen: 2.1098573
-      energyCap: 109.793434
+      energyCap: 81.979095
       energyRegen: 11.306039
-      moveSpeed: 5.8404922
+      moveSpeed: 4.923535
       turnSpeed: 43.435978
       gemCap: 49.98
-      peopleCap: 36.639996
+      peopleCap: 31.999998
     powerScoreBreakdownAtShipLevel:
-      offense: 70.741646
+      offense: 70.40152
       defense: 292.07773
-      energy: 314.47162
-      mobility: 110.937675
-      capacity: 251.94
+      energy: 241.76138
+      mobility: 109.96412
+      capacity: 242.08
       firePower: 12.738615
       bulletSpeed: 12
-      fireRate: 8.003028
-      sustainedDps: 50.97375
-      rammingPower: 6
+      fireRate: 8.124902
+      sustainedDps: 51.75
+      rammingPower: 6.1140003
       healthCap: 282.00607
       healthRegen: 10.071645
-      energyCap: 287.0141
+      energyCap: 214.30386
       energyRegen: 27.457525
-      moveSpeed: 6.2010164
+      moveSpeed: 5.227457
       turnSpeed: 87.56416
       gemCap: 174.08
-      peopleCap: 77.86
+      peopleCap: 68
     lockedInUpgradeTree: 0
   - chassisId: StarForce_08
     upgradeTreeShipName: Star Force 3
@@ -2514,46 +2514,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 855d5d0a2669dc741aa56882a778c450, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 407.64127
-    powerScoreAtMaxLevel: 2321.7588
+    powerScore: 369.69275
+    powerScoreAtMaxLevel: 2172.5906
     powerScoreBreakdown:
-      offense: 51.888985
+      offense: 51.682556
       defense: 88.643524
-      energy: 121.32985
-      mobility: 50.76984
-      capacity: 118.63287
+      energy: 93.468864
+      mobility: 49.84913
+      capacity: 112.948654
       firePower: 6.3073764
       bulletSpeed: 12
-      fireRate: 8.08161
-      sustainedDps: 25.486877
-      rammingPower: 3.5
+      fireRate: 8.2046795
+      sustainedDps: 25.875002
+      rammingPower: 3.5665002
       healthCap: 85.58685
       healthRegen: 3.0566733
-      energyCap: 109.97755
+      energyCap: 82.11656
       energyRegen: 11.352305
-      moveSpeed: 5.8643928
+      moveSpeed: 4.943683
       turnSpeed: 36.07112
       gemCap: 73.74716
-      peopleCap: 44.885708
+      peopleCap: 39.201492
     powerScoreBreakdownAtShipLevel:
-      offense: 70.696365
+      offense: 70.35743
       defense: 431.43573
-      energy: 315.05133
-      mobility: 89.80343
-      capacity: 389.7929
+      energy: 242.2227
+      mobility: 88.82589
+      capacity: 376.4312
       firePower: 12.614753
       bulletSpeed: 12
-      fireRate: 8.08161
-      sustainedDps: 50.973755
-      rammingPower: 6
+      fireRate: 8.2046795
+      sustainedDps: 51.750004
+      rammingPower: 6.1140003
       healthCap: 416.55862
       healthRegen: 14.877092
-      energyCap: 287.48145
+      energyCap: 214.65282
       energyRegen: 27.569885
-      moveSpeed: 6.2263923
+      moveSpeed: 5.2488484
       turnSpeed: 69.69859
       gemCap: 284.28177
-      peopleCap: 105.51112
+      peopleCap: 92.14945
     lockedInUpgradeTree: 0
   - chassisId: StarForce_34
     upgradeTreeShipName: Star Force 27
@@ -2593,46 +2593,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: d6c025f006d1e72419fcb5f3371a483a, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 413.74887
-    powerScoreAtMaxLevel: 2156.8914
+    powerScore: 361.6526
+    powerScoreAtMaxLevel: 1924.1952
     powerScoreBreakdown:
-      offense: 66.57
+      offense: 66.4205
       defense: 68.04643
-      energy: 171.5183
-      mobility: 46.948593
-      capacity: 95.03
+      energy: 130.19957
+      mobility: 46.265865
+      capacity: 90.100006
       firePower: 17.25
       bulletSpeed: 12
-      fireRate: 11.82
-      sustainedDps: 50.97375
-      rammingPower: 3.5
+      fireRate: 12
+      sustainedDps: 51.75
+      rammingPower: 3.5665002
       healthCap: 65.700005
       healthRegen: 2.3464286
-      energyCap: 163.10028
+      energyCap: 121.78155
       energyRegen: 8.41802
-      moveSpeed: 4.348594
+      moveSpeed: 3.665865
       turnSpeed: 34
       gemCap: 56.100002
-      peopleCap: 38.93
+      peopleCap: 34
     powerScoreBreakdownAtShipLevel:
-      offense: 96.32
+      offense: 96.038
       defense: 322.05536
-      energy: 451.08295
-      mobility: 70.217026
-      capacity: 285.33002
+      energy: 341.98767
+      mobility: 69.49216
+      capacity: 274.6
       firePower: 34.5
       bulletSpeed: 12
-      fireRate: 11.82
-      sustainedDps: 101.9475
-      rammingPower: 6
+      fireRate: 12
+      sustainedDps: 103.5
+      rammingPower: 6.1140003
       healthCap: 310.95
       healthRegen: 11.105358
-      energyCap: 430.6392
+      energyCap: 321.5439
       energyRegen: 20.443762
-      moveSpeed: 4.617026
+      moveSpeed: 3.8921528
       turnSpeed: 54
       gemCap: 200.6
-      peopleCap: 84.729996
+      peopleCap: 74
     lockedInUpgradeTree: 0
   - chassisId: StarForce_38
     upgradeTreeShipName: Star Force 33
@@ -2672,46 +2672,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 7e3f047d90846914f9a0ec12edf41ebc, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 473.8166
-    powerScoreAtMaxLevel: 2645.2788
+    powerScore: 417.57797
+    powerScoreAtMaxLevel: 2394.6855
     powerScoreBreakdown:
-      offense: 66.34046
+      offense: 66.216484
       defense: 98.059204
-      energy: 188.16
-      mobility: 52.684513
-      capacity: 98.512314
+      energy: 143.472
+      mobility: 51.730736
+      capacity: 93.501465
       firePower: 15.344356
       bulletSpeed: 12
-      fireRate: 13.496105
-      sustainedDps: 50.97375
-      rammingPower: 3.5
+      fireRate: 13.70163
+      sustainedDps: 51.75
+      rammingPower: 3.5665002
       healthCap: 94.67785
       healthRegen: 3.3813515
-      energyCap: 176.40001
+      energyCap: 131.712
       energyRegen: 11.76
-      moveSpeed: 6.075
+      moveSpeed: 5.121225
       turnSpeed: 37.20008
       gemCap: 58.943844
-      peopleCap: 39.56847
+      peopleCap: 34.557617
     powerScoreBreakdownAtShipLevel:
-      offense: 94.184814
+      offense: 93.928345
       defense: 494.79132
-      energy: 492.96002
-      mobility: 78.22427
-      capacity: 306.22388
+      energy: 375.312
+      mobility: 77.211624
+      capacity: 295.00873
       firePower: 30.688711
       bulletSpeed: 12
-      fireRate: 13.496105
-      sustainedDps: 101.9475
-      rammingPower: 6
+      fireRate: 13.70163
+      sustainedDps: 103.5
+      rammingPower: 6.1140003
       healthCap: 477.72955
       healthRegen: 17.06177
-      energyCap: 464.40002
+      energyCap: 346.752
       energyRegen: 28.56
-      moveSpeed: 6.45
+      moveSpeed: 5.43735
       turnSpeed: 59.08248
       gemCap: 217.66304
-      peopleCap: 88.56082
+      peopleCap: 77.345695
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red
