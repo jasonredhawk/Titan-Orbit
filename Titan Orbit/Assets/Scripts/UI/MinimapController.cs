@@ -358,6 +358,18 @@ namespace TitanOrbit.UI
         private Dictionary<Transform, Image> edgeMarkerImages = new Dictionary<Transform, Image>();
         private Dictionary<Transform, bool> edgeMarkerIsHomePlanet = new Dictionary<Transform, bool>();
 
+        /// <summary>
+        /// Crown per planet disc or rim arrow, keyed by that icon. Only standing capitals ever get one,
+        /// so this holds a handful of entries.
+        /// </summary>
+        readonly Dictionary<Transform, Image> _capitalCrowns = new Dictionary<Transform, Image>();
+
+        /// <summary>Red alarm ring per planet disc, keyed by that disc. Made the first time it is attacked.</summary>
+        readonly Dictionary<Transform, Image> _attackRings = new Dictionary<Transform, Image>();
+
+        /// <summary>Alarm red, the same colour as the attack banner's rail.</summary>
+        static readonly Color AttackFlashColor = new Color(0.95f, 0.30f, 0.20f, 1f);
+
         private float lastEntityCacheRefreshTime = -999f;
         /// <summary>
         /// Next Unity frame we may <see cref="RefreshEntityCache"/> while the local ship
@@ -3956,11 +3968,86 @@ namespace TitanOrbit.UI
                 blipRt.gameObject.SetActive(true);
                 UpdatePlanetBlip(blipRt, planet, planetBlipColor, planetBlipSize, worldToMinimapScale);
                 ApplyRespawnSelectPlanetTint(blipRt, planet);
+                UpdateCapitalCrown(blipRt, planet, Mathf.Clamp(planetBlipSize * 0.6f, 11f, 30f), 0.5f, 0f);
+                UpdateAttackRing(blipRt, planet);
             }
             else
             {
                 EnsureBlip(planet.transform, () => CreatePlanetBlip(planet, planetBlipColor, planetBlipSize, worldToMinimapScale));
             }
+        }
+
+        /// <summary>
+        /// Shows the gold crown on a planet disc or a rim arrow while that planet is a team's original
+        /// home. Turns it off the moment the planet is captured.
+        /// </summary>
+        /// <param name="icon">The disc or arrow the crown sits on.</param>
+        /// <param name="planet">Planet the icon stands for.</param>
+        /// <param name="width">Crown width in minimap pixels.</param>
+        /// <param name="lift">Where the crown sits, as a share of the icon's height above its centre.</param>
+        /// <param name="iconAngle">Icon rotation in degrees. The crown turns back by this so it stays upright.</param>
+        void UpdateCapitalCrown(
+            RectTransform icon, MinimapBlipAnchor planet, float width, float lift, float iconAngle)
+        {
+            bool show = TeamElimination.IsStandingCapital(planet.PlanetId, planet.IsHomePlanet, planet.Team);
+            _capitalCrowns.TryGetValue(icon, out Image crown);
+            if (!show)
+            {
+                if (crown != null && crown.gameObject.activeSelf)
+                    crown.gameObject.SetActive(false);
+                return;
+            }
+
+            if (crown == null)
+            {
+                var go = new GameObject("CapitalCrown", typeof(RectTransform));
+                go.transform.SetParent(icon, false);
+                crown = go.AddComponent<Image>();
+                crown.sprite = CapitalCrownSprite.Get();
+                crown.raycastTarget = false;
+                _capitalCrowns[icon] = crown;
+            }
+
+            if (!crown.gameObject.activeSelf)
+                crown.gameObject.SetActive(true);
+            var rt = (RectTransform)crown.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f + lift);
+            rt.sizeDelta = new Vector2(width, width * CapitalCrownSprite.Aspect);
+            rt.anchoredPosition = Vector2.zero;
+            rt.localEulerAngles = new Vector3(0f, 0f, -iconAngle);
+        }
+
+        /// <summary>
+        /// Red ring that beats outward from one of our planets while enemies are hitting it.
+        /// [TITAN-ORBIT] The server only tells the owning team, so nobody else's map flashes.
+        /// </summary>
+        void UpdateAttackRing(RectTransform disc, MinimapBlipAnchor planet)
+        {
+            bool attacked = MatchAlertFeed.IsUnderAttack(planet.PlanetId);
+            _attackRings.TryGetValue(disc, out Image ring);
+            if (!attacked)
+            {
+                if (ring != null && ring.gameObject.activeSelf)
+                    ring.gameObject.SetActive(false);
+                return;
+            }
+
+            if (ring == null)
+            {
+                ring = AddPlanetDiscLayer(disc, "AttackRing", GetPlanetDiscOutlineSprite(), AttackFlashColor, filled: false);
+                _attackRings[disc] = ring;
+            }
+
+            if (!ring.gameObject.activeSelf)
+                ring.gameObject.SetActive(true);
+
+            // Grows and fades once every 0.7 seconds. Unscaled time, so a paused Editor still beats.
+            float beat = Mathf.Repeat(Time.unscaledTime / 0.7f, 1f);
+            float scale = Mathf.Lerp(1.05f, 1.75f, beat);
+            ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            Color c = AttackFlashColor;
+            c.a = 1f - beat * 0.85f;
+            ring.color = c;
         }
 
         private void UpdateBlipPositions(Vector3 playerPos, float worldToMinimapScale)
@@ -4081,6 +4168,8 @@ namespace TitanOrbit.UI
             edgeMarkers.Clear();
             edgeMarkerImages.Clear();
             edgeMarkerIsHomePlanet.Clear();
+            _capitalCrowns.Clear();
+            _attackRings.Clear();
 
             ClearDeadAsteroidGhosts();
             lastFrameAsteroidInstanceIds.Clear();
@@ -5654,7 +5743,19 @@ namespace TitanOrbit.UI
                     // Hot-reload / already-spawned arrows: bind the name tip without recreating the marker.
                     var planetAnchor = planetTransform.GetComponent<MinimapBlipAnchor>();
                     if (planetAnchor != null)
+                    {
                         MinimapPlanetHoverTip.AttachToEdgeMarker(markerRect.gameObject, planetAnchor);
+
+                        // Off the radar is where a warning matters most, so the arrow flashes too.
+                        UpdateCapitalCrown(
+                            markerRect, planetAnchor, markerSize * 0.62f, 0f, angle * Mathf.Rad2Deg);
+                        if (img != null && MatchAlertFeed.IsUnderAttack(planetAnchor.PlanetId))
+                        {
+                            float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                            img.color = Color.Lerp(markerColor, AttackFlashColor, beat);
+                            markerRect.sizeDelta *= 1f + 0.25f * beat;
+                        }
+                    }
                 }
             }
         }

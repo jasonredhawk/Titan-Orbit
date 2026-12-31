@@ -46,5 +46,18 @@ namespace TitanOrbit.ECS
             TeamId original = CapitalOf(planet);
             return original != TeamId.None && planet.Ownership == original;
         }
+
+        /// <summary>
+        /// Same question for code that only has the loose values, such as a minimap icon.
+        /// </summary>
+        public static bool IsStandingCapital(int planetId, bool isHomePlanet, TeamId owner)
+        {
+            return IsStandingCapital(new PlanetState
+            {
+                PlanetId = planetId,
+                IsHomePlanet = isHomePlanet,
+                Ownership = owner,
+            });
+        }
     }
 }

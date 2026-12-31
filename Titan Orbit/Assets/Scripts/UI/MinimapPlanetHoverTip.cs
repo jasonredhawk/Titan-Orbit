@@ -1,5 +1,6 @@
 using TitanOrbit.Core;
 using TitanOrbit.Data;
+using TitanOrbit.ECS;
 using TitanOrbit.Game;
 using TMPro;
 using UnityEngine;
@@ -382,7 +383,9 @@ namespace TitanOrbit.UI
         /// <param name="anchor">Hovered planet blip (null-safe).</param>
         static void ApplyIdentityLines(MinimapBlipAnchor anchor)
         {
-            bool isHome = anchor != null && anchor.IsHomePlanet;
+            // Same rule as the crown: a captured capital is an ordinary planet.
+            bool isHome = anchor != null &&
+                          TeamElimination.IsStandingCapital(anchor.PlanetId, anchor.IsHomePlanet, anchor.Team);
             ApplyLine(
                 s_Chrome.HomeRoleLabel,
                 isHome ? HomePlanetRoleLabel : string.Empty,

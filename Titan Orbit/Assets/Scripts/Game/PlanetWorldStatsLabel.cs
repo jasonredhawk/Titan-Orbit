@@ -129,6 +129,12 @@ namespace TitanOrbit.Game
         /// <summary>Caption tracking (CREW / CAP rails).</summary>
         const float CaptionCharacterSpacing = 4.2f;
 
+        /// <summary>Crown width in label units, a little wider than two letters of the name.</summary>
+        const float CrownWidthLocal = 3.4f;
+
+        /// <summary>Gap between the crown and the name under it.</summary>
+        const float CrownGapLocal = 0.15f;
+
         /// <summary>Slight tracking on HOME PLANET so the stamp reads as a banner, not a caption.</summary>
         const float HomeRoleCharacterSpacing = 3.4f;
 
@@ -156,6 +162,12 @@ namespace TitanOrbit.Game
         Transform _labelRoot;
         TextMeshPro _titleText;
         TextMeshPro _homeRoleText;
+
+        /// <summary>
+        /// Gold crown above the name while this is a team's original home planet. Created only for a
+        /// planet that needs one, and switched off for good when the planet is captured.
+        /// </summary>
+        SpriteRenderer _crown;
         TextMeshPro _familyText;
         TextMeshPro _bulletTypeText;
         SpriteRenderer _identityRule;
@@ -390,6 +402,7 @@ namespace TitanOrbit.Game
                 _labelRoot = null;
                 _titleText = null;
                 _homeRoleText = null;
+                _crown = null;
                 _familyText = null;
                 _bulletTypeText = null;
                 _identityRule = null;
@@ -576,6 +589,45 @@ namespace TitanOrbit.Game
             return tmp;
         }
 
+        /// <summary>
+        /// Shows or hides the crown and parks it just above the label's top edge. The rest of the stack
+        /// keeps its place, so capturing a capital does not make the numbers jump.
+        /// </summary>
+        /// <param name="show">True while the planet is a standing capital.</param>
+        /// <param name="topY">Top of the text stack, in label units.</param>
+        void LayoutCrown(bool show, float topY)
+        {
+            if (_crown == null)
+            {
+                // Play Mode recompile drops the reference but keeps the child, so look for it first.
+                Transform existing = _labelRoot != null ? _labelRoot.Find("CapitalCrown") : null;
+                if (existing != null)
+                    _crown = existing.GetComponent<SpriteRenderer>();
+            }
+
+            if (!show)
+            {
+                if (_crown != null)
+                    _crown.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_crown == null)
+            {
+                var go = new GameObject("CapitalCrown");
+                go.transform.SetParent(_labelRoot, false);
+                _crown = go.AddComponent<SpriteRenderer>();
+                _crown.sprite = CapitalCrownSprite.Get();
+                _crown.sortingOrder = 5000;
+            }
+
+            // The sprite is exactly one unit wide, so scale is width.
+            float height = CrownWidthLocal * CapitalCrownSprite.Aspect;
+            _crown.transform.localScale = new Vector3(CrownWidthLocal, CrownWidthLocal, 1f);
+            _crown.transform.localPosition = new Vector3(0f, topY + CrownGapLocal + height * 0.5f, 0f);
+            _crown.gameObject.SetActive(true);
+        }
+
         /// <summary>Thin team-color bar that splits identity from the people stack.</summary>
         static SpriteRenderer CreateIdentityRule(Transform parent)
         {
@@ -757,7 +809,7 @@ namespace TitanOrbit.Game
         /// and population as one vertical block on the planet label.
         /// </summary>
         /// <param name="showTitle">False when this planet has no world name.</param>
-        /// <param name="showHomeRole">True only for team home worlds — the HOME PLANET stamp.</param>
+        /// <param name="showHomeRole">True only for standing capitals — the HOME PLANET stamp and the crown.</param>
         /// <param name="showFamily">False when the catalog has no family label.</param>
         /// <param name="showBulletType">False when the family has no named gun bank.</param>
         /// <param name="showContributor">False when this planet has no capture contributor.</param>
@@ -813,6 +865,7 @@ namespace TitanOrbit.Game
 
             // --- Place from the top of the centered stack ---
             float cursor = totalHeight * 0.5f;
+            LayoutCrown(showHomeRole, cursor);
             if (showTitle)
             {
                 _titleText.fontStyle = FontStyles.Bold;
@@ -1217,7 +1270,9 @@ namespace TitanOrbit.Game
             string familyName = ResolveShipFamilyName(state);
             string bulletType = ResolveShipFamilyBulletType(state);
             bool hasTitle = !string.IsNullOrEmpty(planetTitle);
-            bool showHomeRole = hasTitle && state.IsHomePlanet;
+            // Only the team that started here keeps the stamp and the crown. A captured capital is an
+            // ordinary planet, and marking it would send new players to the wrong target.
+            bool showHomeRole = hasTitle && TeamElimination.IsStandingCapital(state);
             bool hasFamily = hasTitle && !string.IsNullOrEmpty(familyName);
             bool hasBulletType = hasTitle && !string.IsNullOrEmpty(bulletType);
 
