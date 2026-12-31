@@ -1362,17 +1362,21 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Camera ground rectangle, not a circle around the ship. Static planets and rocks
-        /// outside it turn off. Gems and transports are not hidden from a stale GameObject.
+        /// outside it turn off. While the camera sees the horizon, rocks outside its real view
+        /// turn off too. Gems and transports are not hidden from a stale GameObject.
         /// </summary>
         bool TrySkipWorldBodyOutsideCamera(Entity entity, GameObject go, ProxyVisualKind kind)
         {
             if (!_proxyViewPlaced.Contains(entity))
                 return false;
 
-            float margin = kind == ProxyVisualKind.Planet
-                ? CameraGroundView.PlanetMargin
-                : CameraGroundView.BodyMargin;
-            if (!CameraGroundView.IsOutside(go.transform.position, margin))
+            Transform body = go.transform;
+            bool outside = kind == ProxyVisualKind.Asteroid
+                ? CameraGroundView.IsAsteroidOutside(body.position, body.localScale.x)
+                : CameraGroundView.IsOutside(
+                    body.position,
+                    kind == ProxyVisualKind.Planet ? CameraGroundView.PlanetMargin : CameraGroundView.BodyMargin);
+            if (!outside)
                 return false;
 
             // Gems and transports move. A stale GameObject position would hide one

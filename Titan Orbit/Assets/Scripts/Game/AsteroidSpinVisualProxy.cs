@@ -268,7 +268,7 @@ namespace TitanOrbit.Game
 
             // Root is the rock. Off-screen rocks also get deactivated by the visualizer;
             // this return covers the frame before that, and any rock left active.
-            if (CameraGroundView.IsOutside(transform.position, CameraGroundView.BodyMargin))
+            if (CameraGroundView.IsAsteroidOutside(transform.position, transform.localScale.x))
                 return;
 
             _spinPivot.Rotate(_rotationAxis, _rotationSpeed * Time.deltaTime, Space.World);
