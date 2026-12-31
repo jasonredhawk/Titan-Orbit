@@ -436,13 +436,26 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte GoalLevel6Branch;
         /// <summary>
-        /// <see cref="BotTeamOrder.ExpireTime"/> of a commander order this hull has
-        /// already finished. A later sentence has a new time, so it retasks this ship.
-        /// 0 when this hull has not finished the current order.
+        /// <see cref="BotTeamOrder.Id"/> of the team order this hull was given by
+        /// <see cref="BotOrderSplit"/>, or 0. Each AI ship works on one team order at a time.
+        /// </summary>
+        public int AssignedOrderId;
+        /// <summary>
+        /// <see cref="BotTeamOrder.Id"/> of a team order this hull has already finished.
+        /// 0 when it has not finished one.
+        /// </summary>
+        public int FinishedOrderId;
+        /// <summary>
+        /// <see cref="BotTeamOrder.ExpireTime"/> of that finished order. Giving the same order again
+        /// keeps its id but moves this time, so the ship goes back to work.
         /// </summary>
         public float FinishedOrderExpireTime;
-        /// <summary>Task that <see cref="FinishedOrderExpireTime"/> finished. Unused when that time is 0.</summary>
-        public BotTaskKind FinishedOrderTask;
+        /// <summary>
+        /// <see cref="BotTeamOrder.Id"/> of the last errand (an order for a few circled ships) this
+        /// hull finished. Kept apart from <see cref="FinishedOrderId"/>, so finishing a team order
+        /// afterwards does not send the ship back to its old errand.
+        /// </summary>
+        public int FinishedErrandId;
         /// <summary>
         /// 1 while this hull is finishing spheres already in flight before it leaves a
         /// friendly world that can no longer pack a full load. People transport must
@@ -503,6 +516,7 @@ namespace TitanOrbit.ECS
             {
                 GoalLevel6Chosen = GoalLevel6Chosen,
                 GoalLevel6Branch = GoalLevel6Branch,
+                AssignedOrderId = AssignedOrderId,
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
                 InvestPlanetId = InvestPlanetId,
                 InvestBaselineLevel = InvestBaselineLevel,
@@ -530,11 +544,27 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// One team's current commander override. <see cref="Task"/> None means the bots
+    /// One live commander order. <see cref="Task"/> None means no order, and the bots
     /// use their default program. Not ghosted.
+    /// <para>
+    /// [ECS/DOTS] A dynamic buffer is a small list that lives on an entity. Every team's orders
+    /// share the one list next to <see cref="BotTeamOrders"/>.
+    /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] There are two kinds. A team order is for everyone: players see it on screen and
+    /// <see cref="BotOrderSplit"/> shares the AI ships out between them. An errand
+    /// (<see cref="LimitAudience"/> 1) is only for the ships a player circled.
+    /// </para>
     /// </summary>
-    public struct BotTeamOrder
+    [InternalBufferCapacity(8)]
+    public struct BotTeamOrder : IBufferElementData
     {
+        /// <summary>Unique for the whole match and always growing, so a higher id is a newer order. 0 = none.</summary>
+        public int Id;
+        /// <summary>Team that must follow this order.</summary>
+        public TeamId Team;
+        /// <summary>1 to 4: the number players see on the order list and the minimap. 0 on an errand.</summary>
+        public byte Number;
         public BotTaskKind Task;
         /// <summary>
         /// <see cref="BotUpgradeNoun"/> when <see cref="Task"/> is <see cref="BotTaskKind.Upgrade"/>.
@@ -580,41 +610,13 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// Per-world commander orders, one slot per playable team. Written when a seated
-    /// commander’s Comms Matrix sentence is accepted.
+    /// The one entity that holds every live <see cref="BotTeamOrder"/>, in a buffer beside this
+    /// component. Written when a commander's Comms Matrix sentence is accepted. Server only.
     /// </summary>
     public struct BotTeamOrders : IComponentData
     {
-        public BotTeamOrder A;
-        public BotTeamOrder B;
-        public BotTeamOrder C;
-        public BotTeamOrder D;
-        public BotTeamOrder E;
-
-        public BotTeamOrder Get(TeamId team)
-        {
-            switch (team)
-            {
-                case TeamId.TeamA: return A;
-                case TeamId.TeamB: return B;
-                case TeamId.TeamC: return C;
-                case TeamId.TeamD: return D;
-                case TeamId.TeamE: return E;
-                default: return default;
-            }
-        }
-
-        public void Set(TeamId team, in BotTeamOrder order)
-        {
-            switch (team)
-            {
-                case TeamId.TeamA: A = order; break;
-                case TeamId.TeamB: B = order; break;
-                case TeamId.TeamC: C = order; break;
-                case TeamId.TeamD: D = order; break;
-                case TeamId.TeamE: E = order; break;
-            }
-        }
+        /// <summary>Id of the newest order. The next one gets this plus one.</summary>
+        public int LastId;
     }
 
     /// <summary>

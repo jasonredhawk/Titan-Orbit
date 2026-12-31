@@ -33,8 +33,9 @@ namespace TitanOrbit.ECS
         [GhostField] public int PeopleDelivered;
 
         /// <summary>
-        /// [TITAN-ORBIT] Gems this player gave away that a teammate then banked or spent.
-        /// The team's highest number holds the Quartermaster command seat.
+        /// [TITAN-ORBIT] Gems this player gave away that a teammate then banked or spent, minus the
+        /// gifts this player used. The team's highest number above 0 holds the Quartermaster command
+        /// seat. Below 0 for someone who got more than they gave, so clamp it before showing it.
         /// </summary>
         [GhostField] public int GemsShared;
 

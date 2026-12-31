@@ -32,8 +32,12 @@ namespace TitanOrbit.ECS
     /// have had anyway, so passing gems back and forth earns nothing.
     /// </para>
     /// <para>
-    /// A gift scores when it is used, not when it is caught. Gems lost to an enemy on the way to
-    /// the moon helped nobody.
+    /// The Quartermaster seat works the same way. It counts gems given minus gifts used, so a swap
+    /// leaves both players at 0 and only real giving wins the seat.
+    /// </para>
+    /// <para>
+    /// A gift counts when it is used, not when it is caught. Gems lost to an enemy on the way to
+    /// the moon helped nobody, and tossing the same gems to and fro never counts at all.
     /// </para>
     /// Server only. Every method is a no-op when the ship has no <see cref="ShipGiftCredit"/>
     /// buffer yet, and none of them change the entity's structure.
@@ -68,10 +72,6 @@ namespace TitanOrbit.ECS
                 && gem.GiftSourceNetworkId != shipNetworkId
                 && gem.GiftSourceTeam == shipTeam
                 && take > Epsilon;
-
-            // The end-of-match "Gems gifted" honor counts the catch, not the use.
-            if (isGift)
-                ShipHonorStatsLogic.AddGemsGifted(em, gem.GiftSourceNetworkId, take);
 
             if (!em.HasBuffer<ShipGiftCredit>(ship))
                 return;
@@ -137,7 +137,10 @@ namespace TitanOrbit.ECS
                 i++;
             }
 
-            return amount - math.max(0f, left);
+            // Whoever uses a gift goes down by as much as the giver went up.
+            float gifts = amount - math.max(0f, left);
+            ShipHonorStatsLogic.ChargeReceiver(em, ship, gifts);
+            return gifts;
         }
 
         /// <summary>

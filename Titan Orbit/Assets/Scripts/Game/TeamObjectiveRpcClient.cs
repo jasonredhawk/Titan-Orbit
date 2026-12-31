@@ -8,8 +8,8 @@ using UnityEngine;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Client → server messages for leaders: give an order by pointing at a planet, put gems on the
-    /// current goal, and answer truces. The server checks everything again (seat, jamming, balance).
+    /// Client → server messages for leaders: give an order by pointing at a planet, put gems on an
+    /// order, cancel one, and answer truces. The server checks everything again (seat, jamming, balance).
     /// <para>
     /// [TITAN-ORBIT] An order from here is an ordinary Comms Matrix sentence, so AI ships, chat words
     /// and the callout lines all react as if the commander had typed it. It only saves the typing.
@@ -80,11 +80,16 @@ namespace TitanOrbit.Game
             return true;
         }
 
-        /// <summary>Asks the server to move one step of gems from the player's bank onto the goal.</summary>
-        public static bool TryAddReward(int planetId)
-        {
-            return Send(new AddOrderRewardCommand { PlanetId = planetId });
-        }
+        /// <summary>Asks the server to move one step of gems from the player's bank onto an order.</summary>
+        public static bool TryAddReward(int orderId) =>
+            orderId > 0 && Send(new TeamOrderCommand { OrderId = orderId });
+
+        /// <summary>
+        /// Asks the server to call off an order. It only agrees when the local player gave it. Works
+        /// while jammed: this is a button, not a message to the team.
+        /// </summary>
+        public static bool TryCancel(int orderId) =>
+            orderId > 0 && Send(new TeamOrderCommand { OrderId = orderId, Cancel = 1 });
 
         /// <summary>Offers or accepts a truce, or with <paramref name="end"/> refuses, cancels or ends one.</summary>
         public static bool TryTruce(TeamId other, bool end) =>

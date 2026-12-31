@@ -113,8 +113,9 @@ namespace TitanOrbit.ECS
                     troopId[team] = id;
                 }
 
-                // --- Quartermaster: most gems given that teammates used ---
-                // A player who stops banking and starts giving keeps a command seat this way.
+                // --- Quartermaster: most gems given that teammates used, minus gifts they used ---
+                // A player who stops banking and starts giving keeps a command seat this way. Two
+                // players who only swap gems both stay at 0, and 0 never wins a seat.
                 if (row.GemsShared > 0 &&
                     TeamCommandRoleRules.IsBetterTop(
                         row.GemsShared, id, bestShared[team], quartermasterId[team]))

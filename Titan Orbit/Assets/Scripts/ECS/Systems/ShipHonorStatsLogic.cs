@@ -74,18 +74,8 @@ namespace TitanOrbit.ECS
             em.SetComponentData(ship, stats);
         }
 
-        public static void AddGemsGifted(EntityManager em, int networkId, float value)
-        {
-            if (value <= 0.0001f)
-                return;
-            if (!TryWritable(em, networkId, out Entity ship, out ShipHonorStats stats))
-                return;
-            stats.GemsGifted += value;
-            em.SetComponentData(ship, stats);
-        }
-
         /// <summary>
-        /// Pays a giver after a teammate used their gems: the shared total goes up, and the
+        /// Pays a giver after a teammate used their gems: their giving total goes up, and the
         /// points a moon deposit would have paid are added to their score. A giver who has
         /// left the match is skipped.
         /// </summary>
@@ -106,15 +96,48 @@ namespace TitanOrbit.ECS
             float owed = honors.SharedRemainder + gems;
             int whole = (int)math.floor(owed + 0.001f);
             honors.SharedRemainder = math.max(0f, owed - whole);
+            honors.GemsGifted += gems;
             em.SetComponentData(ship, honors);
-            if (whole <= 0)
+
+            var stats = em.GetComponentData<ShipMatchStats>(ship);
+            stats.GemsShared = WholeGems(honors.GemsGifted);
+            stats.Score += TeamCommanderRules.ScoreForGems(math.max(0, whole));
+            em.SetComponentData(ship, stats);
+        }
+
+        /// <summary>
+        /// Lowers a pilot's own giving total after they used gems that teammates gave them.
+        /// <para>
+        /// [TITAN-ORBIT] The Quartermaster seat is for the player who gives the most <i>more than
+        /// they get</i>. Two friends who swap full holds and bank each other's gems both end at 0,
+        /// so trading back and forth cannot earn the seat. The score is not touched: it never paid
+        /// extra for a swap.
+        /// </para>
+        /// </summary>
+        /// <param name="em">Server EntityManager.</param>
+        /// <param name="ship">Ship that used the gems.</param>
+        /// <param name="gems">How many of the gems it used were gifts.</param>
+        public static void ChargeReceiver(EntityManager em, Entity ship, float gems)
+        {
+            if (gems <= 0.0001f)
+                return;
+            if (!TryWritable(em, ship, out ShipHonorStats honors))
+                return;
+            honors.GemsGifted -= gems;
+            em.SetComponentData(ship, honors);
+            if (!em.HasComponent<ShipMatchStats>(ship))
                 return;
 
             var stats = em.GetComponentData<ShipMatchStats>(ship);
-            stats.GemsShared += whole;
-            stats.Score += TeamCommanderRules.ScoreForGems(whole);
+            stats.GemsShared = WholeGems(honors.GemsGifted);
             em.SetComponentData(ship, stats);
         }
+
+        /// <summary>
+        /// Whole gems in a giving total, rounded down, below 0 for someone who got more than they gave.
+        /// The small nudge stops 0.999999 from hiding a gem that was really used.
+        /// </summary>
+        static int WholeGems(float balance) => (int)math.floor(balance + 0.001f);
 
         public static void AddGemsMined(EntityManager em, Entity ship, float value)
         {

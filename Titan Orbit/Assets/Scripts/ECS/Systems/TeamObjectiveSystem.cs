@@ -9,9 +9,15 @@ using Unity.Transforms;
 
 namespace TitanOrbit.ECS
 {
-    /// <summary>Tuning for team goals and their rewards. One place, so the server and the menus agree.</summary>
+    /// <summary>Tuning for team orders and their rewards. One place, so the server and the menus agree.</summary>
     public static class TeamObjectiveRules
     {
+        /// <summary>
+        /// Most orders one team can have at once: one per command seat. Also the most rows a player
+        /// ever has to read.
+        /// </summary>
+        public const byte MaxOrders = TeamCommanderRules.Slots;
+
         /// <summary>
         /// How far past a planet's surface a teammate still counts as helping, in world units.
         /// Covers the orbit ring and the space where turrets and defenders fight.
@@ -24,25 +30,25 @@ namespace TitanOrbit.ECS
         /// <summary>Gems one press of the reward button adds, taken from that player's own bank.</summary>
         public const int RewardStep = 50;
 
-        /// <summary>Most gems one goal can hold. Keeps a rich player from draining their bank by mistake.</summary>
+        /// <summary>Most gems one order can hold. Keeps a rich player from draining their bank by mistake.</summary>
         public const int MaxReward = 1000;
     }
 
     /// <summary>
-    /// Server: keeps one lasting goal per team and tells that team about it.
+    /// Server: follows every team order from start to finish and tells that team about it.
     /// <para>
-    /// A commander's sentence already becomes a <see cref="BotTeamOrder"/> that AI ships follow. This
-    /// system watches those orders, turns each new team-wide one into a goal, counts who is helping,
-    /// decides when it is done, and pays any reward that players put on it.
+    /// A commander's sentence becomes a <see cref="BotTeamOrder"/> on the order list. This system
+    /// watches that list. For each order it shares out the AI ships (<see cref="BotOrderSplit"/>),
+    /// counts who is helping, decides when it is done, and pays any reward that players put on it.
     /// </para>
     /// <para>
     /// World: ServerSimulation. Looks twice a second, not every tick, and sends a message only when
     /// something changed (or every few seconds for players who just joined).
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Goal messages ignore enemy-territory jamming on purpose. Jamming stops new
-    /// words. It must not wipe the order a pilot already had, or a team would forget its plan at the
-    /// moment the attack starts. The goal card holds a brand new order back until the pilot is clear.
+    /// [TITAN-ORBIT] Order messages ignore enemy-territory jamming on purpose. Jamming stops new
+    /// words. It must not wipe the orders a pilot already had, or a team would forget its plan at the
+    /// moment the attack starts. The order list holds a brand new order back until the pilot is clear.
     /// </para>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -53,31 +59,42 @@ namespace TitanOrbit.ECS
         const double LookEverySeconds = 0.5d;
         const double RepeatSeconds = 5d;
 
-        /// <summary>Gems one player added to a goal, kept so a failed goal can be refunded.</summary>
+        /// <summary>One more than the highest <see cref="TeamId"/>, so a team can be used as an index.</summary>
+        const int TeamSlots = 6;
+
+        /// <summary>Gems one player added to an order, kept so a failed order can be refunded.</summary>
         struct Pledge
         {
             public int NetworkId;
             public int Gems;
         }
 
-        /// <summary>One team's live goal. A class, because the lists inside it are reused all match.</summary>
+        /// <summary>
+        /// What we know about one live order. A class, because the lists inside it are reused all match.
+        /// Each team has four, and an order uses the one that matches its number.
+        /// </summary>
         sealed class Goal
         {
-            public bool Active;
+            /// <summary>Order being followed, or 0 when this one is free.</summary>
+            public int OrderId;
+            public byte Number;
             public BotTaskKind Task;
             public byte UpgradeTarget;
             public int PlanetId;
             public int SubjectNetworkId;
             public int CommanderNetworkId;
-            public double EndsAt;
+
+            /// <summary>Server time the order runs out. Moves when the order is given again.</summary>
+            public float EndsAt;
             public int StartLevel;
             public int Helping;
             public int TeamSize;
+            public int AiShips;
             public int Reward;
             public double NextRepeat;
 
-            /// <summary>Expire time of the last order looked at. A new order always has a new one.</summary>
-            public float SeenOrder;
+            /// <summary>Everyone near the planet at the last look, so each player can be told "you count".</summary>
+            public readonly HashSet<int> Near = new HashSet<int>();
 
             /// <summary>Seconds each pilot has spent near the planet. Players only, no AI ships.</summary>
             public readonly Dictionary<int, float> HelpSeconds = new Dictionary<int, float>(12);
@@ -85,126 +102,244 @@ namespace TitanOrbit.ECS
             public readonly List<Pledge> Pledges = new List<Pledge>(4);
         }
 
-        readonly Goal[] _goals = new Goal[6];
+        readonly Goal[,] _goals = new Goal[TeamSlots, TeamObjectiveRules.MaxOrders];
         readonly Dictionary<int, int> _shares = new Dictionary<int, int>(12);
         EntityQuery _ships;
+        EntityQuery _pilots;
         EntityQuery _planets;
-        EntityQuery _rewards;
+        EntityQuery _commands;
+        EntityQuery _connections;
         double _nextLook;
 
         /// <summary>Caches the queries once.</summary>
         protected override void OnCreate()
         {
-            for (int i = 0; i < _goals.Length; i++)
-                _goals[i] = new Goal();
+            for (int team = 0; team < TeamSlots; team++)
+            {
+                for (int slot = 0; slot < TeamObjectiveRules.MaxOrders; slot++)
+                    _goals[team, slot] = new Goal();
+            }
+
             _ships = GetEntityQuery(
                 ComponentType.ReadOnly<ShipTag>(), ComponentType.ReadOnly<GhostOwner>(),
                 ComponentType.ReadOnly<ShipState>(), ComponentType.ReadOnly<LocalTransform>());
+            // Every ship the AI flies: spawned bots, and a player's ship while that player is away.
+            _pilots = GetEntityQuery(
+                ComponentType.ReadWrite<BotShipBrain>(), ComponentType.ReadOnly<ShipTag>(),
+                ComponentType.ReadOnly<GhostOwner>(), ComponentType.ReadOnly<ShipState>(),
+                ComponentType.ReadOnly<LocalTransform>());
             _planets = GetEntityQuery(
                 ComponentType.ReadOnly<PlanetTag>(), ComponentType.ReadOnly<PlanetState>(),
                 ComponentType.ReadOnly<LocalTransform>());
-            _rewards = GetEntityQuery(
-                ComponentType.ReadOnly<AddOrderRewardCommand>(),
+            _commands = GetEntityQuery(
+                ComponentType.ReadOnly<TeamOrderCommand>(),
                 ComponentType.ReadOnly<ReceiveRpcCommandRequest>());
+            _connections = GetEntityQuery(
+                ComponentType.ReadOnly<NetworkId>(), ComponentType.ReadOnly<NetworkStreamInGame>());
             RequireForUpdate<BotTeamOrders>();
             RequireForUpdate<MapStateSingleton>();
         }
 
-        /// <summary>Takes in rewards at once, then reviews every team's goal twice a second.</summary>
+        /// <summary>Answers button presses at once, then reviews every team's orders twice a second.</summary>
         protected override void OnUpdate()
         {
-            if (!_rewards.IsEmptyIgnoreFilter)
-                TakeRewards();
+            if (!_commands.IsEmptyIgnoreFilter)
+                TakeCommands();
 
             double now = SystemAPI.Time.ElapsedTime;
             if (now < _nextLook)
                 return;
             _nextLook = now + LookEverySeconds;
 
-            var orders = SystemAPI.GetSingleton<BotTeamOrders>();
             var map = SystemAPI.GetSingleton<MapStateSingleton>();
             int outMask = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teams) ? teams.EliminatedTeamsMask : 0;
             bool matchOver = SystemAPI.TryGetSingleton<MatchStateSingleton>(out var match)
                              && match.WinningTeam != TeamId.None;
 
+            // A copy: sending messages below creates entities, which would break a direct view.
+            using NativeArray<BotTeamOrder> orders = BotShipOrderLogic.CopyOrders(EntityManager);
             using var planets = _planets.ToComponentDataArray<PlanetState>(Allocator.Temp);
             using var planetPoses = _planets.ToComponentDataArray<LocalTransform>(Allocator.Temp);
             using var owners = _ships.ToComponentDataArray<GhostOwner>(Allocator.Temp);
             using var ships = _ships.ToComponentDataArray<ShipState>(Allocator.Temp);
             using var poses = _ships.ToComponentDataArray<LocalTransform>(Allocator.Temp);
 
-            for (int t = 1; t < _goals.Length; t++)
+            // Errands have no goal to judge, so they only need to go when their time is up.
+            for (int i = 0; i < orders.Length; i++)
+            {
+                if (orders[i].LimitAudience != 0 && !orders[i].IsActive((float)now))
+                    BotShipOrderLogic.Remove(EntityManager, orders[i].Id);
+            }
+
+            for (int t = 1; t < TeamSlots; t++)
             {
                 TeamId team = (TeamId)t;
-                Goal goal = _goals[t];
+                bool playing = !matchOver && !TeamElimination.IsOut(outMask, team);
+                if (playing)
+                    ShareOutAiShips(orders, team, planets, planetPoses, map, (float)now);
 
-                if (matchOver || TeamElimination.IsOut(outMask, team))
+                for (int slot = 0; slot < TeamObjectiveRules.MaxOrders; slot++)
                 {
-                    if (goal.Active)
-                        Finish(goal, team, TeamObjectiveStatus.Ended, now);
-                    continue;
+                    Goal goal = _goals[t, slot];
+                    int index = IndexOfOrder(orders, team, slot + 1);
+
+                    // --- The order is gone, or a new one took its number ---
+                    if (goal.OrderId != 0 && (index < 0 || orders[index].Id != goal.OrderId))
+                        Drop(goal, team, now);
+                    if (index < 0)
+                        continue;
+
+                    BotTeamOrder order = orders[index];
+                    if (!playing)
+                    {
+                        if (goal.OrderId != 0)
+                            Finish(goal, team, TeamObjectiveStatus.Ended, now);
+                        BotShipOrderLogic.Remove(EntityManager, order.Id);
+                        continue;
+                    }
+
+                    bool isNew = goal.OrderId == 0;
+                    if (isNew)
+                        Begin(goal, order, planets);
+
+                    // Given again: the same order with more time.
+                    bool changed = isNew || goal.EndsAt != order.ExpireTime;
+                    goal.EndsAt = order.ExpireTime;
+
+                    // --- Who is on it ---
+                    int planetIndex = IndexOf(planets, goal.PlanetId);
+                    int helpingBefore = goal.Helping;
+                    int sizeBefore = goal.TeamSize;
+                    int aiBefore = goal.AiShips;
+                    CountHelpers(goal, team, planetIndex, planets, planetPoses, owners, ships, poses, map);
+                    goal.AiShips = CountAiShips(order);
+                    changed |= goal.Helping != helpingBefore || goal.TeamSize != sizeBefore || goal.AiShips != aiBefore;
+
+                    // --- Done, over, or still going ---
+                    TeamObjectiveStatus status = Judge(goal, team, planetIndex, planets, now);
+                    if (status != TeamObjectiveStatus.Active)
+                    {
+                        // The AI ships on it are free again, and join the orders that are left.
+                        Finish(goal, team, status, now);
+                        BotShipOrderLogic.Remove(EntityManager, order.Id);
+                    }
+                    else if (changed || now >= goal.NextRepeat)
+                    {
+                        Announce(goal, team, TeamObjectiveStatus.Active, now);
+                    }
                 }
-
-                // --- A new order replaces the old goal ---
-                // Orders for a few circled ships are private errands, not a team goal.
-                BotTeamOrder order = orders.Get(team);
-                if (order.IsActive((float)now) && order.ExpireTime != goal.SeenOrder)
-                {
-                    goal.SeenOrder = order.ExpireTime;
-                    if (order.LimitAudience == 0)
-                        Begin(goal, team, order, planets, now);
-                }
-
-                if (!goal.Active)
-                    continue;
-
-                int planetIndex = IndexOf(planets, goal.PlanetId);
-                int helpingBefore = goal.Helping;
-                int sizeBefore = goal.TeamSize;
-                CountHelpers(goal, team, planetIndex, planets, planetPoses, owners, ships, poses, map);
-
-                // --- Done, over, or still going ---
-                TeamObjectiveStatus status = Judge(goal, team, planetIndex, planets, now);
-                if (status != TeamObjectiveStatus.Active)
-                    Finish(goal, team, status, now);
-                else if (goal.Helping != helpingBefore || goal.TeamSize != sizeBefore || now >= goal.NextRepeat)
-                    Announce(goal, team, TeamObjectiveStatus.Active, now);
             }
         }
 
-        /// <summary>Starts a goal from a fresh order. The same order given twice keeps its reward and helpers.</summary>
-        void Begin(Goal goal, TeamId team, in BotTeamOrder order, NativeArray<PlanetState> planets, double now)
+        /// <summary>
+        /// Splits one team's AI ships evenly between its live orders and writes the answer into each
+        /// ship's memory. Ships busy with an errand are left out.
+        /// </summary>
+        void ShareOutAiShips(
+            NativeArray<BotTeamOrder> orders, TeamId team, NativeArray<PlanetState> planets,
+            NativeArray<LocalTransform> planetPoses, in MapStateSingleton map, float now)
         {
-            bool same = goal.Active && goal.Task == order.Task && goal.PlanetId == order.PlanetId
-                        && goal.UpgradeTarget == order.UpgradeTarget
-                        && goal.SubjectNetworkId == order.SubjectNetworkId;
-            goal.EndsAt = order.ExpireTime;
-            goal.CommanderNetworkId = order.CommanderNetworkId;
-            if (same)
+            // --- The team's orders, oldest first ---
+            var jobs = new NativeList<BotOrderSplit.Job>(TeamObjectiveRules.MaxOrders, Allocator.Temp);
+            for (int i = 0; i < orders.Length; i++)
             {
-                Announce(goal, team, TeamObjectiveStatus.Active, now);
+                BotTeamOrder order = orders[i];
+                if (order.Team != team || order.LimitAudience != 0 || !order.IsActive(now))
+                    continue;
+                int planet = IndexOf(planets, order.PlanetId);
+                jobs.Add(new BotOrderSplit.Job
+                {
+                    Id = order.Id,
+                    Target = planet >= 0 ? planetPoses[planet].Position : order.Waypoint,
+                    HasTarget = order.Task != BotTaskKind.Mine && order.Task != BotTaskKind.Deposit
+                                && (planet >= 0 || order.Task != BotTaskKind.Upgrade),
+                    NeedsTroops = order.Task == BotTaskKind.Transport,
+                });
+            }
+
+            if (jobs.Length == 0)
+            {
+                jobs.Dispose();
                 return;
             }
 
-            if (goal.Active)
-                RefundAll(goal);
+            // --- The team's free AI ships ---
+            // A destroyed ship keeps its place, so the others do not swap orders while it respawns.
+            using var entities = _pilots.ToEntityArray(Allocator.Temp);
+            using var brains = _pilots.ToComponentDataArray<BotShipBrain>(Allocator.Temp);
+            using var owners = _pilots.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            using var ships = _pilots.ToComponentDataArray<ShipState>(Allocator.Temp);
+            using var poses = _pilots.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            var pilots = new NativeList<BotOrderSplit.Pilot>(entities.Length, Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                BotShipBrain brain = brains[i];
+                if (ships[i].Team != team || ships[i].AwaitingTeamSelection
+                    || BotOrderSplit.IsOnErrand(orders, team, owners[i].NetworkId, brain, now))
+                    continue;
 
-            // Ordering the capture of a planet that is already ours is done before it starts.
+                BotTeamOrder current = FindOrder(orders, brain.AssignedOrderId);
+                pilots.Add(new BotOrderSplit.Pilot
+                {
+                    Ship = entities[i],
+                    Position = poses[i].Position,
+                    OrderId = brain.AssignedOrderId,
+                    Finished = BotOrderSplit.IsFinished(current, brain),
+                    Hauling = current.Task == BotTaskKind.Transport && ships[i].CurrentPeople > 0,
+                    HasTroops = ships[i].CurrentPeople > 0,
+                });
+            }
+
+            BotOrderSplit.Balance(jobs.AsArray(), pilots.AsArray(), map.MapWidth, map.MapHeight);
+
+            for (int i = 0; i < pilots.Length; i++)
+            {
+                var brain = EntityManager.GetComponentData<BotShipBrain>(pilots[i].Ship);
+                if (brain.AssignedOrderId == pilots[i].OrderId)
+                    continue;
+                brain.AssignedOrderId = pilots[i].OrderId;
+                EntityManager.SetComponentData(pilots[i].Ship, brain);
+            }
+
+            pilots.Dispose();
+            jobs.Dispose();
+        }
+
+        /// <summary>AI ships that hold this order and still have work to do for it.</summary>
+        int CountAiShips(in BotTeamOrder order)
+        {
+            using var brains = _pilots.ToComponentDataArray<BotShipBrain>(Allocator.Temp);
+            int count = 0;
+            for (int i = 0; i < brains.Length; i++)
+            {
+                if (brains[i].AssignedOrderId == order.Id && !BotOrderSplit.IsFinished(order, brains[i]))
+                    count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>Starts following a new order.</summary>
+        static void Begin(Goal goal, in BotTeamOrder order, NativeArray<PlanetState> planets)
+        {
             int index = IndexOf(planets, order.PlanetId);
-            bool ours = index >= 0 && planets[index].Ownership == team;
-            bool isCapture = order.Task == BotTaskKind.Attack || order.Task == BotTaskKind.Transport;
-            goal.Active = !(isCapture && ours);
+            goal.OrderId = order.Id;
+            goal.Number = order.Number;
             goal.Task = order.Task;
             goal.UpgradeTarget = order.UpgradeTarget;
             goal.PlanetId = index >= 0 ? order.PlanetId : 0;
             goal.SubjectNetworkId = order.SubjectNetworkId;
+            goal.CommanderNetworkId = order.CommanderNetworkId;
             goal.StartLevel = index >= 0 ? planets[index].PlanetLevel : 0;
             goal.Helping = 0;
+            goal.AiShips = 0;
+            goal.Near.Clear();
             goal.HelpSeconds.Clear();
-            Announce(goal, team, goal.Active ? TeamObjectiveStatus.Active : TeamObjectiveStatus.None, now);
         }
 
-        /// <summary>Counts living teammates near the goal planet, and adds to each player's time there.</summary>
+        /// <summary>
+        /// Counts living teammates near the order's planet, and adds to each player's time there.
+        /// </summary>
         static void CountHelpers(
             Goal goal, TeamId team, int planetIndex,
             NativeArray<PlanetState> planets, NativeArray<LocalTransform> planetPoses,
@@ -213,6 +348,7 @@ namespace TitanOrbit.ECS
         {
             goal.Helping = 0;
             goal.TeamSize = 0;
+            goal.Near.Clear();
             float reach = 0f;
             float3 center = default;
             if (planetIndex >= 0)
@@ -237,6 +373,7 @@ namespace TitanOrbit.ECS
                 int id = owners[i].NetworkId;
                 if (BotShipIds.IsBot(id))
                     continue;
+                goal.Near.Add(id);
                 goal.HelpSeconds.TryGetValue(id, out float seconds);
                 goal.HelpSeconds[id] = seconds + (float)LookEverySeconds;
             }
@@ -277,7 +414,18 @@ namespace TitanOrbit.ECS
             return expired ? TeamObjectiveStatus.Ended : TeamObjectiveStatus.Active;
         }
 
-        /// <summary>Closes the goal: pays helpers when it was met, refunds the reward when it was not.</summary>
+        /// <summary>
+        /// Forgets an order that was cancelled or replaced. The reward goes back, and the row
+        /// disappears from the team's list. There is no "over" message, because a commander chose this.
+        /// </summary>
+        void Drop(Goal goal, TeamId team, double now)
+        {
+            RefundAll(goal);
+            Announce(goal, team, TeamObjectiveStatus.None, now);
+            goal.OrderId = 0;
+        }
+
+        /// <summary>Closes an order: pays helpers when it was met, refunds the reward when it was not.</summary>
         void Finish(Goal goal, TeamId team, TeamObjectiveStatus status, double now)
         {
             _shares.Clear();
@@ -286,8 +434,8 @@ namespace TitanOrbit.ECS
             else
                 RefundAll(goal);
 
-            goal.Active = false;
             Announce(goal, team, status, now);
+            goal.OrderId = 0;
             goal.Reward = 0;
             goal.Pledges.Clear();
             _shares.Clear();
@@ -343,14 +491,15 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Players may put their own banked gems on the team's current goal. The planet must match,
-        /// so a click that arrives after the order changed cannot fund the wrong thing.
+        /// Handles the two buttons on an order row. Any teammate may put their own banked gems on an
+        /// order. Only the player who gave it may cancel it. The order id must still match, so a
+        /// click that arrives late cannot touch the wrong order.
         /// </summary>
-        void TakeRewards()
+        void TakeCommands()
         {
-            using var requests = _rewards.ToEntityArray(Allocator.Temp);
-            using var commands = _rewards.ToComponentDataArray<AddOrderRewardCommand>(Allocator.Temp);
-            using var sources = _rewards.ToComponentDataArray<ReceiveRpcCommandRequest>(Allocator.Temp);
+            using var requests = _commands.ToEntityArray(Allocator.Temp);
+            using var commands = _commands.ToComponentDataArray<TeamOrderCommand>(Allocator.Temp);
+            using var sources = _commands.ToComponentDataArray<ReceiveRpcCommandRequest>(Allocator.Temp);
             using var owners = _ships.ToComponentDataArray<GhostOwner>(Allocator.Temp);
             using var ships = _ships.ToComponentDataArray<ShipState>(Allocator.Temp);
 
@@ -368,36 +517,87 @@ namespace TitanOrbit.ECS
                         team = ships[s].Team;
                 }
 
-                int t = (int)team;
-                if (t < 1 || t >= _goals.Length)
-                    continue;
-                Goal goal = _goals[t];
-                if (!goal.Active || goal.PlanetId == 0 || goal.PlanetId != commands[i].PlanetId)
+                Goal goal = FindGoal(team, commands[i].OrderId);
+                if (goal == null)
                     continue;
 
-                int gems = math.min(TeamObjectiveRules.RewardStep, TeamObjectiveRules.MaxReward - goal.Reward);
-                if (gems <= 0 || !ContributedGemsLogic.TrySpendForPlayer(EntityManager, id, gems))
+                if (commands[i].Cancel != 0)
+                {
+                    if (goal.CommanderNetworkId != id)
+                        continue;
+                    // The next look, right after this, sees that it is gone and refunds the reward.
+                    BotShipOrderLogic.Remove(EntityManager, goal.OrderId);
+                    StandDown(goal);
+                    _nextLook = 0d;
                     continue;
+                }
 
-                goal.Reward += gems;
-                int found = goal.Pledges.FindIndex(p => p.NetworkId == id);
-                if (found >= 0)
-                    goal.Pledges[found] = new Pledge { NetworkId = id, Gems = goal.Pledges[found].Gems + gems };
-                else
-                    goal.Pledges.Add(new Pledge { NetworkId = id, Gems = gems });
-                Announce(goal, team, TeamObjectiveStatus.Active, SystemAPI.Time.ElapsedTime);
+                if (goal.PlanetId != 0)
+                    AddReward(goal, team, id);
             }
 
             EntityManager.DestroyEntity(requests);
         }
 
-        /// <summary>Sends the goal to each player on the team, with that player's own share filled in.</summary>
+        /// <summary>Tells the AI ships on a cancelled order to stop, wherever they are with it.</summary>
+        void StandDown(Goal goal)
+        {
+            using var entities = _pilots.ToEntityArray(Allocator.Temp);
+            using var brains = _pilots.ToComponentDataArray<BotShipBrain>(Allocator.Temp);
+            for (int i = 0; i < entities.Length; i++)
+            {
+                BotShipBrain brain = brains[i];
+                if (brain.AssignedOrderId != goal.OrderId)
+                    continue;
+                BotOrderSplit.StandDown(goal.Task, goal.PlanetId, ref brain, (float)SystemAPI.Time.ElapsedTime);
+                EntityManager.SetComponentData(entities[i], brain);
+            }
+        }
+
+        /// <summary>Moves one step of gems from a player's bank onto an order, if they can pay.</summary>
+        void AddReward(Goal goal, TeamId team, int networkId)
+        {
+            int gems = math.min(TeamObjectiveRules.RewardStep, TeamObjectiveRules.MaxReward - goal.Reward);
+            if (gems <= 0 || !ContributedGemsLogic.TrySpendForPlayer(EntityManager, networkId, gems))
+                return;
+
+            goal.Reward += gems;
+            int found = goal.Pledges.FindIndex(p => p.NetworkId == networkId);
+            if (found >= 0)
+                goal.Pledges[found] = new Pledge { NetworkId = networkId, Gems = goal.Pledges[found].Gems + gems };
+            else
+                goal.Pledges.Add(new Pledge { NetworkId = networkId, Gems = gems });
+            Announce(goal, team, TeamObjectiveStatus.Active, SystemAPI.Time.ElapsedTime);
+        }
+
+        /// <summary>One of a team's live orders by id, or null when it is already over.</summary>
+        Goal FindGoal(TeamId team, int orderId)
+        {
+            int t = (int)team;
+            if (orderId == 0 || t < 1 || t >= TeamSlots)
+                return null;
+            for (int slot = 0; slot < TeamObjectiveRules.MaxOrders; slot++)
+            {
+                if (_goals[t, slot].OrderId == orderId)
+                    return _goals[t, slot];
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// Sends one order to each player on the team, with that player's own share and "you are
+        /// helping" filled in.
+        /// </summary>
         void Announce(Goal goal, TeamId team, TeamObjectiveStatus status, double now)
         {
             goal.NextRepeat = now + RepeatSeconds;
             var rpc = new TeamObjectiveRpc
             {
                 Status = (byte)status,
+                OrderId = goal.OrderId,
+                Number = goal.Number,
+                AiShips = (byte)math.min(255, goal.AiShips),
                 Task = (byte)goal.Task,
                 UpgradeTarget = goal.UpgradeTarget,
                 PlanetId = goal.PlanetId,
@@ -411,16 +611,15 @@ namespace TitanOrbit.ECS
 
             using var owners = _ships.ToComponentDataArray<GhostOwner>(Allocator.Temp);
             using var ships = _ships.ToComponentDataArray<ShipState>(Allocator.Temp);
-            using var links = EntityManager.CreateEntityQuery(
-                ComponentType.ReadOnly<NetworkId>(), ComponentType.ReadOnly<NetworkStreamInGame>());
-            using var connections = links.ToEntityArray(Allocator.Temp);
-            using var ids = links.ToComponentDataArray<NetworkId>(Allocator.Temp);
+            using var connections = _connections.ToEntityArray(Allocator.Temp);
+            using var ids = _connections.ToComponentDataArray<NetworkId>(Allocator.Temp);
             for (int c = 0; c < connections.Length; c++)
             {
                 for (int s = 0; s < owners.Length; s++)
                 {
                     if (owners[s].NetworkId != ids[c].Value || ships[s].Team != team)
                         continue;
+                    rpc.YouHelp = goal.Near.Contains(ids[c].Value) ? (byte)1 : (byte)0;
                     rpc.YourShare = _shares.TryGetValue(ids[c].Value, out int share) ? share : 0;
                     Entity message = EntityManager.CreateEntity();
                     EntityManager.AddComponentData(message, rpc);
@@ -429,6 +628,30 @@ namespace TitanOrbit.ECS
                     break;
                 }
             }
+        }
+
+        /// <summary>The live team order with this number, or -1.</summary>
+        static int IndexOfOrder(NativeArray<BotTeamOrder> orders, TeamId team, int number)
+        {
+            for (int i = 0; i < orders.Length; i++)
+            {
+                if (orders[i].Team == team && orders[i].Number == number)
+                    return i;
+            }
+
+            return -1;
+        }
+
+        /// <summary>The live order with this id, or an empty one.</summary>
+        static BotTeamOrder FindOrder(NativeArray<BotTeamOrder> orders, int orderId)
+        {
+            for (int i = 0; i < orders.Length; i++)
+            {
+                if (orders[i].Id == orderId && orderId != 0)
+                    return orders[i];
+            }
+
+            return default;
         }
 
         static int IndexOf(NativeArray<PlanetState> planets, int planetId)
@@ -447,7 +670,7 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// Client: stores each <see cref="TeamObjectiveRpc"/> in <see cref="TeamObjectiveFeed"/>.
-    /// No visuals here; <c>TeamObjectivePresenter</c> draws the card. World: ClientSimulation.
+    /// No visuals here; <c>TeamOrderList</c> draws the rows. World: ClientSimulation.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ClientSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]

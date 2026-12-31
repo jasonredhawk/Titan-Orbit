@@ -58,9 +58,6 @@ namespace TitanOrbit.Game
 
         static MatchAlertPresenter s_Instance;
 
-        /// <summary>True while the banner is on screen. The team goal card moves down to make room.</summary>
-        public static bool IsBannerShowing =>
-            s_Instance != null && s_Instance._group != null && s_Instance._group.gameObject.activeSelf;
 
         /// <summary>Usual distance from the top edge. Clears the speed gauges and the small numbers under them.</summary>
         const float BannerTop = 74f;
@@ -89,7 +86,10 @@ namespace TitanOrbit.Game
         const float GiftSettleSeconds = 1.2f;
 
         /// <summary>Shared total already announced. -1 until the first reading of a match.</summary>
-        int _giftsShown = -1;
+        int _giftsShown;
+
+        /// <summary>False until the total was read once. The total itself can be below 0.</summary>
+        bool _giftsRead;
 
         /// <summary>Newest shared total, and when it last went up.</summary>
         int _giftsLatest;
@@ -121,7 +121,7 @@ namespace TitanOrbit.Game
             {
                 _inMatchSince = 0f;
                 _nextSirenAt = 0f;
-                _giftsShown = -1;
+                _giftsRead = false;
                 HideNow();
                 // News from a match we are not in is worthless later, so throw it away.
                 while (MatchAlertFeed.TryDequeue(out _)) { }
@@ -162,17 +162,20 @@ namespace TitanOrbit.Game
                 return;
 
             // First reading: a player who rejoins already has a total, and that is not news.
-            if (_giftsShown < 0)
+            if (!_giftsRead)
             {
+                _giftsRead = true;
                 _giftsShown = _giftsLatest = stats.GemsShared;
                 return;
             }
 
-            if (stats.GemsShared != _giftsLatest)
-            {
-                _giftsLatest = stats.GemsShared;
+            // The total also goes down, when this player uses a gift. That is not news, so the
+            // shown number moves down with it and only gems going up are announced.
+            if (stats.GemsShared < _giftsLatest)
+                _giftsShown -= _giftsLatest - stats.GemsShared;
+            else if (stats.GemsShared > _giftsLatest)
                 _giftsChangedAt = now;
-            }
+            _giftsLatest = stats.GemsShared;
 
             int fresh = _giftsLatest - _giftsShown;
             if (fresh <= 0 || now - _giftsChangedAt < GiftSettleSeconds)

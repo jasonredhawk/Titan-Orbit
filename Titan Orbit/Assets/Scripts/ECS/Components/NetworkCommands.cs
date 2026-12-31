@@ -1055,12 +1055,24 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Server → one team: the goal their commander set, and how it is going. Sent when it
-    /// changes and every few seconds. Sent by <see cref="TeamObjectiveSystem"/>. Wire layout must
-    /// match Linux headless.
+    /// [NETCODE] Server → one team: one of the orders their commanders gave, and how it is going. A
+    /// team can have several at once, and each one is its own message. Sent when it changes and every
+    /// few seconds by <see cref="TeamObjectiveSystem"/>. Wire layout must match Linux headless.
     /// </summary>
     public struct TeamObjectiveRpc : IRpcCommand
     {
+        /// <summary><see cref="BotTeamOrder.Id"/>. The reward and cancel buttons send it back.</summary>
+        public int OrderId;
+
+        /// <summary>1 to 4: the number shown on the list and the minimap. Never 0.</summary>
+        public byte Number;
+
+        /// <summary>AI ships working on this order right now.</summary>
+        public byte AiShips;
+
+        /// <summary>1 when the player receiving this is close enough to count as helping.</summary>
+        public byte YouHelp;
+
         /// <summary><see cref="TeamObjectiveStatus"/> byte.</summary>
         public byte Status;
 
@@ -1096,13 +1108,17 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Client → server: put <see cref="TeamObjectiveRules.RewardStep"/> gems from my own
-    /// bank on my team's current goal. The server sets the amount, so a client cannot invent one.
+    /// [NETCODE] Client → server: a button on one of my team's orders. Either put
+    /// <see cref="TeamObjectiveRules.RewardStep"/> gems from my own bank on it, or call it off. The
+    /// server sets the amount and checks who may cancel, so a client cannot cheat with either.
     /// </summary>
-    public struct AddOrderRewardCommand : IRpcCommand
+    public struct TeamOrderCommand : IRpcCommand
     {
-        /// <summary>Goal planet the player was looking at. Ignored when the goal has moved on.</summary>
-        public int PlanetId;
+        /// <summary>Order the player was looking at. Ignored when that order is already over.</summary>
+        public int OrderId;
+
+        /// <summary>0 = add gems. 1 = cancel, which only the player who gave the order may do.</summary>
+        public byte Cancel;
     }
 
     /// <summary>

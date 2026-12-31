@@ -305,7 +305,7 @@ namespace TitanOrbit.ECS
         /// Half a full refill, which is how long a planet needs to grow its spare
         /// troops back from the 50% reserve. Joining a teammate skips this wait.
         /// </summary>
-        const float CaptureRestSeconds = PlanetPopulationMath.FullRefillSeconds * 0.5f;
+        internal const float CaptureRestSeconds = PlanetPopulationMath.FullRefillSeconds * 0.5f;
         /// <summary>
         /// Longest one capture may hold an upgrading ship. Past this, a ship with an
         /// empty hold goes back to upgrading instead of reloading for a world that
@@ -633,17 +633,14 @@ namespace TitanOrbit.ECS
                 : SystemAPI.Time.ElapsedTime;
 
             var em = state.EntityManager;
-            BotTeamOrders orders = default;
-            bool haveOrders = false;
-            if (SystemAPI.TryGetSingleton<BotTeamOrders>(out var orderSingleton))
-            {
-                orders = orderSingleton;
-                haveOrders = true;
-            }
-
             using var bots = _bots.ToEntityArray(Allocator.Temp);
             if (bots.Length == 0)
                 return;
+
+            // A copy, because buying a hull below can move entities and break a direct view.
+            // Which order each ship follows was already decided by BotOrderSplit.
+            using NativeArray<BotTeamOrder> orders = BotShipOrderLogic.CopyOrders(em);
+            bool haveOrders = orders.Length > 0;
 
             // No human hull in the match: keep the bots spawned, but do not mine, haul, or fight.
             if (!MatchHasHuman())
@@ -676,7 +673,7 @@ namespace TitanOrbit.ECS
                     continue;
                 var earlyShip = em.GetComponentData<ShipState>(bots[i]);
                 int earlyId = em.GetComponentData<GhostOwner>(bots[i]).NetworkId;
-                BotTeamOrder earlyOrder = orders.Get(earlyShip.Team);
+                BotTeamOrder earlyOrder = BotOrderSplit.OrderFor(orders, earlyShip.Team, earlyId, earlyBrain, now);
                 if (earlyOrder.IsActive(now) && earlyOrder.Includes(earlyId) &&
                     !OrderAlreadyFinished(earlyOrder, earlyBrain) &&
                     (OrderNeedsRetask(earlyOrder, earlyBrain) ||
@@ -725,7 +722,7 @@ namespace TitanOrbit.ECS
                     em.SetComponentData(shipEntity, new ShipInput());
                     ClearDeposit(em, shipEntity);
                     int idleId = em.GetComponentData<GhostOwner>(shipEntity).NetworkId;
-                    BotTeamOrder idleOrder = haveOrders ? orders.Get(ship.Team) : default;
+                    BotTeamOrder idleOrder = BotOrderSplit.OrderFor(orders, ship.Team, idleId, brain, now);
                     // A player's paint stays theirs. Commander skin is a bot-only copy.
                     if (BotShipIds.IsBot(idleId))
                     {
@@ -820,7 +817,7 @@ namespace TitanOrbit.ECS
                     }
                 }
 
-                BotTeamOrder liveOrder = haveOrders ? orders.Get(ship.Team) : default;
+                BotTeamOrder liveOrder = BotOrderSplit.OrderFor(orders, ship.Team, networkId, brain, now);
                 bool orderOpen = liveOrder.IsActive(now) && liveOrder.Includes(networkId)
                                  && !OrderAlreadyFinished(liveOrder, brain);
                 // A finished mine, deposit, or capture must not wait out the half-second
@@ -1344,13 +1341,12 @@ namespace TitanOrbit.ECS
             // dropped all of its troops, or once that planet is friendly, after any
             // garrison drop still aboard. This ship then uses its own program. The
             // team order stays up so a hull that is not done yet keeps following it.
-            // A new sentence has a new ExpireTime and retasks this ship.
+            // Giving the order again moves its ExpireTime and retasks this ship.
             if (order.Task != BotTaskKind.None && order.Includes(networkId) &&
                 !OrderAlreadyFinished(order, brain) &&
                 CommanderTaskDone(order, brain, ship, planets, mapW, mapH))
             {
-                brain.FinishedOrderExpireTime = order.ExpireTime;
-                brain.FinishedOrderTask = order.Task;
+                BotOrderSplit.MarkFinished(order, ref brain);
                 if (order.Task == BotTaskKind.Transport)
                     EndOrderedDrop(
                         ref brain, ship, planets, CaptureOrderPlanetId(order, planets, mapW, mapH), now);
@@ -6812,9 +6808,7 @@ namespace TitanOrbit.ECS
         /// be on its own program until that sentence is replaced.
         /// </summary>
         static bool OrderAlreadyFinished(in BotTeamOrder order, in BotShipBrain brain) =>
-            order.ExpireTime > 0f &&
-            brain.FinishedOrderExpireTime == order.ExpireTime &&
-            brain.FinishedOrderTask == order.Task;
+            BotOrderSplit.IsFinished(order, brain);
 
         /// <summary>
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
@@ -8358,7 +8352,8 @@ namespace TitanOrbit.ECS
             return false;
         }
 
-        static void ClearCapture(ref BotShipBrain brain)
+        /// <summary>Forgets the capture this hull was working on. Troops already aboard stay aboard.</summary>
+        internal static void ClearCapture(ref BotShipBrain brain)
         {
             brain.SeekTroops = 0;
             brain.CapturePlanetId = 0;

@@ -113,10 +113,13 @@ namespace TitanOrbit.ECS
                 // A fresh match has no earned seat. Until someone leads kills, gems, or
                 // troops, a teammate's task sentence can still retask the bots.
                 bool mayOrderAll = isCommander || !haveRoles || !roles.TeamHasCommandSeat(speakerTeam);
+                // Each command seat keeps one team order running, so two titles allow two orders.
+                int orderLimit = haveRoles ? math.max(1, roles.SeatsHeld(speakerTeam, networkId)) : 1;
                 if (usesCommanderWords && !isCommander)
                 {
                     BotShipOrderLogic.TryApply(
-                        em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll: false);
+                        em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now,
+                        mayOrderAll: false, orderLimit);
                     continue;
                 }
                 channel = TeamCommanderRules.ResolveDeliveryChannel(
@@ -150,7 +153,7 @@ namespace TitanOrbit.ECS
                 // A seated commander, or the only players before anyone earns a seat,
                 // can still retask every bot with a task verb that does not say You or Us.
                 BotShipOrderLogic.TryApply(
-                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll);
+                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll, orderLimit);
             }
 
             ecb.Playback(em);

@@ -372,6 +372,13 @@ namespace TitanOrbit.UI
         /// <summary>Gold ring on the planet our commander picked, one per disc, built on first use.</summary>
         readonly Dictionary<Transform, Image> _goalRings = new Dictionary<Transform, Image>();
 
+        /// <summary>Order number on each gold ring, so the map and the order list point at each other.</summary>
+        readonly Dictionary<Transform, TMPro.TextMeshProUGUI> _goalNumbers =
+            new Dictionary<Transform, TMPro.TextMeshProUGUI>();
+
+        /// <summary>Order numbers as text, made once. A team never has more than four orders.</summary>
+        static readonly string[] s_orderNumbers = { string.Empty, "1", "2", "3", "4" };
+
         /// <summary>Alarm red, the same colour as the attack banner's rail.</summary>
         static readonly Color AttackFlashColor = new Color(0.95f, 0.30f, 0.20f, 1f);
 
@@ -4030,16 +4037,17 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Gold ring on the planet of the team's current goal. It breathes slowly, so it reads as
-        /// "go here" next to the fast flashing attack ring, which means "danger".
+        /// Gold ring on each planet the team has an order for, with the number that order has on the
+        /// order list. It breathes slowly, so it reads as "go here" next to the fast flashing attack
+        /// ring, which means "danger".
         /// </summary>
         /// <param name="disc">The planet's disc on the map.</param>
         /// <param name="planet">Minimap anchor with the planet id.</param>
         void UpdateGoalRing(RectTransform disc, MinimapBlipAnchor planet)
         {
-            bool isGoal = planet.PlanetId != 0 && TeamObjectiveFeed.ActivePlanetId == planet.PlanetId;
+            int number = TeamObjectiveFeed.NumberFor(planet.PlanetId);
             _goalRings.TryGetValue(disc, out Image ring);
-            if (!isGoal)
+            if (number == 0)
             {
                 if (ring != null && ring.gameObject.activeSelf)
                     ring.gameObject.SetActive(false);
@@ -4049,14 +4057,42 @@ namespace TitanOrbit.UI
             if (ring == null)
             {
                 ring = AddPlanetDiscLayer(
-                    disc, "GoalRing", GetPlanetDiscOutlineSprite(), TeamObjectiveCard.GoalColor, filled: false);
+                    disc, "GoalRing", GetPlanetDiscOutlineSprite(), TeamOrderList.GoalColor, filled: false);
                 _goalRings[disc] = ring;
+                _goalNumbers[disc] = AddGoalNumber(ring.rectTransform);
             }
+
+            // Setting the same text again costs nothing, so this is safe every frame.
+            if (_goalNumbers.TryGetValue(disc, out TMPro.TextMeshProUGUI label) && label != null)
+                label.text = s_orderNumbers[number];
 
             if (!ring.gameObject.activeSelf)
                 ring.gameObject.SetActive(true);
             float scale = 1.30f + 0.08f * Mathf.Sin(Time.unscaledTime * 3f);
             ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        /// <summary>
+        /// Small order number on the ring's upper left edge, where it does not cover the troop count.
+        /// </summary>
+        static TMPro.TextMeshProUGUI AddGoalNumber(RectTransform ring)
+        {
+            var go = new GameObject("Number", typeof(RectTransform));
+            go.transform.SetParent(ring, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.10f, 0.92f);
+            rt.sizeDelta = new Vector2(18f, 18f);
+            rt.anchoredPosition = Vector2.zero;
+            var label = go.AddComponent<TMPro.TextMeshProUGUI>();
+            var font = Resources.Load<TMPro.TMP_FontAsset>("Rajdhani-SemiBold SDF");
+            if (font != null)
+                label.font = font;
+            label.fontSize = 15f;
+            label.alignment = TMPro.TextAlignmentOptions.Center;
+            label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            label.color = TeamOrderList.GoalColor;
+            label.raycastTarget = false;
+            return label;
         }
 
         /// <summary>
@@ -4214,6 +4250,7 @@ namespace TitanOrbit.UI
             _capitalCrowns.Clear();
             _attackRings.Clear();
             _goalRings.Clear();
+            _goalNumbers.Clear();
 
             ClearDeadAsteroidGhosts();
             lastFrameAsteroidInstanceIds.Clear();
@@ -5798,11 +5835,10 @@ namespace TitanOrbit.UI
                         // Off the radar is where a warning matters most, so the arrow flashes too.
                         UpdateCapitalCrown(
                             markerRect, planetAnchor, markerSize * 0.62f, 0f, angle * Mathf.Rad2Deg);
-                        // The team goal's arrow turns gold and grows, so pilots know which way to fly.
-                        if (img != null && TeamObjectiveFeed.ActivePlanetId == planetAnchor.PlanetId
-                            && planetAnchor.PlanetId != 0)
+                        // An ordered planet's arrow turns gold and grows, so pilots know which way to fly.
+                        if (img != null && TeamObjectiveFeed.NumberFor(planetAnchor.PlanetId) != 0)
                         {
-                            img.color = TeamObjectiveCard.GoalColor;
+                            img.color = TeamOrderList.GoalColor;
                             markerRect.sizeDelta *= 1.35f;
                         }
 

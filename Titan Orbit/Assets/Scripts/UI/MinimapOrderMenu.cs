@@ -12,6 +12,7 @@ namespace TitanOrbit.UI
     /// <summary>
     /// Order by pointing: a commander clicks a planet on the minimap and picks one of two orders.
     /// Enemy and neutral planets offer ATTACK and BRING TROOPS. Our own offer DEFEND and LEVEL UP.
+    /// An order the player already gave for that planet turns into a cancel button.
     /// A planet that belongs to another team also has a truce button for that team.
     /// <para>
     /// [TITAN-ORBIT] The Comms Matrix stays the expert tool. This covers the four orders a team
@@ -44,6 +45,9 @@ namespace TitanOrbit.UI
 
         readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[3];
         readonly string[] _verbs = new string[3];
+
+        /// <summary>The player's own live order each row would cancel, or 0 when the row gives an order.</summary>
+        readonly int[] _cancels = new int[3];
 
         /// <summary>Owner of the clicked planet, for the truce button.</summary>
         TeamId _owner;
@@ -96,8 +100,10 @@ namespace TitanOrbit.UI
             _title.text = ShipCommsRpcClient.IsLocalShipJammed()
                 ? "JAMMED: LEAVE ENEMY SPACE"
                 : string.IsNullOrEmpty(planetName) ? "ORDER YOUR TEAM" : planetName.ToUpperInvariant();
-            SetRow(0, ours ? "Defend" : "Attack", ours ? "DEFEND" : "ATTACK");
-            SetRow(1, ours ? "Upgrade" : "Capture", ours ? "LEVEL UP" : "BRING TROOPS");
+            SetOrderRow(0, ours ? BotTaskKind.Defend : BotTaskKind.Attack, ours ? "Defend" : "Attack",
+                ours ? "DEFEND" : "ATTACK", ours ? "CANCEL DEFEND" : "CANCEL ATTACK");
+            SetOrderRow(1, ours ? BotTaskKind.Upgrade : BotTaskKind.Transport, ours ? "Upgrade" : "Capture",
+                ours ? "LEVEL UP" : "BRING TROOPS", ours ? "CANCEL LEVEL UP" : "CANCEL TROOPS");
 
             // --- Truce with the owner ---
             _owner = planet.Team;
@@ -158,8 +164,19 @@ namespace TitanOrbit.UI
         /// <summary>Sets what a row sends and what it says.</summary>
         void SetRow(int row, string verb, string label)
         {
+            _cancels[row] = 0;
             _verbs[row] = verb;
             _labels[row].text = label;
+        }
+
+        /// <summary>
+        /// Sets an order row. When the player already has this order running here, the row cancels it.
+        /// </summary>
+        void SetOrderRow(int row, BotTaskKind task, string verb, string label, string cancelLabel)
+        {
+            int mine = TeamObjectiveFeed.FindOrder(_planetId, task, EcsGameBridge.GetLocalNetworkId());
+            SetRow(row, verb, mine != 0 ? cancelLabel : label);
+            _cancels[row] = mine;
         }
 
         /// <summary>Closes on a click elsewhere, after a while, or when the player may no longer order.</summary>
@@ -180,6 +197,13 @@ namespace TitanOrbit.UI
             if (row == TruceRow)
             {
                 TeamObjectiveRpcClient.TryTruce(_owner, _truceEnds);
+                _panel.gameObject.SetActive(false);
+                return;
+            }
+
+            if (_cancels[row] != 0)
+            {
+                TeamObjectiveRpcClient.TryCancel(_cancels[row]);
                 _panel.gameObject.SetActive(false);
                 return;
             }
@@ -209,7 +233,7 @@ namespace TitanOrbit.UI
             _panel.pivot = new Vector2(0f, 1f);
             _panel.sizeDelta = new Vector2(Width, Padding * 2f + 30f + (RowHeight + 4f) * _labels.Length);
 
-            Image rail = Box(_panel, "Rail", TeamObjectiveCard.GoalColor);
+            Image rail = Box(_panel, "Rail", TeamOrderList.GoalColor);
             rail.raycastTarget = false;
             Place(rail.rectTransform, 0f, 0f, Width, 2f);
             _title = Label(_panel, font, 17f, CaptionColor);
