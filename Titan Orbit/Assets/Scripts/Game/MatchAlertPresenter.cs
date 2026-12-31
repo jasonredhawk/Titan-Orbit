@@ -40,6 +40,9 @@ namespace TitanOrbit.Game
         /// </summary>
         const float LinkNotesWarmupSeconds = 6f;
 
+        /// <summary>How long truce news stays up.</summary>
+        const float TruceBannerSeconds = 4.5f;
+
         // --- Look (same palette as the other cockpit overlays) ---
 
         /// <summary>Above the orbit menu (200), below loading (500), death (8500) and match end (9000).</summary>
@@ -217,6 +220,72 @@ namespace TitanOrbit.Game
                     if (audio != null && alert.Team == myTeam && myTeam != TeamId.None &&
                         now - _inMatchSince >= LinkNotesWarmupSeconds)
                         audio.PlayPlanetNotes(alert.PlanetId, alert.PlanetIdB, alert.PlanetIdC);
+                    break;
+
+                case MatchAlertKind.Truce:
+                    ShowTruce(alert, myTeam, audio, now);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// Truce news as a banner. Offers have their own row beside the minimap
+        /// (<c>TruceCard</c>), so here an offer only makes a sound for the team that was asked.
+        /// </summary>
+        void ShowTruce(in MatchAlert alert, TeamId myTeam, AudioManager audio, float now)
+        {
+            var by = (TeamId)alert.PlanetId;
+            bool mine = myTeam != TeamId.None && (alert.Team == myTeam || alert.OtherTeam == myTeam);
+            string other = (alert.Team == myTeam ? alert.OtherTeam : alert.Team).ToColorName();
+            string both = alert.Team.ToColorName() + " and " + alert.OtherTeam.ToColorName();
+            // Never cover the news that a capital fell.
+            bool mayShow = !(_bannerIsTeamOut && now < _bannerUntil);
+
+            switch ((TrucePhase)alert.Amount)
+            {
+                case TrucePhase.Offered:
+                    // The two teams' own notes, so an offer and the truce itself sound related.
+                    if (audio != null && mine && by != myTeam)
+                        audio.PlayPlanetNotes((int)alert.Team, (int)alert.OtherTeam, 0);
+                    break;
+
+                case TrucePhase.Active:
+                    if (audio != null)
+                        audio.PlayPlanetNotes((int)alert.Team, (int)alert.OtherTeam, 0);
+                    if (mayShow)
+                        ShowBanner(
+                            "TRUCE",
+                            mine ? "Truce with " + other : both + " made a truce",
+                            mine ? "Their turrets hold fire, and you can talk in their space."
+                                : "They may be coming for you.",
+                            EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+
+                case TrucePhase.Ending:
+                    if (audio != null && mine)
+                        audio.PlayLinkLostSound();
+                    if (mayShow && mine)
+                        ShowBanner(
+                            "TRUCE ENDING",
+                            "Truce with " + other + " is ending",
+                            "Turrets fire again in 10 seconds.",
+                            DangerColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+
+                case TrucePhase.Declined:
+                    if (mayShow && mine && by != TeamId.None && by != myTeam)
+                        ShowBanner(
+                            "NO TRUCE", other + " said no", "Try again when someone else is winning.",
+                            CaptionColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+
+                case TrucePhase.Over:
+                    if (mayShow)
+                        ShowBanner(
+                            "TRUCE OVER",
+                            mine ? "Truce with " + other + " is over" : both + " are enemies again",
+                            mine ? "Their turrets will shoot you." : "Now is a good time to strike.",
+                            mine ? DangerColor : EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
                     break;
             }
         }

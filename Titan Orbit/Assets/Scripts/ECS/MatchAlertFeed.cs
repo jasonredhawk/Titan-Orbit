@@ -19,6 +19,12 @@ namespace TitanOrbit.ECS
 
         /// <summary>A new link or triangle appeared. Played as notes, one per planet.</summary>
         PlanetsLinked = 4,
+
+        /// <summary>
+        /// Truce news. <see cref="MatchAlert.Team"/> and <see cref="MatchAlert.OtherTeam"/> are the
+        /// pair, Amount is the <see cref="TrucePhase"/>, PlanetId is the team that acted.
+        /// </summary>
+        Truce = 5,
     }
 
     /// <summary>One piece of match news waiting to be shown and heard.</summary>

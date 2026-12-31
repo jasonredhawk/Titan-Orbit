@@ -1410,7 +1410,11 @@ namespace TitanOrbit.ECS
                             if (unloadOutcome == PeopleUnloadOutcome.Captured)
                                 growth.LastHostilePopulationImpactServerTime = 0f;
                             else if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
+                            {
                                 growth.LastHostilePopulationImpactServerTime = now;
+                                // One landing is no accident, so it counts as enough to end a truce.
+                                TeamTruces.ReportAttack(team, planetState.Ownership, TeamTruceSystem.HitsToEnd);
+                            }
                             ecb.SetComponent(planetEntity, growth);
                         }
 

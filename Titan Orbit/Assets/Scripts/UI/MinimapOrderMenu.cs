@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using TitanOrbit.Core;
 using TitanOrbit.ECS;
 using TitanOrbit.Game;
@@ -11,6 +12,7 @@ namespace TitanOrbit.UI
     /// <summary>
     /// Order by pointing: a commander clicks a planet on the minimap and picks one of two orders.
     /// Enemy and neutral planets offer ATTACK and BRING TROOPS. Our own offer DEFEND and LEVEL UP.
+    /// A planet that belongs to another team also has a truce button for that team.
     /// <para>
     /// [TITAN-ORBIT] The Comms Matrix stays the expert tool. This covers the four orders a team
     /// needs most, in two clicks, without leaving the fight. It sends the same sentence the matrix
@@ -37,8 +39,20 @@ namespace TitanOrbit.UI
         RectTransform _canvas;
         RectTransform _panel;
         TextMeshProUGUI _title;
-        readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[2];
-        readonly string[] _verbs = new string[2];
+        /// <summary>Row with the truce button. The rows before it are orders.</summary>
+        const int TruceRow = 2;
+
+        readonly TextMeshProUGUI[] _labels = new TextMeshProUGUI[3];
+        readonly string[] _verbs = new string[3];
+
+        /// <summary>Owner of the clicked planet, for the truce button.</summary>
+        TeamId _owner;
+
+        /// <summary>True when the truce button would end or cancel instead of offer or accept.</summary>
+        bool _truceEnds;
+
+        /// <summary>Keeps the minimap's planet lists. Found on the first click, then reused.</summary>
+        MinimapEcsEntitySync _map;
         int _planetId;
         Vector3 _planetPosition;
         float _closeAt;
@@ -85,6 +99,23 @@ namespace TitanOrbit.UI
             SetRow(0, ours ? "Defend" : "Attack", ours ? "DEFEND" : "ATTACK");
             SetRow(1, ours ? "Upgrade" : "Capture", ours ? "LEVEL UP" : "BRING TROOPS");
 
+            // --- Truce with the owner ---
+            _owner = planet.Team;
+            TruceFeed.Entry truce = TruceFeed.Get(ship.Team, _owner);
+            // The server refuses new truces once two teams are left, so do not offer a dead button.
+            // A truce that is still running can always be ended.
+            bool foreign = !ours && _owner != TeamId.None &&
+                           (truce.Phase != TrucePhase.None || ThreeTeamsLeft());
+            bool theyAsked = truce.Phase == TrucePhase.Offered && truce.By == _owner;
+            _truceEnds = truce.Phase != TrucePhase.None && !theyAsked;
+            SetRow(TruceRow, string.Empty,
+                theyAsked ? "ACCEPT TRUCE"
+                : truce.Phase == TrucePhase.Offered ? "CANCEL OFFER"
+                : _truceEnds ? "END TRUCE" : "OFFER TRUCE");
+            _labels[TruceRow].transform.parent.gameObject.SetActive(foreign);
+            int rows = foreign ? 3 : 2;
+            _panel.sizeDelta = new Vector2(Width, Padding * 2f + 30f + (RowHeight + 4f) * rows);
+
             // --- Place beside the click, fully on screen ---
             float scale = _canvas.localScale.x > 0f ? _canvas.localScale.x : 1f;
             Vector2 size = _panel.sizeDelta * scale;
@@ -97,6 +128,34 @@ namespace TitanOrbit.UI
             _panel.gameObject.SetActive(true);
         }
 
+        /// <summary>
+        /// True while at least three teams own a planet. Reads the minimap's own planet lists, so it
+        /// costs a short loop per click. True when the lists are missing, and the server decides.
+        /// </summary>
+        bool ThreeTeamsLeft()
+        {
+            if (_map == null)
+                _map = FindAnyObjectByType<MinimapEcsEntitySync>();
+            if (_map == null)
+                return true;
+            int owners = OwnerBits(_map.Planets) | OwnerBits(_map.HomePlanets);
+            return Unity.Mathematics.math.countbits(owners) >= 3;
+        }
+
+        /// <summary>One bit per team that owns a planet in the list.</summary>
+        static int OwnerBits(IReadOnlyList<MinimapBlipAnchor> planets)
+        {
+            int bits = 0;
+            for (int i = 0; planets != null && i < planets.Count; i++)
+            {
+                if (planets[i] != null && planets[i].Team != TeamId.None)
+                    bits |= 1 << (int)planets[i].Team;
+            }
+
+            return bits;
+        }
+
+        /// <summary>Sets what a row sends and what it says.</summary>
         void SetRow(int row, string verb, string label)
         {
             _verbs[row] = verb;
@@ -118,13 +177,20 @@ namespace TitanOrbit.UI
         /// <summary>Sends the chosen order. While jammed the menu stays open and its title says why.</summary>
         void Choose(int row)
         {
+            if (row == TruceRow)
+            {
+                TeamObjectiveRpcClient.TryTruce(_owner, _truceEnds);
+                _panel.gameObject.SetActive(false);
+                return;
+            }
+
             if (TeamObjectiveRpcClient.TryOrder(_verbs[row], _planetId, _planetPosition))
                 _panel.gameObject.SetActive(false);
             else if (ShipCommsRpcClient.IsLocalShipJammed())
                 _title.text = "JAMMED: LEAVE ENEMY SPACE";
         }
 
-        /// <summary>Builds the panel once: a title and two buttons.</summary>
+        /// <summary>Builds the panel once: a title, two orders and the truce button.</summary>
         void Build()
         {
             var canvas = gameObject.AddComponent<Canvas>();

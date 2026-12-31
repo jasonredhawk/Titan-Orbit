@@ -273,6 +273,10 @@ namespace TitanOrbit.ECS
             in PlanetaryDefenseHitCredit credit)
         {
             int occupant = ReadOccupantNetworkId(em, planetEntity, slotIndex);
+            // Shooting a truce partner's turrets is what ends the truce.
+            if (TeamTruces.Any(PlanetConnectionGraphSide.Server) && em.HasComponent<PlanetState>(planetEntity))
+                TeamTruces.ReportAttack(
+                    credit.AttackerTeam, em.GetComponentData<PlanetState>(planetEntity).Ownership);
             ApplyDamage(em, planetEntity, slotIndex, damage, serverElapsed);
             if (occupant <= 0)
                 return Entity.Null;

@@ -1017,6 +1017,44 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → clients: news about a truce between two teams. Offers and refusals only
+    /// reach those two teams. Sent by <see cref="TeamTruceSystem"/>. Wire layout must match Linux
+    /// headless.
+    /// </summary>
+    public struct TruceRpc : IRpcCommand
+    {
+        /// <summary>First team of the pair, as a <see cref="TeamId"/> byte.</summary>
+        public byte TeamA;
+
+        /// <summary>Second team of the pair.</summary>
+        public byte TeamB;
+
+        /// <summary><see cref="TrucePhase"/> byte.</summary>
+        public byte Phase;
+
+        /// <summary>Team that offered, refused or ended it. 0 when no team did.</summary>
+        public byte By;
+
+        /// <summary>1 = a reminder for players who just joined. No banner, no sound.</summary>
+        public byte Quiet;
+
+        /// <summary>Seconds until the offer closes or the truce ends. 0 = no countdown.</summary>
+        public float Seconds;
+    }
+
+    /// <summary>
+    /// [NETCODE] Client → server: a truce button. The server checks the sender's team and seat.
+    /// </summary>
+    public struct TruceCommand : IRpcCommand
+    {
+        /// <summary>The other team, as a <see cref="TeamId"/> byte.</summary>
+        public byte OtherTeam;
+
+        /// <summary>0 = offer or accept. 1 = refuse, cancel or end.</summary>
+        public byte End;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → one team: the goal their commander set, and how it is going. Sent when it
     /// changes and every few seconds. Sent by <see cref="TeamObjectiveSystem"/>. Wire layout must
     /// match Linux headless.

@@ -6212,6 +6212,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
+                !TeamTruces.AtPeaceOnServer(current.Team, team) &&
                 EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
@@ -6324,6 +6325,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
+                !TeamTruces.AtPeaceOnServer(current.Team, team) &&
                 EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
@@ -7548,6 +7550,7 @@ namespace TitanOrbit.ECS
                 current.Landed == 0 &&
                 current.Team != TeamId.None &&
                 current.Team != team &&
+                !TeamTruces.AtPeaceOnServer(current.Team, team) &&
                 EnemyDistance(from, current, mapW, mapH) <= stickRange)
             {
                 best = current;
@@ -8285,6 +8288,9 @@ namespace TitanOrbit.ECS
                     continue;
                 if (other.NetworkId == selfId || other.Team == TeamId.None || other.Team == team)
                     continue;
+                // AI ships keep their team's word: no picking fights with a truce partner.
+                if (TeamTruces.AtPeaceOnServer(other.Team, team))
+                    continue;
                 if (skipNetworkId != 0 && other.NetworkId == skipNetworkId)
                     continue;
                 float dist = EnemyDistance(from, other, mapW, mapH);
@@ -8827,6 +8833,8 @@ namespace TitanOrbit.ECS
                 PlanetSnap planet = planets[i];
                 if (planet.Ownership == team || planet.Population <= 0)
                     continue;
+                if (TeamTruces.AtPeaceOnServer(planet.Ownership, team))
+                    continue;
 
                 int count = 0;
                 for (int s = 0; s < ships.Length; s++)
@@ -8865,6 +8873,8 @@ namespace TitanOrbit.ECS
             int surplus)
         {
             if (planet.Ownership == team || planet.Population <= 0)
+                return false;
+            if (TeamTruces.AtPeaceOnServer(planet.Ownership, team))
                 return false;
             int cap = TeamCaptureCapacity(ships, planets, team, planet.PlanetId, selfId);
             if (cap < planet.Population)

@@ -141,6 +141,10 @@ namespace TitanOrbit.ECS
 
                 Deliver(ecb, em, networkId, speakerTeam, sentence, channel);
 
+                // "Red Ally" offers or accepts a truce and "Red Enemy" ends one. Same people as orders.
+                if (mayOrderAll && catalog != null)
+                    TeamTruceSystem.ReadSentence(catalog, speakerTeam, sentence);
+
                 // Circled AI hulls (You / Us) follow a task verb even on Team or All.
                 // Those words never expand to the whole squad when the circle is empty.
                 // A seated commander, or the only players before anyone earns a seat,

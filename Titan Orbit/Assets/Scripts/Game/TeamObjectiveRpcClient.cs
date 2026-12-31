@@ -8,8 +8,8 @@ using UnityEngine;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Client → server messages for team goals: give an order by pointing at a planet, and put gems on
-    /// the current goal. The server checks everything again (seat, jamming, bank balance).
+    /// Client → server messages for leaders: give an order by pointing at a planet, put gems on the
+    /// current goal, and answer truces. The server checks everything again (seat, jamming, balance).
     /// <para>
     /// [TITAN-ORBIT] An order from here is an ordinary Comms Matrix sentence, so AI ships, chat words
     /// and the callout lines all react as if the commander had typed it. It only saves the typing.
@@ -83,7 +83,16 @@ namespace TitanOrbit.Game
         /// <summary>Asks the server to move one step of gems from the player's bank onto the goal.</summary>
         public static bool TryAddReward(int planetId)
         {
-            var command = new AddOrderRewardCommand { PlanetId = planetId };
+            return Send(new AddOrderRewardCommand { PlanetId = planetId });
+        }
+
+        /// <summary>Offers or accepts a truce, or with <paramref name="end"/> refuses, cancels or ends one.</summary>
+        public static bool TryTruce(TeamId other, bool end) =>
+            Send(new TruceCommand { OtherTeam = (byte)other, End = end ? (byte)1 : (byte)0 });
+
+        /// <summary>Sends one command by whichever route this session uses.</summary>
+        static bool Send<T>(in T command) where T : unmanaged, IRpcCommand
+        {
             if (EcsGameBridge.IsLocalHost() && TryEnqueueLocalHost(command))
                 return true;
 
@@ -98,7 +107,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>Local Host: hands the command straight to the server world, without a network trip.</summary>
-        static bool TryEnqueueLocalHost(in AddOrderRewardCommand command)
+        static bool TryEnqueueLocalHost<T>(in T command) where T : unmanaged, IRpcCommand
         {
             World server = EcsGameBridge.ServerWorld;
             int networkId = EcsGameBridge.GetLocalNetworkId();
