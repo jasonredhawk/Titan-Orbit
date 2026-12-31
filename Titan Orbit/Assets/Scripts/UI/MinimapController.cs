@@ -370,6 +370,12 @@ namespace TitanOrbit.UI
         /// <summary>Alarm red, the same colour as the attack banner's rail.</summary>
         static readonly Color AttackFlashColor = new Color(0.95f, 0.30f, 0.20f, 1f);
 
+        /// <summary>
+        /// First color of each warning beat. Almost white, because no team wears white,
+        /// so the flash shows on every faction's planet and rim arrow.
+        /// </summary>
+        static readonly Color AttackFlashHotColor = new Color(1f, 0.96f, 0.86f, 1f);
+
         private float lastEntityCacheRefreshTime = -999f;
         /// <summary>
         /// Next Unity frame we may <see cref="RefreshEntityCache"/> while the local ship
@@ -4045,7 +4051,8 @@ namespace TitanOrbit.UI
             float beat = Mathf.Repeat(Time.unscaledTime / 0.7f, 1f);
             float scale = Mathf.Lerp(1.05f, 1.75f, beat);
             ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
-            Color c = AttackFlashColor;
+            // Starts white hot and cools to red. Red alone vanished on a red team's planet.
+            Color c = Color.Lerp(AttackFlashHotColor, AttackFlashColor, beat);
             c.a = 1f - beat * 0.85f;
             ring.color = c;
         }
@@ -5752,7 +5759,8 @@ namespace TitanOrbit.UI
                         if (img != null && MatchAlertFeed.IsUnderAttack(planetAnchor.PlanetId))
                         {
                             float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
-                            img.color = Color.Lerp(markerColor, AttackFlashColor, beat);
+                            // White hot, not red: a red team's arrow has to change color too.
+                            img.color = Color.Lerp(markerColor, AttackFlashHotColor, beat);
                             markerRect.sizeDelta *= 1f + 0.25f * beat;
                         }
                     }

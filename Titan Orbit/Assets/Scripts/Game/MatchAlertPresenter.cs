@@ -80,7 +80,7 @@ namespace TitanOrbit.Game
         static void EnsureInstanceExists()
         {
 #if !UNITY_SERVER
-            if (s_Instance != null || Application.isBatchMode)
+            if (s_Instance != null)
                 return;
             var go = new GameObject("MatchAlertPresenter");
             DontDestroyOnLoad(go);
