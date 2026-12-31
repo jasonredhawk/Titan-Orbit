@@ -160,6 +160,7 @@ namespace TitanOrbit.ECS
             using NativeArray<BotTeamOrder> orders = BotShipOrderLogic.CopyOrders(EntityManager);
             using var planets = _planets.ToComponentDataArray<PlanetState>(Allocator.Temp);
             using var planetPoses = _planets.ToComponentDataArray<LocalTransform>(Allocator.Temp);
+            using var planetEntities = _planets.ToEntityArray(Allocator.Temp);
             using var owners = _ships.ToComponentDataArray<GhostOwner>(Allocator.Temp);
             using var ships = _ships.ToComponentDataArray<ShipState>(Allocator.Temp);
             using var poses = _ships.ToComponentDataArray<LocalTransform>(Allocator.Temp);
@@ -216,7 +217,10 @@ namespace TitanOrbit.ECS
                     changed |= goal.Helping != helpingBefore || goal.TeamSize != sizeBefore || goal.AiShips != aiBefore;
 
                     // --- Done, over, or still going ---
-                    TeamObjectiveStatus status = Judge(goal, team, planetIndex, planets, now);
+                    bool turretsBuilt = planetIndex >= 0 && goal.Task == BotTaskKind.Upgrade
+                                        && goal.UpgradeTarget == BotUpgradeNoun.Turret
+                                        && PlanetTurrets.AllAtCap(EntityManager, planetEntities[planetIndex]);
+                    TeamObjectiveStatus status = Judge(goal, team, planetIndex, planets, turretsBuilt, now);
                     if (status != TeamObjectiveStatus.Active)
                     {
                         // The AI ships on it are free again, and join the orders that are left.
@@ -380,8 +384,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>Decides whether the goal is met, over, or still going.</summary>
+        /// <param name="turretsBuilt">True when this is a turret order and none of them can grow further.</param>
         static TeamObjectiveStatus Judge(
-            Goal goal, TeamId team, int planetIndex, NativeArray<PlanetState> planets, double now)
+            Goal goal, TeamId team, int planetIndex, NativeArray<PlanetState> planets, bool turretsBuilt, double now)
         {
             bool ours = planetIndex >= 0 && planets[planetIndex].Ownership == team;
             bool expired = now >= goal.EndsAt;
@@ -405,8 +410,11 @@ namespace TitanOrbit.ECS
                     break;
 
                 case BotTaskKind.Upgrade:
-                    if (goal.UpgradeTarget == BotUpgradeNoun.Planet
-                        && planets[planetIndex].PlanetLevel > goal.StartLevel)
+                    // Nobody can pay gems into a planet that was lost.
+                    if (!ours)
+                        return TeamObjectiveStatus.Ended;
+                    if (turretsBuilt || (goal.UpgradeTarget == BotUpgradeNoun.Planet
+                                         && planets[planetIndex].PlanetLevel > goal.StartLevel))
                         return TeamObjectiveStatus.Done;
                     break;
             }

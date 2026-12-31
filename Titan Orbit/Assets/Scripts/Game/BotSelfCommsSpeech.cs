@@ -108,6 +108,7 @@ namespace TitanOrbit.Game
                     return true;
                 case BotTaskKind.FundTurret:
                     second = "Upgrade";
+                    third = "Turret";
                     focus = ShipCommsInbox.FocusKind.Turret;
                     return true;
                 case BotTaskKind.LoadTroops:

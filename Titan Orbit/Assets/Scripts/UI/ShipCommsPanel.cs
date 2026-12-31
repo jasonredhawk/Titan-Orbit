@@ -26,6 +26,11 @@ namespace TitanOrbit.UI
     /// This class only draws and passes clicks on. <see cref="ShipCommsComposer"/> works out the
     /// target, writes the line and sends. <see cref="ShipCommsMeaning"/> decides what the words mean.
     /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] The ORDER row belongs to commanders. For everyone else its words are locked at the
+    /// start of a sentence, because that would be an order. After a WHO word they open up, so every
+    /// player can still say "Me Attack Planet" or "Enemy Capture Planet".
+    /// </para>
     /// Two ways to open it: hold C (letting go sends), or the COMMS button (stays open, with SEND and
     /// CLOSE). Client only. [UNITY] Runs after the input handler, so it sees this frame's keys.
     /// </summary>
@@ -86,6 +91,9 @@ namespace TitanOrbit.UI
 
             /// <summary>Team of a color word, None for the others.</summary>
             public TeamId Team;
+
+            /// <summary>True for the six words of the ORDER row.</summary>
+            public bool IsOrder;
         }
 
         /// <summary>One of the three places in the sentence.</summary>
@@ -101,6 +109,9 @@ namespace TitanOrbit.UI
             public GameObject Root;
             public Image Stripe;
             public TextMeshProUGUI Label;
+
+            /// <summary>Fades the whole row while the player may not send it.</summary>
+            public CanvasGroup Fade;
         }
 
         static ShipCommsPanel s_instance;
@@ -119,6 +130,7 @@ namespace TitanOrbit.UI
         GameObject _jamMinimapOverlay;
         TextMeshProUGUI _hint;
         TextMeshProUGUI _preview;
+        TextMeshProUGUI _orderCaption;
         GameObject _sendButton;
         GameObject _closeButton;
         Image _allFill;
@@ -142,6 +154,9 @@ namespace TitanOrbit.UI
         bool _dirty;
         float _nextRefresh;
         int _shownHistory = -1;
+
+        /// <summary>Whether the SEND AGAIN list was last drawn for a commander.</summary>
+        bool _shownForCommander;
 
         /// <summary>A short note that replaces the preview line until this time, such as "Point at a ship first".</summary>
         float _noteUntil;
@@ -448,11 +463,40 @@ namespace TitanOrbit.UI
                 return;
             }
 
+            if (tile.IsOrder && IsLockedNow(tile))
+            {
+                ShowNote("Only commanders give orders. Pick WHO first, like ME " + tile.Word.ToUpperInvariant());
+                return;
+            }
+
             if (_words.Count >= ShipCommsKeywordCatalog.MaxSequenceLength)
                 RemoveWords(_words.Count - 1, 1);
             if (tile.Word == "You")
                 LockYou();
             _words.Add(tile.Index);
+            _dirty = true;
+        }
+
+        /// <summary>
+        /// True when adding this word now would make an order, and the player is not a commander. Asks
+        /// about the sentence as it would be after the click, so the lock follows the same rule as sending.
+        /// </summary>
+        bool IsLockedNow(WordTile tile)
+        {
+            ShipCommsHistory.Sentence next = Current();
+            int at = Mathf.Min(next.Count, ShipCommsKeywordCatalog.MaxSequenceLength - 1);
+            if (at == 0) next.K0 = tile.Index;
+            else if (at == 1) next.K1 = tile.Index;
+            else next.K2 = tile.Index;
+            next.Count = (byte)(at + 1);
+            return ShipCommsComposer.IsLocked(in next);
+        }
+
+        /// <summary>Shows a short note in place of the preview line for a moment.</summary>
+        void ShowNote(string text)
+        {
+            _note = text;
+            _noteUntil = Time.unscaledTime + 2.5f;
             _dirty = true;
         }
 
@@ -555,12 +599,16 @@ namespace TitanOrbit.UI
         {
             if (!CanEdit() || !ShipCommsHistory.TryGet(slot, out ShipCommsHistory.Sentence said))
                 return false;
+            if (ShipCommsComposer.IsLocked(in said))
+            {
+                ShowNote("That is an order. Only commanders can send it");
+                return false;
+            }
+
             var words = new ShipCommsInbox.Callout { Count = said.Count, K0 = said.K0, K1 = said.K1, K2 = said.K2 };
             if (ShipCommsTargets.Says(in words, "You") && !LockYou())
             {
-                _note = "Point at a ship first. This sentence says YOU";
-                _noteUntil = Time.unscaledTime + 2.5f;
-                _dirty = true;
+                ShowNote("Point at a ship first. This sentence says YOU");
                 return false;
             }
 
@@ -575,26 +623,34 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Five useful sentences for a player who has never sent one, so the list teaches what the card
-        /// can do.
+        /// can do. Everyone can send all five, commander or not.
         /// </summary>
         static void SeedStarters()
         {
             var starters = new List<ShipCommsHistory.Sentence>(ShipCommsHistory.Slots);
             AddStarter(starters, "Help", "Here");
-            AddStarter(starters, "Enemy", "Here");
-            AddStarter(starters, "Defend", null);
+            AddStarter(starters, "Enemy", "Attack", "Planet");
+            AddStarter(starters, "Me", "Defend", "Planet");
             AddStarter(starters, "You", "Ally");
-            AddStarter(starters, "Thanks", null);
+            AddStarter(starters, "Thanks");
             ShipCommsHistory.SeedIfEmpty(starters);
         }
 
-        static void AddStarter(List<ShipCommsHistory.Sentence> list, string first, string second)
+        /// <summary>Adds one sentence of one to three words. Skipped when a word is not in the list.</summary>
+        static void AddStarter(List<ShipCommsHistory.Sentence> list, params string[] sentence)
         {
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
-            byte k1 = 0;
-            if (!words.TryGetIndex(first, out byte k0) || (second != null && !words.TryGetIndex(second, out k1)))
-                return;
-            list.Add(new ShipCommsHistory.Sentence { Count = second == null ? (byte)1 : (byte)2, K0 = k0, K1 = k1 });
+            var said = new ShipCommsHistory.Sentence { Count = (byte)sentence.Length };
+            for (int i = 0; i < sentence.Length; i++)
+            {
+                if (!words.TryGetIndex(sentence[i], out byte index))
+                    return;
+                if (i == 0) said.K0 = index;
+                else if (i == 1) said.K1 = index;
+                else said.K2 = index;
+            }
+
+            list.Add(said);
         }
 
         // --- Paint ---
@@ -637,9 +693,9 @@ namespace TitanOrbit.UI
             }
             else if (_words.Count == 0)
             {
-                _preview.text = draft.MayOrder
+                _preview.text = draft.IsCommander
                     ? "Start with an ORDER to command your team, or press 1 to 5 to send again"
-                    : "Pick a word, or press 1 to 5 to send again";
+                    : "Pick a word, or press 1 to 5 to send again. Commanders also give orders";
                 _preview.color = CaptionTextColor;
             }
             else
@@ -661,20 +717,32 @@ namespace TitanOrbit.UI
                 WordTile tile = _tiles[i];
                 bool on = _words.Contains(tile.Index);
                 ShipCommsCalloutGraphics.ResolveChipPaint(tile.Word, on, out Color fill, out Color text, out _);
+                // Locked words stay readable, so a new player sees what commanders can do.
+                if (tile.IsOrder && !on && !draft.IsCommander && IsLockedNow(tile))
+                {
+                    fill = Color.Lerp(SlotEmpty, fill, 0.3f);
+                    text.a = 0.35f;
+                }
+
                 tile.Fill.color = fill;
                 tile.Label.color = text;
                 tile.Outline.enabled = on;
             }
 
-            PaintAgain(words);
+            _orderCaption.color = draft.IsCommander ? TeamCommanderRules.Gold : CaptionTextColor;
+            PaintAgain(words, draft.IsCommander);
         }
 
-        /// <summary>Fills the SEND AGAIN rows. Only when the list changed.</summary>
-        void PaintAgain(ShipCommsKeywordCatalog words)
+        /// <summary>
+        /// Fills the SEND AGAIN rows. Only when the list changed, or when the player won or lost a
+        /// command seat. Orders are faded for players who may not send them.
+        /// </summary>
+        void PaintAgain(ShipCommsKeywordCatalog words, bool commander)
         {
-            if (_shownHistory == ShipCommsHistory.Version)
+            if (_shownHistory == ShipCommsHistory.Version && _shownForCommander == commander)
                 return;
             _shownHistory = ShipCommsHistory.Version;
+            _shownForCommander = commander;
             for (int i = 0; i < _again.Length; i++)
             {
                 AgainRow row = _again[i];
@@ -698,6 +766,7 @@ namespace TitanOrbit.UI
 
                 row.Stripe.color = stripe;
                 row.Label.text = text.ToUpperInvariant();
+                row.Fade.alpha = ShipCommsComposer.IsLocked(in said) ? 0.4f : 1f;
             }
         }
 
@@ -869,6 +938,8 @@ namespace TitanOrbit.UI
                 TextMeshProUGUI caption = CreateLabel(
                     main, captions[r], captions[r], 15f, CaptionTextColor, TextAlignmentOptions.MidlineLeft);
                 Place(caption.rectTransform, 2f, top + r * (TileHeight + RowGap), CaptionWidth - 4f, TileHeight);
+                if (r == 0)
+                    _orderCaption = caption;
             }
 
             var filled = new int[RowCount];
@@ -878,7 +949,7 @@ namespace TitanOrbit.UI
                 string word = words[i].label;
                 int row = RowOf((byte)i);
                 ShipCommsCalloutGraphics.ResolveChipPaint(word, false, out Color fill, out Color text, out Color accent);
-                var tile = new WordTile { Index = (byte)i, Word = word };
+                var tile = new WordTile { Index = (byte)i, Word = word, IsOrder = row == 0 };
                 if (TeamIdExtensions.TryParseColorName(word, out TeamId team))
                     tile.Team = team;
                 tile.Fill = CreateTile(
@@ -932,7 +1003,13 @@ namespace TitanOrbit.UI
                     fill.transform, "Label", string.Empty, 18f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
                 Place(label.rectTransform, 38f, 0f, AgainWidth - 44f, height);
                 Shrink(label, 11f);
-                _again[i] = new AgainRow { Root = fill.gameObject, Stripe = stripe, Label = label };
+                _again[i] = new AgainRow
+                {
+                    Root = fill.gameObject,
+                    Stripe = stripe,
+                    Label = label,
+                    Fade = fill.gameObject.AddComponent<CanvasGroup>(),
+                };
             }
         }
 

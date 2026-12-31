@@ -99,14 +99,13 @@ namespace TitanOrbit.ECS
                         speakerPos, speakerTeam, PlanetConnectionGraphSide.Server))
                     continue;
 
-                // --- Who may order the team ---
-                // [TITAN-ORBIT] Every word is open to everyone. What a command seat adds is that an
-                // order sentence really becomes a team order. A fresh match has no seats yet, so until
-                // someone earns one, any teammate may give orders. The seat list comes from the
+                // --- Is this a commander ---
+                // [TITAN-ORBIT] Anyone can send any sentence. Only a commander's words move AI ships or
+                // decide about truces between teams. A new match has no commanders. The first gem
+                // banked, kill, troop delivery or used gift earns a seat. The seat list comes from the
                 // server, so a changed client cannot claim one.
                 bool haveRoles = SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles);
                 bool isCommander = haveRoles && roles.HoldsCommandSeat(speakerTeam, networkId);
-                bool mayOrderAll = isCommander || !haveRoles || !roles.TeamHasCommandSeat(speakerTeam);
                 // Each command seat keeps one team order running, so two titles allow two orders.
                 int orderLimit = haveRoles ? math.max(1, roles.SeatsHeld(speakerTeam, networkId)) : 1;
 
@@ -131,7 +130,7 @@ namespace TitanOrbit.ECS
                 // The order comes first, because only an order that was really placed goes out in gold.
                 // These two bytes from the client were a guess. The server fills in the truth.
                 bool isTeamOrder = BotShipOrderLogic.TryApply(
-                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll, orderLimit);
+                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, isCommander, orderLimit);
                 sentence.Everyone = isTeamOrder ? (byte)1 : (byte)0;
                 ShipCommsChannel channel = TeamCommanderRules.ResolveDeliveryChannel(
                     TeamCommanderRules.Sanitize(sentence.TeamOnly), isTeamOrder);
@@ -147,10 +146,14 @@ namespace TitanOrbit.ECS
                     continue;
                 }
 
+                // "Red Ally" offers or accepts a truce and "Red Enemy" ends one, but only from a
+                // commander. From anyone else it is an idea for their own team. Red must not read it as
+                // a real offer, so it never leaves the team.
+                bool aboutTeamTruce = meaning.OffersTruce || meaning.EndsTruce;
+                if (aboutTeamTruce && !isCommander)
+                    channel = ShipCommsChannel.Team;
                 Deliver(ecb, em, networkId, speakerTeam, sentence, channel);
-
-                // "Red Ally" offers or accepts a truce and "Red Enemy" ends one. Same people as orders.
-                if (mayOrderAll)
+                if (aboutTeamTruce && isCommander)
                     TeamTruceSystem.ReadSentence(speakerTeam, in meaning);
             }
 

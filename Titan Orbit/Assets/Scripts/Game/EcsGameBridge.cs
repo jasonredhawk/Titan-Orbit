@@ -3902,6 +3902,9 @@ namespace TitanOrbit.Game
             public PlanetGemMoonState Moon;
             public bool HasMoon;
             public bool HasPose;
+
+            /// <summary>The planet itself, for data that is only needed now and then, like its turrets.</summary>
+            public Entity Entity;
         }
 
         static readonly Dictionary<int, PlanetPoseCacheEntry> s_PlanetPoseByIdCache =
@@ -3986,6 +3989,7 @@ namespace TitanOrbit.Game
         /// </summary>
         static void FillPlanetStateCacheFromWorld(World world, bool allowFullQuery)
         {
+            s_PlanetCacheWorld = world;
             var em = world.EntityManager;
 
             if (allowFullQuery ||
@@ -4009,6 +4013,7 @@ namespace TitanOrbit.Game
                         Position = transforms[i].Position,
                         Scale = math.max(0.25f, transforms[i].Scale),
                         HasPose = true,
+                        Entity = entities[i],
                     };
                     if (em.HasComponent<PlanetGemMoonState>(entities[i]))
                     {
@@ -4037,7 +4042,7 @@ namespace TitanOrbit.Game
                 if (s.PlanetId == 0)
                     continue;
                 s_PlanetStateByIdCache[s.PlanetId] = s;
-                var entry = new PlanetPoseCacheEntry { HasPose = false };
+                var entry = new PlanetPoseCacheEntry { HasPose = false, Entity = entity };
                 if (em.HasComponent<LocalTransform>(entity))
                 {
                     var lt = em.GetComponentData<LocalTransform>(entity);
@@ -4052,6 +4057,26 @@ namespace TitanOrbit.Game
                 }
                 s_PlanetPoseByIdCache[s.PlanetId] = entry;
             }
+        }
+
+        /// <summary>World the planets in this frame's cache came from.</summary>
+        static World s_PlanetCacheWorld;
+
+        /// <summary>
+        /// True when none of a planet's defense turrets can be built or raised any further right now.
+        /// The Comms Matrix asks this to pick a planet for "Upgrade Turret". Not known counts as false.
+        /// </summary>
+        /// <param name="planetId">Planet to look at.</param>
+        public static bool AreTurretsAtCap(int planetId)
+        {
+            EnsurePlanetStateCacheForFrame();
+            if (s_PlanetCacheWorld == null || !s_PlanetCacheWorld.IsCreated
+                || !s_PlanetPoseByIdCache.TryGetValue(planetId, out PlanetPoseCacheEntry pose)
+                || !s_PlanetStateByIdCache.TryGetValue(planetId, out PlanetState planet))
+                return false;
+            return PlanetTurrets.AllAtCap(
+                s_PlanetCacheWorld.EntityManager, pose.Entity, planet.PlanetLevel, planet.CurrentGems,
+                GetPlanetBodyScaleOrHome(planetId), ResolveLiveHomePlanetScale());
         }
 
         /// <summary>Linear search for <see cref="PlanetState"/> by planet id in a world.</summary>

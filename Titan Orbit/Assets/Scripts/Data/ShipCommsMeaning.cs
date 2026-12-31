@@ -21,10 +21,10 @@ namespace TitanOrbit.Data
         /// <summary>No order is given. The words are still sent as a message.</summary>
         Nobody = 0,
 
-        /// <summary>One AI ship that the speaker picked with "You". Anyone may ask that.</summary>
+        /// <summary>One AI ship that a commander picked with "You".</summary>
         OneShip = 1,
 
-        /// <summary>The whole team, people and AI ships. Needs the right to order the team.</summary>
+        /// <summary>The whole team, people and AI ships. Only a commander can do this.</summary>
         Team = 2,
     }
 
@@ -38,6 +38,10 @@ namespace TitanOrbit.Data
     /// [TITAN-ORBIT] The rule players can learn: <b>start with the order word and it is an order.
     /// Start with who, and it is news.</b> "Attack Red" tells the team what to do. "Red Attack Planet"
     /// warns them. Adding "?" or "No" also turns an order into plain talk.
+    /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] Anyone can talk. Only commanders give orders, move AI ships and decide about truces
+    /// between teams. This class only reads the words. <see cref="AudienceFor"/> applies that rule.
     /// </para>
     /// </summary>
     public struct ShipCommsMeaning
@@ -75,6 +79,15 @@ namespace TitanOrbit.Data
         /// <summary>True when the sentence says Here, Planet or Moon.</summary>
         public bool NamesPlace;
 
+        /// <summary>True when the sentence says Turret. "Upgrade Turret" pays for turrets, not for the planet.</summary>
+        public bool NamesTurret;
+
+        /// <summary>
+        /// True when the sentence starts with an order, so only a commander can use it. "Defend Planet"
+        /// does. "You Defend" and "Enemy Attack Planet" name someone first, so anyone can say them.
+        /// </summary>
+        public bool IsCommanderSentence => Order != CommsOrder.None && !SpokenToYou;
+
         /// <summary>The one other team that is named, or None. Never the speaker's own team.</summary>
         public TeamId OtherTeam;
 
@@ -105,11 +118,12 @@ namespace TitanOrbit.Data
         /// <param name="shipIsFriend">True when it is alive and on the speaker's team.</param>
         /// <param name="planetId">Planet the sentence is about. 0 when there is none.</param>
         /// <param name="planetIsOurs">True when the speaker's team owns that planet.</param>
-        /// <param name="mayOrderTeam">True when the speaker may order the whole team.</param>
+        /// <param name="isCommander">True when the speaker holds a command seat.</param>
         public CommsAudience AudienceFor(
-            int chosenShip, bool shipIsAi, bool shipIsFriend, int planetId, bool planetIsOurs, bool mayOrderTeam)
+            int chosenShip, bool shipIsAi, bool shipIsFriend, int planetId, bool planetIsOurs, bool isCommander)
         {
-            if (Order == CommsOrder.None)
+            // Without a command seat the words are only a message, even to a single AI ship.
+            if (Order == CommsOrder.None || !isCommander)
                 return CommsAudience.Nobody;
 
             // --- Orders that make no sense for that planet ---
@@ -128,8 +142,6 @@ namespace TitanOrbit.Data
             // [TITAN-ORBIT] "You" with nobody chosen is an empty address, not "everyone". "You" on a
             // person, before the order word, is a message to that person.
             if (NamesYou && (chosenShip <= 0 || SpokenToYou))
-                return CommsAudience.Nobody;
-            if (!mayOrderTeam)
                 return CommsAudience.Nobody;
 
             // Attack needs an enemy ship, everything else needs a friend.
@@ -233,6 +245,11 @@ namespace TitanOrbit.Data
                     case "Planet":
                     case "Moon":
                         meaning.NamesPlace = true;
+                        onlyTruceWords = false;
+                        break;
+                    case "Turret":
+                        // Not a place of its own, so the card still adds which planet's turrets.
+                        meaning.NamesTurret = true;
                         onlyTruceWords = false;
                         break;
                     case "Titan":

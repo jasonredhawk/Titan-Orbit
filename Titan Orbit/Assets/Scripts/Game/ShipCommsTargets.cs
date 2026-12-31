@@ -60,7 +60,8 @@ namespace TitanOrbit.Game
                 bool needsPlanet = meaning.Order == CommsOrder.Capture || meaning.Order == CommsOrder.Upgrade;
                 var spot = new Vector3(message.WaypointX, 0f, message.WaypointZ);
                 if (needsPlanet && message.PlanetId == 0
-                    && TryPickPlanet(meaning.Order, meaning.OtherTeam, team, spot, nearest: true, out int near, out Vector3 at))
+                    && TryPickPlanet(meaning.Order, meaning.NamesTurret, meaning.OtherTeam, team, spot, nearest: true,
+                        out int near, out Vector3 at))
                     SetPlanet(ref message, near, at, moon: false);
             }
             else if (meaning.Order != CommsOrder.None)
@@ -83,8 +84,8 @@ namespace TitanOrbit.Game
                 || (meaning.Order == CommsOrder.Defend && meaning.AboutMe))
                 return;
 
-            // One ship told to upgrade buys its own next ship.
-            if (meaning.Order == CommsOrder.Upgrade && meaning.NamesYou && !meaning.NamesPlace)
+            // One ship told to upgrade buys its own next ship. "You Upgrade Turret" is about a planet.
+            if (meaning.Order == CommsOrder.Upgrade && meaning.NamesYou && !meaning.NamesPlace && !meaning.NamesTurret)
                 return;
 
             bool here = Says(in message, "Here");
@@ -106,9 +107,10 @@ namespace TitanOrbit.Game
             }
 
             // --- Orders about a planet ---
-            if (!TryPlanetAt(meaning.Order, meaning.OtherTeam, team, aim, out int planetId, out Vector3 position)
-                && !TryPickPlanet(meaning.Order, meaning.OtherTeam, team, here ? aim : ShipSpot(message.NetworkId, aim),
-                    here, out planetId, out position))
+            bool turrets = meaning.NamesTurret;
+            if (!TryPlanetAt(meaning.Order, turrets, meaning.OtherTeam, team, aim, out int planetId, out Vector3 position)
+                && !TryPickPlanet(meaning.Order, turrets, meaning.OtherTeam, team,
+                    here ? aim : ShipSpot(message.NetworkId, aim), here, out planetId, out position))
                 return;
             SetPlanet(ref message, planetId, position, Says(in message, "Moon"));
         }
@@ -124,7 +126,7 @@ namespace TitanOrbit.Game
             }
 
             bool moon = Says(in message, "Moon");
-            if (moon || Says(in message, "Planet"))
+            if (moon || meaning.NamesTurret || Says(in message, "Planet"))
             {
                 // --- Whose planet ---
                 // "Enemy Attack Planet" is about one of ours. "Enemy Planet" is about one of theirs.
@@ -135,9 +137,19 @@ namespace TitanOrbit.Game
                 CommsOrder like = ourLoss || !theirs ? CommsOrder.Defend : CommsOrder.Attack;
                 TeamId other = ourLoss ? TeamId.None : meaning.OtherTeam;
                 bool nearest = meaning.Verb == CommsOrder.None;
-                if (TryPickPlanet(like, other, team, nearest ? aim : ShipSpot(message.NetworkId, aim),
+                if (!TryPickPlanet(like, turrets: false, other, team, nearest ? aim : ShipSpot(message.NetworkId, aim),
                         nearest, out int planetId, out Vector3 position))
-                    SetPlanet(ref message, planetId, position, moon);
+                    return;
+                SetPlanet(ref message, planetId, position, moon);
+                if (meaning.NamesTurret && !moon)
+                {
+                    // --- "Enemy Turret" points at one turret ---
+                    // The drawing code rings the turret closest to this spot.
+                    message.FocusKind = ShipCommsInbox.FocusKind.Turret;
+                    message.WaypointX = aim.x;
+                    message.WaypointZ = aim.z;
+                }
+
                 return;
             }
 
@@ -219,7 +231,7 @@ namespace TitanOrbit.Game
 
         /// <summary>The planet under the mouse, when it fits the order.</summary>
         static bool TryPlanetAt(
-            CommsOrder order, TeamId other, TeamId team, Vector3 aim, out int planetId, out Vector3 position)
+            CommsOrder order, bool turrets, TeamId other, TeamId team, Vector3 aim, out int planetId, out Vector3 position)
         {
             planetId = 0;
             position = default;
@@ -228,7 +240,7 @@ namespace TitanOrbit.Game
             {
                 if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(s_PlanetIds[i], out float3 at, out float scale, out PlanetState planet)
                     || ToroidalMap.ToroidalDistance(aim, at) > scale * 0.5f * PointerSlack
-                    || !Fits(order, in planet, team, other))
+                    || !Fits(order, turrets, s_PlanetIds[i], in planet, team, other))
                     continue;
                 planetId = s_PlanetIds[i];
                 position = at;
@@ -245,10 +257,12 @@ namespace TitanOrbit.Game
         /// <item>Attack: the closest enemy planet, or an unclaimed one when there is no enemy left.</item>
         /// <item>Capture: close and lightly guarded.</item>
         /// <item>Upgrade: the one missing the fewest gems for its next level.</item>
+        /// <item>Upgrade Turret: one of ours with turrets left to build, our capital first.</item>
         /// </list>
         /// Repeating an order keeps its planet, and a planet another commander already ordered comes last.
         /// </summary>
         /// <param name="order">What should be done there.</param>
+        /// <param name="turrets">True when the sentence says Turret.</param>
         /// <param name="other">Only planets of this team, or None for any.</param>
         /// <param name="team">Speaker's team.</param>
         /// <param name="from">Distances are measured from here.</param>
@@ -257,7 +271,7 @@ namespace TitanOrbit.Game
         /// <param name="position">Where it is.</param>
         /// <returns>False when no planet fits.</returns>
         public static bool TryPickPlanet(
-            CommsOrder order, TeamId other, TeamId team, Vector3 from, bool nearest,
+            CommsOrder order, bool turrets, TeamId other, TeamId team, Vector3 from, bool nearest,
             out int planetId, out Vector3 position)
         {
             planetId = 0;
@@ -268,12 +282,12 @@ namespace TitanOrbit.Game
             {
                 int id = s_PlanetIds[i];
                 if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(id, out float3 at, out _, out PlanetState planet)
-                    || !Fits(order, in planet, team, other))
+                    || !Fits(order, turrets, id, in planet, team, other))
                     continue;
 
                 float score = ToroidalMap.ToroidalDistance(from, at);
                 if (!nearest)
-                    score = Score(order, id, in planet, score);
+                    score = Score(order, turrets, id, in planet, score);
                 if (score >= best)
                     continue;
                 best = score;
@@ -285,7 +299,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>True when the order makes sense for this planet at all.</summary>
-        static bool Fits(CommsOrder order, in PlanetState planet, TeamId team, TeamId other)
+        static bool Fits(
+            CommsOrder order, bool turrets, int planetId, in PlanetState planet, TeamId team, TeamId other)
         {
             switch (order)
             {
@@ -296,14 +311,18 @@ namespace TitanOrbit.Game
                     return planet.Ownership != team
                            && !TeamTruces.AtPeace(team, planet.Ownership, PlanetConnectionGraphSide.Client);
                 case CommsOrder.Upgrade:
-                    return planet.Ownership == team && planet.PlanetLevel < PlanetEconomyMath.MaxPlanetLevel;
+                    if (planet.Ownership != team)
+                        return false;
+                    return turrets
+                        ? !EcsGameBridge.AreTurretsAtCap(planetId)
+                        : planet.PlanetLevel < PlanetEconomyMath.MaxPlanetLevel;
                 default:
                     return planet.Ownership == (other != TeamId.None ? other : team);
             }
         }
 
         /// <summary>Lower is better. Starts as the distance and adds the reason that matters more.</summary>
-        static float Score(CommsOrder order, int planetId, in PlanetState planet, float distance)
+        static float Score(CommsOrder order, bool turrets, int planetId, in PlanetState planet, float distance)
         {
             float score = distance;
             switch (order)
@@ -319,6 +338,11 @@ namespace TitanOrbit.Game
                     if (MatchAlertFeed.IsUnderAttack(planetId))
                         score -= planet.IsHomePlanet ? BigStep * 2f : BigStep;
                     break;
+                case CommsOrder.Upgrade when turrets:
+                    // The capital decides if a team stays in the match, so its turrets come first.
+                    if (planet.IsHomePlanet)
+                        score -= BigStep;
+                    break;
                 case CommsOrder.Upgrade:
                     score = math.max(0f, EcsGameBridge.GetPlanetLevelGemCap(planetId, planet.PlanetLevel) - planet.CurrentGems);
                     break;
@@ -326,11 +350,15 @@ namespace TitanOrbit.Game
 
             // --- What the commanders already ordered ---
             BotTaskKind task = TaskFor(order);
+            byte noun = turrets ? BotUpgradeNoun.Turret : BotUpgradeNoun.Planet;
             int me = EcsGameBridge.GetLocalNetworkId();
             for (int slot = 0; slot < TeamObjectiveRules.MaxOrders; slot++)
             {
                 TeamObjectiveRpc live = TeamObjectiveFeed.Get(slot);
                 if (live.PlanetId != planetId || live.Task != (byte)task || !TeamObjectiveFeed.IsActive(slot))
+                    continue;
+                // Leveling up a planet and building its turrets are two different jobs.
+                if (order == CommsOrder.Upgrade && live.UpgradeTarget != noun)
                     continue;
                 // Mine: say it again. Someone else's: that job is taken, so find another.
                 score += live.CommanderNetworkId == me ? BigStep * -10f : BigStep * 10f;

@@ -79,8 +79,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Adds the speaker's order when the sentence is one. News, questions and talk change nothing.
         /// <para>
-        /// "You" with an AI teammate chosen gives that one ship an errand, and anyone may ask. Every
-        /// other order is for the whole team and needs <paramref name="mayOrderAll"/>.
+        /// "You" with an AI teammate chosen gives that one ship an errand. Every other order is for the
+        /// whole team. Both need <paramref name="isCommander"/>.
         /// </para>
         /// </summary>
         /// <param name="em">Server EntityManager.</param>
@@ -90,7 +90,7 @@ namespace TitanOrbit.ECS
         /// <param name="speakerPos">Where the speaker's ship is. Used when the sentence has no place.</param>
         /// <param name="sentence">The checked message.</param>
         /// <param name="now">Server time in seconds.</param>
-        /// <param name="mayOrderAll">True when the speaker may order the whole team.</param>
+        /// <param name="isCommander">True when the speaker holds a command seat.</param>
         /// <param name="orderLimit">How many team orders this speaker may keep running at once.</param>
         /// <returns>True when the whole team got the order. The message then goes out in gold.</returns>
         public static bool TryApply(
@@ -101,7 +101,7 @@ namespace TitanOrbit.ECS
             float3 speakerPos,
             in ShipCommsCommand sentence,
             float now,
-            bool mayOrderAll,
+            bool isCommander,
             int orderLimit)
         {
             if (catalog == null || team == TeamId.None)
@@ -111,7 +111,7 @@ namespace TitanOrbit.ECS
             if (query.CalculateEntityCount() != 1)
                 return false;
 
-            if (!TryBuild(em, catalog, team, speakerNetworkId, speakerPos, sentence, now, mayOrderAll, out BotTeamOrder order))
+            if (!TryBuild(em, catalog, team, speakerNetworkId, speakerPos, sentence, now, isCommander, out BotTeamOrder order))
                 return false;
 
             Place(em, query.GetSingletonEntity(), order, now, orderLimit);
@@ -226,7 +226,7 @@ namespace TitanOrbit.ECS
             float3 speakerPos,
             in ShipCommsCommand sentence,
             float now,
-            bool mayOrderAll,
+            bool isCommander,
             out BotTeamOrder order)
         {
             order = default;
@@ -239,13 +239,29 @@ namespace TitanOrbit.ECS
             // --- Who is it for ---
             // A ship the server flies for an idle player counts as an AI ship here.
             int chosen = sentence.YouNetworkId;
-            bool planetIsOurs = sentence.PlanetId > 0 && OwnerOf(em, sentence.PlanetId) == team;
+            bool planetIsOurs = TryFindPlanet(em, sentence.PlanetId, out Entity planet) &&
+                                em.GetComponentData<PlanetState>(planet).Ownership == team;
             CommsAudience audience = meaning.AudienceFor(
                 chosen, IsCommandableHull(em, chosen), IsLivingTeammate(em, chosen, team),
-                sentence.PlanetId, planetIsOurs, mayOrderAll);
+                sentence.PlanetId, planetIsOurs, isCommander);
             if (audience == CommsAudience.Nobody)
                 return false;
             bool errand = audience == CommsAudience.OneShip;
+
+            // --- What an upgrade is about ---
+            // A team levels up a planet. One ship told to upgrade buys its own next ship, unless the
+            // sentence names a planet. "Turret" always means the turrets.
+            byte upgrade = 0;
+            if (task == BotTaskKind.Upgrade)
+            {
+                upgrade = meaning.NamesTurret ? BotUpgradeNoun.Turret
+                    : errand && !meaning.NamesPlace ? BotUpgradeNoun.Ship
+                    : BotUpgradeNoun.Planet;
+                // Turrets cannot go above the planet's level. With nothing left to build there is no
+                // order, only a message. The card says so before it is sent.
+                if (upgrade == BotUpgradeNoun.Turret && (planet == Entity.Null || PlanetTurrets.AllAtCap(em, planet)))
+                    return false;
+            }
 
             // Attacking our own planet means "fight there", which is Defend.
             if (task == BotTaskKind.Attack && planetIsOurs)
@@ -268,9 +284,7 @@ namespace TitanOrbit.ECS
             {
                 Team = team,
                 Task = task,
-                // One ship told to upgrade buys its next ship. A team levels up a planet.
-                UpgradeTarget = task != BotTaskKind.Upgrade ? (byte)0
-                    : errand && !meaning.NamesPlace ? BotUpgradeNoun.Ship : BotUpgradeNoun.Planet,
+                UpgradeTarget = upgrade,
                 AudienceNetworkId = errand ? chosen : 0,
                 LimitAudience = errand ? (byte)1 : (byte)0,
                 SubjectNetworkId = subject,
@@ -284,18 +298,24 @@ namespace TitanOrbit.ECS
             return true;
         }
 
-        /// <summary>Team that owns a planet, or None. A short loop, run only when someone gives an order.</summary>
-        static TeamId OwnerOf(EntityManager em, int planetId)
+        /// <summary>Finds a planet by its id. A short loop, run only when someone gives an order.</summary>
+        static bool TryFindPlanet(EntityManager em, int planetId, out Entity planet)
         {
+            planet = Entity.Null;
+            if (planetId <= 0)
+                return false;
             using var query = em.CreateEntityQuery(ComponentType.ReadOnly<PlanetTag>(), ComponentType.ReadOnly<PlanetState>());
+            using var entities = query.ToEntityArray(Allocator.Temp);
             using var planets = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
             for (int i = 0; i < planets.Length; i++)
             {
-                if (planets[i].PlanetId == planetId)
-                    return planets[i].Ownership;
+                if (planets[i].PlanetId != planetId)
+                    continue;
+                planet = entities[i];
+                return true;
             }
 
-            return TeamId.None;
+            return false;
         }
 
         /// <summary>The AI task behind each order word. Capture means bringing troops.</summary>

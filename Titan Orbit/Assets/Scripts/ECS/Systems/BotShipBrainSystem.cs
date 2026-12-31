@@ -276,6 +276,13 @@ namespace TitanOrbit.ECS
         /// last scoop still fits. High enough that a trip is mostly gems.
         /// </summary>
         const float DepositFill = 0.9f;
+
+        /// <summary>
+        /// How full the hold must be before an ordered ship brings its gems in. Lower than
+        /// <see cref="DepositFill"/>, because an order lasts three minutes and the commander wants to see
+        /// it happen.
+        /// </summary>
+        const float OrderDeliverFill = 0.5f;
         /// <summary>
         /// Room left in the hold when a mine order is finished. Matches the scoop cutoff:
         /// closer than this, the tractor will not take another gem, so the ship should
@@ -677,7 +684,7 @@ namespace TitanOrbit.ECS
                 if (earlyOrder.IsActive(now) && earlyOrder.Includes(earlyId) &&
                     !OrderAlreadyFinished(earlyOrder, earlyBrain) &&
                     (OrderNeedsRetask(earlyOrder, earlyBrain) ||
-                     CommanderTaskDone(earlyOrder, earlyBrain, earlyShip, planets.AsArray(), mapW, mapH)))
+                     CommanderTaskDone(earlyOrder, earlyBrain, earlyShip, planets.AsArray(), em, mapW, mapH)))
                     anyDecide = true;
             }
             using var ships = GatherShips(em);
@@ -825,7 +832,7 @@ namespace TitanOrbit.ECS
                 // planet is already friendly.
                 bool orderNow = orderOpen &&
                                 (OrderNeedsRetask(liveOrder, brain) ||
-                                 CommanderTaskDone(liveOrder, brain, ship, planets.AsArray(), mapW, mapH));
+                                 CommanderTaskDone(liveOrder, brain, ship, planets.AsArray(), em, mapW, mapH));
                 // A level-6 hull still owes its titan while home has a free slot.
                 // A load that is no longer this ship's job is dropped on this tick. An
                 // unload already in the ring still finishes. Transport orders are the exception.
@@ -1344,7 +1351,7 @@ namespace TitanOrbit.ECS
             // Giving the order again moves its ExpireTime and retasks this ship.
             if (order.Task != BotTaskKind.None && order.Includes(networkId) &&
                 !OrderAlreadyFinished(order, brain) &&
-                CommanderTaskDone(order, brain, ship, planets, mapW, mapH))
+                CommanderTaskDone(order, brain, ship, planets, em, mapW, mapH))
             {
                 BotOrderSplit.MarkFinished(order, ref brain);
                 if (order.Task == BotTaskKind.Transport)
@@ -1360,13 +1367,25 @@ namespace TitanOrbit.ECS
             // lets the hull leave instead of sitting on the moon.
             bool bankJob = TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Mine) ||
                            TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Upgrade);
+            // An Upgrade order says where the gems go. On another moon the ship keeps its cargo and
+            // leaves, instead of spending it all there first.
+            bool upgradeOrder = order.Task == BotTaskKind.Upgrade && order.Includes(networkId) &&
+                                !OrderAlreadyFinished(order, brain) &&
+                                (!spawnedBot || TheatricalAiFocusRules.AllowsSpawnedOrder(focus, order.Task)) &&
+                                (spawnedBot || TheatricalAiFocusRules.IsClassicProgram(focus));
             if (bankJob &&
                 landed && CargoBanks(ship, brain) &&
                 dockedPlanetId != 0 &&
                 TryPlanet(planets, dockedPlanetId, out PlanetSnap docked) &&
                 docked.Ownership == ship.Team &&
-                ShouldKeepBanking(
-                    ref brain, shipEntity, ship, networkId, dockedPlanetId, planets, em, spawnedBot))
+                (upgradeOrder
+                    // Gems for turrets are not for the planet's bank, even on the right moon.
+                    ? order.UpgradeTarget != BotUpgradeNoun.Turret &&
+                      TryUpgradeOrderPlanet(
+                          order, shipEntity, ship, networkId, pos, planets, mapW, mapH, em, spawnedBot,
+                          out PlanetSnap wanted) && wanted.PlanetId == dockedPlanetId
+                    : ShouldKeepBanking(
+                        ref brain, shipEntity, ship, networkId, dockedPlanetId, planets, em, spawnedBot)))
             {
                 ClearCapture(ref brain);
                 SetDeposit(ref brain, docked);
@@ -1403,8 +1422,9 @@ namespace TitanOrbit.ECS
                     TheatricalAiFocusRules.AllowsSpawnedOrder(focus, order.Task))
                 {
                     ApplyOrder(
-                        ref brain, ship, networkId, pos, inbound, order, planets, ships, rocks,
-                        gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now);
+                        ref brain, shipEntity, ship, networkId, pos, inbound, order, planets, ships, rocks,
+                        gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now,
+                        spawnedBot, TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Mine));
                     NoteTask(ref brain, ship.CurrentPeople, now);
                     return;
                 }
@@ -1431,8 +1451,9 @@ namespace TitanOrbit.ECS
                 !OrderAlreadyFinished(order, brain))
             {
                 ApplyOrder(
-                    ref brain, ship, networkId, pos, inbound, order, planets, ships, rocks,
-                    gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now);
+                    ref brain, shipEntity, ship, networkId, pos, inbound, order, planets, ships, rocks,
+                    gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now,
+                    spawnedBot, mayMine: true);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
             }
@@ -2076,28 +2097,9 @@ namespace TitanOrbit.ECS
         /// True when every live pad is at the turret cap for this bank, including
         /// crown level 7 once the gem bar is full.
         /// </summary>
-        static bool TurretsMaxed(EntityManager em, in PlanetSnap planet)
-        {
-            if (!em.Exists(planet.Entity) || !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
-                return false;
-            DynamicBuffer<PlanetaryDefenseSlotElement> buffer =
-                em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity);
-            float reference = planet.ReferenceHomeScale > 0.01f
-                ? planet.ReferenceHomeScale
-                : planet.Scale;
-            int cap = PlanetaryDefenseMath.GetMaxTurretLevelForPlanet(
-                planet.Level, planet.CurrentGems, planet.Scale, reference);
-            int count = math.min(buffer.Length, PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
-            if (count <= 0)
-                return false;
-            for (int i = 0; i < count; i++)
-            {
-                if (buffer[i].TurretLevel < cap)
-                    return false;
-            }
-
-            return true;
-        }
+        static bool TurretsMaxed(EntityManager em, in PlanetSnap planet) =>
+            PlanetTurrets.AllAtCap(
+                em, planet.Entity, planet.Level, planet.CurrentGems, planet.Scale, planet.ReferenceHomeScale);
 
         /// <summary>
         /// True when this hull is still under the world's level, so the store can
@@ -2675,6 +2677,10 @@ namespace TitanOrbit.ECS
         /// Returns false when the treasury should take this haul, or when every
         /// short pad is already taken.
         /// </summary>
+        /// <param name="ordered">
+        /// True for an "Upgrade Turret" order. Every planet is then treated like home: the ship stays on
+        /// its pad until that turret is done or the hold is empty, and the gem bar does not go first.
+        /// </param>
         static bool TryBeginTurretBeat(
             ref BotShipBrain brain,
             in ShipState ship,
@@ -2685,9 +2691,10 @@ namespace TitanOrbit.ECS
             EntityManager em,
             float mapW,
             float mapH,
-            float now)
+            float now,
+            bool ordered = false)
         {
-            bool homePads = planet.IsHome != 0;
+            bool homePads = planet.IsHome != 0 || ordered;
             // Stay on the pad this haul already owns until that turret hits the
             // planet cap or the hold is empty. A later scan must not walk off
             // after the first chunk. A teammate who already has this pad wins it,
@@ -3201,8 +3208,129 @@ namespace TitanOrbit.ECS
             return true;
         }
 
+        /// <summary>
+        /// The planet an Upgrade order is about.
+        /// <list type="bullet">
+        /// <item>A planet in the sentence is that planet, as long as it is still ours.</item>
+        /// <item>"You Upgrade" is the moon that sells this ship's next hull.</item>
+        /// <item>An order without a planet is home first, then the closest one of ours.</item>
+        /// </list>
+        /// </summary>
+        /// <returns>False when the planet was lost, or the team has none.</returns>
+        static bool TryUpgradeOrderPlanet(
+            in BotTeamOrder order,
+            Entity shipEntity,
+            in ShipState ship,
+            int networkId,
+            float3 pos,
+            NativeArray<PlanetSnap> planets,
+            float mapW,
+            float mapH,
+            EntityManager em,
+            bool spawnedBot,
+            out PlanetSnap planet)
+        {
+            if (order.PlanetId != 0)
+                return TryPlanet(planets, order.PlanetId, out planet) && planet.Ownership == ship.Team;
+            if (order.UpgradeTarget == BotUpgradeNoun.Ship)
+                return TryPurchaseMoon(
+                    em, shipEntity, planets, ship.Team, networkId, ship.ShipLevel, spawnedBot, out planet);
+            return TryHome(planets, ship.Team, out planet)
+                   || TryNearestFriendly(planets, pos, ship.Team, mapW, mapH, out planet);
+        }
+
+        /// <summary>
+        /// Carries out an Upgrade order: mine gems, bring them to the right place, and go again until
+        /// the order is over.
+        /// <para>
+        /// [TITAN-ORBIT] A planet or a new ship is paid for by landing on the moon. A turret is paid for
+        /// by sitting still on its pad. Each ship takes its own pad. When all pads are busy, the gems go
+        /// to the planet instead, because a higher planet allows more and stronger turrets.
+        /// </para>
+        /// </summary>
+        /// <param name="mayMine">
+        /// False when the commander switched mining off for this ship. It then only brings the gems it
+        /// already has.
+        /// </param>
+        static void ApplyUpgradeOrder(
+            ref BotShipBrain brain,
+            Entity shipEntity,
+            in ShipState ship,
+            int networkId,
+            float3 pos,
+            in BotTeamOrder order,
+            NativeArray<PlanetSnap> planets,
+            NativeArray<ShipSnap> ships,
+            NativeArray<RockSnap> rocks,
+            in GemSpatialHash gems,
+            NativeList<int> nearby,
+            NativeHashSet<int> seen,
+            float mapW,
+            float mapH,
+            EntityManager em,
+            float claimNow,
+            float now,
+            bool spawnedBot,
+            bool mayMine)
+        {
+            if (!TryUpgradeOrderPlanet(
+                    order, shipEntity, ship, networkId, pos, planets, mapW, mapH, em, spawnedBot, out PlanetSnap planet))
+            {
+                BotOrderSplit.MarkFinished(order, ref brain);
+                SetIdle(ref brain, pos);
+                return;
+            }
+
+            // --- Bring gems ---
+            // Half a hold is enough to set off. Once on the way, the ship delivers everything. Without
+            // that second check it would leave again as soon as the first gems were paid in.
+            bool hasGems = CargoBanks(ship, brain);
+            bool onTheWay = brain.GoalPlanetId == planet.PlanetId &&
+                            (brain.Task == BotTaskKind.Deposit || brain.Task == BotTaskKind.FundTurret);
+            bool worthATrip = ship.CurrentGems >= ship.GemCapacity * OrderDeliverFill;
+            if (hasGems && (onTheWay || worthATrip || !mayMine))
+            {
+                bool onAPad = order.UpgradeTarget == BotUpgradeNoun.Turret &&
+                              TryBeginTurretBeat(
+                                  ref brain, ship, networkId, pos, planet, ships, em, mapW, mapH, now, ordered: true);
+                if (!onAPad)
+                    SetDeposit(ref brain, planet);
+                return;
+            }
+
+            if (!mayMine)
+            {
+                BotOrderSplit.MarkFinished(order, ref brain);
+                SetIdle(ref brain, pos);
+                return;
+            }
+
+            // --- Get gems ---
+            // Also delivers a small hold when there is no rock left to mine.
+            ContinueOriginGrind(
+                ref brain, ship, networkId, pos, planet, rocks, gems, nearby, seen, mapW, mapH, em, claimNow);
+        }
+
+        /// <summary>
+        /// True when there is nothing left to pay for, so an Upgrade order is over for this ship: the
+        /// planet was lost, it is full, its turrets are done, or the ship is already the best one it can buy.
+        /// </summary>
+        static bool UpgradeOrderAccomplished(
+            in BotTeamOrder order, in ShipState ship, NativeArray<PlanetSnap> planets, EntityManager em)
+        {
+            if (order.UpgradeTarget == BotUpgradeNoun.Ship && ship.ShipLevel >= MaxShipLevel)
+                return true;
+            if (order.PlanetId == 0)
+                return false;
+            if (!TryPlanet(planets, order.PlanetId, out PlanetSnap planet) || planet.Ownership != ship.Team)
+                return true;
+            return order.UpgradeTarget == BotUpgradeNoun.Turret ? TurretsMaxed(em, planet)
+                : order.UpgradeTarget == BotUpgradeNoun.Planet && GemBankFull(planet);
+        }
+
         static void ApplyOrder(
             ref BotShipBrain brain,
+            Entity shipEntity,
             in ShipState ship,
             int networkId,
             float3 pos,
@@ -3219,7 +3347,9 @@ namespace TitanOrbit.ECS
             float gunRange,
             EntityManager em,
             float claimNow,
-            float now)
+            float now,
+            bool spawnedBot,
+            bool mayMine)
         {
             if (order.Task != BotTaskKind.Transport)
                 ClearCapture(ref brain);
@@ -3247,6 +3377,11 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Deposit:
                     if (TryNearestFriendly(planets, pos, ship.Team, mapW, mapH, out PlanetSnap moon))
                         SetDeposit(ref brain, moon);
+                    return;
+                case BotTaskKind.Upgrade:
+                    ApplyUpgradeOrder(
+                        ref brain, shipEntity, ship, networkId, pos, order, planets, ships, rocks,
+                        gems, nearby, seen, mapW, mapH, em, claimNow, now, spawnedBot, mayMine);
                     return;
                 case BotTaskKind.Transport:
                     if (!AdvanceTroops(
@@ -6808,6 +6943,11 @@ namespace TitanOrbit.ECS
         {
             if (order.Task == brain.Task)
                 return false;
+            // Mining, scooping and paying in are all steps of an Upgrade order. Without this the ship
+            // would think again on every tick instead of twice a second.
+            if (order.Task == BotTaskKind.Upgrade)
+                return brain.Task != BotTaskKind.Mine && brain.Task != BotTaskKind.Collect &&
+                       brain.Task != BotTaskKind.Deposit && brain.Task != BotTaskKind.FundTurret;
             // Scooping the burst is still the Mining order, not a new command.
             return !(order.Task == BotTaskKind.Mine && brain.Task == BotTaskKind.Collect);
         }
@@ -6822,7 +6962,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
         /// only the health reserve is left aboard. Capture is done once this hull has dropped all of its
-        /// troops, or once the target world belongs to this team. Hold, follow, defend, and
+        /// troops, or once the target world belongs to this team. Upgrade is done when nothing is left
+        /// to pay for. Hold, follow, defend, and
         /// advance have no separate finish — they stay in force until the sentence expires.
         /// </summary>
         static bool CommanderTaskDone(
@@ -6830,9 +6971,12 @@ namespace TitanOrbit.ECS
             in BotShipBrain brain,
             in ShipState ship,
             NativeArray<PlanetSnap> planets,
+            EntityManager em,
             float mapW,
             float mapH)
         {
+            if (order.Task == BotTaskKind.Upgrade)
+                return UpgradeOrderAccomplished(order, ship, planets, em);
             if (order.Task == BotTaskKind.Mine)
                 return ship.GemCapacity > 1f &&
                        ship.CurrentGems >= ship.GemCapacity - MineOrderFullGap;

@@ -43,8 +43,8 @@ namespace TitanOrbit.Game
             /// <summary>Who will carry the order out.</summary>
             public CommsAudience Audience;
 
-            /// <summary>True when the player may order the whole team.</summary>
-            public bool MayOrder;
+            /// <summary>True when the player holds a command seat, so orders and team truces are theirs to give.</summary>
+            public bool IsCommander;
 
             /// <summary>The player's team.</summary>
             public TeamId Team;
@@ -60,7 +60,7 @@ namespace TitanOrbit.Game
         public static Draft Build(ShipCommsHistory.Sentence said)
         {
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
-            var draft = new Draft { Said = said, MayOrder = TeamObjectiveRpcClient.MayOrderTeam() };
+            var draft = new Draft { Said = said, IsCommander = TeamObjectiveRpcClient.IsCommander() };
             if (EcsGameBridge.TryGetLocalShipState(out ShipState ship))
                 draft.Team = ship.Team;
 
@@ -102,13 +102,35 @@ namespace TitanOrbit.Game
             draft.Audience = draft.Meaning.AudienceFor(
                 chosen, BotShipIds.IsBot(chosen),
                 chosen > 0 && ShipCommsTargets.ShipTeam(chosen) == draft.Team,
-                message.PlanetId, ShipCommsTargets.IsOurs(message.PlanetId, draft.Team), draft.MayOrder);
+                message.PlanetId, ShipCommsTargets.IsOurs(message.PlanetId, draft.Team), draft.IsCommander);
+
+            // Turrets that cannot grow any further make no order. The server checks the same.
+            if (draft.Meaning.Order == CommsOrder.Upgrade && draft.Meaning.NamesTurret
+                && (message.PlanetId <= 0 || EcsGameBridge.AreTurretsAtCap(message.PlanetId)))
+                draft.Audience = CommsAudience.Nobody;
 
             bool teamOrder = draft.Audience == CommsAudience.Team;
             message.Everyone = teamOrder ? (byte)1 : (byte)0;
             message.TeamOnly = (byte)TeamCommanderRules.ResolveDeliveryChannel(ShipCommsClientState.Channel, teamOrder);
+            // "Red Ally" from anyone but a commander is only an idea for their own team. The server does the same.
+            if (!draft.IsCommander && (draft.Meaning.OffersTruce || draft.Meaning.EndsTruce))
+                message.TeamOnly = (byte)ShipCommsChannel.Team;
             draft.Message = message;
             return draft;
+        }
+
+        /// <summary>
+        /// True when only a commander can send this sentence and the player is not one. That is any
+        /// sentence that starts with an order, like "Defend". "Me Defend" and "Enemy Attack Planet" are
+        /// open to everyone, because they tell the team something instead of commanding it.
+        /// </summary>
+        public static bool IsLocked(in ShipCommsHistory.Sentence said)
+        {
+            if (TeamObjectiveRpcClient.IsCommander() || !EcsGameBridge.TryGetLocalShipState(out ShipState ship))
+                return false;
+            return ShipCommsMeaning.Read(
+                ShipCommsKeywordCatalog.LoadDefault(), ship.Team, said.Count, said.K0, said.K1, said.K2)
+                .IsCommanderSentence;
         }
 
         static ShipCommsMeaning Read(ShipCommsKeywordCatalog words, TeamId team, in ShipCommsInbox.Callout m) =>
@@ -117,10 +139,10 @@ namespace TitanOrbit.Game
         // --- Send ---
 
         /// <summary>Sends a sentence and remembers it for SEND AGAIN.</summary>
-        /// <returns>False while jammed, or when there is nothing to send.</returns>
+        /// <returns>False while jammed, when there is nothing to send, or for an order without a command seat.</returns>
         public static bool Send(ShipCommsHistory.Sentence said)
         {
-            if (said.Count < 1 || ShipCommsRpcClient.IsLocalShipJammed())
+            if (said.Count < 1 || ShipCommsRpcClient.IsLocalShipJammed() || IsLocked(in said))
                 return false;
 
             Draft draft = Build(said);
@@ -172,6 +194,14 @@ namespace TitanOrbit.Game
 
             // --- Why it is not an order ---
             tone = CommsTone.Problem;
+            if (!draft.IsCommander)
+            {
+                if (meaning.IsCommanderSentence)
+                    return "Only commanders give orders. Say WHO first, like ME DEFEND";
+                if (BotShipIds.IsBot(ship))
+                    return "AI ships only follow commanders";
+            }
+
             int planetId = draft.Message.PlanetId;
             if (planetId > 0)
             {
@@ -183,15 +213,18 @@ namespace TitanOrbit.Game
                     return name + " is not our planet";
             }
 
+            if (meaning.Order == CommsOrder.Upgrade && meaning.NamesTurret && (planetId <= 0 || EcsGameBridge.AreTurretsAtCap(planetId)))
+                return planetId > 0
+                    ? "The turrets of " + ShipCommsTargets.PlanetName(planetId) + " are done. Upgrade the planet for more"
+                    : "All our turrets are done. Upgrade a planet for more";
+
             if (meaning.NamesYou && !meaning.IsAboutShip(ship))
             {
                 tone = CommsTone.Quiet;
                 return "You ask " + EcsGameBridge.GetCachedPlayerDisplayName(ship) + ": " + task;
             }
 
-            return draft.MayOrder
-                ? "Just a message. That ship is on the wrong side for this"
-                : "You ask your team: " + task + ". Earn a command seat to give orders";
+            return "Just a message. That ship is on the wrong side for this";
         }
 
         /// <summary>The job in plain words: "defend Helios (under attack)".</summary>
@@ -223,6 +256,8 @@ namespace TitanOrbit.Game
                     return hasSpot ? "defend the marked spot" : "defend " + ship;
                 case CommsOrder.Mine:
                     return hasSpot && m.FocusKind == ShipCommsInbox.FocusKind.MapPing ? "mine near the marked spot" : "mine gems";
+                case CommsOrder.Upgrade when draft.Meaning.NamesTurret:
+                    return place.Length > 0 ? "bring gems to the turrets of " + place : "bring gems to our turrets";
                 case CommsOrder.Upgrade:
                     return place.Length > 0 ? "bring gems to level up " + place
                         : draft.Meaning.NamesYou ? "buy its next ship" : "level up our planets";
@@ -236,10 +271,13 @@ namespace TitanOrbit.Game
         {
             TeamId other = draft.Meaning.OtherTeam;
             string name = other.ToColorName();
-            tone = CommsTone.Problem;
-            if (!draft.MayOrder)
-                return "Only commanders can decide about truces";
+            if (!draft.IsCommander)
+            {
+                tone = CommsTone.Quiet;
+                return "You suggest this to your team. Only commanders make truces with " + name;
+            }
 
+            tone = CommsTone.Problem;
             TruceFeed.Entry truce = TruceFeed.Get(draft.Team, other);
             bool theyOffered = truce.Phase == TrucePhase.Offered && truce.By == other;
             if (draft.Meaning.EndsTruce)
@@ -259,6 +297,13 @@ namespace TitanOrbit.Game
                     : "The truce with " + name + " is ending";
             if (TeamsStanding() < 3)
                 return "Truces need at least three teams";
+            // --- One truce per team ---
+            TeamId partner = TruceFeed.PartnerOf(draft.Team);
+            if (partner != TeamId.None)
+                return "Your team already has a truce with " + partner.ToColorName() + ". End that one first";
+            partner = TruceFeed.PartnerOf(other);
+            if (partner != TeamId.None)
+                return name + " already has a truce with " + partner.ToColorName();
             if (truce.Phase == TrucePhase.Offered && !theyOffered)
                 return "Waiting for " + name + " to answer";
             tone = CommsTone.Action;

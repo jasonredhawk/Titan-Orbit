@@ -67,10 +67,10 @@ namespace TitanOrbit.UI
         static void ResetStatics() => s_Instance = null;
 
         /// <summary>
-        /// True when a click on a planet should open the menu: the player may order the whole team,
-        /// and the Comms Matrix is closed (there a planet click means "Here").
+        /// True when a click on a planet should open the menu: the player is a commander, and the Comms
+        /// Matrix is closed (there a planet click means "Here").
         /// </summary>
-        public static bool CanOpen => !ShipCommsClientState.IsOpen && TeamObjectiveRpcClient.MayOrderTeam();
+        public static bool CanOpen => !ShipCommsClientState.IsOpen && TeamObjectiveRpcClient.IsCommander();
 
         /// <summary>Opens the menu for one planet, next to the click.</summary>
         /// <param name="planet">Minimap anchor of the planet that was clicked.</param>
@@ -108,10 +108,11 @@ namespace TitanOrbit.UI
             // --- Truce with the owner ---
             _owner = planet.Team;
             TruceFeed.Entry truce = TruceFeed.Get(ship.Team, _owner);
-            // The server refuses new truces once two teams are left, so do not offer a dead button.
-            // A truce that is still running can always be ended.
+            // The server refuses new truces once two teams are left, and a team can have only one, so do
+            // not offer a dead button. A truce that is still running can always be ended.
+            bool bothFree = TruceFeed.PartnerOf(ship.Team) == TeamId.None && TruceFeed.PartnerOf(_owner) == TeamId.None;
             bool foreign = !ours && _owner != TeamId.None &&
-                           (truce.Phase != TrucePhase.None || ThreeTeamsLeft());
+                           (truce.Phase != TrucePhase.None || (bothFree && ThreeTeamsLeft()));
             bool theyAsked = truce.Phase == TrucePhase.Offered && truce.By == _owner;
             _truceEnds = truce.Phase != TrucePhase.None && !theyAsked;
             SetRow(TruceRow, string.Empty,

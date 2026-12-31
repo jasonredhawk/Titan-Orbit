@@ -179,8 +179,8 @@ namespace TitanOrbit
         public static bool AiShips;
 
         /// <summary>
-        /// How many AI ships to keep on each team that already has a home planet, before
-        /// human players take those slots. Clamped to <see cref="AiShipsPerTeamCap"/>.
+        /// How many AI ships each team starts with. Every player on the team takes the place of one, so
+        /// 4 here and one player means three AI ships. Clamped to <see cref="AiShipsPerTeamCap"/>.
         /// Ignored when <see cref="AiShips"/> is false.
         /// </summary>
         public static int AiShipsPerTeam;

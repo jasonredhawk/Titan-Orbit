@@ -18,19 +18,12 @@ namespace TitanOrbit.Game
     public static class TeamObjectiveRpcClient
     {
         /// <summary>
-        /// True when the local player may order the whole team: they hold a command seat, or nobody on
-        /// the team has earned one yet. Same rule as <c>ShipCommsServerSystem</c>.
+        /// True when the local player holds a command seat. Only then may they give orders, move AI ships
+        /// and decide about truces between teams. Same rule as <c>ShipCommsServerSystem</c>.
         /// </summary>
-        public static bool MayOrderTeam()
-        {
-            if (!EcsGameBridge.TryGetLocalShipState(out ShipState ship) || ship.IsDead || ship.AwaitingTeamSelection)
-                return false;
-            if (ShipTopOfTeamRoles.HoldsCommandSeat(ship.Team, EcsGameBridge.GetLocalNetworkId()))
-                return true;
-            return !ShipTopOfTeamRoles.TryGet(ship.Team, out ShipTopOfTeamRoles.Ids ids)
-                   || (ids.KillerNetworkId == 0 && ids.MinerNetworkId == 0
-                       && ids.TransporterNetworkId == 0 && ids.QuartermasterNetworkId == 0);
-        }
+        public static bool IsCommander() =>
+            EcsGameBridge.TryGetLocalShipState(out ShipState ship) && !ship.IsDead && !ship.AwaitingTeamSelection
+            && ShipTopOfTeamRoles.HoldsCommandSeat(ship.Team, EcsGameBridge.GetLocalNetworkId());
 
         /// <summary>Sends "verb Planet" about one planet, as an order for the whole team.</summary>
         /// <param name="verb">A Comms Matrix order word: Attack, Capture, Defend or Upgrade.</param>
@@ -40,7 +33,7 @@ namespace TitanOrbit.Game
         public static bool TryOrder(string verb, int planetId, Vector3 planetPosition)
         {
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
-            if (words == null || planetId <= 0 || !MayOrderTeam() || ShipCommsRpcClient.IsLocalShipJammed() ||
+            if (words == null || planetId <= 0 || !IsCommander() || ShipCommsRpcClient.IsLocalShipJammed() ||
                 !words.TryGetIndex(verb, out byte task) || !words.TryGetIndex("Planet", out byte planet))
                 return false;
 
@@ -74,7 +67,10 @@ namespace TitanOrbit.Game
         public static bool TryCancel(int orderId) =>
             orderId > 0 && Send(new TeamOrderCommand { OrderId = orderId, Cancel = 1 });
 
-        /// <summary>Offers or accepts a truce, or with <paramref name="end"/> refuses, cancels or ends one.</summary>
+        /// <summary>
+        /// Offers or accepts a truce, or with <paramref name="end"/> refuses, cancels or ends one. The
+        /// server ignores it from anyone who is not a commander.
+        /// </summary>
         public static bool TryTruce(TeamId other, bool end) =>
             Send(new TruceCommand { OtherTeam = (byte)other, End = end ? (byte)1 : (byte)0 });
 

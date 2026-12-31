@@ -15,6 +15,13 @@ namespace TitanOrbit.ECS
     /// because only one team can win.
     /// </para>
     /// <para>
+    /// [TITAN-ORBIT] Two rules keep this fair in a match with five teams. Only commanders can offer,
+    /// accept and end a truce. And a team has <b>one truce at a time</b>, so at most two teams can work
+    /// together and nobody has to fight four at once. A team may ask several others. The first one that
+    /// says yes gets it, and the other offers close. Truces between two players have no such limit.
+    /// See <see cref="PlayerTruceSystem"/>.
+    /// </para>
+    /// <para>
     /// AI-only teams answer by one simple rule: never help the team that is already ahead.
     /// </para>
     /// World: ServerSimulation. Looks four times a second and is idle work when nobody uses truces.
@@ -170,6 +177,10 @@ namespace TitanOrbit.ECS
             if (standing < 3 || pair.Phase == TrucePhase.Active || pair.Phase == TrucePhase.Ending)
                 return;
 
+            // One truce per team. The old one has to be over first, including its goodbye.
+            if (HasTruce(request.From) || HasTruce(request.To))
+                return;
+
             if (pair.Phase == TrucePhase.Offered && pair.OfferedBy == request.To)
             {
                 Begin(pair, now);
@@ -251,6 +262,31 @@ namespace TitanOrbit.ECS
             TeamTruces.TakeHits(pair.A, pair.B);
             TeamTruces.Set(pair.A, pair.B, PlanetConnectionGraphSide.Server, true);
             Send(pair, TrucePhase.Active, pair.OfferedBy, 0f, quiet: false);
+
+            // --- Both teams are taken now ---
+            // Their other offers cannot be accepted any more, so close them.
+            for (int i = 0; i < _pairs.Length; i++)
+            {
+                Pair other = _pairs[i];
+                if (other != pair && other.Phase == TrucePhase.Offered
+                    && (Has(other, pair.A) || Has(other, pair.B)))
+                    Close(other, TeamId.None);
+            }
+        }
+
+        /// <summary>True when the team is one of the two.</summary>
+        static bool Has(Pair pair, TeamId team) => pair.A == team || pair.B == team;
+
+        /// <summary>True while a team has a truce with anyone. One that is ending still counts.</summary>
+        bool HasTruce(TeamId team)
+        {
+            for (int i = 0; i < _pairs.Length; i++)
+            {
+                if ((_pairs[i].Phase == TrucePhase.Active || _pairs[i].Phase == TrucePhase.Ending) && Has(_pairs[i], team))
+                    return true;
+            }
+
+            return false;
         }
 
         void StartGoodbye(Pair pair, TeamId by, double now)
@@ -341,8 +377,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Button presses from the menus. Same seat rule as team orders: a commander, or anyone while
-        /// the team has no commander yet.
+        /// Button presses from the menus. Only a commander can offer, accept, refuse or end a truce for
+        /// the team. Presses from anyone else are dropped.
         /// </summary>
         void TakeCommands()
         {
@@ -364,7 +400,7 @@ namespace TitanOrbit.ECS
                     if (owners[s].NetworkId != id || ships[s].AwaitingTeamSelection)
                         continue;
                     TeamId team = ships[s].Team;
-                    if (haveRoles && roles.TeamHasCommandSeat(team) && !roles.HoldsCommandSeat(team, id))
+                    if (!haveRoles || !roles.HoldsCommandSeat(team, id))
                         break;
                     TeamTruces.Requests.Add(new TeamTruces.Request
                     {

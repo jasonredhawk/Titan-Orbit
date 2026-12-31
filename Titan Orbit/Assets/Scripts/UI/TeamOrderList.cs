@@ -339,7 +339,9 @@ namespace TitanOrbit.UI
                 case BotTaskKind.Upgrade:
                     text = order.UpgradeTarget == BotUpgradeNoun.Planet
                         ? "Level up " + (place.Length > 0 ? place : "our planets")
-                        : order.UpgradeTarget == BotUpgradeNoun.Turret ? "Build turrets" : "Upgrade your ship";
+                        : order.UpgradeTarget == BotUpgradeNoun.Turret
+                            ? (place.Length > 0 ? "Turrets at " + place : "Build turrets")
+                            : "Upgrade your ship";
                     break;
                 case BotTaskKind.Transport:
                     text = place.Length > 0 ? "Troops to " + place : "Bring troops"; break;

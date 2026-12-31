@@ -76,6 +76,22 @@ namespace TitanOrbit.ECS
             return i >= 0 ? s_Entries[i] : new Entry { A = a, B = b };
         }
 
+        /// <summary>
+        /// The team this team has a truce with, or None. A truce that is ending still counts, because a
+        /// team can have only one at a time and the next one has to wait for it.
+        /// </summary>
+        public static TeamId PartnerOf(TeamId team)
+        {
+            for (int i = 0; i < s_Entries.Count; i++)
+            {
+                Entry entry = s_Entries[i];
+                if (entry.Involves(team) && (entry.Phase == TrucePhase.Active || entry.Phase == TrucePhase.Ending))
+                    return entry.Other(team);
+            }
+
+            return TeamId.None;
+        }
+
         /// <summary>The state between the local player and another one. Phase None when nothing is going on.</summary>
         public static PlayerEntry GetPlayer(int networkId)
         {

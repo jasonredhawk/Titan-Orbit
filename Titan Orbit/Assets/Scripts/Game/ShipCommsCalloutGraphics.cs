@@ -1688,6 +1688,8 @@ namespace TitanOrbit.Game
             }
             else
             {
+                // "Turret" is not a place here. The line goes to the planet named beside it, or to the
+                // turret in the message's focus ("Enemy Turret").
                 kind = WordKind.None;
                 if (Eq(label, "Troops"))
                     color = TroopLineColor;

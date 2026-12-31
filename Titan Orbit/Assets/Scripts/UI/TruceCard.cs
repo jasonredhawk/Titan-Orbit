@@ -87,7 +87,8 @@ namespace TitanOrbit.UI
             if (!_canvas.activeSelf)
                 _canvas.SetActive(true);
 
-            bool mayAnswer = TeamObjectiveRpcClient.MayOrderTeam();
+            // Only commanders get the buttons. Everyone else still sees what is going on.
+            bool mayAnswer = TeamObjectiveRpcClient.IsCommander();
             int second = (int)Time.unscaledTime;
             if (_shownVersion == TruceFeed.Version && _shownSecond == second && _shownMayAnswer == mayAnswer)
                 return;

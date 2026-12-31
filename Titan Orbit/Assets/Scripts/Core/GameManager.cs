@@ -274,7 +274,7 @@ namespace TitanOrbit.Core
         [Tooltip("ON: the server spawns AI ships for each team that already has a home planet. They stay parked until a real player has a ship, then mine asteroids and deposit on that home planet until the hull is the highest level the planet can sell. After that they capture nearby planets. An enemy ship that comes close is shot, and they do not leave the asteroid or the moon to chase it. A Comms Matrix order retasks them and copies that player's ship skin. Dedicated server and WebGL use this same switch.")]
         [SerializeField] bool debugAiShips;
 
-        [Tooltip("AI ships per team while Debug AI Ships is on. Clamped to 1–12. Humans on that team take slots first, so a count of 11 beside one player fills a 12-player team. A new player removes one bot; a player who leaves frees the slot and a bot returns.")]
+        [Tooltip("AI ships per team while Debug AI Ships is on, 1 to 12. Each player who joins a team replaces its least valuable AI ship: 4 here and one player means 3 AI ships. When a player leaves, an AI ship comes back.")]
         [SerializeField] int debugAiShipsPerTeam = 1;
 
         [Header("Debug — Asteroid Destroy Hitch")]
