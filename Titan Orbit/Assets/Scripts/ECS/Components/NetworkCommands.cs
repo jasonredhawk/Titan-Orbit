@@ -1749,6 +1749,8 @@ namespace TitanOrbit.ECS
         public int Gems0;
         /// <summary>People delivered, slot 0.</summary>
         public int People0;
+        /// <summary>Gems given away that teammates used, slot 0.</summary>
+        public int Shared0;
         /// <summary>Match score, slot 0.</summary>
         public int Score0;
 
@@ -1772,6 +1774,8 @@ namespace TitanOrbit.ECS
         public int Gems1;
         /// <summary>People delivered, slot 1.</summary>
         public int People1;
+        /// <summary>Gems given away that teammates used, slot 1.</summary>
+        public int Shared1;
         /// <summary>Match score, slot 1.</summary>
         public int Score1;
 
@@ -1795,6 +1799,8 @@ namespace TitanOrbit.ECS
         public int Gems2;
         /// <summary>People delivered, slot 2.</summary>
         public int People2;
+        /// <summary>Gems given away that teammates used, slot 2.</summary>
+        public int Shared2;
         /// <summary>Match score, slot 2.</summary>
         public int Score2;
 
@@ -1818,6 +1824,8 @@ namespace TitanOrbit.ECS
         public int Gems3;
         /// <summary>People delivered, slot 3.</summary>
         public int People3;
+        /// <summary>Gems given away that teammates used, slot 3.</summary>
+        public int Shared3;
         /// <summary>Match score, slot 3.</summary>
         public int Score3;
     }

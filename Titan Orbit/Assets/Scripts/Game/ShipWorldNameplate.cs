@@ -151,7 +151,7 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Bump when row spacing / fonts / clearance policy change so live proxies refresh layout.
         /// </summary>
-        const int LayoutVersion = 23;
+        const int LayoutVersion = 24;
 
         /// <summary>Max name characters before width-fit (wider plate allows longer names).</summary>
         const int MaxNameCharacters = 28;
@@ -161,6 +161,7 @@ namespace TitanOrbit.Game
         static readonly Color RoleKiller = new Color(0.35f, 0.55f, 1f, 1f);
         static readonly Color RoleMiner = new Color(0.95f, 0.35f, 0.35f, 1f);
         static readonly Color RoleTransporter = new Color(0.95f, 0.85f, 0.25f, 1f);
+        static readonly Color RoleQuartermaster = TeamCommanderRules.QuartermasterMint;
 
         static readonly Color BarBgColor = new Color(0.12f, 0.14f, 0.18f, 0.92f);
         static readonly Color HealthFillFull = new Color(0.15f, 1f, 0.25f, 0.98f);
@@ -213,6 +214,7 @@ namespace TitanOrbit.Game
         RoleSlot _roleKiller;
         RoleSlot _roleMiner;
         RoleSlot _roleTransporter;
+        RoleSlot _roleQuartermaster;
         bool _ready;
 
         // --- Dirty caches ---
@@ -230,6 +232,7 @@ namespace TitanOrbit.Game
         bool _cachedKiller;
         bool _cachedMiner;
         bool _cachedTransporter;
+        bool _cachedQuartermaster;
         bool _cachedVisible = true;
         bool _isMega;
         bool _studioPreview;
@@ -332,6 +335,7 @@ namespace TitanOrbit.Game
                 isTopKiller: false,
                 isTopMiner: false,
                 isTopTransporter: false,
+                isQuartermaster: false,
                 isMega: false);
 
             if (_labelRoot == null)
@@ -393,6 +397,7 @@ namespace TitanOrbit.Game
             bool isTopKiller,
             bool isTopMiner,
             bool isTopTransporter,
+            bool isQuartermaster,
             bool isMega)
         {
             if (networkId > 0)
@@ -491,6 +496,7 @@ namespace TitanOrbit.Game
             SetRoleSlot(ref _roleKiller, isTopKiller, ref _cachedKiller);
             SetRoleSlot(ref _roleMiner, isTopMiner, ref _cachedMiner);
             SetRoleSlot(ref _roleTransporter, isTopTransporter, ref _cachedTransporter);
+            SetRoleSlot(ref _roleQuartermaster, isQuartermaster, ref _cachedQuartermaster);
 
             RefreshAnchorPose();
         }
@@ -827,6 +833,7 @@ namespace TitanOrbit.Game
             _roleKiller = CreateRoleSlot(roleRow.transform, "Killer", "K", RoleKiller);
             _roleMiner = CreateRoleSlot(roleRow.transform, "Miner", "G", RoleMiner);
             _roleTransporter = CreateRoleSlot(roleRow.transform, "Transporter", "T", RoleTransporter);
+            _roleQuartermaster = CreateRoleSlot(roleRow.transform, "Quartermaster", "Q", RoleQuartermaster);
 
             ApplyStackLayout();
             LayoutDualTextRow(_nameText, _shipLevelText);
@@ -851,6 +858,7 @@ namespace TitanOrbit.Game
             _roleKiller = default;
             _roleMiner = default;
             _roleTransporter = default;
+            _roleQuartermaster = default;
             _cachedName = null;
             _cachedRawName = null;
             _cachedShipLevel = null;
@@ -905,6 +913,7 @@ namespace TitanOrbit.Game
                 _roleKiller = RecoverRoleSlot(roleRow, "Killer");
                 _roleMiner = RecoverRoleSlot(roleRow, "Miner");
                 _roleTransporter = RecoverRoleSlot(roleRow, "Transporter");
+                _roleQuartermaster = RecoverRoleSlot(roleRow, "Quartermaster");
             }
 
             bool ok = _nameText != null &&
@@ -1081,7 +1090,9 @@ namespace TitanOrbit.Game
             if (roleRow == null)
                 return;
 
-            float totalW = RoleSlotSize * 3f + RoleSlotGap * 2f;
+            // One place per title, so the row stays centered however many titles exist.
+            int slots = roleRow.childCount;
+            float totalW = RoleSlotSize * slots + RoleSlotGap * Mathf.Max(0, slots - 1);
             float x = -totalW * 0.5f + RoleSlotSize * 0.5f;
             for (int i = 0; i < roleRow.childCount; i++)
             {
@@ -1254,6 +1265,7 @@ namespace TitanOrbit.Game
             RestyleRoleSlot(ref _roleKiller);
             RestyleRoleSlot(ref _roleMiner);
             RestyleRoleSlot(ref _roleTransporter);
+            RestyleRoleSlot(ref _roleQuartermaster);
         }
 
         /// <summary>Applies current <see cref="RoleSlotSize"/> / letter font to a recovered role badge.</summary>

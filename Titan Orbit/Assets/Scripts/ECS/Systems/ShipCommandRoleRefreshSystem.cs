@@ -61,6 +61,8 @@ namespace TitanOrbit.ECS
             var minerId = new NativeArray<int>(6, Allocator.Temp);
             var minerLevel = new NativeArray<int>(6, Allocator.Temp);
             var troopId = new NativeArray<int>(6, Allocator.Temp);
+            var bestShared = new NativeArray<int>(6, Allocator.Temp);
+            var quartermasterId = new NativeArray<int>(6, Allocator.Temp);
 
             for (int i = 0; i < owners.Length; i++)
             {
@@ -110,6 +112,16 @@ namespace TitanOrbit.ECS
                     bestPeople[team] = row.PeopleDelivered;
                     troopId[team] = id;
                 }
+
+                // --- Quartermaster: most gems given that teammates used ---
+                // A player who stops banking and starts giving keeps a command seat this way.
+                if (row.GemsShared > 0 &&
+                    TeamCommandRoleRules.IsBetterTop(
+                        row.GemsShared, id, bestShared[team], quartermasterId[team]))
+                {
+                    bestShared[team] = row.GemsShared;
+                    quartermasterId[team] = id;
+                }
             }
 
             for (int team = 1; team <= 5; team++)
@@ -119,7 +131,8 @@ namespace TitanOrbit.ECS
                     killerId[team],
                     minerId[team],
                     minerLevel[team],
-                    troopId[team]);
+                    troopId[team],
+                    quartermasterId[team]);
             }
 
             SystemAPI.SetSingleton(snap);
@@ -131,6 +144,8 @@ namespace TitanOrbit.ECS
             minerId.Dispose();
             minerLevel.Dispose();
             troopId.Dispose();
+            bestShared.Dispose();
+            quartermasterId.Dispose();
         }
     }
 }

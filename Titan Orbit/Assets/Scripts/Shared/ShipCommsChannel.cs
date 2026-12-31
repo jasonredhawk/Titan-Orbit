@@ -41,10 +41,13 @@ namespace TitanOrbit.Core
     {
         /// <summary>
         /// How many command seats a team can fill — one per earned category
-        /// (killer / miner / troops). A team can have 0–3 commanders; one player
-        /// can hold more than one title.
+        /// (killer / miner / troops / gems given). A team can have 0–4 commanders; one
+        /// player can hold more than one title.
         /// </summary>
-        public const int Slots = 3;
+        public const int Slots = 4;
+
+        /// <summary>How many places at the top of the score list get the thicker path stroke.</summary>
+        public const int TopScoreRanks = 3;
 
         /// <summary>
         /// True when this player holds at least one earned category title.
@@ -55,9 +58,11 @@ namespace TitanOrbit.Core
         /// <param name="isKiller">True when this NetworkId is the team's living top killer.</param>
         /// <param name="isMiner">True when this NetworkId is the team's living top miner.</param>
         /// <param name="isTransporter">True when this NetworkId is the team's living top troop mover.</param>
-        public static bool HoldsCommandSeat(bool isKiller, bool isMiner, bool isTransporter)
+        /// <param name="isQuartermaster">True when this NetworkId gave the most gems that teammates used.</param>
+        public static bool HoldsCommandSeat(
+            bool isKiller, bool isMiner, bool isTransporter, bool isQuartermaster)
         {
-            return isKiller || isMiner || isTransporter;
+            return isKiller || isMiner || isTransporter || isQuartermaster;
         }
 
         /// <summary>Deposited-gem points. Each whole gem deposited adds this much match score.</summary>
@@ -72,6 +77,12 @@ namespace TitanOrbit.Core
         /// brass, not team amber.
         /// </summary>
         public static readonly UnityEngine.Color Gold = new UnityEngine.Color(0.95f, 0.78f, 0.32f, 1f);
+
+        /// <summary>
+        /// Mint green of the Quartermaster badge, minimap dot, and gift messages. Shared so the
+        /// three stay the same color. The other titles are blue, red, and yellow.
+        /// </summary>
+        public static readonly UnityEngine.Color QuartermasterMint = new UnityEngine.Color(0.35f, 0.95f, 0.65f, 1f);
 
         /// <summary>
         /// Match-score points for a gem deposit. Whole gems only; fractional leftovers score 0.
@@ -111,7 +122,7 @@ namespace TitanOrbit.Core
         /// <param name="rank">1 = highest combined score on that team.</param>
         public static bool IsCommanderRank(int rank)
         {
-            return rank >= 1 && rank <= Slots;
+            return rank >= 1 && rank <= TopScoreRanks;
         }
 
         /// <summary>

@@ -3165,6 +3165,7 @@ namespace TitanOrbit.Game
                 ShipTopOfTeamRoles.IsKiller(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsMiner(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsTransporter(ship.Team, networkId),
+                ShipTopOfTeamRoles.IsQuartermaster(ship.Team, networkId),
                 isMega);
         }
 
@@ -3216,6 +3217,7 @@ namespace TitanOrbit.Game
             int kills = 0;
             int gemsDeposited = 0;
             int peopleDelivered = 0;
+            int gemsShared = 0;
             int score = 0;
             if (em.HasComponent<ShipMatchStats>(entity))
             {
@@ -3223,6 +3225,7 @@ namespace TitanOrbit.Game
                 kills = stats.Kills;
                 gemsDeposited = stats.GemsDeposited;
                 peopleDelivered = stats.PeopleDelivered;
+                gemsShared = stats.GemsShared;
                 score = stats.Score;
             }
 
@@ -3240,6 +3243,7 @@ namespace TitanOrbit.Game
                 Kills = kills,
                 GemsDeposited = gemsDeposited,
                 PeopleDelivered = peopleDelivered,
+                GemsShared = gemsShared,
                 Score = score,
                 IsDead = ship.IsDead,
             });

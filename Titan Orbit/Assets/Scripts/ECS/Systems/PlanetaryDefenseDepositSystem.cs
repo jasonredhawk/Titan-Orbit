@@ -229,6 +229,8 @@ namespace TitanOrbit.ECS
                         break;
 
                     // --- Cargo ↓, slot progress ↑ (no treasury / Bank) ---
+                    // Funding a turret with a teammate's gems pays that teammate too.
+                    ShipGiftLogic.OnUsed(em, shipEntity, ship.CurrentGems, chunk);
                     ship.CurrentGems -= chunk;
                     shipState.ValueRW = ship;
 

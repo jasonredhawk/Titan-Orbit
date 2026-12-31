@@ -27,13 +27,18 @@ namespace TitanOrbit.ECS
         /// <param name="kills">Kill count to add (usually 0 or 1).</param>
         /// <param name="gemsDeposited">Gems deposited to add (integer floor already applied by caller).</param>
         /// <param name="peopleDelivered">People delivered to add.</param>
+        /// <param name="giftedGems">
+        /// How many of the deposited gems a teammate gave this ship. They still count as deposited,
+        /// but pay no points here because <see cref="ShipGiftLogic"/> already paid the giver.
+        /// </param>
         /// <returns>True when at least one field changed.</returns>
         public static bool TryAddOnShip(
             EntityManager em,
             Entity shipEntity,
             int kills,
             int gemsDeposited,
-            int peopleDelivered)
+            int peopleDelivered,
+            int giftedGems = 0)
         {
             // --- Early outs ---
             if (shipEntity == Entity.Null || !em.Exists(shipEntity))
@@ -51,7 +56,7 @@ namespace TitanOrbit.ECS
             if (gemsDeposited != 0)
             {
                 stats.GemsDeposited += gemsDeposited;
-                stats.Score += TeamCommanderRules.ScoreForGems(gemsDeposited);
+                stats.Score += TeamCommanderRules.ScoreForGems(gemsDeposited - giftedGems);
             }
 
             if (peopleDelivered != 0)

@@ -923,17 +923,14 @@ namespace TitanOrbit.ECS
                     // while the server hit radius collapsed, so the crystal looked solid
                     // and could not be scooped.
                     var ship = shipState.ValueRO;
+                    // Remembers whose gift this was, so the giver scores when it is used.
+                    ShipGiftLogic.OnPickup(
+                        state.EntityManager, shipEntity, shipNetworkId, ship.Team,
+                        gemState, ship.CurrentGems, take);
                     ship.CurrentGems = math.min(ship.GemCapacity, ship.CurrentGems + take);
                     shipState.ValueRW = ship;
                     capacityLeft = ship.GemCapacity - ship.CurrentGems;
 
-                    if (gemState.GiftSourceNetworkId > 0
-                        && gemState.GiftSourceNetworkId != shipNetworkId
-                        && gemState.GiftSourceTeam == shipState.ValueRO.Team)
-                    {
-                        ShipHonorStatsLogic.AddGemsGifted(
-                            state.EntityManager, gemState.GiftSourceNetworkId, take);
-                    }
 
                     gemConsumed[gi] = true;
                     gemState.IsConsumed = true;
@@ -1207,6 +1204,9 @@ namespace TitanOrbit.ECS
 
                         // --- Ship cargo ↓ ---
                         var ship = shipState.ValueRO;
+                        // A teammate's gems are banked first, and that teammate gets their points.
+                        float gifted = ShipGiftLogic.OnUsed(
+                            state.EntityManager, shipEntity, ship.CurrentGems, amount);
                         ship.CurrentGems -= amount;
                         // [TITAN-ORBIT] Depositing the last gems while hull is already 0 is lethal.
                         float h = ship.Health;
@@ -1249,7 +1249,8 @@ namespace TitanOrbit.ECS
                                 shipEntity,
                                 kills: 0,
                                 gemsDeposited: gemsScore,
-                                peopleDelivered: 0);
+                                peopleDelivered: 0,
+                                giftedGems: math.min(gemsScore, (int)math.round(gifted)));
                         }
 
                         // Whole unload, not this beat. 40 beats of 30 gems is a 1200 haul.

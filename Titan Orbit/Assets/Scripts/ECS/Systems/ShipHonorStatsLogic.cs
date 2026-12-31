@@ -84,6 +84,38 @@ namespace TitanOrbit.ECS
             em.SetComponentData(ship, stats);
         }
 
+        /// <summary>
+        /// Pays a giver after a teammate used their gems: the shared total goes up, and the
+        /// points a moon deposit would have paid are added to their score. A giver who has
+        /// left the match is skipped.
+        /// </summary>
+        /// <param name="em">Server EntityManager.</param>
+        /// <param name="giverNetworkId">Player who dropped the gems.</param>
+        /// <param name="gems">Gems the teammate just used.</param>
+        public static void PayGiver(EntityManager em, int giverNetworkId, float gems)
+        {
+            if (gems <= 0.0001f)
+                return;
+            if (!TryWritable(em, giverNetworkId, out Entity ship, out ShipHonorStats honors))
+                return;
+            if (!em.HasComponent<ShipMatchStats>(ship))
+                return;
+
+            // --- Whole gems only ---
+            // The small nudge stops 0.999999 from hiding a gem that was really used.
+            float owed = honors.SharedRemainder + gems;
+            int whole = (int)math.floor(owed + 0.001f);
+            honors.SharedRemainder = math.max(0f, owed - whole);
+            em.SetComponentData(ship, honors);
+            if (whole <= 0)
+                return;
+
+            var stats = em.GetComponentData<ShipMatchStats>(ship);
+            stats.GemsShared += whole;
+            stats.Score += TeamCommanderRules.ScoreForGems(whole);
+            em.SetComponentData(ship, stats);
+        }
+
         public static void AddGemsMined(EntityManager em, Entity ship, float value)
         {
             if (value <= 0.0001f)

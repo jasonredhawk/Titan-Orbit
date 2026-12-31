@@ -286,6 +286,8 @@ namespace TitanOrbit.UI
         static readonly Color RoleDotKiller = new Color(0.35f, 0.55f, 1f, 0.95f);
         static readonly Color RoleDotMiner = new Color(1f, 0.28f, 0.28f, 0.95f);
         static readonly Color RoleDotTransporter = new Color(1f, 0.88f, 0.25f, 0.95f);
+        /// <summary>Mint dot for the player whose gifted gems were used most.</summary>
+        static readonly Color RoleDotQuartermaster = TeamCommanderRules.QuartermasterMint;
         /// <summary>
         /// Troop Cap purple on the hairline under ship icons — same hue as the nameplate
         /// troop bar and the Troop Cap ability, so a full transport does not read as energy yellow.
@@ -4678,6 +4680,7 @@ namespace TitanOrbit.UI
                     Kills = ship.Kills,
                     GemsDeposited = ship.GemsDeposited,
                     PeopleDelivered = ship.PeopleDelivered,
+                    GemsShared = ship.GemsShared,
                     Score = ship.Score,
                     IsDead = ship.IsDead,
                 });
@@ -4709,11 +4712,13 @@ namespace TitanOrbit.UI
             bool isKiller = ShipTopOfTeamRoles.IsKiller(ship.Team, ship.OwnerNetworkId);
             bool isMiner = ShipTopOfTeamRoles.IsMiner(ship.Team, ship.OwnerNetworkId);
             bool isTransporter = ShipTopOfTeamRoles.IsTransporter(ship.Team, ship.OwnerNetworkId);
+            bool isQuartermaster = ShipTopOfTeamRoles.IsQuartermaster(ship.Team, ship.OwnerNetworkId);
 
             byte mask = 0;
             if (isKiller) mask |= 1;
             if (isMiner) mask |= 2;
             if (isTransporter) mask |= 4;
+            if (isQuartermaster) mask |= 8;
 
             if (!_shipRoleDotMask.TryGetValue(ship.transform, out byte prevMask) || prevMask != mask)
             {
@@ -4727,6 +4732,8 @@ namespace TitanOrbit.UI
                     AddRoleDot(dotsRoot, RoleDotMiner, ref slot);
                 if (isTransporter)
                     AddRoleDot(dotsRoot, RoleDotTransporter, ref slot);
+                if (isQuartermaster)
+                    AddRoleDot(dotsRoot, RoleDotQuartermaster, ref slot);
 
                 _shipRoleDotMask[ship.transform] = mask;
                 dotsRoot.gameObject.SetActive(slot > 0);

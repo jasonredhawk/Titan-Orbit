@@ -340,6 +340,9 @@ namespace TitanOrbit.ECS
                 for (int wi = 0; wi < wingList.Count; wi++)
                     MarkWingBusy(shipEntity.Index, wingList[wi], busyUntil);
 
+                // A beamed gift counts the same as a touched one.
+                ShipGiftLogic.OnPickup(
+                    EntityManager, shipEntity, shipNetworkId, ship.Team, gemState, ship.CurrentGems, take);
                 ship.CurrentGems = math.min(ship.GemCapacity, ship.CurrentGems + take);
                 capacityLeft = ship.GemCapacity - ship.CurrentGems;
                 cargoChanged = true;

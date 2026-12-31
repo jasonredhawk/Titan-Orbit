@@ -790,6 +790,7 @@ namespace TitanOrbit.UI
                 anchor.Kills = stats.Kills;
                 anchor.GemsDeposited = stats.GemsDeposited;
                 anchor.PeopleDelivered = stats.PeopleDelivered;
+                anchor.GemsShared = stats.GemsShared;
                 anchor.Score = stats.Score;
             }
             else
@@ -797,6 +798,7 @@ namespace TitanOrbit.UI
                 anchor.Kills = 0;
                 anchor.GemsDeposited = 0;
                 anchor.PeopleDelivered = 0;
+                anchor.GemsShared = 0;
                 anchor.Score = 0;
             }
         }
@@ -1276,6 +1278,7 @@ namespace TitanOrbit.UI
             anchor.Kills = row.Kills;
             anchor.GemsDeposited = row.GemsDeposited;
             anchor.PeopleDelivered = row.PeopleDelivered;
+            anchor.GemsShared = row.GemsShared;
             anchor.Score = row.Score;
             anchor.CurrentPeople = 0;
             anchor.PeopleCapacity = 0;

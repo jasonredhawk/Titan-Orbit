@@ -971,6 +971,22 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// This match's totals for the local ship: kills, gems, troops, gifts and score.
+        /// Reads the cached ship first, so it costs one component copy in normal play.
+        /// </summary>
+        /// <returns>False before the ship exists or while the join is still settling.</returns>
+        public static bool TryGetLocalShipMatchStats(out ShipMatchStats stats)
+        {
+            stats = default;
+            if (!TryGetCachedLocalPlayerShipEntity(out var em, out var shipEntity) ||
+                !em.HasComponent<ShipMatchStats>(shipEntity))
+                return false;
+
+            stats = em.GetComponentData<ShipMatchStats>(shipEntity);
+            return true;
+        }
+
+        /// <summary>
         /// Ghosted deposit metronome feedback for the local ship (server BeatSequence / chunk).
         /// Prefers cached <see cref="LocalPlayerShipTag"/> entity so Instantiates do not blank SFX.
         /// </summary>

@@ -68,6 +68,7 @@ namespace TitanOrbit.Game
         const int TargetKindWorld = unchecked((int)0x04000000);
         const int TargetKindKillCredit = unchecked((int)0x05000000);
         const int TargetKindPlanetNotice = unchecked((int)0x06000000);
+        const int TargetKindShipNotice = unchecked((int)0x07000000);
 
         /// <summary>How long a kill line stays readable before the shared fade.</summary>
         const float KillCreditHoldSeconds = 2.4f;
@@ -394,6 +395,23 @@ namespace TitanOrbit.Game
             ShowLargeLine(
                 TargetKindKillCredit | (victimNetworkId & 0x00FFFFFF),
                 anchor, worldFallback, message, color, "KillCreditPopup");
+        }
+
+        /// <summary>
+        /// Large line that parks where a ship was, such as "Gift used: +48 score" for the player whose gems
+        /// a teammate just banked. A second notice for the same ship replaces the first.
+        /// </summary>
+        /// <param name="shipNetworkId">Owner of the ship the line belongs to.</param>
+        /// <param name="worldPosition">Where to draw it.</param>
+        /// <param name="message">Finished text, already formatted.</param>
+        /// <param name="color">Text color.</param>
+        public void ShowShipNotice(int shipNetworkId, Vector3 worldPosition, string message, Color color)
+        {
+            if (shipNetworkId <= 0)
+                return;
+            ShowLargeLine(
+                TargetKindShipNotice | (shipNetworkId & 0x00FFFFFF),
+                null, worldPosition, message, color, "ShipNoticePopup");
         }
 
         /// <summary>

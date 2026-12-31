@@ -71,6 +71,19 @@ namespace TitanOrbit.Game
         float _nextSirenAt;
         float _inMatchSince;
 
+        /// <summary>
+        /// How long the shared total must stay still before the gift message shows. A teammate banks
+        /// in many small beats, and one line for the whole haul reads better than twenty.
+        /// </summary>
+        const float GiftSettleSeconds = 1.2f;
+
+        /// <summary>Shared total already announced. -1 until the first reading of a match.</summary>
+        int _giftsShown = -1;
+
+        /// <summary>Newest shared total, and when it last went up.</summary>
+        int _giftsLatest;
+        float _giftsChangedAt;
+
         /// <summary>Clears the static when entering Play without a domain reload.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics() => s_Instance = null;
@@ -97,6 +110,7 @@ namespace TitanOrbit.Game
             {
                 _inMatchSince = 0f;
                 _nextSirenAt = 0f;
+                _giftsShown = -1;
                 HideNow();
                 // News from a match we are not in is worthless later, so throw it away.
                 while (MatchAlertFeed.TryDequeue(out _)) { }
@@ -110,7 +124,63 @@ namespace TitanOrbit.Game
             while (MatchAlertFeed.TryDequeue(out MatchAlert alert))
                 Present(alert, now);
 
+            WatchGifts(now);
+
+            // --- Full-screen cards win ---
+            // The knocked-out and victory cards tell the same story in full, and the banner
+            // would show through behind them.
+            if (PlayerEliminatedScreenController.IsShowing || MatchEndScreenController.IsShowing)
+            {
+                HideNow();
+                return;
+            }
+
             Fade(now);
+        }
+
+        /// <summary>
+        /// Thanks the player when teammates use gems they gave away: "Gift used: +48 score" by their ship.
+        /// <para>
+        /// [NETCODE] Needs no message of its own. The total rides on the ship's replicated
+        /// <see cref="ShipMatchStats"/>, so this only watches it go up.
+        /// </para>
+        /// </summary>
+        void WatchGifts(float now)
+        {
+            if (!EcsGameBridge.TryGetLocalShipMatchStats(out ShipMatchStats stats))
+                return;
+
+            // First reading: a player who rejoins already has a total, and that is not news.
+            if (_giftsShown < 0)
+            {
+                _giftsShown = _giftsLatest = stats.GemsShared;
+                return;
+            }
+
+            if (stats.GemsShared != _giftsLatest)
+            {
+                _giftsLatest = stats.GemsShared;
+                _giftsChangedAt = now;
+            }
+
+            int fresh = _giftsLatest - _giftsShown;
+            if (fresh <= 0 || now - _giftsChangedAt < GiftSettleSeconds)
+                return;
+
+            _giftsShown = _giftsLatest;
+            if (WorldFloatingCountManager.Instance != null &&
+                EcsGameBridge.TryGetLocalShipPresentationPosition(out Vector3 position))
+            {
+                WorldFloatingCountManager.Instance.ShowShipNotice(
+                    EcsGameBridge.GetLocalNetworkId(), position,
+                    "Gift used: +" + TeamCommanderRules.ScoreForGems(fresh) + " score",
+                    TeamCommanderRules.QuartermasterMint);
+            }
+
+            // The same piano note a pickup of that size plays, so a big gift sounds big.
+            AudioManager audio = AudioManager.GetOrFind();
+            if (audio != null)
+                audio.PlayGemCollectSound(fresh);
         }
 
         /// <summary>Sends one alert to the right mix of banner, number and sound.</summary>

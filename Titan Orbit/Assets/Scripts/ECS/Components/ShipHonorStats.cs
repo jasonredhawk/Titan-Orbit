@@ -19,6 +19,12 @@ namespace TitanOrbit.ECS
         /// <summary>Gem value a teammate scooped from this ship's voluntary cargo dump.</summary>
         public float GemsGifted;
 
+        /// <summary>
+        /// Part of a gem still owed to this giver. Gifts are used in uneven bites, and only
+        /// whole gems score, so the leftover waits here for the next bite. Server only.
+        /// </summary>
+        public float SharedRemainder;
+
         /// <summary>Hull health this ship actually lost.</summary>
         public float DamageTaken;
 

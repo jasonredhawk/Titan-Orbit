@@ -102,7 +102,7 @@ namespace TitanOrbit.Game
         TextMeshProUGUI _scoreValue;
 
         /// <summary>Ace, miner, and marshal cards. Index matches <see cref="SeatOrder"/>.</summary>
-        readonly SeatWidgets[] _seats = new SeatWidgets[3];
+        readonly SeatWidgets[] _seats = new SeatWidgets[4];
 
         /// <summary>Scroll content. Rows are parented here once, then left alone.</summary>
         RectTransform _scrollContent;
@@ -221,6 +221,9 @@ namespace TitanOrbit.Game
 
             /// <summary>Match-long troops unloaded onto planets.</summary>
             public int People;
+
+            /// <summary>Match-long gems given away that teammates then used.</summary>
+            public int Shared;
 
             /// <summary>Ghosted match score. An enemy kill moves half of this onto the killer.</summary>
             public int Score;
@@ -430,6 +433,7 @@ namespace TitanOrbit.Game
                 int kills = 0;
                 int gems = 0;
                 int people = 0;
+                int shared = 0;
                 int score = 0;
                 if (em.HasComponent<ShipMatchStats>(entities[i]))
                 {
@@ -437,6 +441,7 @@ namespace TitanOrbit.Game
                     kills = Mathf.Max(0, stats.Kills);
                     gems = Mathf.Max(0, stats.GemsDeposited);
                     people = Mathf.Max(0, stats.PeopleDelivered);
+                    shared = Mathf.Max(0, stats.GemsShared);
                     score = Mathf.Max(0, stats.Score);
                 }
 
@@ -448,6 +453,7 @@ namespace TitanOrbit.Game
                     Kills = kills,
                     Gems = gems,
                     People = people,
+                    Shared = shared,
                     Score = score,
                     IsLocal = networkId > 0 && networkId == localId,
                     IsDead = ship.IsDead,
@@ -570,7 +576,7 @@ namespace TitanOrbit.Game
                 capturable = Mathf.Max(1, teamCount);
         }
 
-        /// <summary>Clears the three seats while we are still waiting on ship ghosts.</summary>
+        /// <summary>Clears the four seats while we are still waiting on ship ghosts.</summary>
         void PaintSeatsUnclaimed()
         {
             for (int i = 0; i < _seats.Length; i++)
@@ -580,14 +586,14 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Names the winning team's category leaders from lifetime match totals.
         /// Dead hulls still qualify — an ace who died on the last push keeps the seat.
-        /// Zero in a category leaves that card unclaimed. One pilot can hold all three.
+        /// Zero in a category leaves that card unclaimed. One pilot can hold all four.
         /// </summary>
         /// <param name="team">Winning team. Other teams are not on the Command Deck.</param>
         void PaintCommandDeck(TeamId team)
         {
-            int aceId = 0, minerId = 0, marshalId = 0;
-            int aceStat = 0, minerStat = 0, marshalStat = 0;
-            string aceName = "—", minerName = "—", marshalName = "—";
+            int aceId = 0, minerId = 0, marshalId = 0, quartermasterId = 0;
+            int aceStat = 0, minerStat = 0, marshalStat = 0, quartermasterStat = 0;
+            string aceName = "—", minerName = "—", marshalName = "—", quartermasterName = "—";
 
             for (int i = 0; i < _rows.Count; i++)
             {
@@ -615,11 +621,19 @@ namespace TitanOrbit.Game
                     marshalId = row.NetworkId;
                     marshalName = row.Name;
                 }
+
+                if (TeamCommandRoleRules.IsBetterTop(row.Shared, row.NetworkId, quartermasterStat, quartermasterId))
+                {
+                    quartermasterStat = row.Shared;
+                    quartermasterId = row.NetworkId;
+                    quartermasterName = row.Name;
+                }
             }
 
             PaintSeat(_seats[0], aceId > 0, aceName, FormatInt(aceStat) + " KILLS");
             PaintSeat(_seats[1], minerId > 0, minerName, FormatInt(minerStat) + " GEMS");
             PaintSeat(_seats[2], marshalId > 0, marshalName, FormatInt(marshalStat) + " TROOPS");
+            PaintSeat(_seats[3], quartermasterId > 0, quartermasterName, FormatInt(quartermasterStat) + " GIVEN");
         }
 
         /// <summary>Hides the honors block while the roster is still in flight.</summary>
@@ -1322,7 +1336,7 @@ namespace TitanOrbit.Game
             SetPreferredHeight(label.gameObject, 20f);
         }
 
-        /// <summary>Ace / Miner / Marshal cards in a horizontal row.</summary>
+        /// <summary>Ace / Miner / Marshal / Quartermaster cards in a horizontal row.</summary>
         void BuildSeatRow(Transform card)
         {
             var row = new GameObject("Seats", typeof(RectTransform), typeof(HorizontalLayoutGroup), typeof(LayoutElement));
@@ -1339,10 +1353,11 @@ namespace TitanOrbit.Game
             _seats[0] = BuildSeat(row.transform, "ACE");
             _seats[1] = BuildSeat(row.transform, "MINER");
             _seats[2] = BuildSeat(row.transform, "MARSHAL");
+            _seats[3] = BuildSeat(row.transform, "QUARTERMASTER");
         }
 
         /// <summary>One Command Deck card. Role is fixed; name and stat are filled later.</summary>
-        /// <param name="role">ACE, MINER, or MARSHAL.</param>
+        /// <param name="role">ACE, MINER, MARSHAL, or QUARTERMASTER.</param>
         static SeatWidgets BuildSeat(Transform parent, string role)
         {
             var bg = CreateImage(parent, role, new Color(0.03f, 0.04f, 0.07f, 0.95f));
