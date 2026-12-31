@@ -1418,7 +1418,7 @@ Spends **personal contributed gems** at home moon — not shared planet treasury
 
 ## 10.4 Capture win condition
 
-**`CaptureSystem`** — if **all** non-neutral planets share one team → set `WinningTeam`. Any neutral planet blocks victory.
+**`CaptureSystem`** — a team is out when its **original home planet** (its capital) is captured. Its other planets turn neutral. The last team still holding its capital wins → set `WinningTeam`. Neutral planets do not block victory.
 
 ## 10.5 People transports
 
@@ -1779,7 +1779,7 @@ Runs in **PresentationSystemGroup** on client and server worlds. Consumes `Bulle
 
 ### `CaptureSystem.cs`
 
-Win condition: all planets non-neutral and same team. Runs after people transport sim. **Design intent:** domination victory, not kill count. One neutral planet blocks win — UI should communicate that.
+Win condition: last team still holding its original capital. Runs after people transport sim. **Design intent:** a siege with a clear target, not a kill count and not a long mop-up. A captured capital becomes an ordinary planet. `TeamElimination` holds the rule, and the gold crown shows it.
 
 ### `ClientCommandTargetSystem.cs`
 
@@ -2107,7 +2107,7 @@ Browser tab throttling, no threads, download size, WebSocket relay, COOP/COEP he
 
 ### Scenario D: "Match ends"
 
-1. `CaptureSystem` sets `WinningTeam` when all planets owned by one team.
+1. `CaptureSystem` sets `WinningTeam` when only one team still holds its original capital.
 2. `MatchStateSingleton` replicates to clients.
 3. `NceGameFlowController` hides gameplay HUD (`WinningTeam != None`).
 4. `MatchEndScreenController` shows winner.

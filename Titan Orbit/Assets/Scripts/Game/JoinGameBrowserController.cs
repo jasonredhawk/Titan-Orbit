@@ -27,6 +27,18 @@ namespace TitanOrbit.Game
         const float RowHeight = 228f;
         const float AutoRefreshIntervalSeconds = 45f;
         const float CacheGraceSeconds = 180f;
+
+        /// <summary>
+        /// How often to look for the next match after being knocked out. The server opens it when the
+        /// first team falls, and that takes a moment.
+        /// </summary>
+        const float NextMatchPollSeconds = 4f;
+
+        /// <summary>Stop looking on our own after this long and leave the choice to the player.</summary>
+        const float NextMatchGiveUpSeconds = 75f;
+
+        /// <summary>A join can be refused while the old connection is still closing, so try a few times.</summary>
+        const int NextMatchMaxJoinTries = 3;
         /// <summary>How often age + empty-idle countdown labels tick without re-querying UGS.</summary>
         const float RowDurationRefreshSeconds = 1f;
         const int RequestMatchPollAttempts = 18;
@@ -72,6 +84,20 @@ namespace TitanOrbit.Game
         float _autoRefreshTimer;
         float _durationRefreshTimer;
 
+        // --- Join next match ---
+
+        /// <summary>True while this screen is looking for the next match by itself.</summary>
+        bool _seekingNextMatch;
+
+        /// <summary>Match the player was just knocked out of. Never rejoined automatically.</summary>
+        string _nextMatchLeftLobbyId;
+
+        /// <summary>Real time when the automatic search stops.</summary>
+        float _nextMatchGiveUpAt;
+
+        /// <summary>Automatic joins tried so far in this search.</summary>
+        int _nextMatchJoinTries;
+
         ScrollRect _lobbyScroll;
 
         public bool IsVisible => _screenRoot != null && _screenRoot.activeSelf;
@@ -91,7 +117,77 @@ namespace TitanOrbit.Game
 
         public void Configure(GameObject menuPanel) => mainMenuPanel = menuPanel;
 
-        public void Show() => OpenBrowser(allowNewMatchRequest: true);
+        /// <summary>Opens the match list for the player to choose from.</summary>
+        public void Show()
+        {
+            _seekingNextMatch = false;
+            OpenBrowser(allowNewMatchRequest: true);
+        }
+
+        /// <summary>
+        /// Opens the match list and joins the newest match as soon as one is listed. Used after a
+        /// player's team is knocked out. The list stays usable the whole time, so the player can pick
+        /// another match or go back instead of waiting.
+        /// </summary>
+        /// <param name="leftLobbyId">The match they just left, so it is not joined again. May be null.</param>
+        public void ShowAndJoinNext(string leftLobbyId)
+        {
+            _seekingNextMatch = true;
+            _nextMatchLeftLobbyId = leftLobbyId;
+            _nextMatchGiveUpAt = Time.realtimeSinceStartup + NextMatchGiveUpSeconds;
+            _nextMatchJoinTries = 0;
+
+            // The server is already opening the next game. Asking for one here would make a second.
+            OpenBrowser(allowNewMatchRequest: false);
+        }
+
+        /// <summary>
+        /// Joins the newest match on the list, if it is not the one we just left. Runs after every
+        /// refresh while searching.
+        /// </summary>
+        async Task TryJoinNextMatchAsync()
+        {
+            if (!_seekingNextMatch || _joinInProgress || !IsVisible)
+                return;
+
+            TitanOrbitLobbyService.LobbySummary next = null;
+            for (int i = 0; i < _cached.Count; i++)
+            {
+                TitanOrbitLobbyService.LobbySummary match = _cached[i];
+                if (match == null || !match.IsOpen || !match.IsLatest ||
+                    match.LobbyId == _nextMatchLeftLobbyId)
+                    continue;
+                if (match.MaxPlayers > 0 && match.CurrentPlayers >= match.MaxPlayers)
+                    continue;
+                if (next == null || match.CreatedAtEpochSeconds > next.CreatedAtEpochSeconds)
+                    next = match;
+            }
+
+            if (next == null)
+            {
+                if (Time.realtimeSinceStartup < _nextMatchGiveUpAt)
+                {
+                    SetStatus("The next match is opening. You will join it automatically.");
+                    return;
+                }
+
+                // Nothing came. Refresh may now ask the server for a match, like a normal visit.
+                _seekingNextMatch = false;
+                _autoRequestMatchSent = false;
+                SetStatus("The next match is not ready yet. Pick one below, or tap Refresh.");
+                return;
+            }
+
+            // Off during the attempt, so a refresh that lands meanwhile does not join twice.
+            _seekingNextMatch = false;
+            _nextMatchJoinTries++;
+            await JoinLobbyByIdAsync(next.LobbyId);
+
+            // Still on this screen means the join was refused. Keep looking for a few tries.
+            if (IsVisible && _nextMatchJoinTries < NextMatchMaxJoinTries &&
+                Time.realtimeSinceStartup < _nextMatchGiveUpAt)
+                _seekingNextMatch = true;
+        }
 
         /// <summary>
         /// Opens Join Game. A failed connect passes false so this visit does not ask the
@@ -181,6 +277,7 @@ namespace TitanOrbit.Game
             // --- Hide (Back / leave join flow) ---
             // [UNITY] Deactivates this overlay and returns the player to the main menu panel.
             IsHandedOffToLoading = false;
+            _seekingNextMatch = false;
             if (_screenRoot != null)
                 _screenRoot.SetActive(false);
             if (mainMenuPanel != null)
@@ -216,8 +313,10 @@ namespace TitanOrbit.Game
 
             // --- Auto-refresh lobby list ---
             // [TITAN-ORBIT] Quiet background poll so new dedicated matches appear without tapping Refresh.
+            // Waiting for the next match polls faster, because the player is watching the screen.
             _autoRefreshTimer += Time.unscaledDeltaTime;
-            if (_autoRefreshTimer >= AutoRefreshIntervalSeconds)
+            float refreshEvery = _seekingNextMatch ? NextMatchPollSeconds : AutoRefreshIntervalSeconds;
+            if (_autoRefreshTimer >= refreshEvery)
             {
                 _autoRefreshTimer = 0f;
                 _ = RefreshAsync(silent: true);
@@ -528,6 +627,10 @@ namespace TitanOrbit.Game
                 _refreshInProgress = false;
                 if (_refreshButton != null)
                     _refreshButton.interactable = true;
+
+                // Covers every way out of the fetch, an empty list included.
+                if (_seekingNextMatch)
+                    _ = TryJoinNextMatchAsync();
 
                 // Early returns inside try still land here, so a click during the fetch is not lost.
                 if (_refreshAgain && IsVisible)

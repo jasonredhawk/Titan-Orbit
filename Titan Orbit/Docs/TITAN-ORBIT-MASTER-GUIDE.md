@@ -996,7 +996,7 @@ flowchart LR
 | Moon store RPCs | `MoonOrbitStoreSystem.cs` |
 | Shield combat | `PlanetGemMoonShieldSystem.cs`, `PlanetGemMoonCombatLogic.cs` |
 | Population growth | `PlanetPopulationGrowthSystem.cs` |
-| Win condition | `CaptureSystem.cs` — one team owns all non-neutral planets |
+| Win condition | `CaptureSystem.cs`, `TeamElimination.cs` — last team still holding its original capital |
 
 **Math in Simulation/:** `PlanetEconomyMath.cs`, `PlanetGemMoonMath.cs`, `PlanetOrbitMath.cs`, `GemTractorBeamMath.cs`
 

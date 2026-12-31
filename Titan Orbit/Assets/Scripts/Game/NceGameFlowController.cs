@@ -453,6 +453,38 @@ namespace TitanOrbit.Game
             PushStatusToUi();
         }
 
+        /// <summary>
+        /// Leaves a match this player is out of and goes straight to the next one.
+        /// Online, the join screen opens and joins the newest match by itself. In local play there is
+        /// no match list, so this starts a fresh local match, the same as pressing Local play.
+        /// </summary>
+        public async System.Threading.Tasks.Task JoinNextMatchAsync()
+        {
+            TitanOrbitSessionManager session = TitanOrbitSessionManager.Instance;
+            if (session == null)
+                return;
+
+            // --- Remember where we were, because leaving clears both ---
+            bool online = TitanOrbitSessionManager.IsDedicatedOnlineClient;
+            string leftLobbyId = session.CurrentLobbyId;
+
+            NotifyReturningToMainMenu();
+            await session.ReturnToMainMenuAsync();
+
+            if (online)
+            {
+                if (_joinBrowser != null)
+                    _joinBrowser.ShowAndJoinNext(leftLobbyId);
+                return;
+            }
+
+            // --- Local play: the old connection needs a few frames to close ---
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (EcsGameBridge.IsNetworkInGame() && Time.realtimeSinceStartup < deadline)
+                await System.Threading.Tasks.Task.Yield();
+            TryStartLocalPlay();
+        }
+
         async System.Threading.Tasks.Task PrimeGuestSessionAndPrefetchLobbiesAsync()
         {
             bool ok = await UnityGameServicesBootstrap.EnsureGuestSessionForOnlineAsync();

@@ -40,8 +40,8 @@ namespace TitanOrbit.UI
         private static readonly InstructionStep[] Steps =
         {
             new InstructionStep(
-                "Capture All Planets",
-                "Win by controlling every planet. Move population between worlds to grow your empire.",
+                "Take Their Crown",
+                "Capture an enemy's crowned home planet to knock that team out. The last team standing wins.",
                 "InstructionScreens/instruction_objective"),
             new InstructionStep(
                 "Transport Troops",

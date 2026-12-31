@@ -138,14 +138,14 @@ namespace TitanOrbit.Game
                 "InstructionScreens/instruction_transport"),
             new InstructionStep(
                 "FLY NEW FLEETS",
-                "Each planet sells its own ships. Capture new worlds to add to your choices.",
+                "Each planet sells its own ships. Linked planets hold more troops.",
                 new Color(0.28f, 0.62f, 0.98f, 1f),
                 "InstructionScreens/instruction_planet_ships"),
-            // [TITAN-ORBIT] Neutral worlds do not block the win (see CaptureSystem), so this says
-            // "no other team" and not "every planet".
+            // [TITAN-ORBIT] The whole win rule (see CaptureSystem): losing the original home planet
+            // puts a team out. The crown is the mark on the planet label and the minimap.
             new InstructionStep(
-                "OWN THE GALAXY",
-                "Linked planets claim the space between them. Win when no other team holds a planet.",
+                "TAKE THEIR CROWN",
+                "Capture an enemy's crowned home planet to knock that team out. Last team standing wins.",
                 new Color(0.36f, 0.85f, 0.95f, 1f),
                 "InstructionScreens/instruction_objective"),
         };
