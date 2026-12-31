@@ -26,7 +26,8 @@ namespace TitanOrbit.Entities
         public int BranchIndex { get; set; }
 
         /// <summary>
-        /// L1–L6 cards this player can swap to for free on any owned moon. Resolved
+        /// L1–L6 cards this player can swap to for free on any owned moon big enough to
+        /// build them. Resolved
         /// for the menu (a Titan uses the parked hull so those cards still show Free).
         /// </summary>
         public uint OwnedLadderMask { get; private set; } = OwnedShipLadder.StarterMask;

@@ -73,10 +73,11 @@ namespace TitanOrbit.ECS
         /// True when a player who already flies a Titan is asking for that same
         /// upgrade-tree slot on this planet. The move is free and one-to-one:
         /// slot 1 swaps to slot 1, never to slot 0 or 2. A different Titan branch
-        /// stays locked — Titans are not rebought across branches. The destination
-        /// planet does not need a full gem bank; that bar is only the first Titan
-        /// (<see cref="IsMegaPurchaseUnlocked"/>). The old bay is released so the
-        /// player keeps one Titan. Orbit-menu cards and
+        /// stays locked — Titans are not rebought across branches. The move costs no gems,
+        /// but the destination planet has to meet the same bar as a first Titan: level 6 with
+        /// a full gem bank (<see cref="IsMegaPurchaseUnlocked"/>, checked by the callers). So
+        /// draining a planet's bank also stops Titan swaps there. The old bay is released so
+        /// the player keeps one Titan. Orbit-menu cards and
         /// <c>MoonOrbitStoreSystem.TryPurchaseShipUpgradeForNetworkId</c> both use this.
         /// </summary>
         /// <param name="alreadyFlyingTitan">

@@ -5,11 +5,11 @@ namespace TitanOrbit.Data
     /// Levels 1–6 are 21 ladder slots (1 + 2 + 3 + 4 + 5 + 6). Each slot is one bit
     /// in a <see cref="uint"/> so the ship ghost can carry the set without a list.
     /// Level 7 Titans stay unique planet bays and are not bits here.
-    /// The orbit menus paint a set bit as Free on every owned moon, even one whose
-    /// level is below that hull. The server accepts a swap onto that card without
-    /// spending gems. A level-6 ship on a level-3 moon can take any card on the
-    /// branch it already unlocked. A card with no bit is still a paid next-step
-    /// buy, and that buy still needs a planet at the hull's level.
+    /// A set bit makes that card a free swap on every owned moon whose planet is big enough
+    /// to build it. A level-6 pilot on a level-3 moon can take any card up to level 3 that they
+    /// have already bought, and has to level the planet up for the rest. They always keep the
+    /// ship they are flying. A card with no bit is a paid next-step buy, and that buy needs the
+    /// same planet level.
     /// This helper is store/UI only. It does not change ghost layout or join.
     /// </summary>
     public static class OwnedShipLadder
@@ -38,11 +38,12 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// True when this docked planet can sell that family hull to a player who
-        /// does not own it yet. Planets sell ships up to their own level: a level-3
-        /// moon sells L1–L3. Callers skip this for a card the player already bought
-        /// (<see cref="Contains"/>) — those stay unlocked on every owned moon.
-        /// Titans (level 7) are not gated here — they use the Titan slot rules.
+        /// True when this docked planet is big enough to build that family hull.
+        /// Planets build ships up to their own level: a level-3 moon builds L1–L3.
+        /// The same test covers a new purchase and a free swap onto a card the player
+        /// already bought, so a freshly captured small planet is not a full shipyard.
+        /// Titans (level 7) are not gated here — they need a level-6 planet with a full
+        /// gem bank instead.
         /// </summary>
         /// <param name="hullLevel">Upgrade-tree level of the card.</param>
         /// <param name="planetLevel">Docked store planet level.</param>
@@ -53,7 +54,7 @@ namespace TitanOrbit.Data
                 return hullLevel == 7;
             if (hullLevel < 1)
                 return false;
-            // [TITAN-ORBIT] Planet level is the sell cap for new purchases only.
+            // [TITAN-ORBIT] Planet level caps purchases and free swaps alike.
             int cap = planetLevel < 1 ? 1 : planetLevel;
             return hullLevel <= cap;
         }

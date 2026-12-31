@@ -15,7 +15,7 @@ namespace TitanOrbit.UI
     /// <summary>
     /// Moon orbit station menu: deposit gems, ship upgrade tree, and store.
     /// Client-only hybrid UI. Ship-tree unlock / purchase rules live here: a moon
-    /// only sells new hulls up to its own level, owned cards swap free on any moon,
+    /// only builds hulls up to its own level, owned cards swap free on any moon that big,
     /// and a Titan already in flight swaps only onto the same tree slot. When
     /// <see cref="GameManager.DebugFreeShipUpgradeTree"/> is enabled in the Inspector
     /// (NceGameRoot → Game Manager), every tree node is free to click for local testing.
@@ -846,10 +846,9 @@ namespace TitanOrbit.UI
             {
                 if (TryResolveMegaOccupancy(_storePlanetId, view.BranchIndex, out megaOccupiedBy, out megaUnarmed))
                     megaOccupied = megaOccupiedBy != 0;
-                // First Titan still waits on a full gem bank. A player who already
-                // flies one skips that bar — they may only swap the same tree slot.
-                bool ownsTitan = currentLevel >= 7;
-                if (!ownsTitan
+                // Every Titan waits on a full gem bank, a free swap included. The hull being
+                // flown is never blocked, so its card keeps saying "Current".
+                if (!IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex)
                     && (!EcsGameBridge.TryGetPlanetStateByPlanetId(_storePlanetId, out var planetBank)
                         || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
                             _storePlanetId, planetBank.PlanetLevel, planetBank.CurrentGems)))
@@ -886,8 +885,9 @@ namespace TitanOrbit.UI
             bool hasChassis = TryGetChassisIdForTreeSlot(view.Level, view.BranchIndex, out _);
             bool ownedSlot = view.Level < 7
                 && OwnedShipLadder.Contains(OwnedLadderMask, view.Level, view.BranchIndex);
-            // Bought cards stay Free on every moon, including one whose level is below that hull.
+            // Bought cards are Free wherever the planet is big enough to build them.
             bool canReclaim = ownedSlot
+                && !planetBlocksHull
                 && hasChassis
                 && !megaOccupied
                 && !megaUnarmed
@@ -896,6 +896,7 @@ namespace TitanOrbit.UI
             bool canSwapTitan = view.Level == 7
                 && currentLevel >= 7
                 && view.BranchIndex == currentBranch
+                && !megaUnlockBlocked
                 && hasChassis
                 && !megaOccupied
                 && !megaUnarmed
@@ -962,8 +963,13 @@ namespace TitanOrbit.UI
             else if (megaUnlockBlocked)
             {
                 // Planet gem bank must be full before the buy goes through. The pill
-                // shows this Titan's part total.
-                view.SetPrice($"{titanGemCost}g");
+                // shows this Titan's part total. A Titan pilot pays nothing here, so
+                // theirs names what the planet still needs.
+                view.SetPrice(currentLevel < 7
+                    ? $"{titanGemCost}g"
+                    : titanBranchLocked
+                        ? "LOCKED"
+                        : FormatTitanSwapNeeds(StorePlanetLevel));
             }
             else if (IsAlreadyFlyingTreeSlot(view.Level, view.BranchIndex))
             {
@@ -974,6 +980,8 @@ namespace TitanOrbit.UI
                 view.SetPrice("LOCKED");
             else if (canReclaim || canSwapTitan)
                 view.SetPrice("Free");
+            else if (ownedSlot && planetBlocksHull)
+                view.SetPrice($"Planet Lv {view.Level}+");
             else if (hasNodePrice)
                 view.SetPrice($"{nodeCost:0}g");
             else
@@ -993,6 +1001,17 @@ namespace TitanOrbit.UI
             AiUpgradeRoutePins.Bind(view, ShipLevel, BranchIndex, _storePlanetId);
             if (megaOccupied)
                 view.SetOwnedOccupantStyle();
+        }
+
+        /// <summary>
+        /// What a planet still needs before a Titan pilot can swap there for free. Shared by both
+        /// orbit menus.
+        /// </summary>
+        internal static string FormatTitanSwapNeeds(int planetLevel)
+        {
+            return planetLevel < OwnedShipLadder.MaxRegularLevel
+                ? $"Planet Lv {OwnedShipLadder.MaxRegularLevel}"
+                : "Fill gem bank";
         }
 
         /// <summary>
@@ -1268,8 +1287,8 @@ namespace TitanOrbit.UI
         /// <summary>
         /// Handles a paid next-step buy, a free swap onto a card this player already
         /// owns, a same-slot Titan swap, or a debug-free hull select. Sends
-        /// <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>. Owned cards are
-        /// accepted on any moon. Any other level still requires the debug toggle.
+        /// <see cref="MoonOrbitRpcClient.PurchaseShipUpgrade"/>. Owned cards need a planet
+        /// at that hull's level. Any other level still requires the debug toggle.
         /// </summary>
         public void OnUpgradeTreeNodeClicked(int nodeLevel, int targetBranchIndex)
         {
@@ -1288,15 +1307,14 @@ namespace TitanOrbit.UI
             if (IsAlreadyFlyingTreeSlot(nodeLevel, targetBranchIndex))
                 return;
 
-            // Bought cards are free, including on a moon below that hull's level.
+            // Bought cards are free where the planet is big enough to build them.
             // A never-owned card is still only the next step up the tree.
             bool ownedCard = nodeLevel <= OwnedShipLadder.MaxRegularLevel
                 && OwnedShipLadder.Contains(OwnedLadderMask, nodeLevel, targetBranchIndex);
             bool titanSlotSwap = nodeLevel == 7
                 && ShipLevel >= 7
                 && targetBranchIndex == BranchIndex;
-            if (!ownedCard
-                && nodeLevel < 7
+            if (nodeLevel < 7
                 && !OwnedShipLadder.PlanetOffersHullLevel(nodeLevel, StorePlanetLevel))
                 return;
             if (nodeLevel != ShipLevel + 1 && !ownedCard && !titanSlotSwap)
