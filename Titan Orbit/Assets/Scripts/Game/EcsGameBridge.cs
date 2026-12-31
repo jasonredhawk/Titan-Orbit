@@ -52,6 +52,7 @@ namespace TitanOrbit.Game
             ClientLocalAsteroidCombatSync.ClearPendingQueues();
             PlanetaryDefenseClientHealthSync.Clear();
             PlanetConnectionGraphCache.Clear();
+            MatchAlertFeed.Clear();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();
@@ -2449,6 +2450,7 @@ namespace TitanOrbit.Game
             ClientLocalAsteroidCombatSync.ClearPendingQueues();
             PlanetaryDefenseClientHealthSync.Clear();
             PlanetConnectionGraphCache.Clear();
+            MatchAlertFeed.Clear();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();

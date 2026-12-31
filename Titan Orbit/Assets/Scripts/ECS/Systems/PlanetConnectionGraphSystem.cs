@@ -222,6 +222,11 @@ namespace TitanOrbit.ECS
                         PlanetId = planet.PlanetId,
                         Population = planet.Population,
                         BonusFraction = newBonus,
+                        // Neutral worlds lose their links because their team fell. Nobody is there to
+                        // mourn those troops, so only owned planets report a loss.
+                        CrewLost = planet.Ownership != TeamId.None && newBonus < oldBonus
+                            ? math.max(0, oldPop - planet.Population)
+                            : 0,
                     });
                 }
             }
@@ -238,7 +243,7 @@ namespace TitanOrbit.ECS
             {
                 var note = crewNotes[i];
                 PlanetLinkCrewNetNotify.Broadcast(
-                    em, note.PlanetId, note.Population, note.BonusFraction);
+                    em, note.PlanetId, note.Population, note.BonusFraction, note.CrewLost);
             }
 
             crewNotes.Dispose();
@@ -322,9 +327,17 @@ namespace TitanOrbit.ECS
     /// </summary>
     struct LinkCrewNote
     {
+        /// <summary>Planet whose limit changed.</summary>
         public int PlanetId;
+
+        /// <summary>Troops on it after the change.</summary>
         public int Population;
+
+        /// <summary>New link bonus (0.15 × links).</summary>
         public float BonusFraction;
+
+        /// <summary>Troops that left because the limit shrank, or 0.</summary>
+        public int CrewLost;
     }
 
         /// <summary>
@@ -453,6 +466,11 @@ namespace TitanOrbit.ECS
             PlanetConnectionGraphCache.PublishClient(
                 edges, triangles, homeLevels, nextSequence, inputs.AsArray());
 
+            // New links and triangles play as notes. Compared here because this is the one place
+            // that knows both the old picture and the new one.
+            MatchAlertFeed.NoteClientGraph(
+                PlanetConnectionGraphCache.CurrentEdges, PlanetConnectionGraphCache.CurrentTriangles);
+
             _lastFingerprint = fingerprint;
             _lastRebuildElapsed = now;
 
@@ -516,7 +534,9 @@ namespace TitanOrbit.ECS
         /// Mirrors onto the host client world and queues <see cref="PlanetLinkCrewRpc"/>
         /// for every connection. Call after the planet query, not inside it.
         /// </summary>
-        public static void Broadcast(EntityManager serverEm, int planetId, int population, float bonusFraction)
+        /// <param name="crewLost">Troops that left because a link broke. Clients show it over the planet.</param>
+        public static void Broadcast(
+            EntityManager serverEm, int planetId, int population, float bonusFraction, int crewLost)
         {
             if (planetId == 0)
                 return;
@@ -539,6 +559,7 @@ namespace TitanOrbit.ECS
                 PlanetId = planetId,
                 Population = pop,
                 BonusFraction = bonus,
+                CrewLost = math.max(0, crewLost),
             });
             serverEm.AddComponentData(rpcEntity, new SendRpcCommandRequest { TargetConnection = Entity.Null });
         }
@@ -608,6 +629,18 @@ namespace TitanOrbit.ECS
                 {
                     PlanetLinkCrewNetNotify.ApplyToClientWorld(
                         em, cmd.PlanetId, cmd.Population, cmd.BonusFraction);
+
+                    // Only the message path reports the loss. The host also applies crew directly,
+                    // and queuing it there too would show the number twice.
+                    if (cmd.CrewLost > 0)
+                    {
+                        MatchAlertFeed.Enqueue(new MatchAlert
+                        {
+                            Kind = MatchAlertKind.LinkTroopsLost,
+                            PlanetId = cmd.PlanetId,
+                            Amount = cmd.CrewLost,
+                        });
+                    }
                 }
 
                 ecb.DestroyEntity(rpcEntity);

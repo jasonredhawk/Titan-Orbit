@@ -1,0 +1,365 @@
+using TitanOrbit.Audio;
+using TitanOrbit.Core;
+using TitanOrbit.Data;
+using TitanOrbit.ECS;
+using TMPro;
+using Unity.Mathematics;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace TitanOrbit.Game
+{
+    /// <summary>
+    /// Shows and plays match news on the client: the capital alarm, a capital falling, troops lost to a
+    /// broken link, and the notes of newly linked planets.
+    /// <para>
+    /// Reads <see cref="MatchAlertFeed"/> once per frame. The banner is one dark cockpit card at the
+    /// top centre, built in code like the other overlays. It never blocks clicks and never pauses play.
+    /// Client presentation only; the server decides what happened.
+    /// </para>
+    /// </summary>
+    public sealed class MatchAlertPresenter : MonoBehaviour
+    {
+        // --- Timing ---
+
+        /// <summary>Shortest time between two sirens. An attack can last minutes, and constant noise is worse than none.</summary>
+        const float SirenRepeatSeconds = 30f;
+
+        /// <summary>How long the attack banner stays up after the last hit was reported.</summary>
+        const float AttackBannerSeconds = 4.5f;
+
+        /// <summary>How long a "capital has fallen" banner stays up. It is rarer and has more to read.</summary>
+        const float TeamOutBannerSeconds = 8f;
+
+        /// <summary>Fade time at both ends of a banner.</summary>
+        const float FadeSeconds = 0.25f;
+
+        /// <summary>
+        /// Links are silent for this long after joining. Planets arrive over a few seconds, and each
+        /// one would otherwise look like a brand new link.
+        /// </summary>
+        const float LinkNotesWarmupSeconds = 6f;
+
+        // --- Look (same palette as the other cockpit overlays) ---
+
+        /// <summary>Above the orbit menu (200), below loading (500), death (8500) and match end (9000).</summary>
+        const int BannerSortingOrder = 240;
+
+        static readonly Color PanelFill = new Color(0.012f, 0.016f, 0.028f, 0.92f);
+        static readonly Color CaptionColor = new Color(0.62f, 0.78f, 0.95f, 0.92f);
+        static readonly Color BodyColor = new Color(0.88f, 0.92f, 0.98f, 1f);
+        static readonly Color DangerColor = new Color(0.95f, 0.48f, 0.28f, 1f);
+
+        /// <summary>Troops an enemy lost. Cool colour, because it is good news for the viewer.</summary>
+        static readonly Color EnemyLossColor = new Color(0.55f, 0.90f, 0.95f, 1f);
+
+        static MatchAlertPresenter s_Instance;
+
+        CanvasGroup _group;
+        Image _rail;
+        TextMeshProUGUI _caption;
+        TextMeshProUGUI _headline;
+        TextMeshProUGUI _body;
+        PlanetShipFamilyConfig _names;
+
+        /// <summary>Real time the current banner should be gone by. 0 = nothing showing.</summary>
+        float _bannerUntil;
+
+        /// <summary>True while the banner shows a fallen capital. Attack warnings wait for it to finish.</summary>
+        bool _bannerIsTeamOut;
+
+        float _nextSirenAt;
+        float _inMatchSince;
+
+        /// <summary>Clears the static when entering Play without a domain reload.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics() => s_Instance = null;
+
+        /// <summary>Creates the one presenter. Dedicated servers skip it: nobody is watching.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        static void EnsureInstanceExists()
+        {
+#if !UNITY_SERVER
+            if (s_Instance != null || Application.isBatchMode)
+                return;
+            var go = new GameObject("MatchAlertPresenter");
+            DontDestroyOnLoad(go);
+            s_Instance = go.AddComponent<MatchAlertPresenter>();
+#endif
+        }
+
+        /// <summary>Drains the feed, then fades the banner.</summary>
+        void Update()
+        {
+            // --- Only during a match with a ship ---
+            bool inMatch = EcsGameBridge.IsNetworkInGame() && EcsGameBridge.HasLocalPlayerShip();
+            if (!inMatch)
+            {
+                _inMatchSince = 0f;
+                _nextSirenAt = 0f;
+                HideNow();
+                // News from a match we are not in is worthless later, so throw it away.
+                while (MatchAlertFeed.TryDequeue(out _)) { }
+                return;
+            }
+
+            float now = Time.unscaledTime;
+            if (_inMatchSince <= 0f)
+                _inMatchSince = now;
+
+            while (MatchAlertFeed.TryDequeue(out MatchAlert alert))
+                Present(alert, now);
+
+            Fade(now);
+        }
+
+        /// <summary>Sends one alert to the right mix of banner, number and sound.</summary>
+        void Present(in MatchAlert alert, float now)
+        {
+            TeamId myTeam = EcsGameBridge.TryGetLocalShipState(out ShipState ship) ? ship.Team : TeamId.None;
+            AudioManager audio = AudioManager.GetOrFind();
+
+            switch (alert.Kind)
+            {
+                case MatchAlertKind.PlanetAttacked:
+                    // Smaller planets only flash on the minimap (MinimapController asks the feed).
+                    if (alert.IsCapital)
+                        ShowCapitalAttacked(alert.PlanetId, audio, now);
+                    break;
+
+                case MatchAlertKind.TeamOut:
+                    ShowTeamOut(alert, myTeam, audio, now);
+                    break;
+
+                case MatchAlertKind.LinkTroopsLost:
+                    ShowTroopsLost(alert, myTeam, audio);
+                    break;
+
+                case MatchAlertKind.PlanetsLinked:
+                    if (audio != null && alert.Team == myTeam && myTeam != TeamId.None &&
+                        now - _inMatchSince >= LinkNotesWarmupSeconds)
+                        audio.PlayPlanetNotes(alert.PlanetId, alert.PlanetIdB, alert.PlanetIdC);
+                    break;
+            }
+        }
+
+        /// <summary>Banner for as long as the attack lasts, and a siren at most every 30 seconds.</summary>
+        void ShowCapitalAttacked(int planetId, AudioManager audio, float now)
+        {
+            if (now >= _nextSirenAt)
+            {
+                _nextSirenAt = now + SirenRepeatSeconds;
+                if (audio != null)
+                    audio.PlayCapitalSiren();
+            }
+
+            if (_bannerIsTeamOut && now < _bannerUntil)
+                return;
+
+            ShowBanner(
+                "YOUR CAPITAL IS UNDER ATTACK",
+                "Defend " + PlanetName(planetId),
+                "If it falls, your team is out.",
+                DangerColor, AttackBannerSeconds, teamOut: false, now);
+        }
+
+        /// <summary>A capital fell: bad news for its team, an opening for everyone else.</summary>
+        void ShowTeamOut(in MatchAlert alert, TeamId myTeam, AudioManager audio, float now)
+        {
+            bool mine = alert.Team == myTeam;
+            if (audio != null)
+                audio.PlayCapitalFellSound(mine);
+
+            string captor = alert.OtherTeam == TeamId.None ? "The enemy" : alert.OtherTeam.ToColorName();
+            if (mine)
+            {
+                ShowBanner(
+                    "YOUR CAPITAL HAS FALLEN",
+                    captor + " captured it",
+                    "Your team is out. You can fly until your ship is destroyed.",
+                    DangerColor, TeamOutBannerSeconds, teamOut: true, now);
+                return;
+            }
+
+            string fallen = alert.Team.ToColorName();
+            string body = alert.Amount <= 0
+                ? "Protect your own capital."
+                : alert.Amount == 1
+                    ? "1 planet turned neutral. Go and claim it."
+                    : alert.Amount + " planets turned neutral. Go and claim them.";
+            ShowBanner(
+                fallen.ToUpperInvariant() + " IS OUT",
+                captor + " captured the " + fallen + " capital",
+                body, alert.Team.ToColor(), TeamOutBannerSeconds, teamOut: true, now);
+        }
+
+        /// <summary>
+        /// "-27 troops" over the planet that lost a link. Everyone sees it, because the attacker needs to
+        /// learn that cutting the link worked. The sound only plays for our own planets and for ones on
+        /// screen.
+        /// </summary>
+        void ShowTroopsLost(in MatchAlert alert, TeamId myTeam, AudioManager audio)
+        {
+            if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(
+                    alert.PlanetId, out float3 position, out _, out PlanetState planet))
+                return;
+
+            bool mine = planet.Ownership == myTeam && myTeam != TeamId.None;
+            var world = new Vector3(position.x, 0.4f, position.z);
+            if (WorldFloatingCountManager.Instance != null)
+            {
+                WorldFloatingCountManager.Instance.ShowPlanetNotice(
+                    alert.PlanetId, world, "-" + alert.Amount + " troops", mine ? DangerColor : EnemyLossColor);
+            }
+
+            if (audio != null && (mine || IsOnScreen(world)))
+                audio.PlayLinkLostSound();
+        }
+
+        /// <summary>True when a world point is inside the main camera's picture.</summary>
+        static bool IsOnScreen(Vector3 world)
+        {
+            Camera cam = Camera.main;
+            if (cam == null)
+                return false;
+            Vector3 v = cam.WorldToViewportPoint(world);
+            return v.z > 0f && v.x > 0f && v.x < 1f && v.y > 0f && v.y < 1f;
+        }
+
+        /// <summary>The same place name the planet's label and the minimap tip use.</summary>
+        string PlanetName(int planetId)
+        {
+            if (_names == null)
+                _names = PlanetShipFamilyConfig.LoadDefault();
+            if (_names == null || !EcsGameBridge.TryGetPlanetStateByPlanetId(planetId, out PlanetState planet))
+                return "your home planet";
+            string name = _names.GetPlanetDisplayName(planetId, planet.IsHomePlanet, planet.ShipFamilyConfigIndex);
+            return string.IsNullOrEmpty(name) ? "your home planet" : name;
+        }
+
+        // --- Banner ---
+
+        /// <summary>Fills the card and starts its timer. A repeat of the same news just extends it.</summary>
+        void ShowBanner(
+            string caption, string headline, string body, Color accent, float seconds, bool teamOut, float now)
+        {
+            EnsureBanner();
+            _bannerIsTeamOut = teamOut;
+            _bannerUntil = now + seconds;
+            _rail.color = accent;
+            _caption.color = Color.Lerp(accent, CaptionColor, 0.35f);
+
+            // [UNITY] Setting TMP text rebuilds its mesh, so only touch a line that changed.
+            if (_caption.text != caption) _caption.text = caption;
+            if (_headline.text != headline) _headline.text = headline;
+            if (_body.text != body) _body.text = body;
+
+            if (!_group.gameObject.activeSelf)
+            {
+                _group.alpha = 0f;
+                _group.gameObject.SetActive(true);
+            }
+        }
+
+        /// <summary>Fades in, holds, fades out, then switches the card off so it costs nothing.</summary>
+        void Fade(float now)
+        {
+            if (_group == null || !_group.gameObject.activeSelf)
+                return;
+
+            float target = now < _bannerUntil ? 1f : 0f;
+            _group.alpha = Mathf.MoveTowards(_group.alpha, target, Time.unscaledDeltaTime / FadeSeconds);
+            if (target <= 0f && _group.alpha <= 0f)
+                HideNow();
+        }
+
+        /// <summary>Switches the card off at once.</summary>
+        void HideNow()
+        {
+            _bannerUntil = 0f;
+            _bannerIsTeamOut = false;
+            if (_group != null && _group.gameObject.activeSelf)
+                _group.gameObject.SetActive(false);
+        }
+
+        /// <summary>
+        /// Builds the card the first time there is news: dark fill, a thin coloured rail on the left, and
+        /// three lines of text. It has no raycaster, so clicks pass straight through.
+        /// </summary>
+        void EnsureBanner()
+        {
+            if (_group != null)
+                return;
+
+            var canvasGo = new GameObject("MatchAlertBanner");
+            canvasGo.transform.SetParent(transform, false);
+            var canvas = canvasGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
+            canvas.sortingOrder = BannerSortingOrder;
+            var scaler = canvasGo.AddComponent<CanvasScaler>();
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+
+            var card = new GameObject("Card", typeof(RectTransform));
+            card.transform.SetParent(canvasGo.transform, false);
+            var cardRt = (RectTransform)card.transform;
+            cardRt.anchorMin = cardRt.anchorMax = new Vector2(0.5f, 1f);
+            cardRt.pivot = new Vector2(0.5f, 1f);
+            cardRt.anchoredPosition = new Vector2(0f, -56f);
+            cardRt.sizeDelta = new Vector2(640f, 124f);
+            _group = card.AddComponent<CanvasGroup>();
+            _group.interactable = false;
+            _group.blocksRaycasts = false;
+            var fill = card.AddComponent<Image>();
+            fill.color = PanelFill;
+            fill.raycastTarget = false;
+
+            var railGo = new GameObject("Rail", typeof(RectTransform));
+            railGo.transform.SetParent(card.transform, false);
+            var railRt = (RectTransform)railGo.transform;
+            railRt.anchorMin = Vector2.zero;
+            railRt.anchorMax = new Vector2(0f, 1f);
+            railRt.pivot = new Vector2(0f, 0.5f);
+            railRt.anchoredPosition = Vector2.zero;
+            railRt.sizeDelta = new Vector2(4f, 0f);
+            _rail = railGo.AddComponent<Image>();
+            _rail.raycastTarget = false;
+
+            TMP_FontAsset font = Resources.Load<TMP_FontAsset>("Rajdhani-SemiBold SDF");
+            _caption = Line(card.transform, "Caption", -12f, 26f, 20f, CaptionColor, font);
+            _caption.characterSpacing = 3f;
+            _headline = Line(card.transform, "Headline", -38f, 44f, 36f, BodyColor, font);
+            _body = Line(card.transform, "Body", -84f, 28f, 21f, new Color(BodyColor.r, BodyColor.g, BodyColor.b, 0.85f), font);
+
+            card.SetActive(false);
+        }
+
+        /// <summary>One centred text line, <paramref name="top"/> units below the card's top edge.</summary>
+        static TextMeshProUGUI Line(
+            Transform parent, string name, float top, float height, float size, Color color, TMP_FontAsset font)
+        {
+            var go = new GameObject(name, typeof(RectTransform));
+            go.transform.SetParent(parent, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(1f, 1f);
+            rt.pivot = new Vector2(0.5f, 1f);
+            rt.anchoredPosition = new Vector2(0f, top);
+            rt.sizeDelta = new Vector2(-40f, height);
+
+            var text = go.AddComponent<TextMeshProUGUI>();
+            if (font != null)
+                text.font = font;
+            text.alignment = TextAlignmentOptions.Center;
+            text.enableAutoSizing = true;
+            text.fontSizeMin = 14f;
+            text.fontSizeMax = size;
+            text.fontSize = size;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.color = color;
+            text.raycastTarget = false;
+            return text;
+        }
+    }
+}

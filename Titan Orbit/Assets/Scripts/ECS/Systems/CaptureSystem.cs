@@ -91,7 +91,9 @@ namespace TitanOrbit.ECS
                     teams.EliminatedTeamsMask |= TeamElimination.Bit(team);
                     SystemAPI.SetSingleton(teams);
 
+                    TeamId captor = OwnerOfPlanet(em, (int)team);
                     int released = ReleasePlanets(em, team);
+                    AnnounceTeamOut(em, team, captor, released);
                     MatchEventLog.TeamOut(match.MatchTimer, team, released);
                     LogTeamOut(team, released);
                 }
@@ -162,6 +164,36 @@ namespace TitanOrbit.ECS
             ecb.Playback(em);
             ecb.Dispose();
             return released;
+        }
+
+        /// <summary>Who owns planet <paramref name="planetId"/> right now. Used once, to name the captor.</summary>
+        static TeamId OwnerOfPlanet(EntityManager em, int planetId)
+        {
+            using var query = em.CreateEntityQuery(
+                ComponentType.ReadOnly<PlanetTag>(), ComponentType.ReadOnly<PlanetState>());
+            using var planets = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
+            for (int i = 0; i < planets.Length; i++)
+            {
+                if (planets[i].PlanetId == planetId)
+                    return planets[i].Ownership;
+            }
+
+            return TeamId.None;
+        }
+
+        /// <summary>
+        /// Tells every player that a team is out, so the banner and sound arrive with the map change.
+        /// </summary>
+        static void AnnounceTeamOut(EntityManager em, TeamId team, TeamId captor, int released)
+        {
+            Entity message = em.CreateEntity();
+            em.AddComponentData(message, new TeamOutRpc
+            {
+                Team = (byte)team,
+                CapturedBy = (byte)captor,
+                PlanetsReleased = (byte)Unity.Mathematics.math.clamp(released, 0, 255),
+            });
+            em.AddComponentData(message, new SendRpcCommandRequest { TargetConnection = Entity.Null });
         }
 
         [Unity.Burst.BurstDiscard]

@@ -67,6 +67,7 @@ namespace TitanOrbit.Game
         const int TargetKindDefenseTurret = unchecked((int)0x03000000);
         const int TargetKindWorld = unchecked((int)0x04000000);
         const int TargetKindKillCredit = unchecked((int)0x05000000);
+        const int TargetKindPlanetNotice = unchecked((int)0x06000000);
 
         /// <summary>How long a kill line stays readable before the shared fade.</summary>
         const float KillCreditHoldSeconds = 2.4f;
@@ -388,7 +389,41 @@ namespace TitanOrbit.Game
             string message,
             Color color)
         {
-            if (string.IsNullOrEmpty(message) || victimNetworkId <= 0)
+            if (victimNetworkId <= 0)
+                return;
+            ShowLargeLine(
+                TargetKindKillCredit | (victimNetworkId & 0x00FFFFFF),
+                anchor, worldFallback, message, color, "KillCreditPopup");
+        }
+
+        /// <summary>
+        /// Large line parked over a planet, such as "-27 troops" when a link breaks. A second notice on
+        /// the same planet replaces the first instead of stacking. Client presentation only.
+        /// </summary>
+        /// <param name="planetId">Planet the news is about.</param>
+        /// <param name="worldPosition">Where to park it, normally the planet's centre.</param>
+        public void ShowPlanetNotice(int planetId, Vector3 worldPosition, string message, Color color)
+        {
+            if (planetId <= 0)
+                return;
+            ShowLargeLine(
+                TargetKindPlanetNotice | (planetId & 0x00FFFFFF),
+                null, worldPosition, message, color, "PlanetNoticePopup");
+        }
+
+        /// <summary>
+        /// Shared body of the one-shot large lines. One live line per <paramref name="targetId"/>:
+        /// showing another one refreshes its text and timer.
+        /// </summary>
+        void ShowLargeLine(
+            int targetId,
+            Transform anchor,
+            Vector3 worldFallback,
+            string message,
+            Color color,
+            string popupName)
+        {
+            if (string.IsNullOrEmpty(message))
                 return;
             if (TitanOrbitDebugFlags.IsolateDisableFloatingCounts)
                 return;
@@ -399,7 +434,6 @@ namespace TitanOrbit.Game
                 return;
 
             bool follow = anchor != null && anchor.gameObject.activeInHierarchy;
-            int targetId = TargetKindKillCredit | (victimNetworkId & 0x00FFFFFF);
             var key = new FloatingCountKey(targetId, FloatingCountChannel.DamageShipOrDrone, 1);
             float now = Time.unscaledTime;
             float bodyRadius = follow ? ResolveShipBodyRadius(anchor) : 0f;
@@ -429,7 +463,7 @@ namespace TitanOrbit.Game
                     message,
                     null,
                     color,
-                    "KillCreditPopup",
+                    popupName,
                     anchor,
                     Vector3.zero,
                     stackLane: 0,
@@ -442,7 +476,7 @@ namespace TitanOrbit.Game
                     message,
                     null,
                     color,
-                    "KillCreditPopup",
+                    popupName,
                     worldFallback,
                     fontToUse,
                     bodyRadius: 0f,

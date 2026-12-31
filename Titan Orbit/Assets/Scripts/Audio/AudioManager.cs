@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -472,6 +473,168 @@ namespace TitanOrbit.Audio
             PlaySFX(captureSound, captureVolume);
         }
 
+        // --- Match alerts ---
+
+        /// <summary>Tones in one siren: high, low, high, low, high, low. About two seconds.</summary>
+        const int SirenTones = 6;
+
+        /// <summary>Seconds between two siren tones.</summary>
+        const float SirenToneSeconds = 0.3f;
+
+        /// <summary>High siren pitch. The clip is a C, so this is the C one octave up.</summary>
+        const float SirenHighPitch = 2f;
+
+        /// <summary>Low siren pitch: a fourth below the high one, the classic two-tone alarm.</summary>
+        const float SirenLowPitch = 1.5f;
+
+        /// <summary>Seconds between the notes of a planet chord before they ring together.</summary>
+        const float ChordStrumSeconds = 0.14f;
+
+        /// <summary>
+        /// Piano keys a planet can own, counted down from the top C like gem values. They are the five
+        /// notes of the C major pentatonic scale (C, D, E, G, A) over two octaves. Any three of those
+        /// notes sound good together, so every triangle on the map is a pleasant chord.
+        /// </summary>
+        static readonly int[] PlanetKeys = { 25, 21, 18, 23, 16, 13, 9, 6, 11, 4 };
+
+        /// <summary>Plays siren tones and stingers, so an alarm never steals a gem or gun voice.</summary>
+        AudioSource _alertSource;
+
+        Coroutine _sirenRoutine;
+
+        /// <summary>
+        /// Two-tone alarm for "your capital is under attack". Ignored while one is already playing.
+        /// The caller decides how often it may sound.
+        /// </summary>
+        public void PlayCapitalSiren()
+        {
+            var sounds = MatchAlertSounds.Load();
+            if (sounds == null || sounds.sirenTone == null || _sirenRoutine != null || !isActiveAndEnabled)
+                return;
+            _sirenRoutine = StartCoroutine(SirenRoutine(sounds));
+        }
+
+        /// <summary>Plays the high and low tones in turn. Uses real time, so a paused game still warns.</summary>
+        IEnumerator SirenRoutine(MatchAlertSounds sounds)
+        {
+            EnsureAlertSource();
+            var wait = new WaitForSecondsRealtime(SirenToneSeconds);
+            for (int i = 0; i < SirenTones; i++)
+            {
+                _alertSource.pitch = (i & 1) == 0 ? SirenHighPitch : SirenLowPitch;
+                _alertSource.PlayOneShot(sounds.sirenTone, GetSFXVolume(sounds.sirenVolume));
+                yield return wait;
+            }
+
+            _alertSource.pitch = 1f;
+            _sirenRoutine = null;
+        }
+
+        /// <summary>Falling tone when a planet loses troops because a link broke.</summary>
+        public void PlayLinkLostSound()
+        {
+            var sounds = MatchAlertSounds.Load();
+            if (sounds != null)
+                PlayAlertClip(sounds.linkLost, sounds.linkLostVolume);
+        }
+
+        /// <summary>Stinger when a capital falls. A losing sting for your own, a rising one for a rival's.</summary>
+        public void PlayCapitalFellSound(bool ownCapital)
+        {
+            var sounds = MatchAlertSounds.Load();
+            if (sounds == null)
+                return;
+
+            // The siren shares this source and changes its pitch, so it has to stop first.
+            StopSiren();
+            if (ownCapital)
+                PlayAlertClip(sounds.ownCapitalFell, sounds.ownCapitalFellVolume);
+            else
+                PlayAlertClip(sounds.otherCapitalFell, sounds.otherCapitalFellVolume);
+        }
+
+        /// <summary>
+        /// Plays the notes of newly linked planets. Two planets give two notes; a triangle rolls through
+        /// its three notes and then rings them together as a chord.
+        /// </summary>
+        /// <param name="planetA">First planet id.</param>
+        /// <param name="planetB">Second planet id.</param>
+        /// <param name="planetC">Third corner, or 0 for a plain link.</param>
+        public void PlayPlanetNotes(int planetA, int planetB, int planetC)
+        {
+            if (gemCollectSound == null || !isActiveAndEnabled)
+                return;
+            StartCoroutine(PlanetNotesRoutine(planetA, planetB, planetC));
+        }
+
+        /// <summary>Rolls the notes one by one, then plays a triangle's three notes at once.</summary>
+        IEnumerator PlanetNotesRoutine(int planetA, int planetB, int planetC)
+        {
+            int a = PlanetKey(planetA);
+            int b = Separate(PlanetKey(planetB), a, 0);
+            int c = planetC != 0 ? Separate(PlanetKey(planetC), a, b) : 0;
+            var sounds = MatchAlertSounds.Load();
+            float volume = sounds != null ? sounds.planetNoteVolume : 0.4f;
+            var wait = new WaitForSecondsRealtime(ChordStrumSeconds);
+
+            PlayGemMusicalSFX(gemCollectSound, a, 1f, volume);
+            yield return wait;
+            PlayGemMusicalSFX(gemCollectSound, b, 1f, volume);
+            if (c == 0)
+                yield break;
+            yield return wait;
+            PlayGemMusicalSFX(gemCollectSound, c, 1f, volume);
+            yield return wait;
+            yield return wait;
+
+            // Three voices at once are louder than one, so each is turned down a little.
+            PlayGemMusicalSFX(gemCollectSound, a, 1f, volume * 0.8f);
+            PlayGemMusicalSFX(gemCollectSound, b, 1f, volume * 0.8f);
+            PlayGemMusicalSFX(gemCollectSound, c, 1f, volume * 0.8f);
+        }
+
+        /// <summary>The note a planet keeps for the whole match, picked from its id.</summary>
+        static int PlanetKey(int planetId) => PlanetKeys[Mathf.Abs(planetId) % PlanetKeys.Length];
+
+        /// <summary>
+        /// Two planets can share a note. Move the second one down an octave (12 keys) so the chord still
+        /// has three different notes.
+        /// </summary>
+        static int Separate(int key, int usedA, int usedB)
+        {
+            while (key == usedA || key == usedB)
+                key += GemMusicalPitch.NotesPerOctave;
+            return key;
+        }
+
+        /// <summary>Ends a running siren early. Safe to call when none is playing.</summary>
+        void StopSiren()
+        {
+            if (_sirenRoutine != null)
+                StopCoroutine(_sirenRoutine);
+            _sirenRoutine = null;
+        }
+
+        /// <summary>One stinger at normal pitch on the alert source.</summary>
+        void PlayAlertClip(AudioClip clip, float volume)
+        {
+            if (clip == null)
+                return;
+            EnsureAlertSource();
+            _alertSource.pitch = 1f;
+            _alertSource.PlayOneShot(clip, GetSFXVolume(volume));
+        }
+
+        /// <summary>Creates the alert source the first time it is needed.</summary>
+        void EnsureAlertSource()
+        {
+            if (_alertSource != null)
+                return;
+            _alertSource = gameObject.AddComponent<AudioSource>();
+            _alertSource.playOnAwake = false;
+            _alertSource.outputAudioMixerGroup = sfxGroup;
+        }
+
         /// <summary>
         /// Resolves the live singleton even if Awake order left <see cref="Instance"/> null
         /// (player builds can destroy/recreate boot scenes differently than the Editor).
@@ -693,6 +856,12 @@ namespace TitanOrbit.Audio
         {
             sfxVolume = Mathf.Clamp01(volume);
         }
+
+        /// <summary>
+        /// [UNITY] Disabling a component kills its coroutines, so forget the siren too. Otherwise the
+        /// "already playing" check would keep it silent for the rest of the session.
+        /// </summary>
+        private void OnDisable() => _sirenRoutine = null;
 
         // Mobile optimization: reduce audio quality on mobile
         private void OnEnable()

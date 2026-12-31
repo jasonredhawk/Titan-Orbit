@@ -1008,6 +1008,43 @@ namespace TitanOrbit.ECS
 
         /// <summary>Flat per-link bonus fraction written to <c>PlanetGrowthState</c> (0.15 × links).</summary>
         public float BonusFraction;
+
+        /// <summary>
+        /// Troops that left because the world lost a link and its limit shrank. 0 when nothing was
+        /// lost. Clients show it as "-27" over the planet, so cutting links is visible.
+        /// </summary>
+        public int CrewLost;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → the owning team only: enemies are hitting one of your planets (its moon, its
+    /// turrets, or by landing troops). Repeats at most every few seconds per planet while it lasts.
+    /// Sent by <see cref="PlanetAttackAlertSystem"/>. Wire layout must match Linux headless.
+    /// </summary>
+    public struct PlanetUnderAttackRpc : IRpcCommand
+    {
+        /// <summary>Stable <see cref="PlanetState.PlanetId"/>.</summary>
+        public int PlanetId;
+
+        /// <summary>1 when this is the team's standing capital, which earns the siren. 0 = minimap flash only.</summary>
+        public byte IsCapital;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → all clients: a team lost its capital and is out of the match. Its other
+    /// planets just turned neutral (each one also arrives as <see cref="PlanetOwnershipChangedRpc"/>).
+    /// Sent by <see cref="CaptureSystem"/>. Wire layout must match Linux headless.
+    /// </summary>
+    public struct TeamOutRpc : IRpcCommand
+    {
+        /// <summary>The fallen team (<see cref="TeamId"/>). Its capital has the same number as planet id.</summary>
+        public byte Team;
+
+        /// <summary>Team that captured the capital.</summary>
+        public byte CapturedBy;
+
+        /// <summary>How many other planets turned neutral.</summary>
+        public byte PlanetsReleased;
     }
 
     /// <summary>
