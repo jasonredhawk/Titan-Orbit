@@ -284,6 +284,12 @@ namespace TitanOrbit.ECS
         /// </summary>
         const float OrderDeliverFill = 0.5f;
         /// <summary>
+        /// How full the hold must be before an ordered ship may leave with its troops. While the planet
+        /// can fill the rest of the hold, the ship stays and fills up. When it cannot, the ship goes with
+        /// what it has. Less than half a crew is not worth the trip.
+        /// </summary>
+        const float OrderTroopFill = 0.5f;
+        /// <summary>
         /// Room left in the hold when a mine order is finished. Matches the scoop cutoff:
         /// closer than this, the tractor will not take another gem, so the ship should
         /// deposit instead of shooting another rock.
@@ -1344,9 +1350,9 @@ namespace TitanOrbit.ECS
             }
 
             // A mine order ends when the hold cannot take another gem. A deposit order
-            // ends when the hold is empty. A capture order ends once this ship has
-            // dropped all of its troops, or once that planet is friendly, after any
-            // garrison drop still aboard. This ship then uses its own program. The
+            // ends when the hold is empty. A capture order ends once that planet is
+            // friendly, after any garrison drop still aboard. Until then the ship keeps
+            // fetching troops and dropping them. It then uses its own program. The
             // team order stays up so a hull that is not done yet keeps following it.
             // Giving the order again moves its ExpireTime and retasks this ship.
             if (order.Task != BotTaskKind.None && order.Includes(networkId) &&
@@ -1387,7 +1393,12 @@ namespace TitanOrbit.ECS
                     : ShouldKeepBanking(
                         ref brain, shipEntity, ship, networkId, dockedPlanetId, planets, em, spawnedBot)))
             {
-                ClearCapture(ref brain);
+                // On a Capture order the ship only stops here for a moment. It must remember that it was
+                // still filling its hold, or it would leave with the few troops it has.
+                bool captureOrder = order.Task == BotTaskKind.Transport && order.Includes(networkId) &&
+                                    !OrderAlreadyFinished(order, brain);
+                if (!captureOrder)
+                    ClearCapture(ref brain);
                 SetDeposit(ref brain, docked);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
@@ -6948,6 +6959,9 @@ namespace TitanOrbit.ECS
             if (order.Task == BotTaskKind.Upgrade)
                 return brain.Task != BotTaskKind.Mine && brain.Task != BotTaskKind.Collect &&
                        brain.Task != BotTaskKind.Deposit && brain.Task != BotTaskKind.FundTurret;
+            // Picking troops up and dropping them are both steps of a Capture order.
+            if (order.Task == BotTaskKind.Transport)
+                return brain.Task != BotTaskKind.LoadTroops && brain.Task != BotTaskKind.UnloadTroops;
             // Scooping the burst is still the Mining order, not a new command.
             return !(order.Task == BotTaskKind.Mine && brain.Task == BotTaskKind.Collect);
         }
@@ -6961,8 +6975,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
-        /// only the health reserve is left aboard. Capture is done once this hull has dropped all of its
-        /// troops, or once the target world belongs to this team. Upgrade is done when nothing is left
+        /// only the health reserve is left aboard. Capture is done once the target world belongs to
+        /// this team. Upgrade is done when nothing is left
         /// to pay for. Hold, follow, defend, and
         /// advance have no separate finish — they stay in force until the sentence expires.
         /// </summary>
@@ -6988,14 +7002,14 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// The capture sentence is over for this hull once its hold is empty, whether
-        /// or not the world fell. An ordered capture never reloads, so an empty hull has
-        /// nothing left to do there. Spheres already launched land without it. A sentence
-        /// that resolves to no planet lets the hull load first, so that one waits until
-        /// a delivery has started. Distances are toroidal; <paramref name="mapW"/> and
+        /// True when a capture sentence is over for this hull. An empty hold does not end it: the ship
+        /// picks up troops and comes back, until the planet falls, the order runs out or a commander
+        /// cancels it. A ship that cannot carry troops at all has nothing to do here. A sentence
+        /// that resolves to no planet is over after one delivery, so it does not chain into the
+        /// next world. Distances are toroidal; <paramref name="mapW"/> and
         /// <paramref name="mapH"/> come from <see cref="MapStateSingleton"/>.
         /// <para>
-        /// It is also over once its world is friendly. A named planet
+        /// It is over once its world is friendly. A named planet
         /// is that world. A sentence with no planet uses the world this hull is
         /// already hauling to, so one capture does not chain into the next for the
         /// rest of the timer. A hull still dropping people onto a garrison under
@@ -7011,12 +7025,13 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH)
         {
+            int orderedId = CaptureOrderPlanetId(order, planets, mapW, mapH);
             if (ship.CurrentPeople <= 0 &&
-                (CaptureOrderPlanetId(order, planets, mapW, mapH) != 0 ||
-                 (brain.DeliverTroops != 0 && brain.CapturePlanetId != 0)))
+                (ship.PeopleCapacity <= 0 ||
+                 (orderedId == 0 && brain.DeliverTroops != 0 && brain.CapturePlanetId != 0)))
                 return true;
 
-            int planetId = order.PlanetId != 0 ? order.PlanetId : brain.CapturePlanetId;
+            int planetId = orderedId != 0 ? orderedId : brain.CapturePlanetId;
             if (planetId == 0 || !TryPlanet(planets, planetId, out PlanetSnap planet))
                 return false;
             if (planet.Ownership != ship.Team)
@@ -8517,8 +8532,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Autonomous capture loads this hull's share, then flies there and unloads.
-        /// A commander order (<paramref name="orderedTransport"/>) skips that pickup
-        /// and unloads the troops already aboard at <paramref name="forcedPlanetId"/>.
+        /// A commander order (<paramref name="orderedTransport"/>) does the same for
+        /// <paramref name="forcedPlanetId"/>, but a ship with troops aboard skips the pickup
+        /// and goes there at once.
         /// Distances are toroidal on the map size from
         /// <see cref="ToroidalMapEcs.TryGetMapSize"/> (passed in as <paramref name="mapW"/>
         /// and <paramref name="mapH"/>).
@@ -8589,11 +8605,12 @@ namespace TitanOrbit.ECS
                 return true;
             }
 
-            // A Comms Matrix Capture names the world. Fly there with the troops
-            // already aboard and unload them. Do not detour to a friendly planet
-            // to fill the hold, and do not wait for the fleet to afford the garrison.
+            // A Comms Matrix Capture names the world. A ship with troops aboard flies there
+            // now and does not detour to fill its hold. An empty one picks up troops first.
+            // Neither waits for the fleet to afford the garrison. The commander decided that.
             if (forcedPlanetId != 0)
-                return BeginOrderedUnload(ref brain, ship, planets, forcedPlanetId);
+                return BeginOrderedCapture(
+                    ref brain, ship, pos, planets, mapW, mapH, inbound, forcedPlanetId);
 
             // The program has this ship upgrading. Do not start another capture. A
             // commander transport names a planet and is allowed through.
@@ -8615,14 +8632,20 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Commander capture: orbit <paramref name="planetId"/> and drop the people
-        /// already on this hull. An empty hold does not start a load. A friendly
-        /// world is reinforced only while it still needs the 49% garrison.
+        /// Commander capture of <paramref name="planetId"/>. A ship with troops aboard goes there and
+        /// drops them. An empty ship first loads at the nearest friendly planet that can spare troops,
+        /// the same way it does for a capture of its own. After the drop it is empty again, so it
+        /// fetches the next load. A friendly world is reinforced only while it still needs the 49%
+        /// garrison, and nobody loads troops for that.
         /// </summary>
-        static bool BeginOrderedUnload(
+        static bool BeginOrderedCapture(
             ref BotShipBrain brain,
             in ShipState ship,
+            float3 pos,
             NativeArray<PlanetSnap> planets,
+            float mapW,
+            float mapH,
+            int inbound,
             int planetId)
         {
             if (!TryPlanet(planets, planetId, out PlanetSnap ordered))
@@ -8632,7 +8655,23 @@ namespace TitanOrbit.ECS
             bool reinforce = ordered.Ownership == ship.Team &&
                 PlanetPopulationMath.NeedsFriendlyGarrison(
                     ordered.Population, ordered.MaxPopulation);
-            if ((!hostile && !reinforce) || ship.CurrentPeople <= 0)
+            if (!hostile && !reinforce)
+                return false;
+
+            // --- Empty, or still filling up for this planet ---
+            // The first few troops aboard must not end the pickup, so a load that has begun goes on.
+            bool filling = brain.SeekTroops != 0 && brain.DeliverTroops == 0 &&
+                           brain.CapturePlanetId == ordered.PlanetId;
+            if (hostile && ship.PeopleCapacity > 0 && (ship.CurrentPeople <= 0 || filling))
+            {
+                int needed = CaptureQuota(ordered, ship.PeopleCapacity);
+                int readyCrew = math.min(needed, (int)math.ceil(ship.PeopleCapacity * OrderTroopFill));
+                return BeginCaptureTrip(
+                    ref brain, ship, pos, planets, mapW, mapH, inbound, in ordered, needed, readyCrew);
+            }
+
+            // --- Troops aboard: go now ---
+            if (ship.CurrentPeople <= 0)
                 return false;
 
             brain.SeekTroops = 1;
@@ -8701,6 +8740,11 @@ namespace TitanOrbit.ECS
         /// The next stop is the nearest friendly world in capture range that still can. A sphere still
         /// in flight seats before either departure. With no full sphere left anywhere,
         /// the hull trickles down to the 50% reserve, then delivers a partial crew.
+        /// <para>
+        /// <paramref name="readyCrew"/> is for commander orders, and 0 for a ship's own captures. A ship
+        /// with that many troops aboard leaves as soon as its planet cannot fill the rest of the hold.
+        /// With fewer it waits for the planets to refill, instead of crossing the map with a handful.
+        /// </para>
         /// </summary>
         static bool BeginCaptureTrip(
             ref BotShipBrain brain,
@@ -8711,7 +8755,8 @@ namespace TitanOrbit.ECS
             float mapH,
             int inbound,
             in PlanetSnap target,
-            int needed)
+            int needed,
+            int readyCrew = 0)
         {
             int boarded = math.max(0, ship.CurrentPeople);
             int incoming = math.max(0, inbound);
@@ -8736,9 +8781,22 @@ namespace TitanOrbit.ECS
             bool hopToFullRate = !stickFullRate &&
                 TryNextFullRate(
                     planets, pos, ship.Team, shipLevel, mapW, mapH, stickSource, out nextFull);
+            // An ordered ship with enough of a crew stays only while this planet can fill the
+            // rest of its hold. Waiting for new troops to grow would keep the commander waiting too.
+            bool crewReady = readyCrew > 0 && boarded >= readyCrew &&
+                !(haveStick &&
+                  loading.Population - loading.HalfPopulation >= capacity - boarded - incoming);
+            // The nearest planet may be a small one with a handful to spare, while the capital
+            // is full. An ordered ship that is still nearly empty goes where a whole crew waits.
+            PlanetSnap supplier = default;
+            bool toSupplier = readyCrew > 0 && boarded * 2 < readyCrew &&
+                !(haveStick && loading.Population - loading.HalfPopulation >= readyCrew - boarded) &&
+                TryNearestSupplier(planets, pos, ship.Team, readyCrew, mapW, mapH, out supplier);
             // Hold the next partial while spheres already in flight seat. Cleared
             // once this world can fill a sphere again, or once no other world can.
-            brain.PausePartialLoad = (byte)(hopToFullRate ? 1 : 0);
+            // An ordered ship about to leave stops every launch. Otherwise there is always
+            // one more sphere on its way, and the ship never gets to go.
+            brain.PausePartialLoad = (byte)(crewReady || toSupplier ? 2 : hopToFullRate ? 1 : 0);
 
             // Launched transports have not locked into a seat yet. Thrust would end
             // the dwell and drop them. Stay on this ring until PeopleInTransit clears.
@@ -8747,11 +8805,17 @@ namespace TitanOrbit.ECS
                 return true;
 
             bool holdFull = capacity > 0 && boarded >= capacity;
-            if (holdFull)
+            if (holdFull || crewReady)
             {
                 brain.PausePartialLoad = 0;
                 brain.CapturePeopleNeeded = math.max(1, needed);
                 SetPlanet(ref brain, BotTaskKind.UnloadTroops, target);
+                return true;
+            }
+
+            if (toSupplier)
+            {
+                SetPlanet(ref brain, BotTaskKind.LoadTroops, supplier);
                 return true;
             }
 
@@ -8767,6 +8831,7 @@ namespace TitanOrbit.ECS
                 SetPlanet(ref brain, BotTaskKind.LoadTroops, nextFull);
                 return true;
             }
+
 
             // No world left that can fill a sphere. Keep trickling above the 50% reserve.
             bool sourceDry = haveStick && loading.Population <= loading.HalfPopulation;
@@ -8785,8 +8850,9 @@ namespace TitanOrbit.ECS
             }
 
             // No world left above 50%. Deliver a partial crew. An empty hold stays
-            // on the friendly ring until the reserve climbs again.
-            if (boarded > 0)
+            // on the friendly ring until the reserve climbs again. So does an ordered ship
+            // with too small a crew.
+            if (boarded > 0 && readyCrew <= 0)
             {
                 brain.CapturePeopleNeeded = math.max(1, needed);
                 SetPlanet(ref brain, BotTaskKind.UnloadTroops, target);
@@ -9189,6 +9255,38 @@ namespace TitanOrbit.ECS
                     continue;
                 float dist = ToroidalMapEcs.ToroidalDistance(from, planet.Position, mapW, mapH);
                 if (dist > range || dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                best = planet;
+                found = true;
+            }
+
+            return found;
+        }
+
+        /// <summary>
+        /// Nearest friendly planet that can spare <paramref name="crew"/> troops right now, at any
+        /// distance. Only commander orders use it. False when no planet has that many.
+        /// </summary>
+        static bool TryNearestSupplier(
+            NativeArray<PlanetSnap> planets,
+            float3 from,
+            TeamId team,
+            int crew,
+            float mapW,
+            float mapH,
+            out PlanetSnap best)
+        {
+            best = default;
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < planets.Length; i++)
+            {
+                PlanetSnap planet = planets[i];
+                if (planet.Ownership != team || planet.Population - planet.HalfPopulation < crew)
+                    continue;
+                float dist = ToroidalMapEcs.ToroidalDistance(from, planet.Position, mapW, mapH);
+                if (dist >= bestDist)
                     continue;
                 bestDist = dist;
                 best = planet;

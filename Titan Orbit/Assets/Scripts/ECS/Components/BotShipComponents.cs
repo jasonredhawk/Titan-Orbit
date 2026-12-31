@@ -181,7 +181,11 @@ namespace TitanOrbit.ECS
         Upgrade = 3,
         LoadTroops = 4,
         UnloadTroops = 5,
-        /// <summary>Commander capture order: fly to the named planet and unload the troops already aboard.</summary>
+        /// <summary>
+        /// Commander capture order: bring troops to the named planet until it is ours. A ship with troops
+        /// aboard goes at once, and an empty one loads first. While on it, the ship's own task is
+        /// <see cref="LoadTroops"/> or <see cref="UnloadTroops"/>.
+        /// </summary>
         Transport = 6,
         Attack = 7,
         Defend = 8,
@@ -459,7 +463,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// 1 while this hull is finishing spheres already in flight before it leaves a
         /// friendly world that can no longer pack a full load. People transport must
-        /// not launch another partial during that wait. 0 otherwise.
+        /// not launch another partial during that wait. 2 while an ordered ship has enough
+        /// of a crew and is about to leave: nothing more is launched to it at all. 0 otherwise.
         /// </summary>
         public byte PausePartialLoad;
         /// <summary>

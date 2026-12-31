@@ -123,7 +123,7 @@ namespace TitanOrbit.ECS
     /// A hull with <see cref="BotShipBrain"/> whose <c>PausePartialLoad</c> flag is set
     /// does not take that partial. It waits for spheres already in flight, then leaves
     /// for a friendly world that can still fill one pack. With nowhere better to load,
-    /// the bot keeps the trickle.
+    /// the bot keeps the trickle. A flag of 2 stops every launch, for a ship about to leave.
     /// An AI hull also does not start a transfer at all unless its job is a troop
     /// load, unload, or a drop already underway. Coasting through a full home ring
     /// on the way to mine is not a capture.
@@ -392,10 +392,12 @@ namespace TitanOrbit.ECS
                     // spheres already in flight can seat, then the hull leaves. A full
                     // sphere still launches. A player ship, and a bot with nowhere better
                     // to load, still takes the partial.
+                    // An AI ship that is ready to leave (2) takes no more spheres of any size.
                     int fullChunk = PeopleTransportMath.GetTransferChunk(shipLevel, planetLevel);
-                    bool pausePartial = surplus < fullChunk &&
-                        state.EntityManager.HasComponent<BotShipBrain>(shipEntity) &&
-                        state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad != 0;
+                    int pause = state.EntityManager.HasComponent<BotShipBrain>(shipEntity)
+                        ? state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad
+                        : 0;
+                    bool pausePartial = pause == 2 || (pause != 0 && surplus < fullChunk);
                     if (space > 0 && surplus > 0 && !pausePartial)
                     {
                         transfer.TransferDirection = PeopleTransferDirection.Load;

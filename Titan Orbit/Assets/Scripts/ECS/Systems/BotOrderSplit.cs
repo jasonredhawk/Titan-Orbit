@@ -41,7 +41,8 @@ namespace TitanOrbit.ECS
             public bool HasTarget;
 
             /// <summary>
-            /// True for "bring troops". Only a ship with troops aboard can act on it, so those go first.
+            /// True for "bring troops". Empty ships have to load first, so ships with troops aboard are
+            /// picked before them.
             /// </summary>
             public bool NeedsTroops;
 
@@ -184,7 +185,7 @@ namespace TitanOrbit.ECS
                     cost -= Strongly;
                 if (pilot.Hauling)
                     cost += Strongly;
-                // An empty ship cannot help a troop order, so a loaded one beats even a free one.
+                // A loaded ship can deliver at once, so for a troop order it beats even a free one.
                 if (pilot.HasTroops)
                     cost += jobs[target].NeedsTroops ? -2f * Strongly : 0.5f * Strongly;
                 if (cost >= bestCost)
