@@ -6532,11 +6532,13 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // One sphere a second after the dwell. The ring carries the hull round meanwhile.
+            // Big transports leave more slowly (2 × ship level troops a second), so a heavy load is
+            // under fire for longer. The ring carries the hull round the planet meanwhile.
             int chunk = PeopleTransportMath.GetTransferChunk(ship.ShipLevel, planet.Level);
             int launches = math.max(1, PeopleTransportMath.GetEscortSlotCount(ship.CurrentPeople, chunk));
             float lastLaunch = PeopleTransportConstants.OrbitDwellBeforeTransferSeconds +
-                               (launches - 1) * PeopleTransportConstants.UnloadDispatchIntervalSeconds;
+                               (launches - 1) * PeopleTransportMath.GetUnloadIntervalSeconds(
+                                   (ship.CurrentPeople + launches - 1) / launches, ship.ShipLevel);
 
             float3 fromPlanet = ToroidalMapEcs.ShortestOffsetXZ(planet.Position, pos, mapW, mapH);
             float shipAngle = math.atan2(fromPlanet.z, fromPlanet.x);

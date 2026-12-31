@@ -437,6 +437,36 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
+        /// Troops a ship can put down each second, per ship level. A level 3 ship lands 6 a second and
+        /// a Titan (level 7) lands 14, so a hold of 470 takes about 34 seconds instead of 12. That is
+        /// the time defenders have to answer the siren.
+        /// </summary>
+        public const float UnloadTroopsPerSecondPerShipLevel = 2f;
+
+        /// <summary>
+        /// Shortest wait between two unload launches, in seconds. It keeps small transports at the old
+        /// one-per-second pace; without it a level 6 ship with a few troops would fire them all at once.
+        /// </summary>
+        public const float MinUnloadIntervalSeconds = 1f;
+
+        /// <summary>
+        /// Seconds to wait after launching one unload transport before the next may leave.
+        /// <para>
+        /// [TITAN-ORBIT] Transports keep their size, so a bigger load means a longer wait, not smaller
+        /// spheres: 40 troops from a Titan is 40 / (2 × 7) = 2.9 seconds. Shared by
+        /// <c>PeopleTransportDispatchSystem</c> (which enforces it) and <c>BotShipBrainSystem</c> (which
+        /// plans how long a landing stays under turret fire), so the two can never disagree.
+        /// </para>
+        /// </summary>
+        /// <param name="peopleInTransport">Troops inside the transport that just launched.</param>
+        /// <param name="shipLevel">Level of the ship unloading. Titans are level 7.</param>
+        public static float GetUnloadIntervalSeconds(int peopleInTransport, int shipLevel)
+        {
+            float troopsPerSecond = UnloadTroopsPerSecondPerShipLevel * math.max(1, shipLevel);
+            return math.max(MinUnloadIntervalSeconds, math.max(0, peopleInTransport) / troopsPerSecond);
+        }
+
+        /// <summary>
         /// How many escort spheres for this cargo. Pack size is
         /// <paramref name="chunk"/> (ship × planet). Extra people merge into
         /// <see cref="MaxEscortVisualSlots"/> orbs instead of spawning more.
