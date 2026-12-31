@@ -306,8 +306,8 @@ namespace TitanOrbit.ECS
         public float LastHostilePopulationImpactServerTime;
 
         /// <summary>
-        /// [TITAN-ORBIT] Flat troop-cap bonus: 10% of base per incident link, including lone edges
-        /// (four links = +40%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
+        /// [TITAN-ORBIT] Flat troop-cap bonus: 15% of base per incident link, including lone edges
+        /// (four links = +60%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
         /// 0 = no links.
         /// </summary>
         public float ConnectionBonusFraction;
