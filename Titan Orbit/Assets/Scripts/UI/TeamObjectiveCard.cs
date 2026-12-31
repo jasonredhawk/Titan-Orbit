@@ -29,8 +29,8 @@ namespace TitanOrbit.UI
         const float CardWidth = 560f;
         const float CardHeight = 74f;
 
-        /// <summary>Distance from the top edge, below the speed gauges.</summary>
-        const float TopOffset = 56f;
+        /// <summary>Distance from the top edge. Clears the speed gauges and the small numbers under them.</summary>
+        const float TopOffset = 74f;
 
         /// <summary>Extra drop while the alert banner (124 tall) uses the same spot.</summary>
         const float BannerDrop = 132f;
@@ -327,7 +327,8 @@ namespace TitanOrbit.UI
             tint.disabledColor = Color.white;
             _rewardButton.colors = tint;
             _rewardButton.onClick.AddListener(OnRewardClicked);
-            _rewardLabel = Text(face.rectTransform, "Label", new Vector2(0f, 0f), new Vector2(150f, 40f), 17f, CaptionColor, font);
+            // Narrower than the button, so "NEEDS 50 BANKED" shrinks a little instead of touching the edges.
+            _rewardLabel = Text(face.rectTransform, "Label", new Vector2(10f, 0f), new Vector2(130f, 40f), 17f, CaptionColor, font);
             _rewardLabel.alignment = TextAlignmentOptions.Center;
 
             cardGo.SetActive(false);

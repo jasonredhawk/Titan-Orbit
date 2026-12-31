@@ -62,8 +62,8 @@ namespace TitanOrbit.Game
         public static bool IsBannerShowing =>
             s_Instance != null && s_Instance._group != null && s_Instance._group.gameObject.activeSelf;
 
-        /// <summary>Usual distance from the top edge, below the speed gauges.</summary>
-        const float BannerTop = 56f;
+        /// <summary>Usual distance from the top edge. Clears the speed gauges and the small numbers under them.</summary>
+        const float BannerTop = 74f;
 
         CanvasGroup _group;
         RectTransform _cardRt;

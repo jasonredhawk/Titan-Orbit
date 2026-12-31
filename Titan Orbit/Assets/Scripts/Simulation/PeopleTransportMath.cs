@@ -438,7 +438,8 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Troops a ship can put down each second, per ship level. A level 3 ship lands 6 a second and
-        /// a Titan (level 7) lands 14, so a hold of 470 takes about 34 seconds instead of 12. That is
+        /// a Titan (level 7) lands 14, so a hold of 470 takes at least 32 seconds. At one launch per
+        /// second it took 11 to 30, depending on how big its transports were. The extra seconds are
         /// the time defenders have to answer the siren.
         /// </summary>
         public const float UnloadTroopsPerSecondPerShipLevel = 2f;
