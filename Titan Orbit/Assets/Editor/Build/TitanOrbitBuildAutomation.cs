@@ -1209,7 +1209,10 @@ namespace TitanOrbit.Editor.Build
                 subtarget = (int)StandaloneBuildSubtarget.Server
             };
 
-            BuildReport report = BuildPipeline.BuildPlayer(options);
+            BuildReport report;
+            using (TitanOrbitServerTextureShrink.Begin())
+                report = BuildPipeline.BuildPlayer(options);
+
             if (report.summary.result == BuildResult.Succeeded)
             {
                 string folder = Path.GetDirectoryName(outputBasePath) ?? outputBasePath;

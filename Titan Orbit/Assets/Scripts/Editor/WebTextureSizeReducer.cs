@@ -20,8 +20,8 @@ namespace TitanOrbit.Editor
                 "WebGL Texture Reduction Complete",
                 processed > 0
                     ? $"Updated WebGL import settings for {processed} ship/planet textures.\n\n" +
-                      "Textures use WebGL RGBA32 (uncompressed). SRP Batcher is disabled on the WebGL pipeline asset."
-                    : "Gameplay textures already use WebGL RGBA32 (uncompressed). SRP Batcher is off on the WebGL pipeline.",
+                      "Planets and ships use DXT, other gameplay textures RGBA32. SRP Batcher is disabled on the WebGL pipeline asset."
+                    : "Gameplay textures already use the right WebGL formats. SRP Batcher is off on the WebGL pipeline.",
                 "OK");
         }
     }

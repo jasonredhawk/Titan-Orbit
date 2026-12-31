@@ -151,6 +151,9 @@ namespace TitanOrbit.Editor
                         dirty = true;
                     }
 
+                    if (MenuArtImportSettings.CapWebGlSize(importer, MenuArtImportSettings.BadgeWebGlMaxSize))
+                        dirty = true;
+
                     if (dirty)
                     {
                         importer.SaveAndReimport();

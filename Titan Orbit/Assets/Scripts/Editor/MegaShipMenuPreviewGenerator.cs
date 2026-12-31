@@ -408,6 +408,7 @@ namespace TitanOrbit.Editor
             ti.mipmapEnabled = false;
             ti.filterMode = FilterMode.Bilinear;
             ti.maxTextureSize = 512;
+            MenuArtImportSettings.CapWebGlSize(ti, MenuArtImportSettings.MenuPreviewWebGlMaxSize);
             ti.SaveAndReimport();
         }
 
