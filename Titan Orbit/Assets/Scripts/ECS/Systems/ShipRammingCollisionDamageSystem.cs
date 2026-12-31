@@ -537,6 +537,8 @@ namespace TitanOrbit.ECS
                     return false;
                 if (shipA.Team == shipB.Team)
                     return false; // friendly — bounce only, no ram damage
+                if (TeamTruces.ShipsAtPeace(state.EntityManager, a, shipA.Team, b, shipB.Team))
+                    return false; // truce — bounce only too
 
                 shipEntity = a;
                 other = b;
@@ -1148,6 +1150,8 @@ namespace TitanOrbit.ECS
             var ship = state.EntityManager.GetComponentData<ShipState>(shipEntity);
             var otherShip = state.EntityManager.GetComponentData<ShipState>(other);
             if (ship.IsDead || otherShip.IsDead || ship.Team == otherShip.Team || ship.Team == TeamId.None)
+                return false;
+            if (TeamTruces.ShipsAtPeace(state.EntityManager, shipEntity, ship.Team, other, otherShip.Team))
                 return false;
             if (!ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH))
                 return false;

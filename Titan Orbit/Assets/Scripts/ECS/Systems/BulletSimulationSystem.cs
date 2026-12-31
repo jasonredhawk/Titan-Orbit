@@ -2107,6 +2107,9 @@ namespace TitanOrbit.ECS
             bool selfHarm = TitanOrbitDebugFlags.IsHomingSelfHarmArmed(b.Homing, b.Age);
             if (shipState.Team == (TeamId)b.OwnerTeam && !healFriendly && !selfHarm)
                 return;
+            // Truce partners: the shot flies on, like it does past a teammate.
+            if (TeamTruces.ShipsAtPeace(b.OwnerNetworkId, (TeamId)b.OwnerTeam, em, shipEntity, shipState.Team))
+                return;
             if (!selfHarm &&
                 b.OwnerNetworkId > 0 &&
                 em.HasComponent<GhostOwner>(shipEntity) &&

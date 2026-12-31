@@ -17,13 +17,13 @@ namespace TitanOrbit.ECS
     /// </summary>
     public static class ShipCommsInbox
     {
-        /// <summary>One 1–5 keyword sentence from a networked player, plus an optional ping.</summary>
+        /// <summary>One sentence of up to three words from a player, plus an optional place on the map.</summary>
         public struct Callout
         {
             /// <summary>[NETCODE] GhostOwner.NetworkId of the speaking ship.</summary>
             public int NetworkId;
 
-            /// <summary>How many keyword bytes are live (1–5).</summary>
+            /// <summary>How many words there are (1–3).</summary>
             public byte Count;
 
             /// <summary>First keyword index into <c>ShipCommsKeywordCatalog</c>.</summary>
@@ -35,11 +35,6 @@ namespace TitanOrbit.ECS
             /// <summary>Third keyword index. Ignored when <see cref="Count"/> is under 3.</summary>
             public byte K2;
 
-            /// <summary>Fourth keyword index. Ignored when <see cref="Count"/> is under 4.</summary>
-            public byte K3;
-
-            /// <summary>Fifth keyword index. Ignored when <see cref="Count"/> is under 5.</summary>
-            public byte K4;
 
             /// <summary>
             /// Audience the server accepted: 0 = All, 1 = Team, 2 = Commander.
@@ -75,20 +70,8 @@ namespace TitanOrbit.ECS
             /// <summary>Closest planet, or the parent planet of a locked moon. 0 when unused.</summary>
             public int PlanetId;
 
-            /// <summary>1 when the sentence fans out to every teammate (Everyone / Team).</summary>
+            /// <summary>1 when this is an order for the whole team, so every teammate gets a line.</summary>
             public byte Everyone;
-
-            /// <summary>Nearby teammate locked by "Us" (speaker is implied). 0 when unused.</summary>
-            public int Us0;
-
-            /// <summary>Second nearby "Us" teammate.</summary>
-            public int Us1;
-
-            /// <summary>Third nearby "Us" teammate.</summary>
-            public int Us2;
-
-            /// <summary>Fourth nearby "Us" teammate.</summary>
-            public int Us3;
 
             /// <summary>Speaker XZ fallback if the live hull is gone.</summary>
             public float MeX;
@@ -102,7 +85,7 @@ namespace TitanOrbit.ECS
             /// <summary>"You" Z fallback if that hull is gone.</summary>
             public float YouZ;
 
-            /// <summary>How many Us / Everyone fallback seats are stored (0–8).</summary>
+            /// <summary>How many teammate positions are stored below for a team order (0–8).</summary>
             public byte GroupCount;
 
             public float G0X; public float G0Z;

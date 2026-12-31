@@ -534,6 +534,9 @@ namespace TitanOrbit.ECS
                     return false;
                 if (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
                     return false;
+                // A truce that starts mid-beam lets go of the target.
+                if (TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
+                    return false;
 
                 var xf = EntityManager.GetComponentData<LocalTransform>(target);
                 aimPoint = MegaShipCombatAim.GetAimPoint(EntityManager, target, xf);

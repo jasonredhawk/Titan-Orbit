@@ -10,7 +10,8 @@ namespace TitanOrbit.UI
     /// <summary>
     /// Truces beside the minimap, one short row each: "TRUCE WITH RED" with an END button, or
     /// "BLUE OFFERS A TRUCE" with YES and NO. Truces between other teams are listed too, because
-    /// knowing who works together is half of the strategy.
+    /// knowing who works together is half of the strategy. The player's own truces with single players
+    /// come first, because nobody else can answer those.
     /// Client presentation only. Reads <see cref="TruceFeed"/>; the server decides
     /// (<see cref="TeamTruceSystem"/>).
     /// </summary>
@@ -36,7 +37,12 @@ namespace TitanOrbit.UI
             public Button Yes;
             public Button No;
             public TextMeshProUGUI NoLabel;
+
+            /// <summary>Team the buttons are about, or None on a player's row.</summary>
             public TeamId Other;
+
+            /// <summary>Player the buttons are about, or 0 on a team's row.</summary>
+            public int OtherPlayer;
         }
 
         static TruceCard s_Instance;
@@ -66,7 +72,7 @@ namespace TitanOrbit.UI
         /// <summary>Repaints when something changed, and once a second while a countdown runs.</summary>
         void Update()
         {
-            bool visible = TruceFeed.Entries.Count > 0 && EcsGameBridge.IsNetworkInGame()
+            bool visible = TruceFeed.Entries.Count + TruceFeed.Players.Count > 0 && EcsGameBridge.IsNetworkInGame()
                            && EcsGameBridge.HasLocalPlayerShip()
                            && !PlayerEliminatedScreenController.IsShowing && !MatchEndScreenController.IsShowing;
             if (!visible)
@@ -95,16 +101,22 @@ namespace TitanOrbit.UI
         void Paint(bool mayAnswer)
         {
             TeamId mine = EcsGameBridge.TryGetLocalShipState(out ShipState ship) ? ship.Team : TeamId.None;
+            int players = TruceFeed.Players.Count;
             for (int i = 0; i < MaxRows; i++)
             {
                 Row row = _rows[i];
-                bool used = i < TruceFeed.Entries.Count;
+                bool used = i < players + TruceFeed.Entries.Count;
                 if (row.Root.activeSelf != used)
                     row.Root.SetActive(used);
                 if (!used)
                     continue;
+                if (i < players)
+                {
+                    PaintPlayer(row, TruceFeed.Players[i]);
+                    continue;
+                }
 
-                TruceFeed.Entry entry = TruceFeed.Entries[i];
+                TruceFeed.Entry entry = TruceFeed.Entries[i - players];
                 bool involved = entry.Involves(mine);
                 TeamId other = involved ? entry.Other(mine) : TeamId.None;
                 string name = other.ToColorName().ToUpperInvariant();
@@ -112,6 +124,7 @@ namespace TitanOrbit.UI
                 bool offeredToMe = involved && entry.Phase == TrucePhase.Offered && entry.By == other;
 
                 row.Other = other;
+                row.OtherPlayer = 0;
                 row.SwatchA.color = entry.A.ToColor();
                 row.SwatchB.color = entry.B.ToColor();
                 row.Yes.gameObject.SetActive(offeredToMe && mayAnswer);
@@ -130,19 +143,46 @@ namespace TitanOrbit.UI
                 else
                     text = "TRUCE WITH " + name;
                 row.Label.text = text;
-
-                // The label uses whatever room the buttons leave.
-                float buttons = (row.Yes.gameObject.activeSelf ? 58f : 0f) + (row.No.gameObject.activeSelf ? 70f : 0f);
-                row.Label.rectTransform.sizeDelta = new Vector2(RowWidth - 50f - buttons, RowHeight);
+                FitLabel(row);
             }
+        }
+
+        /// <summary>One truce between the local player and another one. No command seat needed.</summary>
+        static void PaintPlayer(Row row, TruceFeed.PlayerEntry entry)
+        {
+            string name = EcsGameBridge.GetCachedPlayerDisplayName(entry.OtherId).ToUpperInvariant();
+            int left = entry.Until > 0f ? Mathf.Max(0, Mathf.CeilToInt(entry.Until - Time.unscaledTime)) : 0;
+            bool offeredToMe = entry.Phase == TrucePhase.Offered && !entry.ByMe;
+
+            row.Other = TeamId.None;
+            row.OtherPlayer = entry.OtherId;
+            // Both swatches in their color: this is about one ship, not about two teams.
+            row.SwatchA.color = row.SwatchB.color = ShipCommsTargets.ShipTeam(entry.OtherId).ToColor();
+            row.Yes.gameObject.SetActive(offeredToMe);
+            row.No.gameObject.SetActive(entry.Phase != TrucePhase.Ending);
+            row.NoLabel.text = offeredToMe ? "NO" : entry.Phase == TrucePhase.Offered ? "CANCEL" : "END";
+            row.Label.text = offeredToMe ? name + " OFFERS TRUCE  " + left
+                : entry.Phase == TrucePhase.Offered ? "TRUCE OFFERED TO " + name + "  " + left
+                : entry.Phase == TrucePhase.Ending ? "TRUCE WITH " + name + " ENDS IN " + left
+                : "TRUCE WITH " + name;
+            FitLabel(row);
+        }
+
+        /// <summary>The label uses whatever room the buttons leave.</summary>
+        static void FitLabel(Row row)
+        {
+            float buttons = (row.Yes.gameObject.activeSelf ? 58f : 0f) + (row.No.gameObject.activeSelf ? 70f : 0f);
+            row.Label.rectTransform.sizeDelta = new Vector2(RowWidth - 50f - buttons, RowHeight);
         }
 
         /// <summary>Sends the answer for a row: accept, or refuse / cancel / end.</summary>
         void Answer(int index, bool end)
         {
-            TeamId other = _rows[index].Other;
-            if (other != TeamId.None)
-                TeamObjectiveRpcClient.TryTruce(other, end);
+            Row row = _rows[index];
+            if (row.OtherPlayer > 0)
+                TeamObjectiveRpcClient.TryPlayerTruce(row.OtherPlayer, end);
+            else if (row.Other != TeamId.None)
+                TeamObjectiveRpcClient.TryTruce(row.Other, end);
         }
 
         /// <summary>Builds the rows once. They stack upward from beside the minimap.</summary>

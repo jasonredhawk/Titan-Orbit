@@ -871,7 +871,8 @@ namespace TitanOrbit.ECS
             {
                 var other = EntityManager.GetComponentData<ShipState>(target);
                 if (other.IsDead || other.Team == TeamId.None
-                    || (heal ? other.Team != ownerTeam : other.Team == ownerTeam))
+                    || (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
+                    || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
                 {
                     aim = default;
                     return false;
@@ -1024,7 +1025,8 @@ namespace TitanOrbit.ECS
                             if (other.Team != ownerTeam)
                                 continue;
                         }
-                        else if (other.Team == ownerTeam)
+                        else if (other.Team == ownerTeam
+                                 || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, ships[i], other.Team))
                             continue;
 
                         // Acquire on current position (who is closest now). Lead is applied after.
@@ -1287,7 +1289,8 @@ namespace TitanOrbit.ECS
                     if (ships[i] == self)
                         continue;
                     var other = shipStates[i];
-                    if (other.IsDead || other.Team == TeamId.None || other.Team == ownerTeam)
+                    if (other.IsDead || other.Team == TeamId.None || other.Team == ownerTeam
+                        || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, ships[i], other.Team))
                         continue;
                     float3 pos = MegaShipCombatAim.GetAimPoint(EntityManager, ships[i], shipXfs[i]);
                     if (!PassesRangeAndCone(from, barrelFwd, pos, acquireRange, mapW, mapH, coneLock))
@@ -1460,6 +1463,8 @@ namespace TitanOrbit.ECS
                 if (other.IsDead || other.Team == TeamId.None)
                     return false;
                 if (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
+                    return false;
+                if (TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
                     return false;
                 float3 pos = MegaShipCombatAim.GetAimPoint(
                     EntityManager, target, EntityManager.GetComponentData<LocalTransform>(target));

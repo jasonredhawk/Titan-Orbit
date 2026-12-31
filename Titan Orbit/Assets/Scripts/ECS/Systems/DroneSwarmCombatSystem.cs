@@ -566,6 +566,8 @@ namespace TitanOrbit.ECS
                 var ghost = EntityManager.GetComponentData<GhostOwner>(e);
                 if (ownerNetworkId > 0 && ghost.NetworkId == ownerNetworkId)
                     continue;
+                if (TeamTruces.ShipsAtPeace(ownerNetworkId, ownerTeam, ghost.NetworkId, shipState.Team))
+                    continue;
 
                 var xf = EntityManager.GetComponentData<LocalTransform>(e);
                 Vector3 pos = (Vector3)xf.Position;

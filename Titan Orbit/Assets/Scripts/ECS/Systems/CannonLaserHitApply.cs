@@ -384,6 +384,9 @@ namespace TitanOrbit.ECS
                 return;
             }
 
+            if (TeamTruces.ShipsAtPeace(attackerNetworkId, attackerTeam, em, target, ship.Team))
+                return;
+
             bool moonImmune = false;
             if (em.HasComponent<ShipMoonDockState>(target))
             {

@@ -55,6 +55,7 @@ namespace TitanOrbit.Game
             MatchAlertFeed.Clear();
             TeamObjectiveFeed.Clear();
             TruceFeed.Clear();
+            ShipCommsHistory.ForgetPlaces();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();
@@ -2471,6 +2472,7 @@ namespace TitanOrbit.Game
             MatchAlertFeed.Clear();
             TeamObjectiveFeed.Clear();
             TruceFeed.Clear();
+            ShipCommsHistory.ForgetPlaces();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();

@@ -29,7 +29,7 @@ namespace TitanOrbit.ECS
         /// <summary>How long an unanswered offer stays open.</summary>
         const double OfferSeconds = 60d;
 
-        /// <summary>Warning time before turrets fire again.</summary>
+        /// <summary>Warning time before ships and turrets can hurt each other again.</summary>
         const double GoodbyeSeconds = 10d;
 
         /// <summary>AI teams wait this long, so an answer reads as a decision.</summary>
@@ -133,48 +133,21 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Reads a chat sentence for truce words: a team color with "Ally" offers or accepts, a team
-        /// color with "Enemy" ends one. Any order word in the sentence means it is an order instead.
+        /// color with "Enemy" ends one. <see cref="ShipCommsMeaning"/> decides which sentences count,
+        /// so the card and the server always agree.
         /// </summary>
-        /// <param name="catalog">Word list the sentence bytes point into.</param>
         /// <param name="team">Speaker's team.</param>
-        /// <param name="sentence">The checked chat message.</param>
-        public static void ReadSentence(ShipCommsKeywordCatalog catalog, TeamId team, in ShipCommsCommand sentence)
+        /// <param name="meaning">What the sentence means.</param>
+        public static void ReadSentence(TeamId team, in ShipCommsMeaning meaning)
         {
-            TeamId other = TeamId.None;
-            bool ally = false;
-            bool enemy = false;
-            for (int i = 0; i < sentence.Count; i++)
-            {
-                byte index = i == 0 ? sentence.K0 : i == 1 ? sentence.K1 : i == 2 ? sentence.K2
-                    : i == 3 ? sentence.K3 : sentence.K4;
-                if (!catalog.TryGetLabel(index, out string word))
-                    return;
-                if (TeamIdExtensions.TryParseColorName(word, out TeamId named))
-                {
-                    // "Red Ally" and "Me Red Ally" both name one other team. Naming two is unclear.
-                    if (named == team)
-                        continue;
-                    if (other != TeamId.None && other != named)
-                        return;
-                    other = named;
-                }
-                else if (word == "Ally")
-                {
-                    ally = true;
-                }
-                else if (word == "Enemy")
-                {
-                    enemy = true;
-                }
-                else if (word != "Me" && word != "Us" && word != "Team" && word != "Yes")
-                {
-                    return;
-                }
-            }
-
-            if (other == TeamId.None || ally == enemy)
+            if (!meaning.OffersTruce && !meaning.EndsTruce)
                 return;
-            TeamTruces.Requests.Add(new TeamTruces.Request { From = team, To = other, End = enemy });
+            TeamTruces.Requests.Add(new TeamTruces.Request
+            {
+                From = team,
+                To = meaning.OtherTeam,
+                End = meaning.EndsTruce,
+            });
         }
 
         /// <summary>Applies one offer, answer or ending.</summary>

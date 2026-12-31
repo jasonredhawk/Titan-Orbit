@@ -318,6 +318,10 @@ namespace TitanOrbit.ECS
             var ship = em.GetComponentData<ShipState>(shipEntity);
             if (ship.IsDead)
                 return Entity.Null;
+            // The turret itself takes the hit. The truce partner sitting in it does not.
+            if (TeamTruces.ShipsAtPeace(
+                    credit.AttackerNetworkId, credit.AttackerTeam, occupantNetworkId, ship.Team))
+                return Entity.Null;
 
             bool moonImmune = ShipMoonDockState.IsFullyLandedOnMoon(em, shipEntity);
             float health = ship.Health;

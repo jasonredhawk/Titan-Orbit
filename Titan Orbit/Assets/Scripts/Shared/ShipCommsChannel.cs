@@ -1,16 +1,9 @@
 namespace TitanOrbit.Core
 {
     /// <summary>
-    /// Hold-S comms audience. The compose panel stores this as a byte on the RPC
-    /// (<c>ShipCommsCommand.TeamOnly</c> kept that field name for wire compatibility).
-    /// <para>
-    /// The compose card only offers All and Team. Commander is not a third tab —
-    /// it is a send-time upgrade: teammates plus gold command chrome. Earning a
-    /// category title (top killer, top miner, or top troop mover) unlocks the
-    /// COMMANDER keyword row on its own, and the Team pill relabels to
-    /// Team Commander. The server re-checks those titles so a client cannot
-    /// spoof command words or gold chrome.
-    /// </para>
+    /// Who reads a comms sentence. The card offers All and Team. Commander is not a third button: a
+    /// Team sentence turns into it when it really is a team order, and then it shows in gold. The
+    /// server decides that, so a changed client cannot fake a gold order.
     /// </summary>
     public enum ShipCommsChannel : byte
     {
@@ -21,9 +14,7 @@ namespace TitanOrbit.Core
         Team = 1,
 
         /// <summary>
-        /// Team delivery with gold command chrome. Not a compose-tab choice —
-        /// applied when a seated commander sends command-deck words on Team
-        /// (Everyone, Escort, Form Up, …). Earned category titles only.
+        /// The same readers as Team, shown in gold. Used only for a sentence that became a team order.
         /// </summary>
         Commander = 2,
     }
@@ -154,36 +145,15 @@ namespace TitanOrbit.Core
         }
 
         /// <summary>
-        /// Channel the server should actually deliver. Commander words and gold
-        /// chrome require an earned seat. A seated commander on Team who used
-        /// command-deck words is upgraded to Commander so teammates see brass
-        /// frames. All stays All even with those words — the whole match hears
-        /// them, without command chrome. A Commander request from a non-commander
-        /// collapses to Team so a spoofed byte cannot paint gold.
+        /// Channel a sentence really goes out on. A team order on Team turns gold. On All it stays
+        /// plain, because every team reads it. A client that asks for gold without a real order gets Team.
         /// </summary>
-        /// <param name="requested">Audience byte from the compose card / RPC.</param>
-        /// <param name="isCommander">True when the speaker holds a living category title.</param>
-        /// <param name="usesCommanderWords">True when the sentence includes Everyone / Escort / Form Up / …</param>
-        public static ShipCommsChannel ResolveDeliveryChannel(
-            ShipCommsChannel requested,
-            bool isCommander,
-            bool usesCommanderWords)
+        /// <param name="requested">All or Team, as picked on the card.</param>
+        /// <param name="isTeamOrder">True when the sentence became an order for the whole team.</param>
+        public static ShipCommsChannel ResolveDeliveryChannel(ShipCommsChannel requested, bool isTeamOrder)
         {
-            ShipCommsChannel channel = Sanitize((byte)requested);
-
-            // --- No seat ---
-            // Gold chrome and command-deck words are title-gated. A leftover
-            // Commander request from an older client becomes ordinary Team.
-            if (!isCommander)
-                return channel == ShipCommsChannel.Commander ? ShipCommsChannel.Team : channel;
-
-            // --- Team Commander ---
-            // [TITAN-ORBIT] The compose card has no CMDR tab. Team + command
-            // words is how a seated commander paints gold world chips.
-            if (channel == ShipCommsChannel.Team && usesCommanderWords)
-                return ShipCommsChannel.Commander;
-
-            return channel;
+            ShipCommsChannel channel = SanitizeComposeChoice((byte)requested);
+            return channel == ShipCommsChannel.Team && isTeamOrder ? ShipCommsChannel.Commander : channel;
         }
 
         /// <summary>

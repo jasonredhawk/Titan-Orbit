@@ -228,6 +228,62 @@ namespace TitanOrbit.Game
                 case MatchAlertKind.Truce:
                     ShowTruce(alert, myTeam, audio, now);
                     break;
+
+                case MatchAlertKind.PlayerTruce:
+                    ShowPlayerTruce(alert, myTeam, audio, now);
+                    break;
+            }
+        }
+
+        /// <summary>
+        /// News about a truce with one other player. An offer gets a banner here, unlike a team offer,
+        /// because this player is the only one who can answer it.
+        /// </summary>
+        void ShowPlayerTruce(in MatchAlert alert, TeamId myTeam, AudioManager audio, float now)
+        {
+            string other = EcsGameBridge.GetCachedPlayerDisplayName(alert.PlanetId);
+            bool byMe = alert.PlanetIdB == 1;
+            bool byThem = alert.PlanetIdB == 2;
+            // Never cover the news that a capital fell.
+            bool mayShow = !(_bannerIsTeamOut && now < _bannerUntil);
+            var phase = (TrucePhase)alert.Amount;
+
+            // --- Sound --- The notes of both teams, like a truce between those teams.
+            if (audio != null && (phase == TrucePhase.Active || (phase == TrucePhase.Offered && byThem)))
+                audio.PlayPlanetNotes((int)myTeam, (int)ShipCommsTargets.ShipTeam(alert.PlanetId), 0);
+            else if (audio != null && phase == TrucePhase.Ending && byThem)
+                audio.PlayLinkLostSound();
+            if (!mayShow)
+                return;
+
+            // --- Banner ---
+            switch (phase)
+            {
+                case TrucePhase.Offered when byThem:
+                    ShowBanner(
+                        "TRUCE?", other + " offers you a truce", "Answer beside the minimap. It is only between you two.",
+                        CaptionColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+                case TrucePhase.Active:
+                    ShowBanner(
+                        "TRUCE", "Truce with " + other, "You cannot hurt each other. Their team still can.",
+                        EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+                case TrucePhase.Ending:
+                    ShowBanner(
+                        "TRUCE ENDING", "Truce with " + other + " is ending", "You can hurt each other in 10 seconds.",
+                        DangerColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+                case TrucePhase.Declined when !byMe:
+                    ShowBanner(
+                        "NO TRUCE", byThem ? other + " said no" : "No truce with " + other, string.Empty,
+                        CaptionColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+                case TrucePhase.Over:
+                    ShowBanner(
+                        "TRUCE OVER", "Truce with " + other + " is over", "They can hurt you again.",
+                        DangerColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
             }
         }
 
@@ -259,7 +315,7 @@ namespace TitanOrbit.Game
                         ShowBanner(
                             "TRUCE",
                             mine ? "Truce with " + other : both + " made a truce",
-                            mine ? "Their turrets hold fire, and you can talk in their space."
+                            mine ? "Your ships cannot hurt each other, and their turrets hold fire."
                                 : "They may be coming for you.",
                             EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
                     break;
@@ -271,7 +327,7 @@ namespace TitanOrbit.Game
                         ShowBanner(
                             "TRUCE ENDING",
                             "Truce with " + other + " is ending",
-                            "Turrets fire again in 10 seconds.",
+                            "Their ships and turrets can hurt you in 10 seconds.",
                             DangerColor, TruceBannerSeconds, teamOut: false, now);
                     break;
 
@@ -287,7 +343,7 @@ namespace TitanOrbit.Game
                         ShowBanner(
                             "TRUCE OVER",
                             mine ? "Truce with " + other + " is over" : both + " are enemies again",
-                            mine ? "Their turrets will shoot you." : "Now is a good time to strike.",
+                            mine ? "Their ships and turrets will shoot you." : "Now is a good time to strike.",
                             mine ? DangerColor : EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
                     break;
             }

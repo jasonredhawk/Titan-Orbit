@@ -32,26 +32,26 @@ namespace TitanOrbit.Game
                        && ids.TransporterNetworkId == 0 && ids.QuartermasterNetworkId == 0);
         }
 
-        /// <summary>Sends "[Everyone] verb Planet" locked to one planet.</summary>
-        /// <param name="verb">A Comms Matrix task word: Attack, Capture, Defend or Upgrade.</param>
+        /// <summary>Sends "verb Planet" about one planet, as an order for the whole team.</summary>
+        /// <param name="verb">A Comms Matrix order word: Attack, Capture, Defend or Upgrade.</param>
         /// <param name="planetId">Planet the player clicked.</param>
         /// <param name="planetPosition">Its world position, for the callout line.</param>
-        /// <returns>False while jammed, or when a word is missing from the catalog.</returns>
+        /// <returns>False while jammed, or when a word is missing from the list.</returns>
         public static bool TryOrder(string verb, int planetId, Vector3 planetPosition)
         {
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
-            if (words == null || planetId <= 0 || !MayOrderTeam() ||
+            if (words == null || planetId <= 0 || !MayOrderTeam() || ShipCommsRpcClient.IsLocalShipJammed() ||
                 !words.TryGetIndex(verb, out byte task) || !words.TryGetIndex("Planet", out byte planet))
                 return false;
 
-            int localId = EcsGameBridge.GetLocalNetworkId();
             var order = new ShipCommsInbox.Callout
             {
-                NetworkId = localId,
+                NetworkId = EcsGameBridge.GetLocalNetworkId(),
                 Count = 2,
                 K0 = task,
                 K1 = planet,
-                TeamOnly = (byte)TeamCommanderRules.Sanitize((byte)ShipCommsChannel.Team),
+                TeamOnly = (byte)ShipCommsChannel.Commander,
+                Everyone = 1,
                 HasWaypoint = 1,
                 WaypointX = planetPosition.x,
                 WaypointZ = planetPosition.z,
@@ -59,24 +59,7 @@ namespace TitanOrbit.Game
                 PlanetId = planetId,
             };
 
-            // "Everyone" is a command-deck word: it earns the gold frame, but only from a seat.
-            if (EcsGameBridge.TryGetLocalShipState(out ShipState ship) &&
-                ShipTopOfTeamRoles.HoldsCommandSeat(ship.Team, localId) &&
-                words.TryGetIndex("Everyone", out byte everyone))
-            {
-                order.Count = 3;
-                order.K0 = everyone;
-                order.K1 = task;
-                order.K2 = planet;
-                order.Everyone = 1;
-                order.TeamOnly = (byte)ShipCommsChannel.Commander;
-            }
-
-            if (!ShipCommsRpcClient.TrySend(order))
-                return false;
-
-            // Show the speaker their own words at once, like the matrix does.
-            ShipCommsInbox.Enqueue(order);
+            ShipCommsRpcClient.SendOrQueue(in order);
             return true;
         }
 
@@ -94,6 +77,17 @@ namespace TitanOrbit.Game
         /// <summary>Offers or accepts a truce, or with <paramref name="end"/> refuses, cancels or ends one.</summary>
         public static bool TryTruce(TeamId other, bool end) =>
             Send(new TruceCommand { OtherTeam = (byte)other, End = end ? (byte)1 : (byte)0 });
+
+        /// <summary>
+        /// Same as <see cref="TryTruce"/>, but only between the local player and one other player. Needs no
+        /// command seat.
+        /// </summary>
+        public static bool TryPlayerTruce(int otherNetworkId, bool end) =>
+            otherNetworkId > 0 && Send(new PlayerTruceCommand
+            {
+                OtherNetworkId = otherNetworkId,
+                End = end ? (byte)1 : (byte)0,
+            });
 
         /// <summary>Sends one command by whichever route this session uses.</summary>
         static bool Send<T>(in T command) where T : unmanaged, IRpcCommand

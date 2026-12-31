@@ -81,9 +81,7 @@ namespace TitanOrbit.ECS
                         sentence.Count,
                         sentence.K0,
                         sentence.K1,
-                        sentence.K2,
-                        sentence.K3,
-                        sentence.K4))
+                        sentence.K2))
                     continue;
 
                 // --- Living ship ---
@@ -101,29 +99,16 @@ namespace TitanOrbit.ECS
                         speakerPos, speakerTeam, PlanetConnectionGraphSide.Server))
                     continue;
 
-                // --- Commander gate ---
-                // [TITAN-ORBIT] Command-deck words (Everyone, Escort, Form Up, …) need an
-                // earned category title. The compose card no longer has a CMDR tab —
-                // Team + those words upgrades to gold Commander chrome. Snapshot is
-                // rebuilt first each sim tick so the client cannot spoof a seat.
-                ShipCommsChannel channel = TeamCommanderRules.Sanitize(sentence.TeamOnly);
-                bool usesCommanderWords = SequenceUsesCommanderKeyword(catalog, sentence);
+                // --- Who may order the team ---
+                // [TITAN-ORBIT] Every word is open to everyone. What a command seat adds is that an
+                // order sentence really becomes a team order. A fresh match has no seats yet, so until
+                // someone earns one, any teammate may give orders. The seat list comes from the
+                // server, so a changed client cannot claim one.
                 bool haveRoles = SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles);
                 bool isCommander = haveRoles && roles.HoldsCommandSeat(speakerTeam, networkId);
-                // A fresh match has no earned seat. Until someone leads kills, gems, or
-                // troops, a teammate's task sentence can still retask the bots.
                 bool mayOrderAll = isCommander || !haveRoles || !roles.TeamHasCommandSeat(speakerTeam);
                 // Each command seat keeps one team order running, so two titles allow two orders.
                 int orderLimit = haveRoles ? math.max(1, roles.SeatsHeld(speakerTeam, networkId)) : 1;
-                if (usesCommanderWords && !isCommander)
-                {
-                    BotShipOrderLogic.TryApply(
-                        em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now,
-                        mayOrderAll: false, orderLimit);
-                    continue;
-                }
-                channel = TeamCommanderRules.ResolveDeliveryChannel(
-                    channel, isCommander, usesCommanderWords);
 
                 // --- Rate limit ---
                 // [TITAN-ORBIT] Cooldown lives on the connection entity (not the ship) so a
@@ -142,18 +127,31 @@ namespace TitanOrbit.ECS
                     ecb.AddComponent(connection, new ShipCommsCooldown { LastSendElapsed = now });
                 }
 
+                // --- Act on it, then pass it on ---
+                // The order comes first, because only an order that was really placed goes out in gold.
+                // These two bytes from the client were a guess. The server fills in the truth.
+                bool isTeamOrder = BotShipOrderLogic.TryApply(
+                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll, orderLimit);
+                sentence.Everyone = isTeamOrder ? (byte)1 : (byte)0;
+                ShipCommsChannel channel = TeamCommanderRules.ResolveDeliveryChannel(
+                    TeamCommanderRules.Sanitize(sentence.TeamOnly), isTeamOrder);
+
+                // --- Truces ---
+                // "You Ally" is between two players. Anyone may say it, and only the other one hears it.
+                ShipCommsMeaning meaning = ShipCommsMeaning.Read(
+                    catalog, speakerTeam, sentence.Count, sentence.K0, sentence.K1, sentence.K2);
+                if (sentence.YouNetworkId > 0 && (meaning.OffersPlayerTruce || meaning.EndsPlayerTruce))
+                {
+                    PlayerTruceSystem.ReadSentence(networkId, in meaning, sentence.YouNetworkId);
+                    Deliver(ecb, em, networkId, speakerTeam, sentence, channel, onlyTo: sentence.YouNetworkId);
+                    continue;
+                }
+
                 Deliver(ecb, em, networkId, speakerTeam, sentence, channel);
 
                 // "Red Ally" offers or accepts a truce and "Red Enemy" ends one. Same people as orders.
-                if (mayOrderAll && catalog != null)
-                    TeamTruceSystem.ReadSentence(catalog, speakerTeam, sentence);
-
-                // Circled AI hulls (You / Us) follow a task verb even on Team or All.
-                // Those words never expand to the whole squad when the circle is empty.
-                // A seated commander, or the only players before anyone earns a seat,
-                // can still retask every bot with a task verb that does not say You or Us.
-                BotShipOrderLogic.TryApply(
-                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, mayOrderAll, orderLimit);
+                if (mayOrderAll)
+                    TeamTruceSystem.ReadSentence(speakerTeam, in meaning);
             }
 
             ecb.Playback(em);
@@ -204,38 +202,19 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when any live keyword in <paramref name="sentence"/> is a command-deck
-        /// word (Everyone, Us, Form Up, …). Unused slots after Count are ignored.
-        /// </summary>
-        static bool SequenceUsesCommanderKeyword(
-            ShipCommsKeywordCatalog catalog,
-            in ShipCommsCommand sentence)
-        {
-            if (catalog.IsCommanderKeyword(sentence.K0))
-                return true;
-            if (sentence.Count >= 2 && catalog.IsCommanderKeyword(sentence.K1))
-                return true;
-            if (sentence.Count >= 3 && catalog.IsCommanderKeyword(sentence.K2))
-                return true;
-            if (sentence.Count >= 4 && catalog.IsCommanderKeyword(sentence.K3))
-                return true;
-            if (sentence.Count >= 5 && catalog.IsCommanderKeyword(sentence.K4))
-                return true;
-            return false;
-        }
-
-        /// <summary>
         /// All → every connected client. Team / Commander → each in-game connection whose
         /// living or dead hull shares the speaker's <see cref="TeamId"/>. No team on the
         /// speaker falls back to the speaker only so "TEAM" never leaks to the whole match.
         /// </summary>
+        /// <param name="onlyTo">Network id of the only player who gets it, whatever the channel. 0 = use the channel.</param>
         static void Deliver(
             EntityCommandBuffer ecb,
             EntityManager em,
             int networkId,
             TeamId speakerTeam,
             in ShipCommsCommand sentence,
-            ShipCommsChannel channel)
+            ShipCommsChannel channel,
+            int onlyTo = 0)
         {
             byte teamOnly = (byte)channel;
             byte hasWaypoint = sentence.HasWaypoint != 0 ? (byte)1 : (byte)0;
@@ -273,8 +252,6 @@ namespace TitanOrbit.ECS
                 K0 = sentence.K0,
                 K1 = sentence.K1,
                 K2 = sentence.K2,
-                K3 = sentence.K3,
-                K4 = sentence.K4,
                 TeamOnly = teamOnly,
                 HasWaypoint = hasWaypoint,
                 WaypointX = waypointX,
@@ -283,10 +260,6 @@ namespace TitanOrbit.ECS
                 YouNetworkId = sentence.YouNetworkId > 0 ? sentence.YouNetworkId : 0,
                 PlanetId = planetId,
                 Everyone = sentence.Everyone != 0 ? (byte)1 : (byte)0,
-                Us0 = sentence.Us0 > 0 ? sentence.Us0 : 0,
-                Us1 = sentence.Us1 > 0 ? sentence.Us1 : 0,
-                Us2 = sentence.Us2 > 0 ? sentence.Us2 : 0,
-                Us3 = sentence.Us3 > 0 ? sentence.Us3 : 0,
                 MeX = sentence.MeX,
                 MeZ = sentence.MeZ,
                 YouX = sentence.YouX,
@@ -301,6 +274,13 @@ namespace TitanOrbit.ECS
                 G6X = sentence.G6X, G6Z = sentence.G6Z,
                 G7X = sentence.G7X, G7Z = sentence.G7Z,
             };
+
+            // The speaker already shows their own words.
+            if (onlyTo > 0)
+            {
+                SendToNetworkId(ecb, em, onlyTo, rpc);
+                return;
+            }
 
             if (!TeamCommanderRules.IsTeamScoped(channel))
             {

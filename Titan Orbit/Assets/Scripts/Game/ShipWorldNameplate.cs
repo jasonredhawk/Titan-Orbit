@@ -103,6 +103,17 @@ namespace TitanOrbit.Game
         const float BarHeight = 0.45f;
         const float RowGap = 0.15f;
 
+        /// <summary>Size of the ALLY tag above the name (label-local).</summary>
+        const float AllyTagWidth = 5.2f;
+        const float AllyTagHeight = 1.25f;
+
+        /// <summary>White, because every bright color already belongs to a team.</summary>
+        static readonly Color AllyTagColor = new Color(0.93f, 0.97f, 1f, 0.96f);
+
+        /// <summary>The truce is running out.</summary>
+        static readonly Color AllyEndingColor = new Color(1f, 0.55f, 0.1f, 0.98f);
+        static readonly Color AllyTextColor = new Color(0.03f, 0.05f, 0.09f, 1f);
+
         /// <summary>Extra gap between name and score after preferredHeight (label-local).</summary>
         const float TextRowGap = 0.3f;
 
@@ -193,11 +204,6 @@ namespace TitanOrbit.Game
         /// </summary>
         public TeamId PresentationTeam { get; private set; }
 
-        /// <summary>
-        /// Troops aboard from the last nameplate paint (<c>ShipState.CurrentPeople</c>).
-        /// Comms "Escort" reads this so it does not gather ECS ship entities.
-        /// </summary>
-        public int PresentationPeople { get; private set; }
 
         // --- Hierarchy (world-space root — not a child of the yawing hull) ---
 
@@ -215,6 +221,11 @@ namespace TitanOrbit.Game
         RoleSlot _roleMiner;
         RoleSlot _roleTransporter;
         RoleSlot _roleQuartermaster;
+
+        /// <summary>"ALLY" above the name of a truce partner. Built the first time it is needed.</summary>
+        RoleSlot _allyTag;
+        bool _allyShown;
+        int _cachedAllySeconds = int.MinValue;
         bool _ready;
 
         // --- Dirty caches ---
@@ -398,12 +409,14 @@ namespace TitanOrbit.Game
             bool isTopMiner,
             bool isTopTransporter,
             bool isQuartermaster,
-            bool isMega)
+            bool isMega,
+            bool isAlly = false,
+            int allySeconds = -1)
         {
             if (networkId > 0)
                 _networkId = networkId;
             PresentationTeam = team;
-            PresentationPeople = currentPeople;
+
             _isMega = isMega;
             EnsureHierarchy();
             if (!_ready || _labelRoot == null)
@@ -471,6 +484,10 @@ namespace TitanOrbit.Game
                 textDirty = true;
             }
 
+            // --- Truce partner tag ---
+            if (SetAllyTag(isAlly, allySeconds))
+                textDirty = true;
+
             if (textDirty)
                 ApplyStackLayout();
 
@@ -499,6 +516,48 @@ namespace TitanOrbit.Game
             SetRoleSlot(ref _roleQuartermaster, isQuartermaster, ref _cachedQuartermaster);
 
             RefreshAnchorPose();
+        }
+
+        /// <summary>
+        /// Shows or hides the ALLY tag. While the truce is ending it turns orange and counts down, so a
+        /// partner who is about to become an enemy cannot be missed.
+        /// </summary>
+        /// <param name="show">True for a ship the local player has a truce with.</param>
+        /// <param name="seconds">Seconds until the truce ends, or -1 while nobody ended it.</param>
+        /// <returns>True when the rows below have to move.</returns>
+        bool SetAllyTag(bool show, int seconds)
+        {
+            if (!show && !_allyShown)
+                return false;
+
+            if (show && _allyTag.Root == null)
+            {
+                var go = new GameObject("AllyTag");
+                go.layer = _labelRoot.gameObject.layer;
+                go.transform.SetParent(_labelRoot, false);
+                _allyTag.Root = go.transform;
+                _allyTag.Bg = CreateFullWidthBadge(go.transform, "Bg", AllyTagColor);
+                _allyTag.Bg.transform.localScale = new Vector3(AllyTagWidth, AllyTagHeight, 1f);
+                _allyTag.Bg.enabled = true;
+                _allyTag.Letter = CreateValueText(
+                    go.transform, "Label", MetaFontSize, AllyTextColor, TextAlignmentOptions.Center);
+                // Dark text on a white tag needs no dark outline.
+                _allyTag.Letter.outlineWidth = 0f;
+                _cachedAllySeconds = int.MinValue;
+            }
+
+            if (show && seconds != _cachedAllySeconds)
+            {
+                _cachedAllySeconds = seconds;
+                _allyTag.Letter.text = seconds >= 0 ? "ALLY " + seconds : "ALLY";
+                _allyTag.Bg.color = seconds >= 0 ? AllyEndingColor : AllyTagColor;
+            }
+
+            if (show == _allyShown)
+                return false;
+            _allyShown = show;
+            _allyTag.Root.gameObject.SetActive(show);
+            return true;
         }
 
         /// <summary>
@@ -859,6 +918,9 @@ namespace TitanOrbit.Game
             _roleMiner = default;
             _roleTransporter = default;
             _roleQuartermaster = default;
+            _allyTag = default;
+            _allyShown = false;
+            _cachedAllySeconds = int.MinValue;
             _cachedName = null;
             _cachedRawName = null;
             _cachedShipLevel = null;
@@ -902,6 +964,10 @@ namespace TitanOrbit.Game
             _scoreText = scoreRow.Find("Score")?.GetComponent<TextMeshPro>();
             _rankText = scoreRow.Find("Rank")?.GetComponent<TextMeshPro>();
             _fullVersionBadge = _labelRoot.Find("FullVersionBadge")?.GetComponent<SpriteRenderer>();
+            // The next paint builds a fresh tag when this ship is still a truce partner.
+            DestroyChildIfPresent(_labelRoot, "AllyTag");
+            _allyTag = default;
+            _allyShown = false;
 
             _healthBar = RecoverBar(_labelRoot, "HealthBar");
             _gemsBar = RecoverBar(_labelRoot, "GemsBar");
@@ -969,6 +1035,13 @@ namespace TitanOrbit.Game
 
             // Root origin = near edge (closest to hull). Grow toward −Y → screen-below.
             float y = 0f;
+
+            if (_allyShown && _allyTag.Root != null)
+            {
+                y -= AllyTagHeight * 0.5f;
+                _allyTag.Root.localPosition = new Vector3(0f, y, 0f);
+                y -= AllyTagHeight * 0.5f + TextRowGap;
+            }
 
             if (nameRow != null)
             {

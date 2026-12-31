@@ -17,8 +17,7 @@ namespace TitanOrbit.Services
     /// Remove-ads IAP owners skip the video and receive <see cref="TitanOrbitRewardedAdResult.Completed"/>.
     /// </para>
     /// Placements: <see cref="PlacementKeepLoadout"/>, <see cref="PlacementBonusSlot"/>,
-    /// <see cref="PlacementCommsSlot"/>, <see cref="PlacementCommsRecent"/>, and
-    /// <see cref="PlacementPlanetStore"/>.
+    /// and <see cref="PlacementPlanetStore"/>.
     /// </summary>
     public class TitanOrbitRewardedAds : MonoBehaviour
     {
@@ -27,12 +26,6 @@ namespace TitanOrbit.Services
 
         /// <summary>Orbit Menu locked +1 loadout slot placement id.</summary>
         public const string PlacementBonusSlot = "bonus_slot";
-
-        /// <summary>Comms matrix 4th + 5th keyword slots (one ad unlocks both).</summary>
-        public const string PlacementCommsSlot = "comms_slot";
-
-        /// <summary>Comms matrix RECENT rows past the free first three (one ad unlocks the rest).</summary>
-        public const string PlacementCommsRecent = "comms_recent";
 
         /// <summary>
         /// One ad for a non-home planet's orbit store. Unlocks that planet's ships,

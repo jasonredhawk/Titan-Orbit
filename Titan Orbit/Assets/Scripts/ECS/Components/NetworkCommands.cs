@@ -1055,6 +1055,35 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// [NETCODE] Server → one player: news about a truce between them and one other player. Sent by
+    /// <see cref="PlayerTruceSystem"/> to those two only. Wire layout must match Linux headless.
+    /// </summary>
+    public struct PlayerTruceRpc : IRpcCommand
+    {
+        /// <summary>Network id of the other player.</summary>
+        public int OtherNetworkId;
+
+        /// <summary><see cref="TrucePhase"/> byte.</summary>
+        public byte Phase;
+
+        /// <summary>Who did it. 0 = nobody (time ran out, or someone left), 1 = you, 2 = the other player.</summary>
+        public byte By;
+
+        /// <summary>Seconds until the offer closes or the truce ends. 0 = no countdown.</summary>
+        public float Seconds;
+    }
+
+    /// <summary>[NETCODE] Client → server: a player truce button.</summary>
+    public struct PlayerTruceCommand : IRpcCommand
+    {
+        /// <summary>Network id of the other player.</summary>
+        public int OtherNetworkId;
+
+        /// <summary>0 = offer or accept. 1 = refuse, take back or end.</summary>
+        public byte End;
+    }
+
+    /// <summary>
     /// [NETCODE] Server → one team: one of the orders their commanders gave, and how it is going. A
     /// team can have several at once, and each one is its own message. Sent when it changes and every
     /// few seconds by <see cref="TeamObjectiveSystem"/>. Wire layout must match Linux headless.
@@ -1277,7 +1306,7 @@ namespace TitanOrbit.ECS
     /// </summary>
     public struct ShipCommsCommand : IRpcCommand
     {
-        /// <summary>How many chips are live (1–5). Slots after this are ignored.</summary>
+        /// <summary>How many words there are (1–3). Slots after this are ignored.</summary>
         public byte Count;
 
         /// <summary>First keyword index. Required when <see cref="Count"/> ≥ 1.</summary>
@@ -1288,12 +1317,6 @@ namespace TitanOrbit.ECS
 
         /// <summary>Third keyword index. Ignored when <see cref="Count"/> is under 3.</summary>
         public byte K2;
-
-        /// <summary>Fourth keyword index. Ignored when <see cref="Count"/> is under 4.</summary>
-        public byte K3;
-
-        /// <summary>Fifth keyword index. Ignored when <see cref="Count"/> is under 5.</summary>
-        public byte K4;
 
         /// <summary>
         /// Audience request: 0 = All, 1 = Team, 2 = Commander. The server re-reads the
@@ -1326,20 +1349,8 @@ namespace TitanOrbit.ECS
         /// <summary>Resolved planet id for "Orange Planet" / Base. 0 when unused.</summary>
         public int PlanetId;
 
-        /// <summary>1 when the sentence fans out to every teammate (Everyone / Team).</summary>
+        /// <summary>1 when this is an order for the whole team. The server decides, whatever the client says.</summary>
         public byte Everyone;
-
-        /// <summary>Closest-in-range ships for "Us" (0 when unused).</summary>
-        public int Us0;
-
-        /// <summary>Second closest-in-range ship for "Us".</summary>
-        public int Us1;
-
-        /// <summary>Third closest-in-range ship for "Us".</summary>
-        public int Us2;
-
-        /// <summary>Fourth closest-in-range ship for "Us".</summary>
-        public int Us3;
 
         public float MeX; public float MeZ;
         public float YouX; public float YouZ;
@@ -1355,7 +1366,7 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Server → clients: one player's 1–5 keyword callout. Presentation-only
+    /// [NETCODE] Server → clients: one player's sentence of up to three words. Presentation-only
     /// on the client (<c>ShipCommsInbox</c> → chips above the hull). Not a ghost field —
     /// the sentence is ephemeral and must not pay snapshot bandwidth every tick.
     /// Team-only rows are targeted per connection; All rows use TargetConnection Null.
@@ -1365,7 +1376,7 @@ namespace TitanOrbit.ECS
         /// <summary>[NETCODE] Speaker's GhostOwner.NetworkId (from the connection, not the client).</summary>
         public int NetworkId;
 
-        /// <summary>How many chips are live (1–5).</summary>
+        /// <summary>How many words there are (1–3).</summary>
         public byte Count;
 
         /// <summary>First keyword index. See <see cref="ShipCommsCommand.K0"/>.</summary>
@@ -1376,12 +1387,6 @@ namespace TitanOrbit.ECS
 
         /// <summary>Third keyword index. See <see cref="ShipCommsCommand.K2"/>.</summary>
         public byte K2;
-
-        /// <summary>Fourth keyword index. See <see cref="ShipCommsCommand.K3"/>.</summary>
-        public byte K3;
-
-        /// <summary>Fifth keyword index. See <see cref="ShipCommsCommand.K4"/>.</summary>
-        public byte K4;
 
         /// <summary>
         /// Audience the server accepted: 0 = All, 1 = Team, 2 = Commander. Clients use
@@ -1408,20 +1413,8 @@ namespace TitanOrbit.ECS
         /// <summary>Resolved planet id. 0 when unused.</summary>
         public int PlanetId;
 
-        /// <summary>1 when the sentence fans out to every teammate (Everyone / Team).</summary>
+        /// <summary>1 when this is an order for the whole team. The server decides, whatever the client says.</summary>
         public byte Everyone;
-
-        /// <summary>Closest-in-range ships for "Us" (0 when unused).</summary>
-        public int Us0;
-
-        /// <summary>Second closest-in-range ship for "Us".</summary>
-        public int Us1;
-
-        /// <summary>Third closest-in-range ship for "Us".</summary>
-        public int Us2;
-
-        /// <summary>Fourth closest-in-range ship for "Us".</summary>
-        public int Us3;
 
         public float MeX; public float MeZ;
         public float YouX; public float YouZ;

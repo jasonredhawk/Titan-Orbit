@@ -3144,6 +3144,11 @@ namespace TitanOrbit.Game
             if (!_nameplateRankByNetworkId.TryGetValue(networkId, out int rank))
                 rank = 1;
 
+            // --- Truce partner ---
+            // The team comes from the HUD's own cache, so a ship that cannot be read costs nothing.
+            bool isAlly = TruceFeed.IsAlly(_nameplateLocalTeam, networkId, ship.Team, out float allyUntil);
+            int allySeconds = allyUntil > 0f ? Mathf.Max(0, Mathf.CeilToInt(allyUntil - Time.unscaledTime)) : -1;
+
             nameplate.ApplyPresentation(
                 networkId,
                 displayName,
@@ -3166,8 +3171,13 @@ namespace TitanOrbit.Game
                 ShipTopOfTeamRoles.IsMiner(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsTransporter(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsQuartermaster(ship.Team, networkId),
-                isMega);
+                isMega,
+                isAlly,
+                allySeconds);
         }
+
+        /// <summary>Local player's team, read once per nameplate batch. None before joining one.</summary>
+        TeamId _nameplateLocalTeam;
 
         /// <summary>
         /// Recomputes top-of-team winners and per-team ranks, refreshes the player-name
@@ -3175,6 +3185,8 @@ namespace TitanOrbit.Game
         /// </summary>
         void FlushPendingShipNameplates()
         {
+            _nameplateLocalTeam = EcsGameBridge.TryGetLocalShipState(out ShipState mine) ? mine.Team : TeamId.None;
+
             // --- Role winners + ranks + name cache (once per ship sync batch) ---
             ShipTopOfTeamRoles.Recompute(_nameplateRoleCandidates);
             ShipMatchScoreLogic.ComputeTeamRanks(_nameplateRoleCandidates, _nameplateRankByNetworkId);

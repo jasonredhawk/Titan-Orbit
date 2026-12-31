@@ -1,4 +1,3 @@
-using System;
 using TitanOrbit.Core;
 using TitanOrbit.Data;
 using Unity.Collections;
@@ -10,9 +9,9 @@ using Unity.Transforms;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Turns an accepted commander Comms Matrix sentence into a server-only order, and keeps the
-    /// list of live orders tidy: who may have how many, and which one makes room for a new one.
-    /// Regular Team and All chat does not call this. The wire format stays unchanged.
+    /// Turns a Comms Matrix sentence into an order on the server, and keeps the list of live orders
+    /// tidy: who may have how many, and which one makes room for a new one. What counts as an order
+    /// is decided by <see cref="ShipCommsMeaning"/>.
     /// <para>
     /// [TITAN-ORBIT] Several commanders can lead at once. Each command seat keeps one team order
     /// running, so a team has at most <see cref="TeamObjectiveRules.MaxOrders"/>. The AI ships are
@@ -22,7 +21,7 @@ namespace TitanOrbit.ECS
     public static class BotShipOrderLogic
     {
         /// <summary>
-        /// Most errands (orders for a few circled ships) one team can have running. The oldest makes
+        /// Most errands (orders for one chosen AI ship) one team can have running. The oldest makes
         /// room for a new one. A safety limit, well above what a team of ten needs.
         /// </summary>
         const int MaxErrands = 8;
@@ -78,16 +77,23 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Adds the speaker's order when the sentence contains a task verb.
-        /// A sentence with no task verb leaves the current orders in place.
-        /// Follow and Escort only stick when the subject hull is on the speaker's team.
-        /// <c>You</c> and <c>Us</c> retask only the bots, or theatrical autopilot hulls,
-        /// the speaker actually circled. If those words locked nobody, the sentence
-        /// does not become a team-wide order.
+        /// Adds the speaker's order when the sentence is one. News, questions and talk change nothing.
+        /// <para>
+        /// "You" with an AI teammate chosen gives that one ship an errand, and anyone may ask. Every
+        /// other order is for the whole team and needs <paramref name="mayOrderAll"/>.
+        /// </para>
         /// </summary>
+        /// <param name="em">Server EntityManager.</param>
+        /// <param name="catalog">Word list the sentence points into.</param>
+        /// <param name="team">Speaker's team.</param>
+        /// <param name="speakerNetworkId">Who is speaking.</param>
+        /// <param name="speakerPos">Where the speaker's ship is. Used when the sentence has no place.</param>
+        /// <param name="sentence">The checked message.</param>
+        /// <param name="now">Server time in seconds.</param>
         /// <param name="mayOrderAll">True when the speaker may order the whole team.</param>
         /// <param name="orderLimit">How many team orders this speaker may keep running at once.</param>
-        public static void TryApply(
+        /// <returns>True when the whole team got the order. The message then goes out in gold.</returns>
+        public static bool TryApply(
             EntityManager em,
             ShipCommsKeywordCatalog catalog,
             TeamId team,
@@ -99,16 +105,17 @@ namespace TitanOrbit.ECS
             int orderLimit)
         {
             if (catalog == null || team == TeamId.None)
-                return;
+                return false;
 
             using var query = em.CreateEntityQuery(ComponentType.ReadWrite<BotTeamOrders>());
             if (query.CalculateEntityCount() != 1)
-                return;
+                return false;
 
             if (!TryBuild(em, catalog, team, speakerNetworkId, speakerPos, sentence, now, mayOrderAll, out BotTeamOrder order))
-                return;
+                return false;
 
             Place(em, query.GetSingletonEntity(), order, now, orderLimit);
+            return order.LimitAudience == 0;
         }
 
         /// <summary>Puts a finished order on the list and makes room for it when needed.</summary>
@@ -207,6 +214,10 @@ namespace TitanOrbit.ECS
             return a.CommanderNetworkId == b.CommanderNetworkId && a.SubjectNetworkId == b.SubjectNetworkId;
         }
 
+        /// <summary>
+        /// Works out who the order is for and what it is about. False when the sentence is not an order,
+        /// when this speaker may not give it, or when it makes no sense (capture our own planet).
+        /// </summary>
         static bool TryBuild(
             EntityManager em,
             ShipCommsKeywordCatalog catalog,
@@ -219,106 +230,49 @@ namespace TitanOrbit.ECS
             out BotTeamOrder order)
         {
             order = default;
-            BotTaskKind task = BotTaskKind.None;
-            // Bare "Upgrade" buys the next hull. Turret / Pad and Planet / Moon override that.
-            byte upgradeNoun = BotUpgradeNoun.Ship;
-            bool hasYou = false;
-            bool namesYouOrUs = false;
-            int count = math.clamp((int)sentence.Count, 0, 5);
-            for (int i = 0; i < count; i++)
-            {
-                if (!catalog.TryGetLabel(KeywordAt(sentence, i), out string label))
-                    continue;
-                if (Eq(label, "You"))
-                    hasYou = true;
-                if (Eq(label, "You") || Eq(label, "Us"))
-                    namesYouOrUs = true;
-                if (Eq(label, "Turret") || Eq(label, "Pad"))
-                    upgradeNoun = BotUpgradeNoun.Turret;
-                else if (upgradeNoun != BotUpgradeNoun.Turret &&
-                         (Eq(label, "Planet") || Eq(label, "Moon") ||
-                          Eq(label, "Home") || Eq(label, "Base")))
-                    upgradeNoun = BotUpgradeNoun.Planet;
-                if (task != BotTaskKind.None)
-                    continue;
-                task = TaskForLabel(label);
-            }
-
+            ShipCommsMeaning meaning = ShipCommsMeaning.Read(
+                catalog, team, sentence.Count, sentence.K0, sentence.K1, sentence.K2);
+            BotTaskKind task = TaskFor(meaning.Order);
             if (task == BotTaskKind.None)
                 return false;
 
-            // --- Orders about a planet we already own ---
-            // "Incoming" and "Attack" on our own planet mean "fight there", which is Defend.
-            // Capturing it is already done, so that is not an order.
-            if (sentence.PlanetId > 0 && OwnerOf(em, sentence.PlanetId) == team)
-            {
-                if (task == BotTaskKind.Attack)
-                    task = BotTaskKind.Defend;
-                else if (task == BotTaskKind.Transport)
-                    return false;
-            }
-
-            int audience = 0;
-            int extraA = 0;
-            int extraB = 0;
-            int extraC = 0;
-            int extraD = 0;
-            int botCount = 0;
-            ConsiderBot(em, team, sentence.YouNetworkId, ref botCount, ref audience, ref extraA, ref extraB, ref extraC, ref extraD);
-            ConsiderBot(em, team, sentence.Us0, ref botCount, ref audience, ref extraA, ref extraB, ref extraC, ref extraD);
-            ConsiderBot(em, team, sentence.Us1, ref botCount, ref audience, ref extraA, ref extraB, ref extraC, ref extraD);
-            ConsiderBot(em, team, sentence.Us2, ref botCount, ref audience, ref extraA, ref extraB, ref extraC, ref extraD);
-            ConsiderBot(em, team, sentence.Us3, ref botCount, ref audience, ref extraA, ref extraB, ref extraC, ref extraD);
-
-            bool circledSomeone = sentence.YouNetworkId > 0
-                                  || sentence.Us0 > 0
-                                  || sentence.Us1 > 0
-                                  || sentence.Us2 > 0
-                                  || sentence.Us3 > 0;
-            byte limitAudience = 0;
-            if (botCount > 0)
-                limitAudience = 1;
-            else if (namesYouOrUs)
-            {
-                // [TITAN-ORBIT] You / Us with no circled bot or theatrical hull is an
-                // empty address, not "everyone". Far hulls that never got a ring
-                // must not retask.
+            // --- Who is it for ---
+            // A ship the server flies for an idle player counts as an AI ship here.
+            int chosen = sentence.YouNetworkId;
+            bool planetIsOurs = sentence.PlanetId > 0 && OwnerOf(em, sentence.PlanetId) == team;
+            CommsAudience audience = meaning.AudienceFor(
+                chosen, IsCommandableHull(em, chosen), IsLivingTeammate(em, chosen, team),
+                sentence.PlanetId, planetIsOurs, mayOrderAll);
+            if (audience == CommsAudience.Nobody)
                 return false;
-            }
-            else if (mayOrderAll && (!circledSomeone || sentence.Everyone != 0))
-                limitAudience = 0;
-            else
-                return false;
+            bool errand = audience == CommsAudience.OneShip;
 
-            // A theatrical hull is the audience, same as a bot. A living player who is
-            // still flying stays the Follow / Escort subject.
-            bool youIsCommandable = hasYou && IsCommandableHull(em, sentence.YouNetworkId);
-
-            int subject = speakerNetworkId;
-            if (hasYou && !youIsCommandable && sentence.YouNetworkId > 0)
-                subject = sentence.YouNetworkId;
-
-            if ((task == BotTaskKind.Follow || task == BotTaskKind.Defend) &&
-                subject > 0 &&
-                subject != speakerNetworkId &&
-                !IsLivingTeammate(em, subject, team))
-                return false;
+            // Attacking our own planet means "fight there", which is Defend.
+            if (task == BotTaskKind.Attack && planetIsOurs)
+                task = BotTaskKind.Defend;
 
             bool hasWaypoint = sentence.HasWaypoint != 0 &&
                                IsFinite(sentence.WaypointX) &&
                                IsFinite(sentence.WaypointZ);
 
+            // --- Which ship is it about ---
+            // "Follow You" is about that ship and "Attack Enemy" is about the enemy ship that was
+            // pointed at. Otherwise it is about the speaker, unless a place was given to defend.
+            int subject = speakerNetworkId;
+            if (!errand && meaning.IsAboutShip(chosen))
+                subject = chosen;
+            else if (task == BotTaskKind.Defend && !meaning.AboutMe && (hasWaypoint || sentence.PlanetId > 0))
+                subject = 0;
+
             order = new BotTeamOrder
             {
                 Team = team,
                 Task = task,
-                UpgradeTarget = task == BotTaskKind.Upgrade ? upgradeNoun : (byte)0,
-                AudienceNetworkId = limitAudience != 0 ? audience : 0,
-                AudienceA = limitAudience != 0 ? extraA : 0,
-                AudienceB = limitAudience != 0 ? extraB : 0,
-                AudienceC = limitAudience != 0 ? extraC : 0,
-                AudienceD = limitAudience != 0 ? extraD : 0,
-                LimitAudience = limitAudience,
+                // One ship told to upgrade buys its next ship. A team levels up a planet.
+                UpgradeTarget = task != BotTaskKind.Upgrade ? (byte)0
+                    : errand && !meaning.NamesPlace ? BotUpgradeNoun.Ship : BotUpgradeNoun.Planet,
+                AudienceNetworkId = errand ? chosen : 0,
+                LimitAudience = errand ? (byte)1 : (byte)0,
                 SubjectNetworkId = subject,
                 CommanderNetworkId = speakerNetworkId,
                 PlanetId = sentence.PlanetId,
@@ -344,69 +298,18 @@ namespace TitanOrbit.ECS
             return TeamId.None;
         }
 
-        static BotTaskKind TaskForLabel(string label)
+        /// <summary>The AI task behind each order word. Capture means bringing troops.</summary>
+        static BotTaskKind TaskFor(CommsOrder order)
         {
-            if (Eq(label, "Mining") || Eq(label, "Mine"))
-                return BotTaskKind.Mine;
-            if (Eq(label, "Deposit") || Eq(label, "Dock"))
-                return BotTaskKind.Deposit;
-            if (Eq(label, "Transport") || Eq(label, "Troops") || Eq(label, "Capture"))
-                return BotTaskKind.Transport;
-            // "Push" kept its wire byte and now reads Upgrade. A stale catalog label
-            // still takes this path instead of Attack.
-            if (Eq(label, "Upgrade") || Eq(label, "Push"))
-                return BotTaskKind.Upgrade;
-            if (Eq(label, "Attack") || Eq(label, "Kill") || Eq(label, "Incoming"))
-                return BotTaskKind.Attack;
-            if (Eq(label, "Defend") || Eq(label, "Cover") || Eq(label, "Help"))
-                return BotTaskKind.Defend;
-            if (Eq(label, "Follow") || Eq(label, "Escort") || Eq(label, "Form Up"))
-                return BotTaskKind.Follow;
-            if (Eq(label, "Wait") || Eq(label, "Hold") || Eq(label, "Retreat"))
-                return BotTaskKind.Hold;
-            if (Eq(label, "Advance"))
-                return BotTaskKind.Advance;
-            return BotTaskKind.None;
-        }
-
-        static void ConsiderBot(
-            EntityManager em,
-            TeamId team,
-            int networkId,
-            ref int count,
-            ref int audience,
-            ref int extraA,
-            ref int extraB,
-            ref int extraC,
-            ref int extraD)
-        {
-            if (count >= 5 || !IsCommandableHull(em, networkId) || !IsLivingTeammate(em, networkId, team))
-                return;
-            if (networkId == audience || networkId == extraA || networkId == extraB
-                || networkId == extraC || networkId == extraD)
-                return;
-
-            switch (count)
+            switch (order)
             {
-                case 0: audience = networkId; break;
-                case 1: extraA = networkId; break;
-                case 2: extraB = networkId; break;
-                case 3: extraC = networkId; break;
-                default: extraD = networkId; break;
-            }
-
-            count++;
-        }
-
-        static byte KeywordAt(in ShipCommsCommand sentence, int index)
-        {
-            switch (index)
-            {
-                case 0: return sentence.K0;
-                case 1: return sentence.K1;
-                case 2: return sentence.K2;
-                case 3: return sentence.K3;
-                default: return sentence.K4;
+                case CommsOrder.Attack: return BotTaskKind.Attack;
+                case CommsOrder.Capture: return BotTaskKind.Transport;
+                case CommsOrder.Defend: return BotTaskKind.Defend;
+                case CommsOrder.Mine: return BotTaskKind.Mine;
+                case CommsOrder.Upgrade: return BotTaskKind.Upgrade;
+                case CommsOrder.Follow: return BotTaskKind.Follow;
+                default: return BotTaskKind.None;
             }
         }
 
@@ -458,9 +361,6 @@ namespace TitanOrbit.ECS
 
             return false;
         }
-
-        static bool Eq(string label, string expected) =>
-            string.Equals(label, expected, StringComparison.OrdinalIgnoreCase);
 
         static bool IsFinite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
     }

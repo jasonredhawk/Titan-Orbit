@@ -32,12 +32,31 @@ namespace TitanOrbit.ECS
             public TeamId Other(TeamId team) => A == team ? B : A;
         }
 
+        /// <summary>A truce or an open offer between the local player and one other player.</summary>
+        public struct PlayerEntry
+        {
+            /// <summary>Network id of the other player.</summary>
+            public int OtherId;
+            public TrucePhase Phase;
+
+            /// <summary>True when the local player made the offer or ended the truce.</summary>
+            public bool ByMe;
+
+            /// <summary>Unscaled time the offer closes or the truce ends. 0 = no countdown.</summary>
+            public float Until;
+        }
+
+        static readonly List<PlayerEntry> s_Players = new List<PlayerEntry>(4);
+
+        /// <summary>The local player's own truces and offers, newest first.</summary>
+        public static IReadOnlyList<PlayerEntry> Players => s_Players;
+
         static readonly List<Entry> s_Entries = new List<Entry>(4);
 
         /// <summary>Every open offer and live truce, oldest first.</summary>
         public static IReadOnlyList<Entry> Entries => s_Entries;
 
-        /// <summary>Goes up when <see cref="Entries"/> changes.</summary>
+        /// <summary>Goes up when <see cref="Entries"/> or <see cref="Players"/> changes.</summary>
         public static int Version { get; private set; }
 
         /// <summary>Forgets everything. Called when a session starts or ends.</summary>
@@ -45,6 +64,7 @@ namespace TitanOrbit.ECS
         public static void Clear()
         {
             s_Entries.Clear();
+            s_Players.Clear();
             TeamTruces.ClearClient();
             Version++;
         }
@@ -54,6 +74,78 @@ namespace TitanOrbit.ECS
         {
             int i = IndexOf(a, b);
             return i >= 0 ? s_Entries[i] : new Entry { A = a, B = b };
+        }
+
+        /// <summary>The state between the local player and another one. Phase None when nothing is going on.</summary>
+        public static PlayerEntry GetPlayer(int networkId)
+        {
+            for (int i = 0; i < s_Players.Count; i++)
+            {
+                if (s_Players[i].OtherId == networkId)
+                    return s_Players[i];
+            }
+
+            return new PlayerEntry { OtherId = networkId };
+        }
+
+        /// <summary>
+        /// True when that ship and the local player cannot hurt each other because of a truce. Used for
+        /// the ALLY tag on nameplates. Teammates are not allies in this sense: they have your color.
+        /// </summary>
+        /// <param name="myTeam">Local player's team.</param>
+        /// <param name="networkId">The other ship.</param>
+        /// <param name="team">Its team.</param>
+        /// <param name="endsAt">Unscaled time the truce ends, or 0 while nobody has ended it.</param>
+        public static bool IsAlly(TeamId myTeam, int networkId, TeamId team, out float endsAt)
+        {
+            endsAt = 0f;
+            if (myTeam == TeamId.None || team == TeamId.None || myTeam == team)
+                return false;
+
+            // --- Both kinds can run at once ---
+            // Then the ship stays an ally until the longer one is over.
+            bool byTeam = TeamTruces.AtPeace(myTeam, team, PlanetConnectionGraphSide.Client);
+            float teamEnds = byTeam ? Get(myTeam, team).Until : 0f;
+            PlayerEntry player = s_Players.Count > 0 ? GetPlayer(networkId) : default;
+            bool byPlayer = player.Phase == TrucePhase.Active || player.Phase == TrucePhase.Ending;
+            if (!byTeam && !byPlayer)
+                return false;
+            if (byTeam && byPlayer)
+                endsAt = teamEnds <= 0f || player.Until <= 0f ? 0f : Mathf.Max(teamEnds, player.Until);
+            else
+                endsAt = byTeam ? teamEnds : player.Until;
+            return true;
+        }
+
+        /// <summary>Applies news about one of the local player's own truces.</summary>
+        public static void Receive(in PlayerTruceRpc rpc)
+        {
+            var phase = (TrucePhase)rpc.Phase;
+            for (int i = s_Players.Count - 1; i >= 0; i--)
+            {
+                if (s_Players[i].OtherId == rpc.OtherNetworkId)
+                    s_Players.RemoveAt(i);
+            }
+
+            if (phase == TrucePhase.Offered || phase == TrucePhase.Active || phase == TrucePhase.Ending)
+            {
+                s_Players.Insert(0, new PlayerEntry
+                {
+                    OtherId = rpc.OtherNetworkId,
+                    Phase = phase,
+                    ByMe = rpc.By == 1,
+                    Until = rpc.Seconds > 0f ? Time.unscaledTime + rpc.Seconds : 0f,
+                });
+            }
+
+            Version++;
+            MatchAlertFeed.Enqueue(new MatchAlert
+            {
+                Kind = MatchAlertKind.PlayerTruce,
+                PlanetId = rpc.OtherNetworkId,
+                PlanetIdB = rpc.By,
+                Amount = rpc.Phase,
+            });
         }
 
         /// <summary>Applies one server message and queues the banner for it.</summary>

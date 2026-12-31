@@ -180,6 +180,8 @@ namespace TitanOrbit.ECS
         {
             if (ship.IsDead || ship.AwaitingTeamSelection)
                 return false;
+            if (TeamTruces.ShipsAtPeace(ownerNetworkId, (TeamId)ownerTeam, owner.NetworkId, ship.Team))
+                return false;
             if (!includeOwner)
             {
                 if (ownerNetworkId > 0 && owner.NetworkId == ownerNetworkId)

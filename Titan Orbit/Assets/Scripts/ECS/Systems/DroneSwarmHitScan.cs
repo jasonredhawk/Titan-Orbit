@@ -242,6 +242,9 @@ namespace TitanOrbit.ECS
                     continue;
                 if (b.OwnerNetworkId > 0 && t.OwnerNetworkId == b.OwnerNetworkId)
                     continue;
+                // A truce covers the drones around a ship too.
+                if (TeamTruces.ShipsAtPeace(b.OwnerNetworkId, (TeamId)b.OwnerTeam, t.OwnerNetworkId, (TeamId)t.Team))
+                    continue;
 
                 // --- Level-scaled hit sphere (matches visual size) ---
                 float radius = DroneSwarmPositioning.DroneHitSphereRadius
@@ -421,6 +424,8 @@ namespace TitanOrbit.ECS
                     continue;
                 var ghost = em.GetComponentData<GhostOwner>(e);
                 if (ownerNetworkId > 0 && ghost.NetworkId == ownerNetworkId)
+                    continue;
+                if (TeamTruces.ShipsAtPeace(ownerNetworkId, ownerTeam, ghost.NetworkId, st.Team))
                     continue;
 
                 float3 pos = em.GetComponentData<LocalTransform>(e).Position;

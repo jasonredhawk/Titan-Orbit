@@ -842,8 +842,8 @@ namespace TitanOrbit.UI
             // this marker even if a Here was planted before the hull crossed the fill.
             if (!_commsDocked
                 || ShipCommsRpcClient.IsLocalShipJammed()
-                || !ShipCommsClientState.HasPendingWaypoint
-                || minimapRadius < 0.01f)
+                || minimapRadius < 0.01f
+                || !ShipCommsClientState.TryGetMapMarker(out Vector3 marked))
             {
                 HideCommsPingMarker();
                 return;
@@ -853,7 +853,7 @@ namespace TitanOrbit.UI
             if (_commsPingRt == null)
                 return;
 
-            GetToroidalDelta(playerPos, ShipCommsClientState.PendingWaypoint, out float dx, out float dz);
+            GetToroidalDelta(playerPos, marked, out float dx, out float dz);
             float normX = dx / minimapRadius;
             float normZ = dz / minimapRadius;
             _commsPingRt.anchoredPosition = new Vector2(
@@ -3123,18 +3123,14 @@ namespace TitanOrbit.UI
                             {
                                 Vector3 planetWorld = planet.transform.position;
                                 planetWorld.y = 0f;
-                                ShipCommsClientState.SetPendingWaypoint(
-                                    planetWorld,
-                                    planet.PlanetId,
-                                    planet.IsHomePlanet,
-                                    planet.ShipFamilyConfigIndex);
+                                ShipCommsClientState.SetPendingWaypoint(planetWorld, planet.PlanetId);
                                 UpdateCommsPingMarker(PlayerPosition);
                                 return;
                             }
 
                             if (TryMinimapLocalToWorld(centerRelativePoint, out Vector3 world))
                             {
-                                ShipCommsClientState.SetPendingWaypoint(world);
+                                ShipCommsClientState.SetPendingWaypoint(world, planetId: 0);
                                 UpdateCommsPingMarker(PlayerPosition);
                             }
                         }

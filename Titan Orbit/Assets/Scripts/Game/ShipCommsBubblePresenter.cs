@@ -505,9 +505,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Commander channel only: copy the sentence under each tagged hull. A new
-        /// order from the same speaker drops their previous echo set so Us cannot
-        /// leave stale Everyone chips behind.
+        /// Team orders only: shows the sentence below every ship it is for. A new order from the same
+        /// speaker replaces the old one.
         /// </summary>
         void ApplyCommanderEchoes(in ShipCommsInbox.Callout callout)
         {
@@ -597,8 +596,7 @@ namespace TitanOrbit.Game
             width += ApplyChip(bubble, 0, callout.Count >= 1, callout.K0, catalog);
             width += ApplyChip(bubble, 1, callout.Count >= 2, callout.K1, catalog);
             width += ApplyChip(bubble, 2, callout.Count >= 3, callout.K2, catalog);
-            width += ApplyChip(bubble, 3, callout.Count >= 4, callout.K3, catalog);
-            width += ApplyChip(bubble, 4, callout.Count >= 5, callout.K4, catalog);
+
             width += Mathf.Max(0, callout.Count - 1) * ChipGap;
             if (bubble.CanvasRect != null)
                 bubble.CanvasRect.sizeDelta = new Vector2(width + ChannelPad * 2f, ChipHeight + ChannelPad * 2f);
@@ -622,7 +620,7 @@ namespace TitanOrbit.Game
                 return 0f;
 
             string text = catalog.TryGetLabel(index, out string label) ? label : "?";
-            if (ShipCommsCalloutGraphics.TryResolveHereDisplayLabel(in bubble.Callout, text, out string planetName))
+            if (ShipCommsCalloutGraphics.TryResolvePlaceLabel(in bubble.Callout, text, out string planetName))
                 text = planetName;
             TextMeshProUGUI tmp = bubble.Labels[slot];
             tmp.text = text.ToUpperInvariant();
@@ -744,15 +742,15 @@ namespace TitanOrbit.Game
                 return;
 
             // Jammed listeners do not draw received stems / intent. Compose previews
-            // (Here / You / Us while S is held) still paint so the lock card is not blind.
+            // (Here and You while the card is open) still paint so the lock card is not blind.
             bool jammed = ShipCommsRpcClient.IsLocalShipJammed();
 
             bool pendingPing = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingWaypoint;
             bool pendingYou = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingYou;
-            bool pendingUs = ShipCommsClientState.IsOpen && ShipCommsClientState.HasPendingUs;
+
             bool captureGuide = OrbitRingTroopPrompt.HasCaptureGuide;
             bool botAims = BotShipAimLines.Count > 0;
-            if (_live.Count <= 0 && _echo.Count <= 0 && !pendingPing && !pendingYou && !pendingUs &&
+            if (_live.Count <= 0 && _echo.Count <= 0 && !pendingPing && !pendingYou &&
                 !captureGuide && !botAims)
                 return;
 
@@ -780,8 +778,7 @@ namespace TitanOrbit.Game
 
                 if (pendingYou)
                     ShipCommsCalloutGraphics.DrawPendingYou(1f);
-                if (pendingUs)
-                    ShipCommsCalloutGraphics.DrawPendingUs(1f);
+
 
                 // Full troop hold: same Capture path a commander order draws, ship → planet.
                 if (captureGuide)

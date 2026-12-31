@@ -25,6 +25,13 @@ namespace TitanOrbit.ECS
         /// pair, Amount is the <see cref="TrucePhase"/>, PlanetId is the team that acted.
         /// </summary>
         Truce = 5,
+
+        /// <summary>
+        /// News about a truce between the local player and one other player. PlanetId is that player's
+        /// network id, Amount the <see cref="TrucePhase"/>, and PlanetIdB who acted: 0 nobody, 1 the
+        /// local player, 2 the other one.
+        /// </summary>
+        PlayerTruce = 6,
     }
 
     /// <summary>One piece of match news waiting to be shown and heard.</summary>

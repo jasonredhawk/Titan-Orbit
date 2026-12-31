@@ -571,16 +571,11 @@ namespace TitanOrbit.ECS
         /// 0 on every other order, which is also the ship noun.
         /// </summary>
         public byte UpgradeTarget;
-        /// <summary>First circled bot, or 0 when <see cref="LimitAudience"/> is 0 (every bot).</summary>
+        /// <summary>The one AI ship an errand is for. 0 when the order is for the whole team.</summary>
         public int AudienceNetworkId;
-        /// <summary>Other circled bots. 0 when that slot is empty.</summary>
-        public int AudienceA;
-        public int AudienceB;
-        public int AudienceC;
-        public int AudienceD;
-        /// <summary>1 = only the listed network ids. 0 = every bot on the team.</summary>
+        /// <summary>1 = an errand for <see cref="AudienceNetworkId"/> only. 0 = the whole team.</summary>
         public byte LimitAudience;
-        /// <summary>Ship to follow, escort, or attack. 0 when unused.</summary>
+        /// <summary>Ship to follow, defend, or attack. 0 when unused.</summary>
         public int SubjectNetworkId;
         /// <summary>Player who sent the Comms Matrix sentence. 0 when unused.</summary>
         public int CommanderNetworkId;
@@ -601,11 +596,7 @@ namespace TitanOrbit.ECS
                 return false;
             if (LimitAudience == 0)
                 return true;
-            return networkId == AudienceNetworkId
-                   || networkId == AudienceA
-                   || networkId == AudienceB
-                   || networkId == AudienceC
-                   || networkId == AudienceD;
+            return networkId == AudienceNetworkId;
         }
     }
 

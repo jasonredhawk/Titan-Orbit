@@ -3293,6 +3293,15 @@ namespace TitanOrbit.ECS
                         SetPlanet(ref brain, BotTaskKind.Defend, planet);
                     else
                     {
+                        // "Defend Me" guards a ship, and ships move. Go where it is now, not where it
+                        // was when the order was given.
+                        if (order.SubjectNetworkId > 0 &&
+                            order.SubjectNetworkId != networkId &&
+                            TryShip(ships, order.SubjectNetworkId, out ShipSnap guarded) &&
+                            guarded.Dead == 0 &&
+                            guarded.Team == ship.Team)
+                            ping = guarded.Position;
+
                         brain.Task = BotTaskKind.Defend;
                         brain.Goal = ping;
                         brain.GoalPlanetId = 0;

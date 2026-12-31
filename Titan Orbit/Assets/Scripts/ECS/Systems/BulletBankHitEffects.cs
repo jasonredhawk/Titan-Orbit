@@ -438,6 +438,9 @@ namespace TitanOrbit.ECS
                         continue;
                 }
 
+                if (TeamTruces.ShipsAtPeace(ownerNetworkId, (TeamId)ownerTeam, owners[i].NetworkId, states[i].Team))
+                    continue;
+
                 float3 pos = transforms[i].Position;
                 pos.y = 0f;
                 float dist = ToroidalMapEcs.ToroidalDistance(hitPoint, pos, mapW, mapH);
@@ -577,6 +580,10 @@ namespace TitanOrbit.ECS
                     if (ownerTeam != 0 && (byte)states[i].Team == ownerTeam)
                         continue;
                 }
+
+                // A truce covers blasts as well, also when the shot was meant for someone else.
+                if (TeamTruces.ShipsAtPeace(ownerNet, (TeamId)ownerTeam, owners[i].NetworkId, states[i].Team))
+                    continue;
 
                 float3 pos = transforms[i].Position;
                 pos.y = 0f;
@@ -793,6 +800,8 @@ namespace TitanOrbit.ECS
                 if (ownerNet > 0 && drone.OwnerNetworkId == ownerNet)
                     continue;
                 if (ownerTeam != 0 && drone.Team == ownerTeam)
+                    continue;
+                if (TeamTruces.ShipsAtPeace(ownerNet, (TeamId)ownerTeam, drone.OwnerNetworkId, (TeamId)drone.Team))
                     continue;
 
                 float3 pos = drone.Position;
