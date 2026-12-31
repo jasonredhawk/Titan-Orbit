@@ -36,6 +36,15 @@ namespace TitanOrbit.Editor
         readonly MegaShipCatalog _catalog;
         readonly SerializedObject _serialized;
 
+        /// <summary>Parts whose stats are not their part type's. Null means "look again".</summary>
+        List<PartTypeStatsApplier.PartBehind> _behind;
+
+        /// <summary>[UNITY] Goes up with every edit and undo, so the list above is only made when needed.</summary>
+        int _behindAtChange;
+
+        /// <summary>True after the button changed parts, until the next draw reports it.</summary>
+        bool _applied;
+
         public TitanPartsInspectorUI(MegaShipCatalog catalog)
         {
             _catalog = catalog;
@@ -91,9 +100,10 @@ namespace TitanOrbit.Editor
         {
             EditorGUILayout.HelpBox(
                 "Starting stats for each type of Titan part. A new part, or one that changes type, begins with these. "
-                + "Changing them does not touch parts that already have stats. To give a part these numbers, open it "
-                + "on the Parts tab and press Replace With Part Type Stats.",
+                + "Changing them does not touch parts that already have stats until you press the button below. "
+                + "Then press Update Everything to carry the new stats to the Titans.",
                 MessageType.None);
+            DrawApplyButton();
 
             BeginEdits();
             var drawn = new HashSet<string>(StringComparer.Ordinal)
@@ -125,7 +135,35 @@ namespace TitanOrbit.Editor
                 }
             }
 
-            return EndEdits();
+            bool changed = EndEdits() || _applied;
+            _applied = false;
+            return changed;
+        }
+
+        /// <summary>Brings every Titan part in step with its part type, after asking.</summary>
+        void DrawApplyButton()
+        {
+            int change = EditorUtility.GetDirtyCount(_catalog);
+            if (_behind == null || _behindAtChange != change)
+            {
+                _behind = PartTypeStatsApplier.FindBehind(_catalog);
+                _behindAtChange = change;
+            }
+
+            if (!PartTypeStatsApplier.DrawButton(_behind))
+                return;
+
+            // [UNITY] Runs after drawing: a dialog in the middle of drawing upsets the layout.
+            List<PartTypeStatsApplier.PartBehind> behind = _behind;
+            EditorApplication.delayCall += () =>
+            {
+                if (_catalog == null || !PartTypeStatsApplier.Confirm(behind))
+                    return;
+                PartTypeStatsApplier.Apply(_catalog);
+                _behind = null;
+                _applied = true;
+                UnityEditorInternal.InternalEditorUtility.RepaintAllViews();
+            };
         }
 
         void DrawField((string field, string title) item, HashSet<string> drawn)
