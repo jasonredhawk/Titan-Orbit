@@ -306,6 +306,22 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// True when a drifting piece of wreckage is outside what the camera really sees. Pieces float
+        /// above and below the map, so the ground rectangle does not fit them.
+        /// False when the camera is missing, so callers keep drawing.
+        /// </summary>
+        /// <param name="worldPos">Where the piece is drawn, height included.</param>
+        public static bool IsWreckageOutside(float3 worldPos)
+        {
+            if (!TryFrustum(out Plane[] planes))
+                return false;
+
+            // The planes can be one frame old. The pad covers that turn, and the size of a Titan piece.
+            var bounds = new Bounds(worldPos, Vector3.one * PlanetMargin);
+            return !GeometryUtility.TestPlanesAABB(planes, bounds);
+        }
+
+        /// <summary>
         /// True when a bullet at <paramref name="worldPos"/> is outside the gameplay camera
         /// frustum. The ground rectangle expands to the whole map whenever a corner ray
         /// misses y=0 (theatrical tilt, horizon). That must not keep off-screen bolts

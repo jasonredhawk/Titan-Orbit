@@ -13,7 +13,8 @@ namespace TitanOrbit.UI
     /// Order by pointing: a commander clicks a planet on the minimap and picks one of two orders.
     /// Enemy and neutral planets offer ATTACK and BRING TROOPS. Our own offer DEFEND and LEVEL UP.
     /// An order the player already gave for that planet turns into a cancel button.
-    /// A planet that belongs to another team also has a truce button for that team.
+    /// A planet that belongs to another team also has a truce button for that team. END TRUCE must be
+    /// held down like END on the <see cref="TruceCard"/>, so a stray click never breaks a truce.
     /// <para>
     /// [TITAN-ORBIT] The Comms Matrix stays the expert tool. This covers the four orders a team
     /// needs most, in two clicks, without leaving the fight. It sends the same sentence the matrix
@@ -34,6 +35,7 @@ namespace TitanOrbit.UI
         static readonly Color PanelFill = new Color(0.012f, 0.016f, 0.028f, 0.96f);
         static readonly Color RowFill = new Color(0.10f, 0.16f, 0.24f, 0.98f);
         static readonly Color CaptionColor = new Color(0.62f, 0.78f, 0.95f, 0.92f);
+        static readonly Color LabelColor = new Color(0.88f, 0.92f, 0.98f, 1f);
 
         static MinimapOrderMenu s_Instance;
 
@@ -52,8 +54,27 @@ namespace TitanOrbit.UI
         /// <summary>Owner of the clicked planet, for the truce button.</summary>
         TeamId _owner;
 
+        /// <summary>Local player's team when the menu opened.</summary>
+        TeamId _team;
+
         /// <summary>True when the truce button would end or cancel instead of offer or accept.</summary>
         bool _truceEnds;
+
+        /// <summary>True while the truce button says END TRUCE, so it needs a hold instead of a click.</summary>
+        bool _truceNeedsHold;
+
+        Image _truceFace;
+
+        /// <summary>Progress bar inside the truce button. It grows to the right during the hold.</summary>
+        RectTransform _holdBar;
+
+        bool _holding;
+
+        /// <summary>Seconds END TRUCE has been held so far.</summary>
+        float _heldFor;
+
+        /// <summary>The button says HOLD until this time (unscaled). 0 = no hint is showing.</summary>
+        float _hintUntil;
 
         /// <summary>Keeps the minimap's planet lists. Found on the first click, then reused.</summary>
         MinimapEcsEntitySync _map;
@@ -94,6 +115,7 @@ namespace TitanOrbit.UI
         /// <summary>Fills in the two orders that make sense for this owner and places the panel.</summary>
         void Show(MinimapBlipAnchor planet, string planetName, Vector2 screenPoint)
         {
+            StopHold();
             bool ours = EcsGameBridge.TryGetLocalShipState(out ShipState ship) && planet.Team == ship.Team;
             _planetId = planet.PlanetId;
             _planetPosition = planet.transform.position;
@@ -104,21 +126,22 @@ namespace TitanOrbit.UI
                 ours ? "DEFEND" : "ATTACK", ours ? "CANCEL DEFEND" : "CANCEL ATTACK");
             SetOrderRow(1, ours ? BotTaskKind.Upgrade : BotTaskKind.Transport, ours ? "Upgrade" : "Capture",
                 ours ? "LEVEL UP" : "BRING TROOPS", ours ? "CANCEL LEVEL UP" : "CANCEL TROOPS");
+            // Allied planets cannot be captured. The row stays in place, but it is switched off and says so.
+            bool ally = TeamTruces.AtPeace(ship.Team, planet.Team, PlanetConnectionGraphSide.Client);
+            if (ally)
+                SetRow(1, string.Empty, "ALLY: NO CAPTURE");
+            _labels[1].transform.parent.GetComponent<Button>().interactable = !ally;
 
             // --- Truce with the owner ---
+            _team = ship.Team;
             _owner = planet.Team;
-            TruceFeed.Entry truce = TruceFeed.Get(ship.Team, _owner);
-            // The server refuses new truces once two teams are left, and a team can have only one, so do
-            // not offer a dead button. A truce that is still running can always be ended.
-            bool bothFree = TruceFeed.PartnerOf(ship.Team) == TeamId.None && TruceFeed.PartnerOf(_owner) == TeamId.None;
+            TruceFeed.Entry truce = TruceFeed.Get(_team, _owner);
+            // The server refuses new truces once two teams are left, so do not offer a dead button then. A
+            // truce that is still running can always be ended. When either team already has another truce
+            // the button stays, and the server's answer pops up as a banner that says why not.
             bool foreign = !ours && _owner != TeamId.None &&
-                           (truce.Phase != TrucePhase.None || (bothFree && ThreeTeamsLeft()));
-            bool theyAsked = truce.Phase == TrucePhase.Offered && truce.By == _owner;
-            _truceEnds = truce.Phase != TrucePhase.None && !theyAsked;
-            SetRow(TruceRow, string.Empty,
-                theyAsked ? "ACCEPT TRUCE"
-                : truce.Phase == TrucePhase.Offered ? "CANCEL OFFER"
-                : _truceEnds ? "END TRUCE" : "OFFER TRUCE");
+                           (truce.Phase != TrucePhase.None || ThreeTeamsLeft());
+            SetTruceRow(truce);
             _labels[TruceRow].transform.parent.gameObject.SetActive(foreign);
             int rows = foreign ? 3 : 2;
             _panel.sizeDelta = new Vector2(Width, Padding * 2f + 30f + (RowHeight + 4f) * rows);
@@ -180,6 +203,20 @@ namespace TitanOrbit.UI
             _cancels[row] = mine;
         }
 
+        /// <summary>Sets the truce row: accept, offer and cancel on a click, END TRUCE (red) on a hold.</summary>
+        void SetTruceRow(TruceFeed.Entry truce)
+        {
+            bool offered = truce.Phase == TrucePhase.Offered;
+            bool theyAsked = offered && truce.By == _owner;
+            _truceEnds = truce.Phase != TrucePhase.None && !theyAsked;
+            _truceNeedsHold = _truceEnds && !offered;
+            _hintUntil = 0f;
+            SetRow(TruceRow, string.Empty,
+                theyAsked ? "ACCEPT TRUCE" : offered ? "CANCEL OFFER" : _truceEnds ? "END TRUCE" : "OFFER TRUCE");
+            _truceFace.color = _truceNeedsHold ? TruceCard.HoldFace : RowFill;
+            _labels[TruceRow].color = _truceNeedsHold ? TruceCard.HoldCaption : LabelColor;
+        }
+
         /// <summary>Closes on a click elsewhere, after a while, or when the player may no longer order.</summary>
         void Update()
         {
@@ -189,7 +226,70 @@ namespace TitanOrbit.UI
             bool clickedAway = pointer != null && pointer.press.wasPressedThisFrame &&
                                !RectTransformUtility.RectangleContainsScreenPoint(_panel, pointer.position.ReadValue(), null);
             if (clickedAway || Time.unscaledTime > _closeAt || !CanOpen)
-                _panel.gameObject.SetActive(false);
+            {
+                Close();
+                return;
+            }
+
+            if (_holding)
+            {
+                TickHold();
+            }
+            else if (_hintUntil > 0f && Time.unscaledTime > _hintUntil)
+            {
+                _hintUntil = 0f;
+                _labels[TruceRow].text = "END TRUCE";
+            }
+        }
+
+        /// <summary>Hides the menu. A hold that was still running does not count.</summary>
+        void Close()
+        {
+            StopHold();
+            _panel.gameObject.SetActive(false);
+        }
+
+        /// <summary>The release can get lost when the window loses focus, so stop the hold here.</summary>
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                StopHold();
+        }
+
+        /// <summary>The truce button was pressed. Only END TRUCE starts a hold; the rest waits for the click.</summary>
+        void PressTruce()
+        {
+            if (!_truceNeedsHold)
+                return;
+            _holding = true;
+            _heldFor = 0f;
+            _labels[TruceRow].text = "HOLD";
+            _closeAt = Time.unscaledTime + OpenSeconds; // The menu must not time out during the hold.
+        }
+
+        /// <summary>Fills the progress bar and ends the truce once the button was held long enough.</summary>
+        void TickHold()
+        {
+            // Capped per frame: a hitch during a short tap must not count as a long hold.
+            _heldFor += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (_heldFor < TruceCard.EndHoldSeconds)
+            {
+                _holdBar.anchorMax = new Vector2(_heldFor / TruceCard.EndHoldSeconds, 1f);
+                return;
+            }
+
+            TeamObjectiveRpcClient.TryTruce(_owner, true);
+            Close();
+        }
+
+        /// <summary>Stops a hold and empties its bar. HOLD stays readable for a moment as a hint.</summary>
+        void StopHold()
+        {
+            if (!_holding)
+                return;
+            _holding = false;
+            _holdBar.anchorMax = new Vector2(0f, 1f);
+            _hintUntil = Time.unscaledTime + TruceCard.HintSeconds;
         }
 
         /// <summary>Sends the chosen order. While jammed the menu stays open and its title says why.</summary>
@@ -197,20 +297,32 @@ namespace TitanOrbit.UI
         {
             if (row == TruceRow)
             {
+                if (_truceNeedsHold)
+                    return;
+
+                // The other team may have accepted while CANCEL OFFER was showing. That click must not end
+                // the new truce, so the button turns into END TRUCE instead.
+                TruceFeed.Entry truce = TruceFeed.Get(_team, _owner);
+                if (_truceEnds && truce.Phase == TrucePhase.Active)
+                {
+                    SetTruceRow(truce);
+                    return;
+                }
+
                 TeamObjectiveRpcClient.TryTruce(_owner, _truceEnds);
-                _panel.gameObject.SetActive(false);
+                Close();
                 return;
             }
 
             if (_cancels[row] != 0)
             {
                 TeamObjectiveRpcClient.TryCancel(_cancels[row]);
-                _panel.gameObject.SetActive(false);
+                Close();
                 return;
             }
 
             if (TeamObjectiveRpcClient.TryOrder(_verbs[row], _planetId, _planetPosition))
-                _panel.gameObject.SetActive(false);
+                Close();
             else if (ShipCommsRpcClient.IsLocalShipJammed())
                 _title.text = "JAMMED: LEAVE ENEMY SPACE";
         }
@@ -249,9 +361,21 @@ namespace TitanOrbit.UI
                 button.targetGraphic = face;
                 button.navigation = new Navigation { mode = Navigation.Mode.None };
                 button.onClick.AddListener(() => Choose(row));
-                _labels[i] = Label(face.rectTransform, font, 21f, new Color(0.88f, 0.92f, 0.98f, 1f));
+                _labels[i] = Label(face.rectTransform, font, 21f, LabelColor);
                 Place(_labels[i].rectTransform, 0f, 0f, Width - Padding * 2f, RowHeight);
+                if (i == TruceRow)
+                    _truceFace = face;
             }
+
+            // --- Hold for END TRUCE ---
+            _truceFace.gameObject.AddComponent<TruceCard.HoldRelay>().Bind(PressTruce, StopHold);
+            Image bar = Box(_truceFace.rectTransform, "HoldBar", TruceCard.HoldProgress);
+            bar.raycastTarget = false;
+            _holdBar = bar.rectTransform;
+            _holdBar.SetAsFirstSibling(); // Behind the label.
+            Place(_holdBar, 0f, 0f, 0f, 0f);
+            _holdBar.anchorMin = Vector2.zero;
+            _holdBar.anchorMax = new Vector2(0f, 1f); // X is the progress, 0 to 1.
 
             _panel.gameObject.SetActive(false);
         }

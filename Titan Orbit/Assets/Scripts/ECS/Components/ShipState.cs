@@ -107,9 +107,10 @@ namespace TitanOrbit.ECS
         [GhostField] public bool IsDead;
 
         /// <summary>
-        /// [TITAN-ORBIT] True when this player is out of the match: they died and their team
-        /// owns zero planets, so there is no legal respawn world. Ghosted so dedicated clients
-        /// can show the personal game-over overlay. Server never respawns an eliminated hull.
+        /// [TITAN-ORBIT] True when this player is out of the match: their team lost its capital, so
+        /// the ship was destroyed and there is no legal respawn world. Ghosted so dedicated clients
+        /// can show the personal game-over overlay and keep the wreckage for the rest of the match.
+        /// Server never respawns an eliminated hull.
         /// </summary>
         [GhostField] public bool IsEliminated;
 
@@ -589,6 +590,13 @@ namespace TitanOrbit.ECS
         /// <summary>Network id of the ship in the last <see cref="ShipHits"/>. 0 until the first.</summary>
         [GhostField]
         public int LastShipHitBy;
+
+        /// <summary>
+        /// Yaw the flight step added this tick, in radians. The contact solve of the same tick
+        /// reads it to work out how hard the turning hull presses on what it touches. Written
+        /// again every tick, so it is not sent.
+        /// </summary>
+        public float TurnStep;
     }
 
     /// <summary>[ECS/DOTS] Marker — entity is a player or AI starship (used in queries across all ship systems).</summary>

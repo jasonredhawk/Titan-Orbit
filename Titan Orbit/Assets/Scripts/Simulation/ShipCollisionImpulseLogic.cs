@@ -32,7 +32,7 @@ namespace TitanOrbit.Simulation
     /// The next motor step keeps the solved velocity. It must not cancel it.
     /// </para>
     /// </summary>
-    public static class ShipCollisionImpulseLogic
+    public static partial class ShipCollisionImpulseLogic
     {
         /// <summary>
         /// Default ship↔ship bounce (0 = sticky merge along the normal, 1 = perfectly elastic).
@@ -346,6 +346,11 @@ namespace TitanOrbit.Simulation
             public float AccumulatedNormal;
             public float AccumulatedTangent;
             public byte StartedInside;
+            /// <summary>
+            /// 1 when a turn pressed these hulls together this tick. <see cref="Penetration"/> is
+            /// then only the overlap that was there before the turn, past the resting depth.
+            /// </summary>
+            public byte TurnPressed;
         }
 
         /// <summary>
@@ -541,6 +546,16 @@ namespace TitanOrbit.Simulation
                     contact.MotionA, n, velocityA, contact.HitTime, false, 0f, mB * share, dt, clearOverlap: true);
                 deltaPositionB = ContactDeparture(
                     contact.MotionB, -n, velocityB, contact.HitTime, false, 0f, mA * share, dt, clearOverlap: true);
+                return;
+            }
+
+            // A turn holds the hulls together. The turn solve already pushed them, so only old
+            // overlap is left, and a gap here would let the nose swing through it for free.
+            if (contact.TurnPressed != 0)
+            {
+                float old = math.clamp(contact.Penetration, 0f, RestingSeparationStep);
+                deltaPositionA = n * (old * mB * share);
+                deltaPositionB = -n * (old * mA * share);
                 return;
             }
 
@@ -1622,6 +1637,9 @@ namespace TitanOrbit.Simulation
             SurfaceCorrection(
                 motion, normal, hitTime, startedInside, endPenetration, bounceScale, out float3 delta);
             result.DeltaPosition = delta;
+            result.StartedInside = startedInside;
+            result.Penetration = endPenetration;
+            result.BounceScale = bounceScale;
             return result;
         }
 
@@ -1634,6 +1652,12 @@ namespace TitanOrbit.Simulation
             public float ClosingSpeed;
             public bool Hit;
             public bool PunchThrough;
+            /// <summary>True when the hull was already touching at the start of the step.</summary>
+            public bool StartedInside;
+            /// <summary>Overlap at the end of the step. Only set when <see cref="StartedInside"/>.</summary>
+            public float Penetration;
+            /// <summary><see cref="WallBounceScale"/> of this touch.</summary>
+            public float BounceScale;
         }
 
         /// <summary>

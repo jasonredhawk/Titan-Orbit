@@ -1032,7 +1032,10 @@ namespace TitanOrbit.ECS
         /// <summary><see cref="TrucePhase"/> byte.</summary>
         public byte Phase;
 
-        /// <summary>Team that offered, refused or ended it. 0 when no team did.</summary>
+        /// <summary>
+        /// Team that offered, refused or ended it. 0 when no team did. For
+        /// <see cref="TrucePhase.AlreadyAllied"/> the team that already has a truce.
+        /// </summary>
         public byte By;
 
         /// <summary>1 = a reminder for players who just joined. No banner, no sound.</summary>

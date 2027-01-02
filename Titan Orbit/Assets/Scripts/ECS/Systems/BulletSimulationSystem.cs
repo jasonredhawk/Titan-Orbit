@@ -29,8 +29,9 @@ namespace TitanOrbit.ECS
     /// cursor barrel, then steps. Empty mount buffer = unarmed.
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Ships cannot fire while <see cref="ShipOrbitState.InOrbitRing"/> is true —
-    /// orbit rings are movement / people-transport / tractor zones only. The same lock applies
+    /// [TITAN-ORBIT] Ships may fire from a planet's orbit ring. The trigger takes them out of
+    /// orbit (<see cref="ShipPhysicsDriveLogic"/>) and restarts the troop wait
+    /// (<see cref="PeopleTransportDispatchSystem"/>). Guns are locked only
     /// while <see cref="ShipMoonDockState.IsFullyLanded"/>: a muzzle inside the moon body
     /// would spawn a bolt that dies on the first segment and only show the impact flash.
     /// </para>
@@ -377,7 +378,7 @@ namespace TitanOrbit.ECS
                     continue;
 
                 // --- Per-barrel ready delay (each barrel counts down its own shot) ---
-                // [TITAN-ORBIT] The delay keeps ticking in orbit, while shocked, and while
+                // [TITAN-ORBIT] The delay keeps ticking while landed, while shocked, and while
                 // Fire is up, so a square can be full before the next legal shot.
                 // It does not spend hull energy. A shot spends energy only when it fires.
                 ShipWeaponFireLogic.TickMountCooldowns(mounts, dt);
@@ -387,17 +388,15 @@ namespace TitanOrbit.ECS
                 bool ownerShocked = SystemAPI.HasComponent<ShipElectricShockState>(entity) &&
                                     SystemAPI.GetComponentRO<ShipElectricShockState>(entity).ValueRO
                                         .IsActive(serverElapsed);
-                bool ownerInOrbit = SystemAPI.HasComponent<ShipOrbitState>(entity) &&
-                                    SystemAPI.GetComponentRO<ShipOrbitState>(entity).ValueRO.InOrbitRing;
                 // Fully landed hulls sit on the moon body. A shot from there dies at the
                 // muzzle and only the impact flash shows. Takeoff clears IsFullyLanded.
                 bool ownerLandedOnMoon = SystemAPI.HasComponent<ShipMoonDockState>(entity) &&
                                          SystemAPI.GetComponentRO<ShipMoonDockState>(entity).ValueRO.IsFullyLanded;
                 // Held, not "pressed this tick": a client under 60 FPS skips commands.
                 bool fireDown = input.ValueRO.IsFireDown();
-                bool ownerMayFire = fireDown && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
+                bool ownerMayFire = fireDown && !ownerShocked && !ownerLandedOnMoon;
 
-                // The square fills on its own timer even when Fire is up, in orbit, or shocked.
+                // The square fills on its own timer even when Fire is up, landed, or shocked.
                 // Only the shot is blocked.
                 if (!isMega && !fireDown)
                 {

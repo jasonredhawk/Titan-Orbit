@@ -46,6 +46,11 @@ namespace TitanOrbit.Game
             /// <summary>True when the player holds a command seat, so orders and team truces are theirs to give.</summary>
             public bool IsCommander;
 
+            /// <summary>
+            /// All, Team or Commander, as it will really go out. Only Commander gives orders.
+            /// </summary>
+            public ShipCommsChannel Channel;
+
             /// <summary>The player's team.</summary>
             public TeamId Team;
 
@@ -61,6 +66,7 @@ namespace TitanOrbit.Game
         {
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
             var draft = new Draft { Said = said, IsCommander = TeamObjectiveRpcClient.IsCommander() };
+            draft.Channel = TeamCommanderRules.ResolveChannel(ShipCommsClientState.Channel, draft.IsCommander);
             if (EcsGameBridge.TryGetLocalShipState(out ShipState ship))
                 draft.Team = ship.Team;
 
@@ -102,7 +108,9 @@ namespace TitanOrbit.Game
             draft.Audience = draft.Meaning.AudienceFor(
                 chosen, BotShipIds.IsBot(chosen),
                 chosen > 0 && ShipCommsTargets.ShipTeam(chosen) == draft.Team,
-                message.PlanetId, ShipCommsTargets.IsOurs(message.PlanetId, draft.Team), draft.IsCommander);
+                message.PlanetId, ShipCommsTargets.IsOurs(message.PlanetId, draft.Team),
+                ShipCommsTargets.IsAllyPlanet(message.PlanetId, draft.Team),
+                draft.Channel == ShipCommsChannel.Commander);
 
             // Turrets that cannot grow any further make no order. The server checks the same.
             if (draft.Meaning.Order == CommsOrder.Upgrade && draft.Meaning.NamesTurret
@@ -111,10 +119,13 @@ namespace TitanOrbit.Game
 
             bool teamOrder = draft.Audience == CommsAudience.Team;
             message.Everyone = teamOrder ? (byte)1 : (byte)0;
-            message.TeamOnly = (byte)TeamCommanderRules.ResolveDeliveryChannel(ShipCommsClientState.Channel, teamOrder);
-            // "Red Ally" from anyone but a commander is only an idea for their own team. The server does the same.
-            if (!draft.IsCommander && (draft.Meaning.OffersTruce || draft.Meaning.EndsTruce))
-                message.TeamOnly = (byte)ShipCommsChannel.Team;
+            // "Red Ally" from anyone but a commander is only an idea for their own team, and "You Ally" is
+            // personal, so it is never gold. The server does the same.
+            bool teamTruce = draft.Meaning.OffersTruce || draft.Meaning.EndsTruce;
+            bool personal = message.YouNetworkId > 0 && (draft.Meaning.OffersPlayerTruce || draft.Meaning.EndsPlayerTruce);
+            if ((teamTruce && !draft.IsCommander) || (personal && draft.Channel == ShipCommsChannel.Commander))
+                draft.Channel = ShipCommsChannel.Team;
+            message.TeamOnly = (byte)draft.Channel;
             draft.Message = message;
             return draft;
         }
@@ -176,9 +187,14 @@ namespace TitanOrbit.Game
             if (meaning.Order == CommsOrder.None)
             {
                 tone = CommsTone.Quiet;
-                return ShipCommsClientState.Channel == ShipCommsChannel.All
-                    ? "Message to everyone, enemies too"
-                    : "Message to your team";
+                return DescribeReaders(draft.Channel);
+            }
+
+            // --- A commander who only wants to talk ---
+            if (draft.IsCommander && draft.Channel != ShipCommsChannel.Commander)
+            {
+                tone = CommsTone.Quiet;
+                return DescribeReaders(draft.Channel) + ". Pick COMMAND to make it an order";
             }
 
             string task = DescribeTask(in draft);
@@ -209,8 +225,16 @@ namespace TitanOrbit.Game
                 string name = ShipCommsTargets.PlanetName(planetId);
                 if (ours && meaning.Order == CommsOrder.Capture)
                     return name + " is already ours";
+                if (meaning.Order == CommsOrder.Capture && ShipCommsTargets.IsAllyPlanet(planetId, draft.Team))
+                    return name + " is an ally's. We don't capture allied planets";
+                if (!ours && meaning.Order == CommsOrder.Regroup)
+                    return name + " is not our planet. Regroup at one of ours";
                 if (!ours && (meaning.Order == CommsOrder.Defend || meaning.Order == CommsOrder.Upgrade))
                     return name + " is not our planet";
+            }
+            else if (meaning.Order == CommsOrder.Regroup)
+            {
+                return "We have no planet to regroup at";
             }
 
             if (meaning.Order == CommsOrder.Upgrade && meaning.NamesTurret && (planetId <= 0 || EcsGameBridge.AreTurretsAtCap(planetId)))
@@ -226,6 +250,12 @@ namespace TitanOrbit.Game
 
             return "Just a message. That ship is on the wrong side for this";
         }
+
+        /// <summary>Who reads a sentence that is not an order.</summary>
+        static string DescribeReaders(ShipCommsChannel channel) =>
+            channel == ShipCommsChannel.All ? "Message to everyone, enemies too"
+            : channel == ShipCommsChannel.Commander ? "Message to your team, in command gold"
+            : "Message to your team";
 
         /// <summary>The job in plain words: "defend Helios (under attack)".</summary>
         static string DescribeTask(in Draft draft)
@@ -261,6 +291,8 @@ namespace TitanOrbit.Game
                 case CommsOrder.Upgrade:
                     return place.Length > 0 ? "bring gems to level up " + place
                         : draft.Meaning.NamesYou ? "buy its next ship" : "level up our planets";
+                case CommsOrder.Regroup:
+                    return place.Length > 0 ? "come to " + place + " and load troops" : "regroup";
                 default:
                     return "follow " + ship;
             }
@@ -275,6 +307,12 @@ namespace TitanOrbit.Game
             {
                 tone = CommsTone.Quiet;
                 return "You suggest this to your team. Only commanders make truces with " + name;
+            }
+
+            if (draft.Channel == ShipCommsChannel.Team)
+            {
+                tone = CommsTone.Quiet;
+                return "You suggest this to your team. Pick COMMAND to really do it";
             }
 
             tone = CommsTone.Problem;

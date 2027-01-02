@@ -3,7 +3,7 @@ using TitanOrbit.Core;
 
 namespace TitanOrbit.Data
 {
-    /// <summary>The six things a team can be told to do. One per button in the card's order row.</summary>
+    /// <summary>The seven things a team can be told to do. One per button in the card's order row.</summary>
     public enum CommsOrder : byte
     {
         None = 0,
@@ -13,6 +13,9 @@ namespace TitanOrbit.Data
         Mine = 4,
         Upgrade = 5,
         Follow = 6,
+
+        /// <summary>Everyone comes to one of our planets, loads troops there and waits.</summary>
+        Regroup = 7,
     }
 
     /// <summary>Who carries out an order.</summary>
@@ -118,21 +121,28 @@ namespace TitanOrbit.Data
         /// <param name="shipIsFriend">True when it is alive and on the speaker's team.</param>
         /// <param name="planetId">Planet the sentence is about. 0 when there is none.</param>
         /// <param name="planetIsOurs">True when the speaker's team owns that planet.</param>
+        /// <param name="planetIsAlly">True when a team with a truce with the speaker's team owns it.</param>
         /// <param name="isCommander">True when the speaker holds a command seat.</param>
         public CommsAudience AudienceFor(
-            int chosenShip, bool shipIsAi, bool shipIsFriend, int planetId, bool planetIsOurs, bool isCommander)
+            int chosenShip, bool shipIsAi, bool shipIsFriend, int planetId, bool planetIsOurs, bool planetIsAlly,
+            bool isCommander)
         {
             // Without a command seat the words are only a message, even to a single AI ship.
             if (Order == CommsOrder.None || !isCommander)
                 return CommsAudience.Nobody;
 
             // --- Orders that make no sense for that planet ---
-            // We cannot capture our own planet, or defend and level up someone else's.
+            // We cannot capture our own planet or an ally's, or defend and level up someone else's.
+            // Regroup always needs a planet of ours, because only those give us troops.
+            if (Order == CommsOrder.Regroup && planetId <= 0)
+                return CommsAudience.Nobody;
             if (planetId > 0)
             {
-                if (Order == CommsOrder.Capture && planetIsOurs)
+                if (Order == CommsOrder.Capture && (planetIsOurs || planetIsAlly))
                     return CommsAudience.Nobody;
-                if ((Order == CommsOrder.Defend || Order == CommsOrder.Upgrade) && !planetIsOurs)
+                bool needsOurs = Order == CommsOrder.Defend || Order == CommsOrder.Upgrade
+                                 || Order == CommsOrder.Regroup;
+                if (needsOurs && !planetIsOurs)
                     return CommsAudience.Nobody;
             }
 
@@ -150,9 +160,12 @@ namespace TitanOrbit.Data
             return CommsAudience.Team;
         }
 
-        /// <summary>True when the order is about the chosen ship: "Follow You", "Attack Enemy".</summary>
+        /// <summary>
+        /// True when the order is about the chosen ship: "Follow You", "Attack Enemy". Regroup is always
+        /// about a planet.
+        /// </summary>
         public bool IsAboutShip(int chosenShip) =>
-            chosenShip > 0 && !SpokenToYou && (NamesYou || (Order == CommsOrder.Attack && AboutEnemy));
+            chosenShip > 0 && !SpokenToYou && Order != CommsOrder.Regroup && (NamesYou || (Order == CommsOrder.Attack && AboutEnemy));
 
         /// <summary>Reads one sentence. Cheap enough to call whenever the player changes a word.</summary>
         /// <param name="words">Word list the bytes point into.</param>
@@ -325,6 +338,7 @@ namespace TitanOrbit.Data
             if (Same(label, "Mine")) return CommsOrder.Mine;
             if (Same(label, "Upgrade")) return CommsOrder.Upgrade;
             if (Same(label, "Follow")) return CommsOrder.Follow;
+            if (Same(label, "Regroup")) return CommsOrder.Regroup;
             return CommsOrder.None;
         }
 

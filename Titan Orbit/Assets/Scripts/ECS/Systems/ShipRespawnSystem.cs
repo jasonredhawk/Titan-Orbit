@@ -52,8 +52,8 @@ namespace TitanOrbit.ECS
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
             // --- Elimination: dead + zero friendly planets = out of the match ---
-            // Alive ships keep flying even if the last planet just flipped. Elimination is
-            // a death-time rule so a last-stand dogfight is still possible.
+            // EliminatedTeamShipSystem already destroys the whole fleet when a capital falls. This
+            // is the net under it, so a dead ship with nowhere to go never waits for a respawn.
             MarkEliminatedShips(ref state, em);
 
             // AI-flown player hulls. Bots are revived in BotShipSpawnSystem (runs after this).

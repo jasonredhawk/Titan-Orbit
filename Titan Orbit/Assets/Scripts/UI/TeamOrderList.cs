@@ -11,7 +11,7 @@ namespace TitanOrbit.UI
 {
     /// <summary>
     /// The team's running orders as a short list beside the health bars, one slim row each:
-    /// "1 ATTACK KRYOS +150". Up to four, because each command seat can keep one going.
+    /// "1 ATTACK KRYOS +150". Usually one, or one per commander when a team has several.
     /// <para>
     /// [TITAN-ORBIT] New players should be able to answer "what is my team trying to do?" at any
     /// moment. Chat words fade in seconds, so this list is the answer that stays. It must also stay
@@ -348,6 +348,7 @@ namespace TitanOrbit.UI
                 case BotTaskKind.Attack: text = place.Length > 0 ? "Attack " + place : "Attack"; break;
                 case BotTaskKind.Defend: text = place.Length > 0 ? "Defend " + place : "Defend your leader"; break;
                 case BotTaskKind.Follow: text = "Follow your leader"; break;
+                case BotTaskKind.Regroup: text = place.Length > 0 ? "Regroup at " + place : "Regroup"; break;
                 case BotTaskKind.Hold: text = "Hold position"; break;
                 case BotTaskKind.Advance: text = "Advance"; break;
                 default: text = "Follow orders"; break;

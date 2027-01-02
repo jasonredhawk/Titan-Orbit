@@ -26,6 +26,13 @@ namespace TitanOrbit.ECS
 
         /// <summary>The other team said no.</summary>
         Declined = 5,
+
+        /// <summary>
+        /// The offer was not made, because <see cref="TruceRpc.By"/> already has a truce with someone
+        /// else and a team can have only one. <see cref="TruceRpc.TeamA"/> asked. Only the player who
+        /// asked hears this.
+        /// </summary>
+        AlreadyAllied = 6,
     }
 
     /// <summary>
@@ -35,7 +42,8 @@ namespace TitanOrbit.ECS
     /// used to be only words. A truce gives those words a rule. There are two kinds:
     /// <list type="bullet">
     /// <item>Between two teams: none of their ships can hurt each other, their turrets hold fire, their
-    /// AI ships leave each other alone, and they can talk inside each other's triangles.</item>
+    /// AI ships leave each other alone, they cannot capture each other's planets, and they can talk
+    /// inside each other's triangles.</item>
     /// <item>Between two players: only those two ships cannot hurt each other. Nothing else changes, so
     /// their teammates, turrets and jamming are as dangerous as before.</item>
     /// </list>
@@ -57,6 +65,9 @@ namespace TitanOrbit.ECS
 
             /// <summary>True ends the truce. False offers one, or accepts the other team's offer.</summary>
             public bool End;
+
+            /// <summary>Network id of the commander who asked, so a refusal can go back to them.</summary>
+            public int Asker;
         }
 
         /// <summary>A request waiting for <see cref="PlayerTruceSystem"/>.</summary>
@@ -196,13 +207,13 @@ namespace TitanOrbit.ECS
         /// Server: a ship of <paramref name="attacker"/> hurt a planet, moon or turret of
         /// <paramref name="owner"/>. Costs nothing unless the two have a truce.
         /// </summary>
-        public static void ReportAttack(TeamId attacker, TeamId owner, int weight = 1)
+        public static void ReportAttack(TeamId attacker, TeamId owner)
         {
             if (!AtPeaceOnServer(attacker, owner))
                 return;
             uint bit = PairBit(attacker, owner);
             s_Hits.TryGetValue(bit, out int hits);
-            s_Hits[bit] = hits + weight;
+            s_Hits[bit] = hits + 1;
         }
 
         /// <summary>Server: takes and resets the hit count for a pair.</summary>

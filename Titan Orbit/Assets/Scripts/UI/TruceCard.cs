@@ -3,6 +3,7 @@ using TitanOrbit.ECS;
 using TitanOrbit.Game;
 using TMPro;
 using UnityEngine;
+using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
 namespace TitanOrbit.UI
@@ -12,6 +13,8 @@ namespace TitanOrbit.UI
     /// "BLUE OFFERS A TRUCE" with YES and NO. Truces between other teams are listed too, because
     /// knowing who works together is half of the strategy. The player's own truces with single players
     /// come first, because nobody else can answer those.
+    /// END must be held down for <see cref="EndHoldSeconds"/>, like the ability RESET chips, so a stray
+    /// click never breaks a truce. YES, NO and CANCEL stay plain clicks.
     /// Client presentation only. Reads <see cref="TruceFeed"/>; the server decides
     /// (<see cref="TeamTruceSystem"/>).
     /// </summary>
@@ -22,10 +25,24 @@ namespace TitanOrbit.UI
         const float RowWidth = 330f;
         const float RowHeight = 38f;
 
+        /// <summary>
+        /// How long END must be held before the truce starts to end. <see cref="MinimapOrderMenu"/> uses
+        /// the same time and colors, so both buttons feel the same.
+        /// </summary>
+        internal const float EndHoldSeconds = 2f;
+
+        /// <summary>How long the button still says HOLD after a press that was too short.</summary>
+        internal const float HintSeconds = 1f;
+
         static readonly Color PanelFill = new Color(0.012f, 0.016f, 0.028f, 0.92f);
         static readonly Color ButtonFill = new Color(0.10f, 0.16f, 0.24f, 0.98f);
         static readonly Color BodyColor = new Color(0.88f, 0.92f, 0.98f, 1f);
         static readonly Color CaptionColor = new Color(0.62f, 0.78f, 0.95f, 0.92f);
+
+        // END looks like the ability RESET chip (ShipAttributeUpgradeHUD), because it works the same way.
+        internal static readonly Color HoldFace = new Color(0.18f, 0.05f, 0.07f, 0.98f);
+        internal static readonly Color HoldProgress = new Color(0.86f, 0.22f, 0.24f, 0.85f);
+        internal static readonly Color HoldCaption = new Color(0.96f, 0.74f, 0.74f, 1f);
 
         /// <summary>Widgets of one row, plus what it currently means.</summary>
         sealed class Row
@@ -37,6 +54,22 @@ namespace TitanOrbit.UI
             public Button Yes;
             public Button No;
             public TextMeshProUGUI NoLabel;
+            public Image NoFace;
+
+            /// <summary>Progress bar inside the No button. It grows to the right while END is held.</summary>
+            public RectTransform HoldBar;
+
+            /// <summary>True while the No button says END, so it needs a hold instead of a click.</summary>
+            public bool IsEnd;
+
+            /// <summary>
+            /// True when the current press began on END. The row can change its meaning before the release,
+            /// and that release must not count as a click on NO or CANCEL.
+            /// </summary>
+            public bool PressedOnEnd;
+
+            /// <summary>The button says HOLD instead of END until this time (unscaled).</summary>
+            public float HintUntil;
 
             /// <summary>Team the buttons are about, or None on a player's row.</summary>
             public TeamId Other;
@@ -51,6 +84,16 @@ namespace TitanOrbit.UI
         int _shownVersion = -1;
         int _shownSecond = -1;
         bool _shownMayAnswer;
+
+        /// <summary>Row whose END is held down, or -1.</summary>
+        int _holdRow = -1;
+
+        /// <summary>Seconds END has been held so far.</summary>
+        float _heldFor;
+
+        /// <summary>Who the held truce is with. Rows can move, and the hold must not end another truce.</summary>
+        TeamId _holdTeam;
+        int _holdPlayer;
 
         /// <summary>Clears the static when entering Play without a domain reload.</summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
@@ -77,6 +120,7 @@ namespace TitanOrbit.UI
                            && !PlayerEliminatedScreenController.IsShowing && !MatchEndScreenController.IsShowing;
             if (!visible)
             {
+                StopHold();
                 if (_canvas != null && _canvas.activeSelf)
                     _canvas.SetActive(false);
                 return;
@@ -90,12 +134,83 @@ namespace TitanOrbit.UI
             // Only commanders get the buttons. Everyone else still sees what is going on.
             bool mayAnswer = TeamObjectiveRpcClient.IsCommander();
             int second = (int)Time.unscaledTime;
-            if (_shownVersion == TruceFeed.Version && _shownSecond == second && _shownMayAnswer == mayAnswer)
+            if (_shownVersion != TruceFeed.Version || _shownSecond != second || _shownMayAnswer != mayAnswer)
+            {
+                _shownVersion = TruceFeed.Version;
+                _shownSecond = second;
+                _shownMayAnswer = mayAnswer;
+                Paint(mayAnswer);
+            }
+
+            // After painting, so the hold always sees what the row means right now.
+            TickHold();
+        }
+
+        /// <summary>The release can get lost when the window loses focus, so stop the hold here.</summary>
+        void OnApplicationFocus(bool focused)
+        {
+            if (!focused)
+                StopHold();
+        }
+
+        /// <summary>The No button was pressed. On END this starts the hold; NO and CANCEL wait for the click.</summary>
+        void PressNo(int index)
+        {
+            StopHold();
+            Row row = _rows[index];
+            row.PressedOnEnd = row.IsEnd;
+            if (!row.IsEnd)
                 return;
-            _shownVersion = TruceFeed.Version;
-            _shownSecond = second;
-            _shownMayAnswer = mayAnswer;
-            Paint(mayAnswer);
+            _holdRow = index;
+            _heldFor = 0f;
+            _holdTeam = row.Other;
+            _holdPlayer = row.OtherPlayer;
+            row.HintUntil = float.MaxValue;
+            row.NoLabel.text = "HOLD";
+        }
+
+        /// <summary>The No button was clicked. Only NO and CANCEL answer to that; END needs the hold.</summary>
+        void ClickNo(int index)
+        {
+            Row row = _rows[index];
+            if (!row.IsEnd && !row.PressedOnEnd)
+                Answer(index, true);
+        }
+
+        /// <summary>Fills the progress bar and ends the truce once END was held long enough.</summary>
+        void TickHold()
+        {
+            if (_holdRow < 0)
+                return;
+            int index = _holdRow;
+            Row row = _rows[index];
+            if (!row.IsEnd || row.Other != _holdTeam || row.OtherPlayer != _holdPlayer)
+            {
+                StopHold();
+                return;
+            }
+
+            // Capped per frame: a hitch during a short tap must not count as a long hold.
+            _heldFor += Mathf.Min(Time.unscaledDeltaTime, 0.1f);
+            if (_heldFor < EndHoldSeconds)
+            {
+                row.HoldBar.anchorMax = new Vector2(_heldFor / EndHoldSeconds, 1f);
+                return;
+            }
+
+            StopHold();
+            Answer(index, true);
+        }
+
+        /// <summary>Stops a hold and empties its bar. HOLD stays readable for a moment as a hint.</summary>
+        void StopHold()
+        {
+            if (_holdRow < 0)
+                return;
+            Row row = _rows[_holdRow];
+            _holdRow = -1;
+            row.HoldBar.anchorMax = new Vector2(0f, 1f);
+            row.HintUntil = Time.unscaledTime + HintSeconds;
         }
 
         /// <summary>Fills the rows from the feed.</summary>
@@ -110,7 +225,11 @@ namespace TitanOrbit.UI
                 if (row.Root.activeSelf != used)
                     row.Root.SetActive(used);
                 if (!used)
+                {
+                    row.IsEnd = false;
                     continue;
+                }
+
                 if (i < players)
                 {
                     PaintPlayer(row, TruceFeed.Players[i]);
@@ -129,8 +248,7 @@ namespace TitanOrbit.UI
                 row.SwatchA.color = entry.A.ToColor();
                 row.SwatchB.color = entry.B.ToColor();
                 row.Yes.gameObject.SetActive(offeredToMe && mayAnswer);
-                row.No.gameObject.SetActive(mayAnswer && involved && entry.Phase != TrucePhase.Ending);
-                row.NoLabel.text = offeredToMe ? "NO" : entry.Phase == TrucePhase.Offered ? "CANCEL" : "END";
+                PaintNo(row, mayAnswer && involved && entry.Phase != TrucePhase.Ending, entry.Phase, offeredToMe);
 
                 string text;
                 if (!involved)
@@ -160,13 +278,24 @@ namespace TitanOrbit.UI
             // Both swatches in their color: this is about one ship, not about two teams.
             row.SwatchA.color = row.SwatchB.color = ShipCommsTargets.ShipTeam(entry.OtherId).ToColor();
             row.Yes.gameObject.SetActive(offeredToMe);
-            row.No.gameObject.SetActive(entry.Phase != TrucePhase.Ending);
-            row.NoLabel.text = offeredToMe ? "NO" : entry.Phase == TrucePhase.Offered ? "CANCEL" : "END";
+            PaintNo(row, entry.Phase != TrucePhase.Ending, entry.Phase, offeredToMe);
             row.Label.text = offeredToMe ? name + " OFFERS TRUCE  " + left
                 : entry.Phase == TrucePhase.Offered ? "TRUCE OFFERED TO " + name + "  " + left
                 : entry.Phase == TrucePhase.Ending ? "TRUCE WITH " + name + " ENDS IN " + left
                 : "TRUCE WITH " + name;
             FitLabel(row);
+        }
+
+        /// <summary>The button that says no: NO or CANCEL on a click, END (red) on a hold.</summary>
+        static void PaintNo(Row row, bool shown, TrucePhase phase, bool offeredToMe)
+        {
+            row.No.gameObject.SetActive(shown);
+            row.IsEnd = shown && phase == TrucePhase.Active;
+            row.NoFace.color = row.IsEnd ? HoldFace : ButtonFill;
+            row.NoLabel.color = row.IsEnd ? HoldCaption : CaptionColor;
+            row.NoLabel.text = offeredToMe ? "NO"
+                : phase == TrucePhase.Offered ? "CANCEL"
+                : Time.unscaledTime < row.HintUntil ? "HOLD" : "END";
         }
 
         /// <summary>The label uses whatever room the buttons leave.</summary>
@@ -219,7 +348,15 @@ namespace TitanOrbit.UI
                 row.No = MakeButton(rt, font, "No", RowWidth - 70f, 64f, out row.NoLabel);
                 row.Yes = MakeButton(rt, font, "Yes", RowWidth - 128f, 52f, out TextMeshProUGUI yes);
                 yes.text = "YES";
-                row.No.onClick.AddListener(() => Answer(index, true));
+                row.No.onClick.AddListener(() => ClickNo(index));
+                row.No.gameObject.AddComponent<HoldRelay>().Bind(() => PressNo(index), StopHold);
+                row.NoFace = (Image)row.No.targetGraphic;
+                Image bar = Box(row.NoFace.rectTransform, "HoldBar", HoldProgress, 0f, 0f, 0f, 0f);
+                bar.raycastTarget = false;
+                row.HoldBar = bar.rectTransform;
+                row.HoldBar.SetAsFirstSibling(); // Behind the label.
+                row.HoldBar.anchorMin = Vector2.zero;
+                row.HoldBar.anchorMax = new Vector2(0f, 1f); // X is the progress, 0 to 1.
                 row.Yes.onClick.AddListener(() => Answer(index, false));
                 _rows[i] = row;
             }
@@ -269,6 +406,37 @@ namespace TitanOrbit.UI
             text.color = color;
             text.raycastTarget = false;
             return text;
+        }
+
+        /// <summary>
+        /// Reports press, release and slide-off of one hold button. A Button alone only knows finished clicks.
+        /// </summary>
+        internal sealed class HoldRelay : MonoBehaviour, IPointerDownHandler, IPointerUpHandler, IPointerExitHandler
+        {
+            System.Action _pressed;
+            System.Action _released;
+
+            /// <param name="pressed">Left button or finger went down on the button.</param>
+            /// <param name="released">It went up again, or slid off.</param>
+            public void Bind(System.Action pressed, System.Action released)
+            {
+                _pressed = pressed;
+                _released = released;
+            }
+
+            public void OnPointerDown(PointerEventData eventData)
+            {
+                if (eventData.button == PointerEventData.InputButton.Left)
+                    _pressed();
+            }
+
+            public void OnPointerUp(PointerEventData eventData)
+            {
+                if (eventData.button == PointerEventData.InputButton.Left)
+                    _released();
+            }
+
+            public void OnPointerExit(PointerEventData eventData) => _released();
         }
     }
 }

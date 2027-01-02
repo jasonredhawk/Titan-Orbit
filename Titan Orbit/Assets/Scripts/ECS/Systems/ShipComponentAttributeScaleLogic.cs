@@ -125,6 +125,14 @@ namespace TitanOrbit.ECS
             public List<Vector3> BaseScales;
             /// <summary>Authored localPosition at bind — scaled outward with the same factor.</summary>
             public List<Vector3> BasePositions;
+            /// <summary>
+            /// True for a part that stays where it is while it grows
+            /// (<see cref="ChassisComponentStats.MovesOutwardWhenGrown"/>).
+            /// </summary>
+            public List<bool> GrowsInPlace;
+
+            /// <summary>Position factor for one part: 1 when it grows in place.</summary>
+            public float PositionScaleAt(int index, float positionScale) => GrowsInPlace[index] ? 1f : positionScale;
         }
 
         /// <summary>
@@ -300,13 +308,14 @@ namespace TitanOrbit.ECS
         /// Captures current local scale/position for each transform in a component group.
         /// Nested same-group children are dropped — see <see cref="PruneNestedTransforms"/>.
         /// </summary>
-        public static ScaleGroup BuildGroup(List<Transform> transforms)
+        public static ScaleGroup BuildGroup(List<Transform> transforms, string familyPrefix)
         {
             var group = new ScaleGroup
             {
                 Transforms = new List<Transform>(),
                 BaseScales = new List<Vector3>(),
                 BasePositions = new List<Vector3>(),
+                GrowsInPlace = new List<bool>(),
             };
 
             if (transforms == null)
@@ -320,6 +329,7 @@ namespace TitanOrbit.ECS
                 group.Transforms.Add(t);
                 group.BaseScales.Add(t.localScale);
                 group.BasePositions.Add(t.localPosition);
+                group.GrowsInPlace.Add(!ChassisComponentStats.MovesOutwardWhenGrown(t.name, familyPrefix));
             }
 
             // --- Outermost-only ---
@@ -370,7 +380,7 @@ namespace TitanOrbit.ECS
             }
         }
 
-        /// <summary>Drops one index from all three parallel lists on a scale group.</summary>
+        /// <summary>Drops one index from all the parallel lists on a scale group.</summary>
         static void RemoveAt(ref ScaleGroup group, int index)
         {
             group.Transforms.RemoveAt(index);
@@ -378,6 +388,8 @@ namespace TitanOrbit.ECS
                 group.BaseScales.RemoveAt(index);
             if (index < group.BasePositions.Count)
                 group.BasePositions.RemoveAt(index);
+            if (index < group.GrowsInPlace.Count)
+                group.GrowsInPlace.RemoveAt(index);
         }
 
         /// <summary>
@@ -673,7 +685,7 @@ namespace TitanOrbit.ECS
                     continue;
 
                 Vector3 inMember = member.InverseTransformPoint(point.position);
-                Vector3 inParent = member.localPosition * positionScale
+                Vector3 inParent = member.localPosition * group.PositionScaleAt(i, positionScale)
                     + member.localRotation * Vector3.Scale(member.localScale * visualScale, inMember);
                 rootLocal = root.InverseTransformPoint(member.parent.TransformPoint(inParent));
                 return true;
@@ -683,7 +695,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Scans a chassis hierarchy into legacy USC attribute-scale groups (outermost mounts only).
+        /// Scans a chassis hierarchy into the part groups that grow (outermost mounts only).
         /// </summary>
         public static void BuildGroupsFromHierarchy(
             Transform root,
@@ -708,36 +720,43 @@ namespace TitanOrbit.ECS
 
             var stats = ChassisComponentStats.FromTransform(root, familyPrefix);
 
-            // [TITAN-ORBIT] Legacy USC tokens only — Body/Cover/EngineComp must not get a second grow.
+            // [TITAN-ORBIT] Parts that carry stats only. Covers, holders and body pieces keep their size.
             cockpit = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.cockpitTransforms, familyPrefix, "Cockpit"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.cockpitTransforms, familyPrefix, "Cockpit"),
+                familyPrefix);
             wing = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.wingTransforms, familyPrefix, "Wing"));
-            weapon = BuildGroup(stats.weaponTransforms);
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.wingTransforms, familyPrefix, "Wing"),
+                familyPrefix);
+            weapon = BuildGroup(ChassisComponentStats.CollectAttributeScaleWeapons(root), familyPrefix);
             engine = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.engineTransforms, familyPrefix, "Engine"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.engineTransforms, familyPrefix, "Engine"),
+                familyPrefix);
             thruster = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.thrusterTransforms, familyPrefix, "Thruster"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.thrusterTransforms, familyPrefix, "Thruster"),
+                familyPrefix);
             tail = BuildGroup(
-                ChassisComponentStats.FilterLegacyTailAttributeScaleTransforms(
-                    stats.tailTransforms, familyPrefix));
+                ChassisComponentStats.FilterTailAttributeScaleTransforms(
+                    stats.tailTransforms, familyPrefix),
+                familyPrefix);
             part = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.partTransforms, familyPrefix, "Part"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.partTransforms, familyPrefix, "Part"),
+                familyPrefix);
 
             // --- Optional Hull root (cockpit body grow) ---
             Transform hull = root.Find("Hull");
             if (hull != null)
             {
                 if (cockpit.Transforms == null)
-                    cockpit = BuildGroup(null);
+                    cockpit = BuildGroup(null, familyPrefix);
                 cockpit.Transforms.Add(hull);
                 cockpit.BaseScales.Add(hull.localScale);
                 cockpit.BasePositions.Add(hull.localPosition);
+                cockpit.GrowsInPlace.Add(false);
                 PruneNestedTransforms(ref cockpit);
             }
 
@@ -913,7 +932,8 @@ namespace TitanOrbit.ECS
         /// Writes bind-time localScale × <paramref name="visualScale"/> and localPosition ×
         /// <paramref name="positionScale"/> onto each mount. Territory / OVERDRIVE pass a
         /// larger visual scale, and so does purchased GEAR. Position stays at the attribute
-        /// factor so none of them can peel a part off the hull.
+        /// factor, or at 1 for a part that grows in place, so none of them can peel a part off
+        /// the hull.
         /// </summary>
         static void ApplyGroup(ScaleGroup group, float visualScale, float positionScale)
         {
@@ -928,7 +948,7 @@ namespace TitanOrbit.ECS
 
                 t.localScale = group.BaseScales[i] * visualScale;
                 if (i < group.BasePositions.Count)
-                    t.localPosition = group.BasePositions[i] * positionScale;
+                    t.localPosition = group.BasePositions[i] * group.PositionScaleAt(i, positionScale);
             }
         }
     }

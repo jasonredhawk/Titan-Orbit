@@ -8,9 +8,12 @@ using UnityEngine.UI;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Personal game-over overlay when the local player dies after their team's capital has fallen.
+    /// Personal game-over overlay when the local player's team loses its capital. Their ship explodes
+    /// with the rest of the fleet, and this card opens a moment later so they can see it happen.
     /// They cannot respawn and they do not spectate. "Join next match" goes straight to a new game,
     /// and "Main menu" disconnects back to the menu.
+    /// When that capital decided the match, the card stays away and
+    /// <see cref="MatchEndScreenController"/> shows the final standings.
     /// <para>
     /// Client presentation only. Server sets ghosted <see cref="ShipState.IsEliminated"/>.
     /// We also treat "dead + planet cache ready + zero friendly worlds" as eliminated so
@@ -40,8 +43,17 @@ namespace TitanOrbit.Game
         [SerializeField] Button continueButton;
         [SerializeField] Button nextMatchButton;
 
+        /// <summary>
+        /// Seconds between the explosion and this card. The card covers the whole screen, so without a
+        /// wait the pilot would never see their own ship and fleet go down.
+        /// </summary>
+        const float WatchExplosionSeconds = 3.5f;
+
         /// <summary>True after we have shown this death so we do not rebuild every frame.</summary>
         bool _shownThisLife;
+
+        /// <summary>When we first saw that the local ship is out. -1 while it is not.</summary>
+        float _outSince = -1f;
 
         /// <summary>True while ReturnToMainMenuAsync is in flight (double-click guard).</summary>
         bool _leaving;
@@ -64,25 +76,19 @@ namespace TitanOrbit.Game
         {
             if (!EcsGameBridge.IsNetworkInGame() || !EcsGameBridge.HasLocalPlayerShip())
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
             if (!EcsGameBridge.TryGetLocalShipState(out var ship))
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
             if (!ship.IsDead && !ship.IsEliminated)
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
@@ -92,8 +98,28 @@ namespace TitanOrbit.Game
             if (_shownThisLife || _leaving)
                 return;
 
+            // --- That capital decided the match ---
+            // The match-end card has the final standings and its own way out. This card would cover it.
+            if (EcsGameBridge.TryGetMatchState(out var match) && match.WinningTeam != TeamId.None)
+                return;
+
+            // --- Let the pilot watch the explosion first ---
+            if (_outSince < 0f)
+                _outSince = Time.unscaledTime;
+            if (Time.unscaledTime - _outSince < WatchExplosionSeconds)
+                return;
+
             _shownThisLife = true;
             Show();
+        }
+
+        /// <summary>The local ship is flying, or there is none. Closes the card and forgets the last death.</summary>
+        void ResetLife()
+        {
+            if (_shownThisLife)
+                Hide();
+            _shownThisLife = false;
+            _outSince = -1f;
         }
 
         /// <summary>

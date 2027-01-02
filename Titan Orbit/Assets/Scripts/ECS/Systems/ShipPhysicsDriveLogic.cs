@@ -75,16 +75,6 @@ namespace TitanOrbit.ECS
         const float MoonAttachColliderClearance = 0.15f;
 
         /// <summary>
-        /// Fraction of taxed turn rate kept while the previous step reported asteroid
-        /// contact. 0.4 means the nose slews at 40% of free-flight speed.
-        /// Yaw is written on the transform before the contact solve, so a full-rate
-        /// turn of the covering box digs a corner in and the solve answers with a
-        /// translation shove. Slowing the turn shrinks that sweep. Raise toward 1
-        /// if grinding turns feel stuck; lower if the hull still walks while spinning.
-        /// </summary>
-        public const float ContactTurnRateScale = 0.4f;
-
-        /// <summary>
         /// Applies player input before <see cref="Unity.Physics.Systems.PhysicsSystemGroup"/>.
         /// Starts from the previous physics step's linear velocity so ship↔ship and asteroid
         /// bounces carry forward; thrust is added on top (GameObject AddForce style).
@@ -106,9 +96,9 @@ namespace TitanOrbit.ECS
         /// <param name="transform">Position (read) and yaw (write); position integration is physics-owned.</param>
         /// <param name="orbitState">Replicated orbit ring context for HUD and people transports.</param>
         /// <param name="territoryLatch">Sticky friendly-triangle mult (client + server, not ghosted).</param>
-        /// <param name="asteroidContact">
-        /// Previous physics step's ship↔asteroid contact (from collision events). While in contact
-        /// the hull turns slower.
+        /// <param name="turnStep">
+        /// Yaw this step added, in radians. 0 when the hull is pinned. The contact solve needs it
+        /// (<see cref="ShipKinematics.TurnStep"/>).
         /// </param>
         /// <param name="planets">Main-thread planet snapshots shared by all ships this tick.</param>
         /// <param name="dt">Fixed prediction step delta time.</param>
@@ -175,7 +165,7 @@ namespace TitanOrbit.ECS
             ref LocalTransform transform,
             ref ShipOrbitState orbitState,
             ref ShipTerritoryBoostLatch territoryLatch,
-            in ShipAsteroidContactState asteroidContact,
+            out float turnStep,
             in NativeArray<PlanetMotorSnapshot> planets,
             float dt,
             float mapW,
@@ -201,6 +191,8 @@ namespace TitanOrbit.ECS
             bool pointGuns = false,
             float2 shipHullHalfExtents = default)
         {
+            turnStep = 0f;
+
             // --- Guard: fixed-step dt only ---
             if (dt <= 0f)
                 return;
@@ -321,9 +313,6 @@ namespace TitanOrbit.ECS
                 skipMassTax);
 
             float rotationSpeed = taxed.RotationSpeed;
-            // [TITAN-ORBIT] Contact from the previous solve. Drive runs before this
-            // tick's bounce, so the flag is one step old.
-            rotationSpeed *= ContactTurnScale(in asteroidContact);
 
             // --- Yaw: dt-capped slerp toward aim (never snap to mouse in one frame) ---
             // [TITAN-ORBIT] MEGA + Shift with no flight heading: lock the hull.
@@ -331,7 +320,9 @@ namespace TitanOrbit.ECS
             // it is flying there, so the hull still yaws while the turrets track
             // AimPlanarDir through a full circle. A regular AI fight writes the
             // same heading so Point-mode guns can stay on the lead while the
-            // hull thrusts around it. Contact resistance is already in rotationSpeed.
+            // hull thrusts around it. This is the full turn. The contact solve takes back
+            // what the hull could not push through (see turnStep).
+            float yawBefore = PlanarYaw(transform.Rotation);
             bool splitFlight = math.lengthsq(input.MovePlanarDir) > 0.01f;
             if (isMegaShip && input.Overdrive)
             {
@@ -352,10 +343,12 @@ namespace TitanOrbit.ECS
                 TryRotateTowardAim(ref transform, in aimWorldXz, rotationSpeed, dt);
             }
 
+            turnStep = ShipRemoteMotorSystem.WrapYaw(PlanarYaw(transform.Rotation) - yawBefore);
+
             // --- Orbit ring detection (toroidal) ---
             // [TITAN-ORBIT] PeopleTransportDispatchSystem dwells on InOrbitRing; without this write,
-            // load/unload never starts. Thrust cancels the passive orbit motor only — Fire does
-            // not (weapons are locked in the ring by BulletSimulationSystem). Ring flag stays
+            // load/unload never starts. Thrust and Fire both cancel the passive orbit motor, so a
+            // ship that shoots is out of orbit until the trigger is up. Ring flag stays
             // true only while the ship pivot sits inside the annulus (tractor / HUD / dwell).
             // While moon-docking (approach / land), skip the orbit motor so radial pull cannot yank
             // the hull out of the dock sphere mid-landing. Detect the friendly zone from snapshots
@@ -403,7 +396,8 @@ namespace TitanOrbit.ECS
                                 && !moonDocking
                                 && math.length(ownVel.xz)
                                     > PlanetOrbitMath.GetOrbitRingSpeed(orbitPlanetTransform.Scale);
-            bool useOrbit = inOrbitRing && !input.Thrust && !moonDocking && !knockedLoose;
+            bool useOrbit = inOrbitRing && !input.Thrust && !input.IsFireDown()
+                            && !moonDocking && !knockedLoose;
             float3 moonApproachVel = friendlyMoonVel;
             if (moonDocking && !inFriendlyMoonZone &&
                 TryGetMoonOrbitalVelocity(
@@ -605,7 +599,7 @@ namespace TitanOrbit.ECS
 
             // --- Replicate orbit context for HUD, tractor beam, people transports ---
             // Preserve IsTransferringPeople while still coasting so client prediction does not
-            // wipe the server/ghost flag; clear immediately on thrust or leave.
+            // wipe the server/ghost flag; clear immediately on thrust, fire, or leave.
             // OrbitLocked waits until velocity has captured the rail — ring tint uses this.
             bool transferring = useOrbit && orbitState.IsTransferringPeople;
             bool orbitLocked = PlanetOrbitMath.EvaluatePositiveOrbitLock(
@@ -669,24 +663,6 @@ namespace TitanOrbit.ECS
             latch.LatchedMult = 1f;
             latch.HoldUntilElapsed = -1.0;
             latch.LastAppliedMaxSpeed = 0f;
-        }
-
-        /// <summary>
-        /// Turn-rate multiplier for this motor step. 1 in free flight and against
-        /// another ship. While the previous solve still reports an asteroid, returns
-        /// <see cref="ContactTurnRateScale"/> so yaw cannot sweep the covering box
-        /// through the rock at full speed.
-        /// </summary>
-        /// <param name="contact">Previous step's asteroid contact cache.</param>
-        /// <returns>Scale in (0, 1] applied to taxed <c>RotationSpeed</c>.</returns>
-        public static float ContactTurnScale(in ShipAsteroidContactState contact)
-        {
-            // Punch-through clears InContact, so a killing ram keeps free turn.
-            // [NETCODE] Ship contact is ignored on purpose: that flag is not restored
-            // on rollback, so replayed ticks would turn at a different rate than the server.
-            if (contact.InContact == 0)
-                return 1f;
-            return ContactTurnRateScale;
         }
 
         /// <summary>
@@ -758,7 +734,8 @@ namespace TitanOrbit.ECS
                         ClampPlanarSpeed(ref vel, maxSpeed);
                 }
             }
-            else if (spaceBrakes && math.lengthsq(vel) > 0.001f)
+            // Brake to a real stop. A cutoff at 0.03 let a hull that was nudged drift forever.
+            else if (spaceBrakes && math.lengthsq(vel) > 1e-8f)
             {
                 // --- Space brakes ON (default) ---
                 // [TITAN-ORBIT] Steady deceleration toward stop when not thrusting. Strength is
@@ -1305,7 +1282,6 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Slerps ship rotation toward the aim point, clamped by rotation speed × dt.
         /// [TITAN-ORBIT] Starblast pillar 3 — continuous turn rate; never set Rotation = LookAt in one tick.
-        /// The caller may already have scaled <paramref name="rotationSpeedDeg"/> for contact resistance.
         /// </summary>
         static void TryRotateTowardAim(
             ref LocalTransform transform,

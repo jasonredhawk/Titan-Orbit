@@ -70,6 +70,9 @@ namespace TitanOrbit.Game
         /// </summary>
         public static readonly Color CaptureActionColor = new Color(0.92f, 0.28f, 0.62f, 1f);
 
+        /// <summary>Regroup button, chip and lines.</summary>
+        static readonly Color RegroupActionColor = new Color(0.36f, 0.84f, 0.50f, 1f);
+
         /// <summary>Line grows from source to dest, then repeats so direction is readable.</summary>
         const float PathTravelOnSeconds = 0.55f;
         const float PathTravelGapSeconds = 0.12f;
@@ -597,6 +600,8 @@ namespace TitanOrbit.Game
                 case BotTaskKind.UnloadTroops:
                 case BotTaskKind.Transport:
                     return CaptureActionColor;
+                case BotTaskKind.Regroup:
+                    return RegroupActionColor;
                 case BotTaskKind.Advance:
                     return new Color(0.70f, 0.72f, 0.78f, 1f);
                 default:
@@ -1727,6 +1732,7 @@ namespace TitanOrbit.Game
             if (Eq(label, "Mine")) { color = new Color(0.95f, 0.55f, 0.12f); return true; }
             if (Eq(label, "Upgrade")) { color = new Color(0.95f, 0.78f, 0.22f); return true; }
             if (Eq(label, "Follow")) { color = new Color(0.55f, 0.82f, 1f); return true; }
+            if (Eq(label, "Regroup")) { color = RegroupActionColor; return true; }
             if (Eq(label, "Help")) { color = new Color(0.18f, 0.88f, 0.95f); return true; }
             return false;
         }

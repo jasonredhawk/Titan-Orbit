@@ -8,8 +8,9 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// [ECS/DOTS] Server referee: the last capital standing wins.
     /// <para>
-    /// A team is out the moment its <b>original</b> home planet belongs to someone else. Every other
-    /// planet it owned turns neutral in the same tick, and the teams left race to claim them. A
+    /// A team is out the moment its <b>original</b> home planet belongs to someone else. In the same
+    /// tick all of its ships explode (<see cref="EliminatedTeamShipSystem"/>) and every other planet it
+    /// owned turns neutral, and the teams left race to claim them. A
     /// captured capital is a regular planet from then on (see <see cref="TeamElimination"/>). When one
     /// team is left, it wins.
     /// </para>
@@ -86,8 +87,9 @@ namespace TitanOrbit.ECS
                     if ((fallen & TeamElimination.Bit(team)) == 0)
                         continue;
 
-                    // Mark the team first. From here on it cannot land troops anywhere, so a pilot who
-                    // is still flying cannot claim a planet and bring the team back.
+                    // Mark the team first. From here on it cannot land troops anywhere, so a troop
+                    // sphere that is still in flight cannot claim a planet and bring the team back.
+                    // EliminatedTeamShipSystem reads the mark next and blows up every ship it has.
                     teams.EliminatedTeamsMask |= TeamElimination.Bit(team);
                     SystemAPI.SetSingleton(teams);
 

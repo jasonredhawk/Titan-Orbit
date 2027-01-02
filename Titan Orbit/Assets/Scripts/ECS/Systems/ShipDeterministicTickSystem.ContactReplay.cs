@@ -936,7 +936,7 @@ namespace TitanOrbit.ECS
 
                     Solver.SimTick = q;
                     GatherBodies(replayTick, dt, mapW, mapH);
-                    Solver.ResetSolveScratch();
+                    Solver.ResetSolveScratch(dt);
                     Solver.SolveNearbyPairs(mapW, mapH, dt, in Tuning);
                     Solver.SolveNearbyAsteroids(mapW, mapH, dt, in Tuning);
                     Solver.SolveRemoteWorldWalls(mapW, mapH, in Tuning, at);
@@ -989,6 +989,7 @@ namespace TitanOrbit.ECS
                         body.Position = hull.Motor.Position;
                         body.Velocity = hull.Motor.Velocity;
                         body.Rotation = hull.Motor.Rotation;
+                        body.TurnStep = hull.Motor.TurnStep;
                         body.InRockContact = hull.RockContact.InContact;
                         body.PunchThrough = hull.RockContact.PunchThrough;
                     }
@@ -996,7 +997,7 @@ namespace TitanOrbit.ECS
                     {
                         if (!TryReplayRemotePose(
                                 Histories, body.Entity, q, dt, mapW, mapH,
-                                ref body.Position, ref body.Velocity, ref body.Rotation))
+                                ref body.Position, ref body.Velocity, ref body.Rotation, ref body.TurnStep))
                             continue;
                         body.Write = 0;
                         body.Replay = 0;

@@ -961,7 +961,7 @@ Only if `integratePosition == true`. **Ships pass false.**
 
 ---
 
-**Mass** is one number per ship: hull mass + **current** gems and people (`ShipMassLogic.ComputeShipMass`). Hull mass comes from the ship's final stats. `Assets/Resources/StatMassRates.asset` says how much one point of each stat weighs, and the total is the hull. Regular ships and Titans use the same table. The server sends hull mass to clients in `ShipState.HullMass`. Bounces, recoil, orbit, and the mass tax on speed, acceleration, brakes, and turn all use this total. Titans skip the tax on speed and turn, but still speed up and stop slower for their mass.
+**Mass** is one number per ship: hull mass + **current** gems and people (`ShipMassLogic.ComputeShipMass`). Hull mass comes from the ship's final stats. `Assets/Resources/StatMassRates.asset` says how much one point of each stat weighs, and the total is the hull. Regular ships and Titans use the same table. The server sends hull mass to clients in `ShipState.HullMass`. Bounces, recoil, orbit, and the mass tax on speed, acceleration, brakes, and turn all use this total. Titans skip the tax on speed and turn, but still speed up and stop slower for their mass. Titans also take no recoil from their own shots; hits from other ships still push them.
 
 **Capacity tax** (empty-hold identity) lives in `ShipMobilityResolution` + `ShipCargoMobilitySettings`: summed component `maxGems` / `maxPeople` automatically scale MaxSpeed, EngineThrust, and RotationSpeed before they land in `ShipMotorConfig`. People hit top speed harder; gems hit accel harder; turn has separate gem/people weights (same defaults for now). A freighter with a huge people hold is slow even when empty.
 
@@ -1781,6 +1781,10 @@ Runs in **PresentationSystemGroup** on client and server worlds. Consumes `Bulle
 
 Win condition: last team still holding its original capital. Runs after people transport sim. **Design intent:** a siege with a clear target, not a kill count and not a long mop-up. A captured capital becomes an ordinary planet. `TeamElimination` holds the rule, and the gold crown shows it.
 
+### `EliminatedTeamShipSystem.cs`
+
+Blows up every ship of a team the moment its capital falls: players, AI ships and Titans. Runs right after `CaptureSystem` and before `ShipDeathRecordingSystem`, so the normal death work happens in the same tick. Nobody gets the kill, and the cargo spills into space. On the client, `ShipDeathDebrisDriver` keeps that wreckage drifting for the rest of the match.
+
 ### `ClientCommandTargetSystem.cs`
 
 See Volume 5.3. **Breakage:** removing OrderFirst may cause input apply before target wired — ship doesn't steer on dedicated join.
@@ -1819,7 +1823,7 @@ Server store: contributed gems query, deposit toggle, ship upgrade purchase, sto
 
 ### `PeopleTransportSystem.cs` (multiple systems in file)
 
-People transports are magnet-steered entities affecting planet capture/influence. `PeopleTransportDispatchSystem` fires transports from ships after orbit dwell (`PeopleTransportConstants.OrbitDwellBeforeTransferSeconds = 2`). **Separate from gems** but shares orbit ring math with `PlanetOrbitMath`. Presentation: `PeopleTransportVisualApplier` + presentation cache.
+People transports are magnet-steered entities affecting planet capture/influence. `PeopleTransportDispatchSystem` fires transports from ships after orbit dwell (`PeopleTransportConstants.OrbitDwellBeforeTransferSeconds = 2`). Ships may shoot from the ring; thrust, guns and rockets all restart that wait. **Separate from gems** but shares orbit ring math with `PlanetOrbitMath`. Presentation: `PeopleTransportVisualApplier` + presentation cache.
 
 ### `PlanetGemMoonCombatLogic.cs`
 

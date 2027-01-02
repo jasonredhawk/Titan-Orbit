@@ -1,20 +1,27 @@
 namespace TitanOrbit.Core
 {
     /// <summary>
-    /// Who reads a comms sentence. The card offers All and Team. Commander is not a third button: a
-    /// Team sentence turns into it when it really is a team order, and then it shows in gold. The
-    /// server decides that, so a changed client cannot fake a gold order.
+    /// What a comms sentence is for. The card has one button for each.
+    /// <para>
+    /// [TITAN-ORBIT] All and Team are only talk. Commander is the one that gives orders, so a commander
+    /// can also just say something to the team. The server checks the command seat, so a changed client
+    /// cannot fake a gold message.
+    /// </para>
     /// </summary>
     public enum ShipCommsChannel : byte
     {
-        /// <summary>Every connected client hears the sentence.</summary>
+        /// <summary>Every connected client hears the sentence. Never an order.</summary>
         All = 0,
 
-        /// <summary>Only connections whose living or dead hull shares the speaker's team.</summary>
+        /// <summary>
+        /// Only connections whose living or dead hull shares the speaker's team. Never an order, not
+        /// even from a commander.
+        /// </summary>
         Team = 1,
 
         /// <summary>
-        /// The same readers as Team, shown in gold. Used only for a sentence that became a team order.
+        /// The same readers as Team, shown in gold. Order words really become orders here. Only for
+        /// players who hold a command seat.
         /// </summary>
         Commander = 2,
     }
@@ -131,29 +138,15 @@ namespace TitanOrbit.Core
         }
 
         /// <summary>
-        /// Compose-card choice: All or Team. Older PlayerPrefs / RPCs that stored
-        /// Commander collapse to Team — the gold channel is applied at send time
-        /// by <see cref="ResolveDeliveryChannel"/>, not by a third pill.
+        /// Channel a sentence really goes out on. Commander needs a command seat. Without one it is a
+        /// normal Team message. The card and the server both use this, so they agree.
         /// </summary>
-        /// <param name="raw">Byte from PlayerPrefs or a remembered compose toggle.</param>
-        public static ShipCommsChannel SanitizeComposeChoice(byte raw)
+        /// <param name="requested">What the player picked on the card.</param>
+        /// <param name="isCommander">True when the player holds a command seat right now.</param>
+        public static ShipCommsChannel ResolveChannel(ShipCommsChannel requested, bool isCommander)
         {
-            ShipCommsChannel channel = Sanitize(raw);
-            return channel == ShipCommsChannel.Commander
-                ? ShipCommsChannel.Team
-                : channel;
-        }
-
-        /// <summary>
-        /// Channel a sentence really goes out on. A team order on Team turns gold. On All it stays
-        /// plain, because every team reads it. A client that asks for gold without a real order gets Team.
-        /// </summary>
-        /// <param name="requested">All or Team, as picked on the card.</param>
-        /// <param name="isTeamOrder">True when the sentence became an order for the whole team.</param>
-        public static ShipCommsChannel ResolveDeliveryChannel(ShipCommsChannel requested, bool isTeamOrder)
-        {
-            ShipCommsChannel channel = SanitizeComposeChoice((byte)requested);
-            return channel == ShipCommsChannel.Team && isTeamOrder ? ShipCommsChannel.Commander : channel;
+            ShipCommsChannel channel = Sanitize((byte)requested);
+            return channel == ShipCommsChannel.Commander && !isCommander ? ShipCommsChannel.Team : channel;
         }
 
         /// <summary>

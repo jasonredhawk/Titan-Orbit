@@ -155,7 +155,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// True when a comms sentence is still one of the jobs left on.
         /// An idle mask refuses every sentence, so a cleared ship stays stopped.
-        /// Hold, Follow, Advance, and a comms Defend stay allowed while any job
+        /// Hold, Follow, Advance, Regroup, and a comms Defend stay allowed while any job
         /// bit is still on. Mine and collect require the Mine bit. Upgrade does
         /// not keep a rock order alive.
         /// </summary>

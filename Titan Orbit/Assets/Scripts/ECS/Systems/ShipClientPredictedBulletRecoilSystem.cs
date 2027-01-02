@@ -153,13 +153,11 @@ namespace TitanOrbit.ECS
                           em.GetComponentData<MegaShipState>(entity).IsMega;
             bool ownerShocked = em.HasComponent<ShipElectricShockState>(entity) &&
                                 em.GetComponentData<ShipElectricShockState>(entity).IsActive(elapsed);
-            bool ownerInOrbit = em.HasComponent<ShipOrbitState>(entity) &&
-                                em.GetComponentData<ShipOrbitState>(entity).InOrbitRing;
             bool ownerLandedOnMoon = em.HasComponent<ShipMoonDockState>(entity) &&
                                      em.GetComponentData<ShipMoonDockState>(entity).IsFullyLanded;
             // Same trigger test as BulletSimulationSystem, or the kick drifts from the server.
             bool fireDown = input.IsFireDown();
-            bool ownerMayFire = fireDown && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
+            bool ownerMayFire = fireDown && !ownerShocked && !ownerLandedOnMoon;
 
             if (!isMega && !fireDown)
             {

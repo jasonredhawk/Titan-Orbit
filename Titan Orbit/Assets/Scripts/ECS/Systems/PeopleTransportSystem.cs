@@ -206,8 +206,8 @@ namespace TitanOrbit.ECS
                 garrisonInbound[hop.TargetPlanetId] = sum + people;
             }
 
-            // Teams that already lost their capital. Their surviving pilots may keep flying, but
-            // they cannot load or land troops any more.
+            // Teams that already lost their capital. Their ships are destroyed, and nothing of theirs
+            // may load or land troops any more.
             int eliminatedTeams = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teamState)
                 ? teamState.EliminatedTeamsMask
                 : 0;
@@ -269,6 +269,18 @@ namespace TitanOrbit.ECS
                 {
                     transfer.LastOrbitPlanetId = orbitPlanetId;
                     ResetTransferDwell(ref transfer);
+                }
+
+                // --- A truce partner's planet ---
+                // Allies do not capture each other's planets, so no troops leave the ship here. The
+                // wait stays at zero, so a ship that is still parked when the truce ends gets the
+                // usual two seconds before its first launch.
+                if (TeamTruces.AtPeaceOnServer(
+                        planetStateById[orbitPlanetId].Ownership, shipState.ValueRO.Team))
+                {
+                    ResetTransferDwell(ref transfer);
+                    orbit.ValueRW.IsTransferringPeople = false;
+                    continue;
                 }
 
                 // Home starts at full population, so any coast in that ring has surplus.
@@ -436,7 +448,11 @@ namespace TitanOrbit.ECS
             reserved[planetId] = sum + people;
         }
 
-        static void ResetTransferDwell(ref ShipPeopleTransferState transfer)
+        /// <summary>
+        /// Starts the orbit wait over. Used when the ship thrusts, shoots, or leaves the ring,
+        /// and by <see cref="ShipRocketFireSystem"/> when a rocket leaves the hull.
+        /// </summary>
+        internal static void ResetTransferDwell(ref ShipPeopleTransferState transfer)
         {
             transfer.OrbitDwellSeconds = 0f;
             transfer.LoadAccumulator = 0f;
@@ -522,9 +538,9 @@ namespace TitanOrbit.ECS
         {
             if (!orbit.InOrbitRing || orbitPlanetId == 0 || orbit.OrbitPlanetId != orbitPlanetId)
                 return false;
-            // [TITAN-ORBIT] Thrust breaks dwell (player is flying). Fire is ignored — weapons are
-            // locked in the orbit ring, so holding shoot must not block people load/unload.
-            if (input.Thrust)
+            // [TITAN-ORBIT] Thrust breaks dwell (player is flying). So does Fire: a ship may shoot
+            // from the ring, but it moves no troops until the full wait has passed again.
+            if (input.Thrust || input.IsFireDown())
                 return false;
             if (moonDock.MoonPlanetId != 0 && moonDock.LandingProgress > 0.01f)
                 return false;
@@ -1090,6 +1106,14 @@ namespace TitanOrbit.ECS
                     }
                 }
 
+                // A truce can start while this sphere is in the air. It turns around and its troops
+                // board their ship again, so an ally's planet never loses a single defender.
+                if (!isLoad && t.Returning == 0 &&
+                    TeamTruces.Any(PlanetConnectionGraphSide.Server) &&
+                    planetStateById.TryGetValue(t.TargetPlanetId, out var trucePlanet) &&
+                    TeamTruces.AtPeaceOnServer(trucePlanet.Ownership, team))
+                    t.Returning = 1;
+
                 // A capture this tick (earlier hop) leaves this sphere aimed at the old owner.
                 // Keep it unloading while the planet is under 49%; otherwise fly it home.
                 if (!isLoad && t.Returning == 0 && t.TargetPlanetId != 0 && t.TargetOwnerAtSpawn != 255 &&
@@ -1410,13 +1434,13 @@ namespace TitanOrbit.ECS
                             var growth = state.EntityManager.GetComponentData<PlanetGrowthState>(planetEntity);
                             growth.FractionalPopulation = math.max(0f, planetState.Population);
                             if (unloadOutcome == PeopleUnloadOutcome.Captured)
-                                growth.LastHostilePopulationImpactServerTime = 0f;
-                            else if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
                             {
-                                growth.LastHostilePopulationImpactServerTime = now;
-                                // One landing is no accident, so it counts as enough to end a truce.
-                                TeamTruces.ReportAttack(team, planetState.Ownership, TeamTruceSystem.HitsToEnd);
+                                // The new owner does not wait out the pause its own attack caused.
+                                growth.LastHostilePopulationImpactServerTime = 0f;
+                                growth.LastEnemyInOrbitServerTime = 0f;
                             }
+                            else if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
+                                growth.LastHostilePopulationImpactServerTime = now;
                             ecb.SetComponent(planetEntity, growth);
                         }
 
@@ -1853,9 +1877,9 @@ namespace TitanOrbit.ECS
         {
             if (ship.IsDead || ship.AwaitingTeamSelection)
                 return false;
-            // [TITAN-ORBIT] Same as CanTransferPeople — thrust cancels unload dwell; Fire does not
-            // (orbit-ring weapons lock; holding shoot must not starve unload).
-            if (input.Thrust)
+            // [TITAN-ORBIT] Same as CanTransferPeople — thrust and Fire both take the ship out of
+            // orbit, so troops still on their way up turn around.
+            if (input.Thrust || input.IsFireDown())
                 return false;
             if (!orbit.InOrbitRing || orbit.OrbitPlanetId != sourcePlanetId)
                 return false;

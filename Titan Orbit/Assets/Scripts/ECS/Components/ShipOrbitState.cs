@@ -27,8 +27,8 @@ namespace TitanOrbit.ECS
         [GhostField] public bool InOrbitRing;
 
         /// <summary>
-        /// [TITAN-ORBIT] True when passive orbit motor is steering the ship (no thrust input).
-        /// Fire does not cancel orbit — weapons are locked while <see cref="InOrbitRing"/>.
+        /// [TITAN-ORBIT] True when passive orbit motor is steering the ship. Thrust and a held
+        /// trigger both take the ship out of orbit until they are released.
         /// Used by HUD to show orbit-mode indicator.
         /// </summary>
         [GhostField] public bool UsingOrbitMotor;
@@ -45,7 +45,7 @@ namespace TitanOrbit.ECS
         /// [TITAN-ORBIT] True when this ship can load or unload troops (dwell complete and
         /// cargo/planet allow a transfer, or inbound crew is still in flight). Written by
         /// <c>PeopleTransportDispatchSystem</c>; the motor preserves it while
-        /// <see cref="UsingOrbitMotor"/> stays true and clears it on thrust / leave.
+        /// <see cref="UsingOrbitMotor"/> stays true and clears it on thrust / fire / leave.
         /// Ghosted so every client tints that planet's orbit ring for this lock.
         /// </summary>
         [GhostField] public bool IsTransferringPeople;

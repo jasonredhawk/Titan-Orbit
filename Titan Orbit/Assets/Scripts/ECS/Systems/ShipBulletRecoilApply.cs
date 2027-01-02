@@ -12,13 +12,13 @@ namespace TitanOrbit.ECS
     /// screens move the hull at once (<see cref="ShipImpactPushClientSystem"/>). The hit
     /// player's own hull takes it through the normal prediction correction.
     /// Mass is <see cref="ShipMassLogic.ComputeShipMass(float, float, float)"/> (hull + cargo),
-    /// the same number bounces use. A light Titan with big guns kicks back hard.
+    /// the same number bounces use. Titans take no recoil from their own shots, only hits.
     /// </summary>
     public static class ShipBulletRecoilApply
     {
         /// <summary>
-        /// Adds opposite-muzzle delta-v for one bullet. No-ops when recoil is muted
-        /// or the ship cannot fly.
+        /// Adds opposite-muzzle delta-v for one bullet. No-ops when recoil is muted,
+        /// the shooter is a Titan, or the ship cannot fly.
         /// </summary>
         /// <param name="em">World that owns <paramref name="ship"/>.</param>
         /// <param name="ship">Firing hull.</param>
@@ -32,6 +32,10 @@ namespace TitanOrbit.ECS
         {
             if (!ShipBulletRecoilLogic.TryResolveTuning(
                     out float impulsePerDamage, out float maxDeltaVPerShot))
+                return;
+            // [TITAN-ORBIT] Titans never feel their own guns. IsMega is ghosted, so server
+            // fire and owner prediction agree. Hits on a Titan still push it (ApplyImpact).
+            if (IsTitan(em, ship))
                 return;
             if (!TryGetPushableMass(em, ship, out float mass))
                 return;
@@ -101,6 +105,12 @@ namespace TitanOrbit.ECS
             kin.HitPush += push;
             em.SetComponentData(ship, kin);
         }
+
+        /// <summary>True while the hull is a purchased Titan.</summary>
+        static bool IsTitan(EntityManager em, Entity ship) =>
+            ship != Entity.Null && em.Exists(ship) &&
+            em.HasComponent<MegaShipState>(ship) &&
+            em.GetComponentData<MegaShipState>(ship).IsMega;
 
         /// <summary>
         /// False for a missing, dead, team-picking, or turret-stowed hull. Those do not move.

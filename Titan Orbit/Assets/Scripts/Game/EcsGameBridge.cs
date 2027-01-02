@@ -294,6 +294,18 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// True when <paramref name="networkId"/> is this player's ship and idle theatrical has
+        /// the server flying it, so it is drawn like a remote hull instead of a predicted one.
+        /// </summary>
+        public static bool IsServerFlownLocalShip(int networkId)
+        {
+            if (networkId <= 0 || networkId != GetLocalNetworkId())
+                return false;
+            return TryGetCachedLocalPlayerShipEntity(out var em, out var ship) &&
+                   ShipRemoteMotorSystem.IsFlyingOwnHull(em, ship);
+        }
+
+        /// <summary>
         /// One ship lookup for troop-slot flight: sim pose, lagged formation heading, and
         /// covering-hull extents. The newest-hull index is shared for the frame so each
         /// in-flight sphere does not scan every ship again.
@@ -3548,8 +3560,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Closest world this team does not own (neutral or enemy). Capture coaching uses it
-        /// so a full troop ship can point at the next planet. Walks the frame planet cache —
+        /// Closest world this team can take (neutral or enemy, never a truce partner's). Capture coaching
+        /// uses it so a full troop ship can point at the next planet. Walks the frame planet cache —
         /// no new entity query. Distance is toroidal.
         /// </summary>
         /// <param name="team">Ship team. <see cref="TeamId.None"/> never matches.</param>
@@ -3557,7 +3569,7 @@ namespace TitanOrbit.Game
         /// <param name="planetId">Nearest capturable <see cref="PlanetState.PlanetId"/>.</param>
         /// <param name="position">That planet's pose.</param>
         /// <param name="radius">Planet scale, used as the body radius the path stops at.</param>
-        /// <returns>False when the team owns every cached world, or the cache is empty.</returns>
+        /// <returns>False when there is no world left to take, or the cache is empty.</returns>
         public static bool TryGetNearestCapturablePlanet(
             TeamId team,
             Vector3 from,
@@ -3578,6 +3590,8 @@ namespace TitanOrbit.Game
             {
                 PlanetState planet = kv.Value;
                 if (planet.PlanetId == 0 || planet.Ownership == team)
+                    continue;
+                if (TeamTruces.AtPeace(team, planet.Ownership, PlanetConnectionGraphSide.Client))
                     continue;
                 if (!s_PlanetPoseByIdCache.TryGetValue(planet.PlanetId, out PlanetPoseCacheEntry pose) ||
                     !pose.HasPose)

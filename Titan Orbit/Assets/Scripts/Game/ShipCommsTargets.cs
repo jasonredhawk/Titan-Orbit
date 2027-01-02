@@ -57,7 +57,8 @@ namespace TitanOrbit.Game
             {
                 // --- The player clicked the map ---
                 message.FocusKind = ShipCommsInbox.FocusKind.MapPing;
-                bool needsPlanet = meaning.Order == CommsOrder.Capture || meaning.Order == CommsOrder.Upgrade;
+                bool needsPlanet = meaning.Order == CommsOrder.Capture || meaning.Order == CommsOrder.Upgrade
+                                   || meaning.Order == CommsOrder.Regroup;
                 var spot = new Vector3(message.WaypointX, 0f, message.WaypointZ);
                 if (needsPlanet && message.PlanetId == 0
                     && TryPickPlanet(meaning.Order, meaning.NamesTurret, meaning.OtherTeam, team, spot, nearest: true,
@@ -134,7 +135,9 @@ namespace TitanOrbit.Game
                 bool ourLoss = fight && meaning.AboutTheirMove;
                 bool theirs = fight ? !ourLoss
                     : meaning.OtherTeam != TeamId.None || Says(in message, "Enemy");
-                CommsOrder like = ourLoss || !theirs ? CommsOrder.Defend : CommsOrder.Attack;
+                // "Me Regroup Planet" means the planet where the team is meeting.
+                CommsOrder like = theirs ? CommsOrder.Attack
+                    : meaning.Verb == CommsOrder.Regroup ? CommsOrder.Regroup : CommsOrder.Defend;
                 TeamId other = ourLoss ? TeamId.None : meaning.OtherTeam;
                 bool nearest = meaning.Verb == CommsOrder.None;
                 if (!TryPickPlanet(like, turrets: false, other, team, nearest ? aim : ShipSpot(message.NetworkId, aim),
@@ -258,8 +261,10 @@ namespace TitanOrbit.Game
         /// <item>Capture: close and lightly guarded.</item>
         /// <item>Upgrade: the one missing the fewest gems for its next level.</item>
         /// <item>Upgrade Turret: one of ours with turrets left to build, our capital first.</item>
+        /// <item>Regroup: close and with many troops to spare.</item>
         /// </list>
         /// Repeating an order keeps its planet, and a planet another commander already ordered comes last.
+        /// Regroup is the exception: it joins the other commander, so the team meets in one place.
         /// </summary>
         /// <param name="order">What should be done there.</param>
         /// <param name="turrets">True when the sentence says Turret.</param>
@@ -281,13 +286,13 @@ namespace TitanOrbit.Game
             for (int i = 0; i < s_PlanetIds.Count; i++)
             {
                 int id = s_PlanetIds[i];
-                if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(id, out float3 at, out _, out PlanetState planet)
+                if (!EcsGameBridge.TryGetPlanetPoseByPlanetId(id, out float3 at, out float size, out PlanetState planet)
                     || !Fits(order, turrets, id, in planet, team, other))
                     continue;
 
                 float score = ToroidalMap.ToroidalDistance(from, at);
                 if (!nearest)
-                    score = Score(order, turrets, id, in planet, score);
+                    score = Score(order, turrets, id, in planet, size, score);
                 if (score >= best)
                     continue;
                 best = score;
@@ -322,7 +327,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>Lower is better. Starts as the distance and adds the reason that matters more.</summary>
-        static float Score(CommsOrder order, bool turrets, int planetId, in PlanetState planet, float distance)
+        static float Score(
+            CommsOrder order, bool turrets, int planetId, in PlanetState planet, float size, float distance)
         {
             float score = distance;
             switch (order)
@@ -337,6 +343,11 @@ namespace TitanOrbit.Game
                 case CommsOrder.Defend:
                     if (MatchAlertFeed.IsUnderAttack(planetId))
                         score -= planet.IsHomePlanet ? BigStep * 2f : BigStep;
+                    break;
+                case CommsOrder.Regroup:
+                    // Ships can only take the troops above half of the maximum. One spare troop is worth
+                    // one unit of distance. The bonus from linked planets is left out: this only ranks them.
+                    score -= math.max(0, planet.Population - PlanetPopulationMath.GetMaxPopulation(size, planet.PlanetLevel) / 2);
                     break;
                 case CommsOrder.Upgrade when turrets:
                     // The capital decides if a team stays in the match, so its turrets come first.
@@ -360,8 +371,10 @@ namespace TitanOrbit.Game
                 // Leveling up a planet and building its turrets are two different jobs.
                 if (order == CommsOrder.Upgrade && live.UpgradeTarget != noun)
                     continue;
-                // Mine: say it again. Someone else's: that job is taken, so find another.
-                score += live.CommanderNetworkId == me ? BigStep * -10f : BigStep * 10f;
+                // Mine: say it again. Someone else's: that job is taken, so find another. Two meeting
+                // points would split the team, so Regroup joins theirs instead.
+                score += live.CommanderNetworkId == me ? BigStep * -10f
+                    : order == CommsOrder.Regroup ? BigStep * -5f : BigStep * 10f;
             }
 
             return score;
@@ -376,6 +389,7 @@ namespace TitanOrbit.Game
                 case CommsOrder.Capture: return BotTaskKind.Transport;
                 case CommsOrder.Defend: return BotTaskKind.Defend;
                 case CommsOrder.Upgrade: return BotTaskKind.Upgrade;
+                case CommsOrder.Regroup: return BotTaskKind.Regroup;
                 default: return BotTaskKind.None;
             }
         }
@@ -385,6 +399,11 @@ namespace TitanOrbit.Game
             team != TeamId.None
             && EcsGameBridge.TryGetPlanetStateByPlanetId(planetId, out PlanetState planet)
             && planet.Ownership == team;
+
+        /// <summary>True when a team that has a truce with the local player's team owns this planet.</summary>
+        public static bool IsAllyPlanet(int planetId, TeamId team) =>
+            EcsGameBridge.TryGetPlanetStateByPlanetId(planetId, out PlanetState planet)
+            && TeamTruces.AtPeace(team, planet.Ownership, PlanetConnectionGraphSide.Client);
 
         /// <summary>
         /// The name on the planet's own label, such as "Helios". Works for a planet this player cannot

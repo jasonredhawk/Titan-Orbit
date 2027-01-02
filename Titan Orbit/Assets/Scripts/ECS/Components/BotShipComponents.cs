@@ -199,6 +199,12 @@ namespace TitanOrbit.ECS
         /// Sit still on a defense pad so cargo funds that turret, then moon-dock the rest.
         /// </summary>
         FundTurret = 13,
+        /// <summary>
+        /// Commander regroup order: come to the named friendly planet, load troops there and wait with
+        /// the others. While on it, the ship's own task is <see cref="LoadTroops"/>, and then
+        /// <see cref="Hold"/>.
+        /// </summary>
+        Regroup = 14,
     }
 
     /// <summary>

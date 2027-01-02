@@ -1493,8 +1493,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Owner Fire, or a player's Shift, ignoring both while the hull is in a planet
-        /// orbit ring or fully landed on a gem moon (weapons stay locked — same gate as
+        /// Owner Fire, or a player's Shift, ignoring both while the hull is
+        /// fully landed on a gem moon (weapons stay locked — same gate as
         /// Phase B). Shift alone only aims. Phase B still waits for Fire.
         /// </summary>
         bool OwnerWantsLocks(Entity mega)
@@ -1503,9 +1503,6 @@ namespace TitanOrbit.ECS
                 return false;
             var input = EntityManager.GetComponentData<ShipInput>(mega);
             if (!input.IsFireDown() && !MegaShipWeaponAim.IsShiftAutoAim(in input))
-                return false;
-            if (EntityManager.HasComponent<ShipOrbitState>(mega)
-                && EntityManager.GetComponentData<ShipOrbitState>(mega).InOrbitRing)
                 return false;
             if (ShipMoonDockState.IsFullyLandedOnMoon(EntityManager, mega))
                 return false;
@@ -1546,7 +1543,7 @@ namespace TitanOrbit.ECS
         /// Drops cannon locks and ghosted aim when Fire is up while the hull is
         /// stopped. Projectile mouse-aim written earlier this tick is left alone.
         /// <paramref name="keepLaserPress"/> hides the beams but leaves the targets of
-        /// a Fire press that is still down (weapons are locked in orbit).
+        /// a Fire press that is still down (weapons are locked while landed).
         /// </summary>
         void ClearCannonAimSlots(Entity mega, bool keepLaserPress)
         {

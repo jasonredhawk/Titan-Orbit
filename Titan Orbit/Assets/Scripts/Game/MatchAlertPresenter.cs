@@ -315,7 +315,7 @@ namespace TitanOrbit.Game
                         ShowBanner(
                             "TRUCE",
                             mine ? "Truce with " + other : both + " made a truce",
-                            mine ? "Your ships cannot hurt each other, and their turrets hold fire."
+                            mine ? "Ships and turrets hold fire. No capturing each other's planets."
                                 : "They may be coming for you.",
                             EnemyLossColor, TruceBannerSeconds, teamOut: false, now);
                     break;
@@ -336,6 +336,30 @@ namespace TitanOrbit.Game
                         ShowBanner(
                             "NO TRUCE", other + " said no", "Try again when someone else is winning.",
                             CaptionColor, TruceBannerSeconds, teamOut: false, now);
+                    break;
+
+                case TrucePhase.AlreadyAllied:
+                    // This player asked for a truce that is not possible. Only they get this message.
+                    if (audio != null)
+                        audio.PlayLinkLostSound();
+                    if (mayShow)
+                    {
+                        TeamId partner = TruceFeed.PartnerOf(by);
+                        bool known = partner != TeamId.None;
+                        if (by == myTeam)
+                            ShowBanner(
+                                "ONE ALLY AT A TIME",
+                                "We can't ally with more than one team at a time",
+                                known ? "End the truce with " + partner.ToColorName() + " first." : string.Empty,
+                                DangerColor, TruceBannerSeconds, teamOut: false, now);
+                        else
+                            ShowBanner(
+                                "ALREADY ALLIED",
+                                by.ToColorName() + " is already allied with another team",
+                                known ? "They have a truce with " + partner.ToColorName() + "." : string.Empty,
+                                DangerColor, TruceBannerSeconds, teamOut: false, now);
+                    }
+
                     break;
 
                 case TrucePhase.Over:
@@ -382,7 +406,7 @@ namespace TitanOrbit.Game
                 ShowBanner(
                     "YOUR CAPITAL HAS FALLEN",
                     captor + " captured it",
-                    "Your team is out. You can fly until your ship is destroyed.",
+                    "Your team is out of this match.",
                     DangerColor, TeamOutBannerSeconds, teamOut: true, now);
                 return;
             }

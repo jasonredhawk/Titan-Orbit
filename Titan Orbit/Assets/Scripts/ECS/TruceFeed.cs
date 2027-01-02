@@ -170,6 +170,14 @@ namespace TitanOrbit.ECS
             var a = (TeamId)rpc.TeamA;
             var b = (TeamId)rpc.TeamB;
             var phase = (TrucePhase)rpc.Phase;
+
+            // The player's own offer was not possible. Nothing between the two teams changed.
+            if (phase == TrucePhase.AlreadyAllied)
+            {
+                Announce(rpc);
+                return;
+            }
+
             int i = IndexOf(a, b);
 
             // A reminder of a truce already on the list changes nothing.
@@ -200,17 +208,19 @@ namespace TitanOrbit.ECS
 
             Version++;
             if (rpc.Quiet == 0)
-            {
-                MatchAlertFeed.Enqueue(new MatchAlert
-                {
-                    Kind = MatchAlertKind.Truce,
-                    Team = a,
-                    OtherTeam = b,
-                    Amount = (int)phase,
-                    PlanetId = rpc.By,
-                });
-            }
+                Announce(rpc);
         }
+
+        /// <summary>Queues the banner for one server message.</summary>
+        static void Announce(in TruceRpc rpc) =>
+            MatchAlertFeed.Enqueue(new MatchAlert
+            {
+                Kind = MatchAlertKind.Truce,
+                Team = (TeamId)rpc.TeamA,
+                OtherTeam = (TeamId)rpc.TeamB,
+                Amount = rpc.Phase,
+                PlanetId = rpc.By,
+            });
 
         static int IndexOf(TeamId a, TeamId b)
         {

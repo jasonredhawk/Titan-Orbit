@@ -6,7 +6,7 @@ namespace TitanOrbit.Core
     /// Client-only state for the hold-C comms matrix. <c>ShipCommsPanel</c> writes
     /// <see cref="IsOpen"/> while the overlay is visible; input and cursor code read it so
     /// left-click selects keywords instead of firing the gun. <see cref="Channel"/> is the
-        /// remembered All / Team audience (PlayerPrefs) the panel and send path share.
+    /// remembered All / Team / Command choice (PlayerPrefs) the panel and send path share.
     /// <para>
     /// Lives in Core (not the UI assembly) so <c>ShipInputBridge</c> and
     /// <c>GameplayCursorController</c> can see it without a Game → Assembly-CSharp reference.
@@ -17,10 +17,8 @@ namespace TitanOrbit.Core
     public static class ShipCommsClientState
     {
         /// <summary>
-        /// [UNITY] PlayerPrefs key for the All / Team channel. Same machine
-        /// remembers the last choice; a missing key means Team.
-        /// Older builds stored 0/1 only, then 2 as a Commander tab — that value
-        /// now loads as Team. Commander chrome is applied at send time.
+        /// [UNITY] PlayerPrefs key for the All / Team / Command choice, saved as 0, 1 or 2. Same
+        /// machine remembers the last choice; a missing key means Team.
         /// </summary>
         public const string TeamOnlyPrefsKey = "TitanOrbit.ShipComms.TeamOnly";
 
@@ -30,16 +28,17 @@ namespace TitanOrbit.Core
         public static bool IsOpen { get; private set; }
 
         /// <summary>
-        /// True when the next send should go to teammates only (Team, or Team
-        /// upgraded to Commander at send time). Loaded once from PlayerPrefs;
+        /// True when the next send should go to teammates only (Team or Commander). Loaded once from
+        /// PlayerPrefs;
         /// <see cref="SetChannel"/> writes it back.
         /// </summary>
         public static bool TeamOnly => Channel != ShipCommsChannel.All;
 
         /// <summary>
-        /// Current All / Team compose audience. Team is the default for first-time
-        /// players. Older Commander-tab saves collapse to Team. Gold command
-        /// chrome is not stored here. It is added when a sentence really is a team order.
+        /// What the player picked last. Team is the default for first-time players. It can say
+        /// Commander while the player has no command seat, for example at the start of the next match.
+        /// Sending then uses Team, and Commander is back by itself once they earn a seat. See
+        /// <see cref="TeamCommanderRules.ResolveChannel"/>.
         /// </summary>
         public static ShipCommsChannel Channel
         {
@@ -50,7 +49,7 @@ namespace TitanOrbit.Core
             }
         }
 
-        /// <summary>Remembered All / Team compose byte (Commander prefs collapse to Team).</summary>
+        /// <summary>The remembered choice.</summary>
         static ShipCommsChannel s_Channel;
 
         /// <summary>False until the first <see cref="Channel"/> read this process.</summary>
@@ -236,27 +235,24 @@ namespace TitanOrbit.Core
         }
 
         /// <summary>
-        /// Flips or sets the All / Team compose audience and writes PlayerPrefs so the
-        /// next session (and the next hold-C) keep the same choice. A Commander
-        /// value from an older build is stored as Team.
+        /// Sets All, Team or Command and writes PlayerPrefs, so the next session (and the next hold-C)
+        /// keep the same choice.
         /// </summary>
-        /// <param name="channel">Audience the next send should request (All or Team).</param>
+        /// <param name="channel">What the next message should be.</param>
         public static void SetChannel(ShipCommsChannel channel)
         {
             // --- Persist ---
             // [UNITY] PlayerPrefs is a tiny local key/value store (registry on Windows,
             // plist on macOS). Not a server setting — each machine remembers its own toggle.
-            // Compose stores 0 All / 1 Team. Byte 2 (old Commander tab) collapses to Team.
             s_ChannelLoaded = true;
-            s_Channel = TeamCommanderRules.SanitizeComposeChoice((byte)channel);
+            s_Channel = TeamCommanderRules.Sanitize((byte)channel);
             PlayerPrefs.SetInt(s_PrefsKey, (int)s_Channel);
             PlayerPrefs.Save();
         }
 
         /// <summary>
-        /// Reads the saved channel once. A player who never chose gets Team: most sentences are orders
-        /// and plans, and the enemy should not read those by accident. An old saved "Commander" (2)
-        /// becomes Team as well.
+        /// Reads the saved channel once. A player who never chose gets Team: most sentences are plans,
+        /// and the enemy should not read those by accident.
         /// </summary>
         static void EnsureChannelLoaded()
         {
@@ -264,7 +260,7 @@ namespace TitanOrbit.Core
                 return;
 
             s_ChannelLoaded = true;
-            s_Channel = TeamCommanderRules.SanitizeComposeChoice(
+            s_Channel = TeamCommanderRules.Sanitize(
                 (byte)PlayerPrefs.GetInt(s_PrefsKey, (int)ShipCommsChannel.Team));
         }
     }

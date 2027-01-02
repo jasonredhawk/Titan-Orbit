@@ -102,7 +102,6 @@ namespace TitanOrbit.ECS
             RefRW<LocalTransform> transform,
             RefRW<ShipOrbitState> orbitState,
             RefRW<ShipTerritoryBoostLatch> territoryLatch,
-            RefRO<ShipAsteroidContactState> asteroidContact,
             RefRO<ShipElectricShockState> electricShock,
             RefRO<MegaShipState> megaState,
             RefRO<GhostOwner> ghostOwner,
@@ -130,7 +129,7 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] Aim/Fire still flow through ShipInput for the pad; thrust = exit on server.
             if (turretControl.ValueRO.IsControlling)
             {
-                CommitFlight(ref physicsVelocity, ref kinematics, float3.zero, float3.zero);
+                CommitFlight(ref physicsVelocity, ref kinematics, float3.zero, float3.zero, 0f);
                 physicsDamping.ValueRW = default;
                 shipState.ValueRW.OverdriveBurstActive = false;
                 ShipPhysicsDriveLogic.ClearManualAim(ref shipState.ValueRW);
@@ -143,7 +142,7 @@ namespace TitanOrbit.ECS
             if (electricShock.ValueRO.IsActive(Elapsed))
             {
                 hitPush = ShipPhysicsDriveLogic.FadeHitPush(hitPush, HitPushKeep);
-                CommitFlight(ref physicsVelocity, ref kinematics, hitPush, hitPush);
+                CommitFlight(ref physicsVelocity, ref kinematics, hitPush, hitPush, 0f);
                 physicsDamping.ValueRW = default;
                 shipState.ValueRW.OverdriveBurstActive = false;
                 ShipPhysicsDriveLogic.ClearManualAim(ref shipState.ValueRW);
@@ -161,7 +160,7 @@ namespace TitanOrbit.ECS
                 ref transform.ValueRW,
                 ref orbitState.ValueRW,
                 ref territoryLatch.ValueRW,
-                asteroidContact.ValueRO,
+                out float turnStep,
                 in Planets,
                 Dt,
                 MapW,
@@ -193,7 +192,7 @@ namespace TitanOrbit.ECS
                         PhysicsColliders[entity], transform.ValueRO)
                     : float2.zero);
 
-            CommitFlight(ref physicsVelocity, ref kinematics, physicsVelocity.ValueRO.Linear, hitPush);
+            CommitFlight(ref physicsVelocity, ref kinematics, physicsVelocity.ValueRO.Linear, hitPush, turnStep);
         }
 
         /// <summary>
@@ -204,12 +203,14 @@ namespace TitanOrbit.ECS
             ref RefRW<PhysicsVelocity> physicsVelocity,
             ref RefRW<ShipKinematics> kinematics,
             float3 linear,
-            float3 hitPush)
+            float3 hitPush,
+            float turnStep)
         {
             linear.y = 0f;
             var kin = kinematics.ValueRO;
             kin.Velocity = linear;
             kin.HitPush = hitPush;
+            kin.TurnStep = turnStep;
             kinematics.ValueRW = kin;
             var pv = physicsVelocity.ValueRO;
             pv.Linear = linear;

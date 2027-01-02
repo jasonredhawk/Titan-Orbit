@@ -3610,7 +3610,7 @@ namespace TitanOrbit.Game
         /// <summary>Tears down proxy GameObject and clears all per-entity registry entries.</summary>
         void DestroyProxy(Entity entity)
         {
-            ShipDeathDebrisDriver.End(entity);
+            ShipDeathDebrisDriver.EndWithShip(entity);
 
             if (entity == _cachedDedicatedLocalShipEntity)
                 _cachedDedicatedLocalShipEntity = Entity.Null;

@@ -33,7 +33,7 @@ namespace TitanOrbit.ECS
             public void Execute()
             {
                 SortByNetworkId(Solver.Bodies);
-                Solver.ResetSolveScratch();
+                Solver.ResetSolveScratch(Dt);
                 Solver.SolveNearbyPairs(MapW, MapH, Dt, in Tuning);
                 Solver.SolveNearbyAsteroids(MapW, MapH, Dt, in Tuning);
                 Solver.SolveRemoteWorldWalls(MapW, MapH, in Tuning, Elapsed);
@@ -65,6 +65,21 @@ namespace TitanOrbit.ECS
             }
         }
 
+        /// <summary>One place where two touching hulls press on each other while one of them turns.</summary>
+        struct TurnPoint
+        {
+            /// <summary>Index into the ship contacts.</summary>
+            public int Contact;
+            public float LeverA;
+            public float LeverB;
+            /// <summary>Overlap here at the end of the step, with the full turn in it.</summary>
+            public float Depth;
+            /// <summary>Closing speed here before the turn solve.</summary>
+            public float Closing;
+            /// <summary>Closing speed that fits in the gap still left at this point.</summary>
+            public float Room;
+        }
+
         /// <summary>
         /// The system's scratch lists plus the solve that runs on them. A copy shares the same
         /// lists, so results are read back from the system's own fields.
@@ -76,6 +91,11 @@ namespace TitanOrbit.ECS
             public NativeList<float3> DeltaP;
             public NativeList<float3> SolveV;
             public NativeList<float> SolveYaw;
+            /// <summary>Each hull's turn. Starts at what the flight step did, and contacts take from it.</summary>
+            public NativeList<ShipCollisionImpulseLogic.TurnBody> Turns;
+            /// <summary>Velocity each hull got from ships turning against each other this tick.</summary>
+            public NativeList<float3> TurnV;
+            public NativeList<TurnPoint> TurnPoints;
             public NativeList<int> ShipContactCount;
             /// <summary>1 when another ship really hit this body this tick, not just leaned on it.</summary>
             public NativeList<byte> ShipHit;
@@ -101,8 +121,8 @@ namespace TitanOrbit.ECS
             /// <summary>Tick being solved. 0 on the server.</summary>
             public uint SimTick;
 
-            /// <summary>One zeroed solver slot per gathered body, starting from that body's velocity.</summary>
-            public void ResetSolveScratch()
+            /// <summary>One zeroed solver slot per gathered body, starting from that body's velocity and turn.</summary>
+            public void ResetSolveScratch(float dt)
             {
                 int count = Bodies.Length;
                 while (DeltaV.Length < count)
@@ -111,6 +131,8 @@ namespace TitanOrbit.ECS
                     DeltaP.Add(float3.zero);
                     SolveV.Add(float3.zero);
                     SolveYaw.Add(0f);
+                    Turns.Add(default);
+                    TurnV.Add(float3.zero);
                     ShipContactCount.Add(0);
                     ShipHit.Add(0);
                     FreshP.Add(float3.zero);
@@ -124,6 +146,8 @@ namespace TitanOrbit.ECS
                     DeltaP[i] = float3.zero;
                     SolveV[i] = Bodies[i].Velocity;
                     SolveYaw[i] = 0f;
+                    Turns[i] = StartTurn(Bodies[i], dt);
+                    TurnV[i] = float3.zero;
                     ShipContactCount[i] = 0;
                     ShipHit[i] = 0;
                     FreshP[i] = float3.zero;
@@ -257,7 +281,7 @@ namespace TitanOrbit.ECS
             /// Bounces one pair at a time, hardest first, until no pair is closing. Each one is a
             /// plain two-ship collision by mass, so a hit travels through a pileup the way it
             /// travels through billiard balls: the ship that hits a touching pair stops, and the
-            /// far ship leaves. Then the push passes and one position pass. Scratch velocity and
+            /// far ship leaves. Then the push passes, the turns, and one position pass. Scratch velocity and
             /// yaw update for both hulls so a non-writable remote still takes its half of the
             /// split. Only a writable hull is published later.
             /// </summary>
@@ -318,6 +342,8 @@ namespace TitanOrbit.ECS
                 for (int i = 0; i < Bodies.Length; i++)
                     ClampSolveYaw(i, dt);
 
+                SolveShipTurns(dt);
+
                 for (int c = 0; c < contacts; c++)
                 {
                     ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[c];
@@ -352,18 +378,16 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    if (ShipContactCount[i] > 0
-                        && math.lengthsq(delta) > 1e-4f
-                        && OverlapIsSeparating(i))
-                    {
-                        // The step was integrated on the approach speed. Swap in the bounce
-                        // so this tick already leaves, instead of stalling and snapping
-                        // forward on the next motor step.
-                        float3 coast = delta * dt;
-                        coast.y = 0f;
-                        DeltaP[i] += coast;
-                        continue;
-                    }
+                    // The step was integrated on the approach speed. Swap in the bounce
+                    // so this tick already leaves, instead of stalling and snapping
+                    // forward on the next motor step. A turn's push moves the hull this
+                    // tick too, because the turn was only held back by the rest.
+                    bool leaving = ShipContactCount[i] > 0
+                                   && math.lengthsq(delta) > 1e-4f
+                                   && OverlapIsSeparating(i);
+                    float3 coast = (leaving ? delta : TurnV[i]) * dt;
+                    coast.y = 0f;
+                    DeltaP[i] += coast;
 
                     float3 overlap = OverlapP[i];
                     overlap.y = 0f;
@@ -372,6 +396,184 @@ namespace TitanOrbit.ECS
                     if (overlapLen > overlapCap)
                         overlap *= overlapCap / overlapLen;
                     DeltaP[i] += overlap;
+                }
+            }
+
+            /// <summary>The turn the flight step gave this hull, and how hard its engine can push it.</summary>
+            static ShipCollisionImpulseLogic.TurnBody StartTurn(in ShipTickBody body, float dt)
+            {
+                float rate = body.TurnStep / math.max(dt, 1e-5f);
+                return new ShipCollisionImpulseLogic.TurnBody
+                {
+                    Rate = rate,
+                    Wanted = rate,
+                    MaxTwist = body.TurnPush * ShipCollisionImpulseLogic.PlanarHullInertia(
+                        body.Mass, HalfExtentX(body), HalfExtentZ(body)),
+                };
+            }
+
+            /// <summary>
+            /// Hulls that turn against each other. The turn is already in the headings, so the
+            /// overlap it made is worked out here instead of being slid apart for free: each
+            /// engine pushes as hard as it can, both ships move by their mass, and the rest of
+            /// the turn is taken back. A turn never counts as a hit.
+            /// </summary>
+            void SolveShipTurns(float dt)
+            {
+                TurnPoints.Clear();
+                for (int c = 0; c < ShipContacts.Length; c++)
+                    CollectTurnPoints(c, dt);
+                if (TurnPoints.Length == 0)
+                    return;
+
+                for (int pass = 0; pass < ShipCollisionImpulseLogic.TurnIterations; pass++)
+                {
+                    for (int p = 0; p < TurnPoints.Length; p++)
+                        ApplyTurnPoint(TurnPoints[p]);
+                }
+
+                // How much overlap is left once the hulls moved and turned back. That part was
+                // there before this turn, and it eases out like any other overlap.
+                for (int p = 0; p < TurnPoints.Length; p++)
+                {
+                    TurnPoint point = TurnPoints[p];
+                    ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[point.Contact];
+                    float left = point.Depth - ShipCollisionImpulseLogic.WallRestingOverlap
+                                 - (point.Closing - TurnClosing(in point)) * dt;
+                    contact.Penetration = contact.TurnPressed == 0 ? left : math.max(contact.Penetration, left);
+                    contact.TurnPressed = 1;
+                    ShipContacts[point.Contact] = contact;
+                }
+
+                KeepBlockedTurns(dt);
+            }
+
+            /// <summary>Adds the places where contact <paramref name="c"/> is being turned into.</summary>
+            void CollectTurnPoints(int c, float dt)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[c];
+                if (contact.StartedInside == 0)
+                    return;
+                ShipTickBody a = Bodies[contact.IndexA];
+                ShipTickBody b = Bodies[contact.IndexB];
+                // Circle hulls have no corners to press with.
+                if (a.HasHullFootprint == 0 || b.HasHullFootprint == 0 || (a.TurnStep == 0f && b.TurnStep == 0f))
+                    return;
+
+                float3 n = PlanarNormal(in contact);
+                int points = ShipCollisionImpulseLogic.TurnContactPoints(
+                    in contact, a.Rotation, FootprintOf(a), b.Rotation, FootprintOf(b),
+                    out float3 at0, out float depth0, out float3 at1, out float depth1);
+                int first = TurnPoints.Length;
+                bool pressed = false;
+                for (int p = 0; p < points; p++)
+                {
+                    float3 at = p == 0 ? at0 : at1;
+                    var point = new TurnPoint
+                    {
+                        Contact = c,
+                        LeverA = ShipCollisionImpulseLogic.TurnLever(at - contact.CenterA, n),
+                        LeverB = ShipCollisionImpulseLogic.TurnLever(at - contact.CenterB, n),
+                        Depth = p == 0 ? depth0 : depth1,
+                    };
+                    point.Closing = TurnClosing(in point);
+                    point.Room = math.max(
+                        0f, point.Closing - (point.Depth - ShipCollisionImpulseLogic.WallRestingOverlap) / dt);
+                    pressed |= Turns[contact.IndexB].Rate * point.LeverB - Turns[contact.IndexA].Rate * point.LeverA
+                               > ShipCollisionImpulseLogic.TurnPressSpeed;
+                    TurnPoints.Add(point);
+                }
+
+                if (!pressed)
+                    TurnPoints.Length = first;
+            }
+
+            static float3 PlanarNormal(in ShipCollisionImpulseLogic.ShipShipRigidContact contact)
+            {
+                return math.normalizesafe(
+                    new float3(contact.NormalAFromB.x, 0f, contact.NormalAFromB.z), new float3(1f, 0f, 0f));
+            }
+
+            /// <summary>How fast the hulls close at this point right now, turns included. Negative when they part.</summary>
+            float TurnClosing(in TurnPoint point)
+            {
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[point.Contact];
+                return Turns[contact.IndexB].Rate * point.LeverB
+                       - Turns[contact.IndexA].Rate * point.LeverA
+                       - math.dot(SolveV[contact.IndexA] - SolveV[contact.IndexB], PlanarNormal(in contact));
+            }
+
+            void ApplyTurnPoint(in TurnPoint point)
+            {
+                float closing = TurnClosing(in point) - point.Room;
+                if (closing <= 1e-4f)
+                    return;
+
+                ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[point.Contact];
+                int a = contact.IndexA;
+                int b = contact.IndexB;
+                ShipCollisionImpulseLogic.TurnBody turnA = Turns[a];
+                ShipCollisionImpulseLogic.TurnBody turnB = Turns[b];
+                float inverseA = 1f / math.max(ShipCollisionImpulseLogic.MinCollisionMass, Bodies[a].Mass);
+                float inverseB = 1f / math.max(ShipCollisionImpulseLogic.MinCollisionMass, Bodies[b].Mass);
+                float impulse = ShipCollisionImpulseLogic.SolveTurnPress(
+                    closing, inverseA, point.LeverA, ref turnA, inverseB, point.LeverB, ref turnB);
+                Turns[a] = turnA;
+                Turns[b] = turnB;
+
+                float3 push = PlanarNormal(in contact) * impulse;
+                SolveV[a] += push * inverseA;
+                SolveV[b] -= push * inverseB;
+                TurnV[a] += push * inverseA;
+                TurnV[b] -= push * inverseB;
+            }
+
+            /// <summary>
+            /// Gives each blocked ship the little turn it always keeps, and slides that ship alone
+            /// off what it turned into. The hull it leans on does not move for this.
+            /// </summary>
+            void KeepBlockedTurns(float dt)
+            {
+                for (int i = 0; i < Bodies.Length; i++)
+                {
+                    ShipCollisionImpulseLogic.TurnBody turn = Turns[i];
+                    float kept = ShipCollisionImpulseLogic.KeepBlockedTurn(in turn);
+                    float extra = kept - turn.Rate;
+                    if (extra == 0f)
+                        continue;
+                    turn.Rate = kept;
+                    Turns[i] = turn;
+                    if (Bodies[i].Write == 0)
+                        continue;
+
+                    int contactIndex = -1;
+                    float3 slide = float3.zero;
+                    float deepest = 0f;
+                    for (int p = 0; p < TurnPoints.Length; p++)
+                    {
+                        TurnPoint point = TurnPoints[p];
+                        ShipCollisionImpulseLogic.ShipShipRigidContact contact = ShipContacts[point.Contact];
+                        bool isA = contact.IndexA == i;
+                        if (!isA && contact.IndexB != i)
+                            continue;
+                        // Both ends of one flat side need a single slide, the longer one.
+                        if (point.Contact != contactIndex)
+                        {
+                            OverlapP[i] += slide;
+                            contactIndex = point.Contact;
+                            slide = float3.zero;
+                            deepest = 0f;
+                        }
+
+                        float into = (isA ? -extra * point.LeverA : extra * point.LeverB) * dt;
+                        into = math.min(into, (TurnClosing(in point) - point.Room) * dt);
+                        if (into <= deepest)
+                            continue;
+                        deepest = into;
+                        slide = PlanarNormal(in contact) * (isA ? into : -into);
+                    }
+
+                    OverlapP[i] += slide;
                 }
             }
 
@@ -662,10 +864,14 @@ namespace TitanOrbit.ECS
                     float damage = AsteroidImpactDamage(ship, math.length(vel));
                     float rockMass = ShipCollisionImpulseLogic.ComputeBodyCollisionMass(
                         rock.Size, tuning.RockMassPerSize);
+                    // Another contact may already have taken back part of this turn.
+                    ShipCollisionImpulseLogic.TurnBody turn = Turns[shipIndex];
+                    quaternion heading = math.mul(
+                        quaternion.RotateY((turn.Rate - turn.Wanted) * dt), ship.Rotation);
                     ShipCollisionImpulseLogic.AsteroidContactResult resolved =
                         ShipCollisionImpulseLogic.ResolveAsteroidContact(
                             vel, ship.PrePosition, shipPos, rock.Position, rock.Radius, ship.Radius,
-                            ship.HasHullFootprint != 0, footprint, ship.Rotation,
+                            ship.HasHullFootprint != 0, footprint, heading,
                             ship.Mass, rockMass, tuning.Restitution, tuning.Friction,
                             ShipCollisionImpulseLogic.PushClosingSpeed(ship.ThrustStep), damage, rock.Health,
                             !wasInContact,
@@ -680,6 +886,13 @@ namespace TitanOrbit.ECS
                     {
                         TouchedRock[shipIndex] = 1;
                         return;
+                    }
+
+                    if (ship.HasHullFootprint != 0)
+                    {
+                        ShipCollisionImpulseLogic.TurnAgainstRock(
+                            ref resolved, ref turn, shipPos, rock.Position, rock.Radius, ship.Mass, mapW, mapH, dt);
+                        Turns[shipIndex] = turn;
                     }
 
                     DeltaV[shipIndex] += resolved.Velocity - vel;
@@ -986,6 +1199,10 @@ namespace TitanOrbit.ECS
                     float yawCap = math.radians(ShipCollisionImpulseLogic.ShipShipMaxYawDegrees);
                     yaw = math.clamp(SolveYaw[index] * dt, -yawCap, yawCap);
                 }
+
+                // The part of its own turn the hull could not push through.
+                ShipCollisionImpulseLogic.TurnBody turn = Turns[index];
+                yaw += (turn.Rate - turn.Wanted) * dt;
 
                 return math.lengthsq(dp) > 1e-8f
                     || math.lengthsq(DeltaV[index]) > 1e-6f

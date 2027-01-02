@@ -398,8 +398,25 @@ namespace TitanOrbit.Game
                 }
 
                 float3 present = new float3(shipPos.x, shipPos.y, shipPos.z);
-                Vector3 formationCenter = (Vector3)PeopleTransportMath.ApplyFormationLag(
-                    present, simPos, formationOrigin, centerSeeded, _mapW, _mapH);
+                Vector3 formationCenter;
+                // Own hull under prediction: the ghost origin is on the same tick, so its lag is
+                // the trail. Every other hull, and the own one while the server flies it in idle
+                // theatrical, is drawn from the remote motor. The ghost origin is on another
+                // clock there and shuttles the swarm, so share the trail of the parked troops.
+                bool ownerPredicted = isLocal && !ShipRemoteMotorSystem.IsFlyingOwnHull(em, shipEntity);
+                if (!ownerPredicted &&
+                    PeopleTransportEscortPresenter.TryGetVisualFormation(
+                        netId, _mapW, _mapH, out float3 trailCenter, out float3 trailHeading))
+                {
+                    formationCenter = (Vector3)trailCenter;
+                    formationHeading = (Vector3)trailHeading;
+                }
+                else
+                {
+                    formationCenter = (Vector3)PeopleTransportMath.ApplyFormationLag(
+                        present, simPos, formationOrigin, centerSeeded, _mapW, _mapH);
+                }
+
                 UpdateGroupOrbit(
                     group, buf, shipPos, shipRot, formationHeading, formationCenter, shipScale,
                     coverEx, coverEz, coverCx, coverCz,

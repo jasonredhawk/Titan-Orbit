@@ -13,9 +13,9 @@ namespace TitanOrbit.Simulation
     public static class PlanetPopulationMath
     {
         /// <summary>
-        /// [TITAN-ORBIT] Seconds to pause passive growth after a hostile people unload.
-        /// Each new attack restamps the timer, so regen cannot restart until 3 seconds
-        /// after the last hit.
+        /// [TITAN-ORBIT] Seconds a planet waits before passive growth starts again. The count
+        /// starts at the last hostile people unload or when the last enemy ship leaves the orbit
+        /// ring, whichever is later, so nothing grows while an enemy is in orbit.
         /// </summary>
         public const float PopulationGrowthPauseAfterAttackSeconds = 3f;
 

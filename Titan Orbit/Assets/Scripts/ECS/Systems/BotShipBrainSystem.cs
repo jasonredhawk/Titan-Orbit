@@ -102,8 +102,8 @@ namespace TitanOrbit.ECS
     /// that wreck are scooped the same way before the next rock. An attack intercept
     /// cycles <see cref="BotEngagePhase"/> (acquire, approach, commit, re-evaluate).
     /// Each tick is a distance and deadline compare. A missed window thrusts off the
-    /// orbit ring, then resumes the same side and the same target. Guns stay locked while
-    /// <see cref="ShipOrbitState.InOrbitRing"/> is set, so commit does not fire there.
+    /// orbit ring, then resumes the same side and the same target. The brain holds fire while
+    /// <see cref="ShipOrbitState.InOrbitRing"/> is set: a shot there restarts the troop wait.
     /// A fight that already reached gun range drops that hull once it leaves the band,
     /// and the next choose can take another job. A hunt that has not reached gun range
     /// yet may still close.
@@ -410,6 +410,14 @@ namespace TitanOrbit.ECS
         /// Scooping uses <see cref="CollectResumeGap"/> instead.
         /// </summary>
         const float CruiseResumeGap = 7f;
+        /// <summary>Usual gap between the orbit ring and a ship that shoots a turret from outside it.</summary>
+        const float SiegeRingGap = 3.5f;
+        /// <summary>Share of the gun range a turret is shot from. The rest is room to be pushed around in.</summary>
+        const float SiegeReachShare = 0.8f;
+        /// <summary>A ship may sit this far inside its firing spot before it has to fly back out.</summary>
+        const float SiegeInnerSlack = 2.25f;
+        /// <summary>Farthest from the firing spot that still counts as being on it.</summary>
+        const float SiegeMaxSlack = 3.2f;
         /// <summary>Braking distances that must fit before a coasting hull thrusts again.</summary>
         const float CruiseResumeBrakes = 2.5f;
         /// <summary>
@@ -844,7 +852,12 @@ namespace TitanOrbit.ECS
                 // unload already in the ring still finishes. Transport orders are the exception.
                 bool oweTitan = ShipOwesTitan(em, shipEntity, ship, planets.AsArray());
                 bool transportOrder = orderOpen && liveOrder.Task == BotTaskKind.Transport;
-                bool pullLoad = !transportOrder &&
+                // The same gate as in Choose. A ship that may not take the order keeps its own program.
+                bool regroupOrder = orderOpen && liveOrder.Task == BotTaskKind.Regroup &&
+                                    (spawnedBot
+                                        ? TheatricalAiFocusRules.AllowsSpawnedOrder(focus, liveOrder.Task)
+                                        : TheatricalAiFocusRules.IsClassicProgram(focus));
+                bool pullLoad = !transportOrder && !regroupOrder &&
                                 brain.Task == BotTaskKind.LoadTroops &&
                                 brain.FundBeforeCapture != 0;
                 // A funding landing empties the hold. An attack or a capture keeps the
@@ -1010,6 +1023,16 @@ namespace TitanOrbit.ECS
                         math.distancesq(goalBefore, brain.Goal) > 16f)
                         brain.ThrustHeld = 1;
                 }
+                else if (regroupOrder && brain.Task == BotTaskKind.LoadTroops)
+                {
+                    // Leave the ring on the tick the hold is full. Without this the code below would
+                    // take over and send the ship off to a capture of its own.
+                    ApplyRegroupOrder(
+                        ref brain, ship, pos, inbound, liveOrder, planets.AsArray(),
+                        TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Capture));
+                    if (brain.Task != BotTaskKind.LoadTroops)
+                        brain.ThrustHeld = 1;
+                }
                 else if (brain.Task == BotTaskKind.LoadTroops || brain.Task == BotTaskKind.UnloadTroops)
                 {
                     // Keep the load decision current between scans: seat inbound troops,
@@ -1131,6 +1154,10 @@ namespace TitanOrbit.ECS
                 }
                 // Any part of the hull inside the moon shell starts its landing.
                 float hullReach = MeasureHullReach(em, shipEntity, shipTransform);
+                // Lasers reach much less far than bullets, so a turret is attacked from closer in.
+                float siegeRange = isTitan
+                    ? TitanSiegeRange(em, shipEntity, shipTransform.Scale, gunRange)
+                    : gunRange;
                 float energyRegen = 5f;
                 float energyDrain = ShipOverdriveTuning.DefaultEnergyDrainPerSecond;
                 if (em.HasComponent<ShipVitalsConfig>(shipEntity))
@@ -1165,7 +1192,7 @@ namespace TitanOrbit.ECS
                     landed, docking, moonThrustCut, inOrbit,
                     orbitPlanetId, inbound,
                     planets.AsArray(), ships.AsArray(),
-                    mapW, mapH, gunRange, bulletSpeed, orbitElapsed, now, dt, hasBullets, liveBullets, em,
+                    mapW, mapH, gunRange, siegeRange, bulletSpeed, orbitElapsed, now, dt, hasBullets, liveBullets, em,
                     allowOverdrive, energyRegen, energyDrain, chaseAcrossMap,
                     TheatricalAiFocusRules.AllowsAttack(focus),
                     !spawnedBot, (byte)focus, isTitan, hullReach,
@@ -1176,7 +1203,7 @@ namespace TitanOrbit.ECS
                 // Map size is the same MapStateSingleton read at the top of OnUpdate.
                 SteerAroundAsteroids(
                     ref input, ref brain, pos, rotation, velocity, brake, shipTransform.Scale, hullReach,
-                    landed, docking, inOrbit, mapW, mapH, gunRange, rockDps,
+                    landed, docking, inOrbit, mapW, mapH, gunRange, siegeRange, rockDps,
                     ship.CurrentEnergy, shotCost, now, ship.Team, orbitElapsed,
                     planets.AsArray(), em, ref titanGunAim, ref titanGunPoint, out bool slidingIntoMoon);
                 // Steering picked the path. This turns it into a nose heading and a
@@ -1185,7 +1212,7 @@ namespace TitanOrbit.ECS
                     ref input, ref brain, motor, ship, brake, openAim, openThrust, slidingIntoMoon,
                     fighting, titanGunAim, isTitan, hullReach,
                     landed, docking, inOrbit, pos, rotation, velocity, planets.AsArray(), ships.AsArray(),
-                    gunRange, orbitElapsed, now, mapW, mapH);
+                    gunRange, siegeRange, orbitElapsed, now, mapW, mapH);
                 // Fight headings are eased after asteroid steering, so a rock tangent
                 // cannot snap the nose off the ship being shot. A push through a
                 // blocked field keeps the nose on that rock until the lane opens.
@@ -1435,7 +1462,8 @@ namespace TitanOrbit.ECS
                     ApplyOrder(
                         ref brain, shipEntity, ship, networkId, pos, inbound, order, planets, ships, rocks,
                         gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now,
-                        spawnedBot, TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Mine));
+                        spawnedBot, TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Mine),
+                        TheatricalAiFocusRules.Has(focus, TheatricalAiFocus.Capture));
                     NoteTask(ref brain, ship.CurrentPeople, now);
                     return;
                 }
@@ -1464,7 +1492,7 @@ namespace TitanOrbit.ECS
                 ApplyOrder(
                     ref brain, shipEntity, ship, networkId, pos, inbound, order, planets, ships, rocks,
                     gems, nearby, seen, mapW, mapH, gunRange, em, claimNow, now,
-                    spawnedBot, mayMine: true);
+                    spawnedBot, mayMine: true, mayLoad: true);
                 NoteTask(ref brain, ship.CurrentPeople, now);
                 return;
             }
@@ -3339,6 +3367,45 @@ namespace TitanOrbit.ECS
                 : order.UpgradeTarget == BotUpgradeNoun.Planet && GemBankFull(planet);
         }
 
+        /// <summary>
+        /// Carries out a Regroup order: fly to the planet, fill the hold with troops there, then wait
+        /// just outside the orbit ring so the next ship has room.
+        /// <para>
+        /// [TITAN-ORBIT] Everyone stays at this one planet, even when it runs out of spare troops. The
+        /// ships still in its ring then share the new troops as they grow. Troops are only taken above
+        /// half of the planet's maximum, the same as for a player.
+        /// </para>
+        /// </summary>
+        /// <param name="inbound">Troops that are still flying to this ship.</param>
+        /// <param name="mayLoad">
+        /// False when the commander switched captures off for this ship. It then comes along without
+        /// loading troops.
+        /// </param>
+        static void ApplyRegroupOrder(
+            ref BotShipBrain brain,
+            in ShipState ship,
+            float3 pos,
+            int inbound,
+            in BotTeamOrder order,
+            NativeArray<PlanetSnap> planets,
+            bool mayLoad)
+        {
+            if (!TryPlanet(planets, order.PlanetId, out PlanetSnap planet) || planet.Ownership != ship.Team)
+            {
+                BotOrderSplit.MarkFinished(order, ref brain);
+                SetIdle(ref brain, pos);
+                return;
+            }
+
+            // A full ship also stays until the last troops on their way are aboard.
+            bool filling = ship.CurrentPeople < ship.PeopleCapacity || inbound > 0;
+            // In the ring of a weak planet a ship gives its troops away instead of taking some. Nobody
+            // should lose their troops by regrouping, so wait outside until the planet has recovered.
+            bool wouldUnload = PlanetPopulationMath.NeedsFriendlyGarrison(planet.Population, planet.MaxPopulation);
+            SetPlanet(
+                ref brain, mayLoad && filling && !wouldUnload ? BotTaskKind.LoadTroops : BotTaskKind.Hold, planet);
+        }
+
         static void ApplyOrder(
             ref BotShipBrain brain,
             Entity shipEntity,
@@ -3360,7 +3427,8 @@ namespace TitanOrbit.ECS
             float claimNow,
             float now,
             bool spawnedBot,
-            bool mayMine)
+            bool mayMine,
+            bool mayLoad)
         {
             if (order.Task != BotTaskKind.Transport)
                 ClearCapture(ref brain);
@@ -3471,6 +3539,9 @@ namespace TitanOrbit.ECS
                     brain.Goal = ping;
                     brain.GoalNetworkId = 0;
                     brain.GoalPlanetId = 0;
+                    return;
+                case BotTaskKind.Regroup:
+                    ApplyRegroupOrder(ref brain, ship, pos, inbound, order, planets, mayLoad);
                     return;
                 case BotTaskKind.Advance:
                     brain.Task = BotTaskKind.Advance;
@@ -3974,6 +4045,8 @@ namespace TitanOrbit.ECS
         /// range, <paramref name="titanGunAim"/> is set and <paramref name="titanGunPoint"/>
         /// is the lead. The caller copies the flight heading aside and aims the
         /// turrets at that point in any direction.
+        /// <paramref name="siegeRange"/> is how close this ship has to be to a turret for its
+        /// guns to hit it. It is <paramref name="gunRange"/>, except on a titan with lasers.
         /// <paramref name="hullReach"/> is how far this ship's hull box reaches from its
         /// center. It widens the gap kept from a moon.
         /// <paramref name="fighting"/> is true while the heading is a fight weave around
@@ -3999,6 +4072,7 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH,
             float gunRange,
+            float siegeRange,
             float bulletSpeed,
             double orbitElapsed,
             float now,
@@ -4077,8 +4151,8 @@ namespace TitanOrbit.ECS
                     if (TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap orbitPlanet))
                     {
                         // Pick one gap in the turrets and unload there. A pad is only shot
-                        // when it covers that gap. Do it from outside the ring: guns are
-                        // locked inside it, and a dwell there launches the drop. Pads round
+                        // when it covers that gap. Do it from outside the ring when the guns
+                        // reach that far: a dwell in the ring launches the drop. Pads round
                         // the far side, or too short to reach, are left alone.
                         // Map width and height are the MapStateSingleton values for this tick.
                         bool guarded = false;
@@ -4093,19 +4167,25 @@ namespace TitanOrbit.ECS
 
                         if (brain.DropPhase == BotDropPhase.ClearingTurret)
                         {
+                            // Laser titans have to come closer than the usual spot outside the
+                            // ring, and at a home planet right into it.
+                            float standRadius = SiegeStandRadius(
+                                in orbitPlanet, siegeRange, out float slack, out bool closeIn);
                             float3 stand = TurretStandoff(
-                                pos, in orbitPlanet, turretPos, brain.DropAngle, gunRange, mapW, mapH);
+                                pos, in orbitPlanet, turretPos, brain.DropAngle, standRadius, siegeRange,
+                                mapW, mapH);
                             float3 standoff = RouteAroundPlanet(
                                 pos, in orbitPlanet, stand, mapW, mapH, out bool routed);
                             float standDist = ToroidalMapEcs.ToroidalDistance(pos, standoff, mapW, mapH);
                             float turretDist = ToroidalMapEcs.ToroidalDistance(pos, turretPos, mapW, mapH);
-                            PlanetOrbitMath.GetRingRadiiWorld(
-                                math.max(0.25f, orbitPlanet.Scale), orbitPlanet.Level,
-                                out _, out float outer, out _);
                             float radial = ToroidalMapEcs.ToroidalDistance(
                                 pos, orbitPlanet.Position, mapW, mapH);
-                            bool outside = !inOrbit && radial > outer + 1.25f;
-                            bool parked = outside && !routed && standDist <= 3.2f && speed < 3.5f;
+                            bool outside = (closeIn || !inOrbit) && radial > standRadius - SiegeInnerSlack;
+                            bool onSpot = outside && !routed && standDist <= slack && speed < 3.5f;
+                            // A ship that is flying back to its spot goes well inside first. Stopping
+                            // right at the edge switched the thrust on and off many times a second
+                            // while the turret kept pushing it out.
+                            bool parked = onSpot && brain.ThrustHeld == 0;
                             // Stationary pad, moving hull. The lead includes this ship's
                             // own velocity so the burst meets the turret sphere.
                             float3 shot = LeadAim(
@@ -4127,9 +4207,17 @@ namespace TitanOrbit.ECS
                                 brain.ThrustHeld = 0;
                             }
                             else
-                                thrust = CruiseToward(standDist, 2f, speed, brake, ref brain.ThrustHeld, 4f);
+                                // Thrust comes back on before the ship is off its firing spot. With a
+                                // gap between the two, a ship pushed away by the turret's shots sat
+                                // there without shooting until it died.
+                                thrust = CruiseToward(
+                                    standDist, slack * 0.3f, speed, brake, ref brain.ThrustHeld, slack * 0.6f);
 
-                            bool inRange = outside && turretDist <= gunRange;
+                            // On the way in, wait until every laser reaches. A beam that hits nothing
+                            // still drains the energy. A titan that drifted in too close keeps
+                            // shooting while it flies back out, because its guns turn on their own.
+                            bool inRange = (outside || (titanTurrets && !routed)) &&
+                                           turretDist <= (onSpot ? math.max(gunRange, siegeRange) : siegeRange);
                             if (titanTurrets && inRange)
                             {
                                 fire = true;
@@ -4199,7 +4287,7 @@ namespace TitanOrbit.ECS
                         bool trackingEnemy = brain.GoalNetworkId != 0;
                         // A ping with no hull still flies to the goal. A tracked hull
                         // uses the engage phase. Coasting inside a ring hands the ship
-                        // to the passive orbit motor, and guns stay locked there.
+                        // to the passive orbit motor, and the brain holds fire there.
                         if (!trackingEnemy)
                         {
                             brain.EngagePhase = BotEngagePhase.Acquire;
@@ -4607,6 +4695,7 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH,
             float gunRange,
+            float siegeRange,
             float rockDps,
             float energy,
             float shotCost,
@@ -4720,7 +4809,7 @@ namespace TitanOrbit.ECS
             // The siege aim points at a pad inside this world's keep-out. Leaving
             // that circle in the steer list turns the nose off the turret, so the
             // guns never fire. Far approaches still walk around the body.
-            DropSiegePlanet(planets, ref brain, pos, inOrbit, team, gunRange, mapW, mapH, em);
+            DropSiegePlanet(planets, ref brain, pos, inOrbit, team, gunRange, siegeRange, mapW, mapH, em);
             bool haveRocks = _asteroidHash.IsCreated && _asteroidHash.Count > 0;
             if (haveRocks)
                 _asteroidHash.GatherNearby(pos, look + 8f, _nearbyRocks, _nearbySeen);
@@ -5172,6 +5261,7 @@ namespace TitanOrbit.ECS
             NativeArray<PlanetSnap> planets,
             NativeArray<ShipSnap> ships,
             float gunRange,
+            float siegeRange,
             double orbitElapsed,
             float now,
             float mapW,
@@ -5304,6 +5394,13 @@ namespace TitanOrbit.ECS
             else
             {
                 float dist = math.length(toGoal);
+                // A turret shot from inside the ring is a place to park, not a ring to leave.
+                // Treated as one, thrust would come on before the nose points the right way.
+                bool siegeInRing = false;
+                if (inOrbit && brain.Task == BotTaskKind.UnloadTroops &&
+                    brain.DropPhase == BotDropPhase.ClearingTurret &&
+                    TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap siege))
+                    SiegeStandRadius(in siege, siegeRange, out _, out siegeInRing);
                 var leg = new ShipSteeringLeg
                 {
                     ToGoal = toGoal,
@@ -5311,7 +5408,7 @@ namespace TitanOrbit.ECS
                     ArriveRadius = arrive,
                     WantThrust = input.Thrust,
                     Detour = detour,
-                    InOrbitRing = inOrbit,
+                    InOrbitRing = inOrbit && !siegeInRing,
                     RingInTheWay = !ringTask && !moonTask && dist > arrive + resume,
                     NeverCoast = ringTask || brain.Task == BotTaskKind.Attack,
                 };
@@ -5533,7 +5630,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Removes this unload's planet from the steer list once the pad being cleared
-        /// is already inside gun range and the hull is outside the orbit ring.
+        /// is already inside gun range and the hull is as far out as its firing spot
+        /// (<see cref="SiegeStandRadius"/>), which is outside the orbit ring for most ships.
         /// The shot has to point inward at that pad. <see cref="PlanTroopDrop"/> named
         /// the pad earlier this tick. Map width and height come from
         /// <see cref="MapStateSingleton"/> via <see cref="ToroidalMapEcs.TryGetMapSize"/>.
@@ -5545,11 +5643,12 @@ namespace TitanOrbit.ECS
             bool inOrbit,
             TeamId team,
             float gunRange,
+            float siegeRange,
             float mapW,
             float mapH,
             EntityManager em)
         {
-            if (inOrbit || brain.Task != BotTaskKind.UnloadTroops || brain.GoalPlanetId == 0 ||
+            if (brain.Task != BotTaskKind.UnloadTroops || brain.GoalPlanetId == 0 ||
                 brain.DropPhase != BotDropPhase.ClearingTurret || brain.DropPlanetId != brain.GoalPlanetId)
                 return;
             if (!TryPlanet(planets, brain.GoalPlanetId, out PlanetSnap planet) ||
@@ -5558,16 +5657,17 @@ namespace TitanOrbit.ECS
                 !em.HasBuffer<PlanetaryDefenseSlotElement>(planet.Entity))
                 return;
 
-            PlanetOrbitMath.GetRingRadiiWorld(
-                math.max(0.25f, planet.Scale), planet.Level, out _, out float outer, out _);
-            if (ToroidalMapEcs.ToroidalDistance(pos, planet.Position, mapW, mapH) <= outer + 0.75f)
+            float standRadius = SiegeStandRadius(in planet, siegeRange, out _, out bool closeIn);
+            if ((inOrbit && !closeIn) ||
+                ToroidalMapEcs.ToroidalDistance(pos, planet.Position, mapW, mapH) <=
+                standRadius - SiegeInnerSlack - 0.5f)
                 return;
             int slots = math.min(
                 em.GetBuffer<PlanetaryDefenseSlotElement>(planet.Entity, true).Length,
                 PlanetaryDefenseMath.GetSlotCountForOwnedPlanet(planet.Level));
             float3 turret = PadPosition(
                 pos, in planet, PlanetaryDefenseMath.GetEvenRingSlotAngle(brain.TurretSlot, slots), mapW, mapH);
-            if (ToroidalMapEcs.ToroidalDistance(pos, turret, mapW, mapH) > gunRange + 1.5f)
+            if (ToroidalMapEcs.ToroidalDistance(pos, turret, mapW, mapH) > math.max(gunRange, siegeRange) + 1.5f)
                 return;
 
             for (int b = _navBodies.Length - 1; b >= 0; b--)
@@ -6867,8 +6967,72 @@ namespace TitanOrbit.ECS
                 mapW, mapH);
 
         /// <summary>
-        /// Firing point just outside the orbit ring. It is not a dwell, so troops do not
-        /// launch from it. It stays as close to the drop spot as gun range and a clear line
+        /// Distance from the planet's center at which a ship parks to shoot a turret. Normally
+        /// that is <see cref="SiegeRingGap"/> outside the orbit ring. Guns that do not reach the
+        /// turret from there come closer, into the ring if they have to.
+        /// <para>
+        /// [TITAN-ORBIT] Titan lasers reach 12. The usual spot is 11 from a turret on a size 15
+        /// planet and 16 on a size 25 home planet, so they used to park out of range and burn
+        /// nothing until the turret killed them. Shooting in the ring is allowed, and it keeps
+        /// the troops aboard until the turret is gone.
+        /// </para>
+        /// </summary>
+        /// <param name="siegeRange">How close the ship has to be for its guns to hit.</param>
+        /// <param name="slack">How far off that spot the ship may be and still hit the turret.</param>
+        /// <param name="closeIn">True when the spot is closer than usual, so the ring is allowed.</param>
+        static float SiegeStandRadius(
+            in PlanetSnap planet, float siegeRange, out float slack, out bool closeIn)
+        {
+            float scale = math.max(0.25f, planet.Scale);
+            PlanetOrbitMath.GetRingRadiiWorld(scale, planet.Level, out _, out float outer, out _);
+            float pad = PlanetaryDefenseMath.GetSlotRingRadiusWorld(scale, planet.Level);
+            float usual = outer + SiegeRingGap;
+            float reach = siegeRange * SiegeReachShare;
+            slack = math.min(SiegeMaxSlack, siegeRange - reach);
+            closeIn = pad + reach < usual - 0.01f;
+            return closeIn ? pad + reach : usual;
+        }
+
+        /// <summary>
+        /// How close a titan has to be to a turret for all of its lasers to reach it, measured
+        /// from the ship's center with the nose on the turret. A laser at the back of the hull
+        /// needs the ship closer. Without a working laser this is <paramref name="gunRange"/>.
+        /// </summary>
+        static float TitanSiegeRange(EntityManager em, Entity ship, float shipScale, float gunRange)
+        {
+            if (!em.HasBuffer<ShipWeaponMountElement>(ship))
+                return gunRange;
+            DynamicBuffer<ShipWeaponMountElement> mounts = em.GetBuffer<ShipWeaponMountElement>(ship, true);
+            DynamicBuffer<MegaShipGunnerSlotElement> gunners = em.HasBuffer<MegaShipGunnerSlotElement>(ship)
+                ? em.GetBuffer<MegaShipGunnerSlotElement>(ship, true)
+                : default;
+            ShipWeaponArmState arm = ShipWeaponArmState.Resolve(em, ship);
+            // Same scale as ShipWeaponPose, which is where the beam starts.
+            float toWorld = BodyCollisionMath.ShipPresentationScale * math.max(0.25f, shipScale);
+            float closest = float.MaxValue;
+            for (int i = 0; i < mounts.Length; i++)
+            {
+                ShipWeaponMountElement mount = mounts[i];
+                if (!ShipWeaponKind.IsCannonLaser(mount, gunners, i) || mount.FirePower <= 0.01f ||
+                    !ShipWeaponArmState.IsArmed(in arm, i))
+                    continue;
+                float range = mount.BulletRange > 0.5f
+                    ? mount.BulletRange
+                    : MegaShipCatalog.DefaultCannonAcquireRange;
+                // The barrel turns to the turret, so its length always counts forward.
+                range += math.length(mount.MuzzleTipLocal.xz) * toWorld;
+                float side = mount.LocalPosition.x * toWorld;
+                closest = math.min(
+                    closest,
+                    mount.LocalPosition.z * toWorld + math.sqrt(math.max(0f, range * range - side * side)));
+            }
+
+            return closest < float.MaxValue ? math.max(4f, closest) : gunRange;
+        }
+
+        /// <summary>
+        /// Firing point for a turret, <paramref name="stand"/> from the planet's center
+        /// (<see cref="SiegeStandRadius"/>). It stays as close to the drop spot as gun range and a clear line
         /// past the planet allow, so the hull is not drawn round in front of other turrets.
         /// </summary>
         static float3 TurretStandoff(
@@ -6876,19 +7040,18 @@ namespace TitanOrbit.ECS
             in PlanetSnap planet,
             float3 turretPos,
             float dropAngle,
-            float gunRange,
+            float stand,
+            float siegeRange,
             float mapW,
             float mapH)
         {
             float scale = math.max(0.25f, planet.Scale);
-            PlanetOrbitMath.GetRingRadiiWorld(scale, planet.Level, out _, out float outer, out _);
-            float stand = outer + 3.5f;
             float pad = PlanetaryDefenseMath.GetSlotRingRadiusWorld(scale, planet.Level);
             float body = BodyCollisionMath.GetPlanetBodyRadiusWorld(scale);
             float3 turret = ToroidalMapEcs.ShortestOffsetXZ(planet.Position, turretPos, mapW, mapH);
             float turretAngle = math.atan2(turret.z, turret.x);
 
-            float reach = gunRange * 0.8f;
+            float reach = siegeRange * SiegeReachShare;
             float inRange = math.acos(math.clamp(
                 (stand * stand + pad * pad - reach * reach) / (2f * stand * pad), -1f, 1f));
             float inSight = math.acos(math.saturate(body / pad)) + math.acos(math.saturate(body / stand)) - 0.35f;
@@ -6913,7 +7076,9 @@ namespace TitanOrbit.ECS
             float2 to = from + ToroidalMapEcs.ShortestOffsetXZ(shipPos, target, mapW, mapH).xz;
             float2 leg = to - from;
             float along = math.saturate(-math.dot(from, leg) / math.max(1e-4f, math.lengthsq(leg)));
-            if (math.length(from + leg * along) >= math.min(inner, math.length(from)) - 0.05f)
+            // A firing spot can lie inside the ring. Flying straight in to it is not flying past the planet.
+            float clear = math.min(inner, math.min(math.length(from), math.length(to)));
+            if (math.length(from + leg * along) >= clear - 0.05f)
                 return target;
 
             routed = true;
@@ -6962,6 +7127,11 @@ namespace TitanOrbit.ECS
             // Picking troops up and dropping them are both steps of a Capture order.
             if (order.Task == BotTaskKind.Transport)
                 return brain.Task != BotTaskKind.LoadTroops && brain.Task != BotTaskKind.UnloadTroops;
+            // Loading and waiting are both steps of a Regroup order, but only at its own planet. A ship
+            // that is loading somewhere else for a capture has to turn around.
+            if (order.Task == BotTaskKind.Regroup)
+                return (brain.Task != BotTaskKind.LoadTroops && brain.Task != BotTaskKind.Hold) ||
+                       brain.GoalPlanetId != order.PlanetId;
             // Scooping the burst is still the Mining order, not a new command.
             return !(order.Task == BotTaskKind.Mine && brain.Task == BotTaskKind.Collect);
         }
@@ -6977,7 +7147,7 @@ namespace TitanOrbit.ECS
         /// Mine is done when the hold cannot take another scoop. Deposit is done when
         /// only the health reserve is left aboard. Capture is done once the target world belongs to
         /// this team. Upgrade is done when nothing is left
-        /// to pay for. Hold, follow, defend, and
+        /// to pay for. Regroup is only over when its planet is lost. Hold, follow, defend, and
         /// advance have no separate finish — they stay in force until the sentence expires.
         /// </summary>
         static bool CommanderTaskDone(
@@ -6991,6 +7161,8 @@ namespace TitanOrbit.ECS
         {
             if (order.Task == BotTaskKind.Upgrade)
                 return UpgradeOrderAccomplished(order, ship, planets, em);
+            if (order.Task == BotTaskKind.Regroup)
+                return !TryPlanet(planets, order.PlanetId, out PlanetSnap meeting) || meeting.Ownership != ship.Team;
             if (order.Task == BotTaskKind.Mine)
                 return ship.GemCapacity > 1f &&
                        ship.CurrentGems >= ship.GemCapacity - MineOrderFullGap;
@@ -7008,6 +7180,10 @@ namespace TitanOrbit.ECS
         /// that resolves to no planet is over after one delivery, so it does not chain into the
         /// next world. Distances are toroidal; <paramref name="mapW"/> and
         /// <paramref name="mapH"/> come from <see cref="MapStateSingleton"/>.
+        /// <para>
+        /// It is also over when a truce starts with the owner of the ordered planet, because no troops
+        /// can land on an ally.
+        /// </para>
         /// <para>
         /// It is over once its world is friendly. A named planet
         /// is that world. A sentence with no planet uses the world this hull is
@@ -7034,6 +7210,9 @@ namespace TitanOrbit.ECS
             int planetId = orderedId != 0 ? orderedId : brain.CapturePlanetId;
             if (planetId == 0 || !TryPlanet(planets, planetId, out PlanetSnap planet))
                 return false;
+            // Without a named planet the ship chose this one itself, and it can choose another.
+            if (orderedId != 0 && TeamTruces.AtPeaceOnServer(planet.Ownership, ship.Team))
+                return true;
             if (planet.Ownership != ship.Team)
                 return false;
 
@@ -8569,6 +8748,14 @@ namespace TitanOrbit.ECS
             int inbound,
             int forcedPlanetId)
         {
+            // --- A truce started with the owner ---
+            // Nobody can land troops on an ally. Forget that planet, or the ship would sit in its ring
+            // with a full hold until the truce is over. The troops stay aboard for the next target.
+            if (brain.CapturePlanetId != 0 &&
+                TryPlanet(planets, brain.CapturePlanetId, out PlanetSnap allied) &&
+                TeamTruces.AtPeaceOnServer(allied.Ownership, ship.Team))
+                ClearCapture(ref brain);
+
             // Just captured, or still sitting on a friendly world under the buffer.
             // Keep unloading until the planet reaches 49% so the 50% load line does
             // not pick the same crew back up.
@@ -8648,7 +8835,8 @@ namespace TitanOrbit.ECS
             int inbound,
             int planetId)
         {
-            if (!TryPlanet(planets, planetId, out PlanetSnap ordered))
+            if (!TryPlanet(planets, planetId, out PlanetSnap ordered) ||
+                TeamTruces.AtPeaceOnServer(ordered.Ownership, ship.Team))
                 return false;
 
             bool hostile = ordered.Ownership != ship.Team;
@@ -8883,7 +9071,8 @@ namespace TitanOrbit.ECS
         /// the hold still has people. A hostile world keeps the drop until it is
         /// captured. A world that just flipped keeps it until the 49% garrison line,
         /// so the 50% load reserve does not pick the same crew back up. Thrust
-        /// would end the dwell. Map size is not used here.
+        /// would end the dwell. An ally's world takes no troops, so nothing holds the hull there.
+        /// Map size is not used here.
         /// </summary>
         static bool HoldOrbitForTroopUnload(
             in BotShipBrain brain,
@@ -8898,7 +9087,8 @@ namespace TitanOrbit.ECS
                 return false;
             if (ship.CurrentPeople <= 0)
                 return false;
-            if (!TryPlanet(planets, orbitPlanetId, out PlanetSnap planet))
+            if (!TryPlanet(planets, orbitPlanetId, out PlanetSnap planet) ||
+                TeamTruces.AtPeaceOnServer(planet.Ownership, ship.Team))
                 return false;
             if (planet.Ownership != ship.Team)
                 return true;

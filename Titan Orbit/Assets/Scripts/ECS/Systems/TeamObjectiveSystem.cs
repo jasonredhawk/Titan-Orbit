@@ -13,8 +13,8 @@ namespace TitanOrbit.ECS
     public static class TeamObjectiveRules
     {
         /// <summary>
-        /// Most orders one team can have at once: one per command seat. Also the most rows a player
-        /// ever has to read.
+        /// Most orders one team can have at once: one per commander, and there are at most as many
+        /// commanders as command seats. Also the most rows a player ever has to read.
         /// </summary>
         public const byte MaxOrders = TeamCommanderRules.Slots;
 
@@ -399,10 +399,16 @@ namespace TitanOrbit.ECS
                 case BotTaskKind.Transport:
                     if (ours)
                         return TeamObjectiveStatus.Done;
+                    // A truce started with the owner. Nobody can land troops there any more.
+                    if (goal.Task == BotTaskKind.Transport &&
+                        TeamTruces.AtPeaceOnServer(planets[planetIndex].Ownership, team))
+                        return TeamObjectiveStatus.Ended;
                     break;
 
                 case BotTaskKind.Defend:
+                case BotTaskKind.Regroup:
                     // Holding it to the end is the win. Losing it ends the goal at once.
+                    // Regroup also runs to the end, so ships that are already there wait for the rest.
                     if (!ours)
                         return TeamObjectiveStatus.Ended;
                     if (expired)
@@ -425,9 +431,14 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Forgets an order that was cancelled or replaced. The reward goes back, and the row
         /// disappears from the team's list. There is no "over" message, because a commander chose this.
+        /// <para>
+        /// AI ships already moved to another order when there is one. When there is none, because the
+        /// commander's new order is for a single ship, the others must still stop working on this one.
+        /// </para>
         /// </summary>
         void Drop(Goal goal, TeamId team, double now)
         {
+            StandDown(goal);
             RefundAll(goal);
             Announce(goal, team, TeamObjectiveStatus.None, now);
             goal.OrderId = 0;
@@ -547,17 +558,25 @@ namespace TitanOrbit.ECS
             EntityManager.DestroyEntity(requests);
         }
 
-        /// <summary>Tells the AI ships on a cancelled order to stop, wherever they are with it.</summary>
+        /// <summary>
+        /// Tells the AI ships on a cancelled or replaced order to stop, wherever they are with it.
+        /// A ship that is busy with an errand is left alone, because that is what it works on now.
+        /// </summary>
         void StandDown(Goal goal)
         {
+            float now = (float)SystemAPI.Time.ElapsedTime;
+            using NativeArray<BotTeamOrder> orders = BotShipOrderLogic.CopyOrders(EntityManager);
             using var entities = _pilots.ToEntityArray(Allocator.Temp);
             using var brains = _pilots.ToComponentDataArray<BotShipBrain>(Allocator.Temp);
+            using var owners = _pilots.ToComponentDataArray<GhostOwner>(Allocator.Temp);
+            using var ships = _pilots.ToComponentDataArray<ShipState>(Allocator.Temp);
             for (int i = 0; i < entities.Length; i++)
             {
                 BotShipBrain brain = brains[i];
-                if (brain.AssignedOrderId != goal.OrderId)
+                if (brain.AssignedOrderId != goal.OrderId
+                    || BotOrderSplit.IsOnErrand(orders, ships[i].Team, owners[i].NetworkId, brain, now))
                     continue;
-                BotOrderSplit.StandDown(goal.Task, goal.PlanetId, ref brain, (float)SystemAPI.Time.ElapsedTime);
+                BotOrderSplit.StandDown(goal.Task, goal.PlanetId, ref brain, now);
                 EntityManager.SetComponentData(entities[i], brain);
             }
         }

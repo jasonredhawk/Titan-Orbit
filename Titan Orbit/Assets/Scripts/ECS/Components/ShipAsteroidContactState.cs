@@ -6,9 +6,8 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Per-ship cache of the latest ship↔asteroid contact. Written after physics by
-    /// <see cref="ShipAsteroidContactFrictionSystem"/> and read on the <b>next</b> fixed step:
-    /// <see cref="ShipPhysicsDriveLogic"/> slows the turn, and the tick solve does not count a
-    /// grind as a new ram.
+    /// <see cref="ShipAsteroidContactFrictionSystem"/> and read on the <b>next</b> fixed step, so
+    /// the tick solve does not count a grind as a new ram.
     /// <para>
     /// [NETCODE] <see cref="InContact"/> changes the next tick, so it is sent to the owner with
     /// the pose it belongs to. When it was not, every rollback replayed its first tick with the
@@ -26,8 +25,8 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// 1 when a ship↔asteroid collision event fired this physics step; 0 otherwise.
-        /// Drive reads the previous step's value (events run after drive) to slow yaw
-        /// while the covering box is still touching. Ghosted to the owning client.
+        /// The tick solve reads the previous step's value, so a rock the hull already grinds on
+        /// cannot be rammed again. Ghosted to the owning client.
         /// </summary>
         [GhostField] public byte InContact;
 

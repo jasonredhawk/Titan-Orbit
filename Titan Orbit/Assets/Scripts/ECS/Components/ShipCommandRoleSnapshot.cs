@@ -77,16 +77,6 @@ namespace TitanOrbit.ECS
                 IsTransporter(team, networkId),
                 IsQuartermaster(team, networkId));
 
-        /// <summary>
-        /// How many of the four command seats this player holds right now, 0 to 4. Each seat may
-        /// keep one team order running, so this is also how many orders they can have at once.
-        /// </summary>
-        public int SeatsHeld(TeamId team, int networkId) =>
-            (IsKiller(team, networkId) ? 1 : 0)
-            + (IsMiner(team, networkId) ? 1 : 0)
-            + (IsTransporter(team, networkId) ? 1 : 0)
-            + (IsQuartermaster(team, networkId) ? 1 : 0);
-
         /// <summary>True when this team has any living killer, miner, troop, or Quartermaster title.</summary>
         public bool TeamHasCommandSeat(TeamId team) =>
             GetKiller(team) != 0 || GetMiner(team) != 0 || GetTransporter(team) != 0

@@ -11,8 +11,8 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Server: accepts <see cref="ShipCommsCommand"/>, checks the speaker has a living ship
     /// that is not jammed in enemy territory, rate-limits the connection, then sends
-    /// <see cref="ShipCommsRpc"/> to All clients, teammates, or teammates-as-Commander
-    /// (earned killer / miner / troop title + command-deck words). Recipients currently flying in a
+    /// <see cref="ShipCommsRpc"/> to All clients, teammates, or teammates in gold (Commander, which
+    /// needs an earned command seat and is the only one that gives orders). Recipients currently flying in a
     /// non-friendly triangle are skipped so jammed hulls cannot hear callouts.
     /// <para>
     /// World: ServerSimulation. Group: SimulationSystemGroup. Not Burst-compiled — we load the
@@ -21,8 +21,8 @@ namespace TitanOrbit.ECS
     /// <para>
     /// [NETCODE] Owner comes from <see cref="ReceiveRpcCommandRequest.SourceConnection"/> →
     /// <see cref="NetworkId"/>. The command has no client-supplied id, so a player cannot put
-    /// chips above someone else's hull. <c>TeamOnly</c> is a channel request (All / Team;
-    /// Commander is promoted when a seated commander used command-deck words);
+    /// chips above someone else's hull. <c>TeamOnly</c> is a channel request (All / Team /
+    /// Commander, which becomes Team for a speaker without a command seat);
     /// this system reads the speaker's <see cref="ShipState.Team"/> and
     /// earned command seat and targets those connections so a client cannot leak team chat
     /// to enemies or spoof command-deck words. Local Host injects the command with
@@ -100,14 +100,12 @@ namespace TitanOrbit.ECS
                     continue;
 
                 // --- Is this a commander ---
-                // [TITAN-ORBIT] Anyone can send any sentence. Only a commander's words move AI ships or
-                // decide about truces between teams. A new match has no commanders. The first gem
+                // [TITAN-ORBIT] Anyone can send any sentence. Only a commander's words can move AI ships
+                // or decide about truces between teams. A new match has no commanders. The first gem
                 // banked, kill, troop delivery or used gift earns a seat. The seat list comes from the
                 // server, so a changed client cannot claim one.
                 bool haveRoles = SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles);
                 bool isCommander = haveRoles && roles.HoldsCommandSeat(speakerTeam, networkId);
-                // Each command seat keeps one team order running, so two titles allow two orders.
-                int orderLimit = haveRoles ? math.max(1, roles.SeatsHeld(speakerTeam, networkId)) : 1;
 
                 // --- Rate limit ---
                 // [TITAN-ORBIT] Cooldown lives on the connection entity (not the ship) so a
@@ -126,14 +124,19 @@ namespace TitanOrbit.ECS
                     ecb.AddComponent(connection, new ShipCommsCooldown { LastSendElapsed = now });
                 }
 
+                // --- All, Team or Commander ---
+                // [TITAN-ORBIT] Only the Commander channel gives orders. A commander who picked All or
+                // Team is just talking, even with order words like "Attack Planet".
+                ShipCommsChannel channel = TeamCommanderRules.ResolveChannel(
+                    TeamCommanderRules.Sanitize(sentence.TeamOnly), isCommander);
+                bool givesOrders = channel == ShipCommsChannel.Commander;
+
                 // --- Act on it, then pass it on ---
-                // The order comes first, because only an order that was really placed goes out in gold.
-                // These two bytes from the client were a guess. The server fills in the truth.
+                // A commander has one order at a time, so a new one replaces their last one.
+                // "This is an order for everyone" was a guess by the client. The server fills in the truth.
                 bool isTeamOrder = BotShipOrderLogic.TryApply(
-                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, isCommander, orderLimit);
+                    em, catalog, speakerTeam, networkId, speakerPos, sentence, (float)now, givesOrders);
                 sentence.Everyone = isTeamOrder ? (byte)1 : (byte)0;
-                ShipCommsChannel channel = TeamCommanderRules.ResolveDeliveryChannel(
-                    TeamCommanderRules.Sanitize(sentence.TeamOnly), isTeamOrder);
 
                 // --- Truces ---
                 // "You Ally" is between two players. Anyone may say it, and only the other one hears it.
@@ -141,20 +144,24 @@ namespace TitanOrbit.ECS
                     catalog, speakerTeam, sentence.Count, sentence.K0, sentence.K1, sentence.K2);
                 if (sentence.YouNetworkId > 0 && (meaning.OffersPlayerTruce || meaning.EndsPlayerTruce))
                 {
+                    // A deal between two players is personal, so it is never shown as a command.
+                    if (givesOrders)
+                        channel = ShipCommsChannel.Team;
                     PlayerTruceSystem.ReadSentence(networkId, in meaning, sentence.YouNetworkId);
                     Deliver(ecb, em, networkId, speakerTeam, sentence, channel, onlyTo: sentence.YouNetworkId);
                     continue;
                 }
 
                 // "Red Ally" offers or accepts a truce and "Red Enemy" ends one, but only from a
-                // commander. From anyone else it is an idea for their own team. Red must not read it as
-                // a real offer, so it never leaves the team.
+                // commander on Commander or All. From anyone else, or on Team, it is an idea for their
+                // own team. Red must not read it as a real offer, so it never leaves the team.
                 bool aboutTeamTruce = meaning.OffersTruce || meaning.EndsTruce;
-                if (aboutTeamTruce && !isCommander)
+                bool decidesTruce = aboutTeamTruce && isCommander && channel != ShipCommsChannel.Team;
+                if (aboutTeamTruce && !decidesTruce)
                     channel = ShipCommsChannel.Team;
                 Deliver(ecb, em, networkId, speakerTeam, sentence, channel);
-                if (aboutTeamTruce && isCommander)
-                    TeamTruceSystem.ReadSentence(speakerTeam, in meaning);
+                if (decidesTruce)
+                    TeamTruceSystem.ReadSentence(speakerTeam, networkId, in meaning);
             }
 
             ecb.Playback(em);

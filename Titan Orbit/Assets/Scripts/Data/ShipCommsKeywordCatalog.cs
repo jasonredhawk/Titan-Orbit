@@ -23,7 +23,7 @@ namespace TitanOrbit.Data
     public enum ShipCommsKeywordCategory : byte
     {
         /// <summary>
-        /// The six things a team can be told to do. Only a commander can start a sentence with one of
+        /// The seven things a team can be told to do. Only a commander can start a sentence with one of
         /// these. Anyone can use them after a Who word, as in "Enemy Attack Planet".
         /// </summary>
         Order = 0,
@@ -124,6 +124,7 @@ namespace TitanOrbit.Data
             // New words go last, whatever row they belong to. Saved sentences store positions, so a
             // word in the middle would change what they say.
             Word("Turret", ShipCommsKeywordCategory.Where),
+            Word("Regroup", ShipCommsKeywordCategory.Order),
         };
 
         /// <summary>Shorthand that keeps the table above readable.</summary>

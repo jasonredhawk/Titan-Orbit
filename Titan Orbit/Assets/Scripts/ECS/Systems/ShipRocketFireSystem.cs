@@ -74,12 +74,9 @@ namespace TitanOrbit.ECS
                 if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
                     continue;
 
-                // --- Possession / orbit gates (same as ship guns) ---
+                // --- Possession gate (same as ship guns) ---
                 if (SystemAPI.HasComponent<ShipTurretControlState>(entity) &&
                     SystemAPI.GetComponentRO<ShipTurretControlState>(entity).ValueRO.IsControlling)
-                    continue;
-                if (SystemAPI.HasComponent<ShipOrbitState>(entity) &&
-                    SystemAPI.GetComponentRO<ShipOrbitState>(entity).ValueRO.InOrbitRing)
                     continue;
 
                 bool infinite = TitanOrbitDebugFlags.InfiniteRockets;
@@ -113,6 +110,12 @@ namespace TitanOrbit.ECS
                     ConsumeRocketCharge(state.EntityManager, entity, consumeSlot);
 
                 loadout.ValueRW.NextRocketFireTime = serverElapsed + stats.fireCooldown;
+
+                // Same price as a gun shot from the ring: the troop wait starts over. A press that
+                // launched nothing (no charge, still reloading) never gets here.
+                if (SystemAPI.HasComponent<ShipPeopleTransferState>(entity))
+                    PeopleTransportDispatchSystem.ResetTransferDwell(
+                        ref SystemAPI.GetComponentRW<ShipPeopleTransferState>(entity).ValueRW);
 
                 // --- Spawn a Rockets-bank homing bullet from the hull nose ---
                 float3 fireForward = math.forward(transform.ValueRO.Rotation);

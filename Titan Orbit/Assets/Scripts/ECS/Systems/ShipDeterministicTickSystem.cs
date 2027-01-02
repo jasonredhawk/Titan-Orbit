@@ -42,6 +42,11 @@ namespace TitanOrbit.ECS
         NativeList<float3> _deltaP;
         NativeList<float3> _solveV;
         NativeList<float> _solveYaw;
+        /// <summary>Each hull's turn while the solve runs.</summary>
+        NativeList<ShipCollisionImpulseLogic.TurnBody> _turns;
+        /// <summary>Velocity each hull's contacts gained from turning this tick.</summary>
+        NativeList<float3> _turnV;
+        NativeList<TurnPoint> _turnPoints;
         NativeList<int> _shipContactCount;
         /// <summary>1 for each body another ship really hit this tick.</summary>
         NativeList<byte> _shipHit;
@@ -103,6 +108,9 @@ namespace TitanOrbit.ECS
             _deltaP = new NativeList<float3>(32, Allocator.Persistent);
             _solveV = new NativeList<float3>(32, Allocator.Persistent);
             _solveYaw = new NativeList<float>(32, Allocator.Persistent);
+            _turns = new NativeList<ShipCollisionImpulseLogic.TurnBody>(32, Allocator.Persistent);
+            _turnV = new NativeList<float3>(32, Allocator.Persistent);
+            _turnPoints = new NativeList<TurnPoint>(32, Allocator.Persistent);
             _shipContactCount = new NativeList<int>(32, Allocator.Persistent);
             _shipHit = new NativeList<byte>(32, Allocator.Persistent);
             _freshP = new NativeList<float3>(32, Allocator.Persistent);
@@ -155,6 +163,12 @@ namespace TitanOrbit.ECS
                 _solveV.Dispose();
             if (_solveYaw.IsCreated)
                 _solveYaw.Dispose();
+            if (_turns.IsCreated)
+                _turns.Dispose();
+            if (_turnV.IsCreated)
+                _turnV.Dispose();
+            if (_turnPoints.IsCreated)
+                _turnPoints.Dispose();
             if (_shipContactCount.IsCreated)
                 _shipContactCount.Dispose();
             if (_shipHit.IsCreated)
@@ -317,7 +331,8 @@ namespace TitanOrbit.ECS
                             shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                             mobility, write: true, integrate: false, dt, mapW, mapH,
                             remote: true, usePose: true,
-                            posePosition: botPose.Position, poseVelocity: botPose.Velocity);
+                            posePosition: botPose.Position, poseVelocity: botPose.Velocity,
+                            poseTurnStep: botPose.TurnStep);
                         continue;
                     }
 
@@ -373,6 +388,7 @@ namespace TitanOrbit.ECS
                               && (moonLookup[entity].IsFullyLanded || moonLookup[entity].IsTakingOff);
                 float3 motorPos = default;
                 float3 motorVel = default;
+                float motorTurn = 0f;
                 LocalTransform bodyPose = transform.ValueRO;
                 bool writeRemote = false;
                 int rollback = useMotor && !forwardTick ? RollbackSlot(entity) : 0;
@@ -382,6 +398,7 @@ namespace TitanOrbit.ECS
                     ShipRemoteMotorState rolled = _replayHulls[rollback - 1].Motor;
                     motorPos = rolled.Position;
                     motorVel = rolled.Velocity;
+                    motorTurn = rolled.TurnStep;
                     bodyPose.Rotation = rolled.Rotation;
                     writeRemote = true;
                 }
@@ -391,10 +408,12 @@ namespace TitanOrbit.ECS
                     motorPos = remoteMotor.Position;
                     motorVel = remoteMotor.Velocity;
                     writeRemote = forwardTick && !docked;
+                    if (writeRemote)
+                        motorTurn = remoteMotor.TurnStep;
                     if (!forwardTick &&
                         !TryReplayRemotePose(
                             remoteHistoryLookup, entity, simTick, dt, mapW, mapH,
-                            ref motorPos, ref motorVel, ref bodyPose.Rotation))
+                            ref motorPos, ref motorVel, ref bodyPose.Rotation, ref motorTurn))
                     {
                         // Ticks older than the motor have no sample. The live pose is
                         // where the hull is now, so using it would bounce the past ship.
@@ -415,7 +434,8 @@ namespace TitanOrbit.ECS
                     ref _bodies, entity, bodyPose, kinematicsLookup, motorLookup,
                     shipLookup, radiusLookup, colliderLookup, hullLookup, networkId,
                     mobility, write: writeRemote, integrate: false, dt, mapW, mapH,
-                    remote: useMotor, usePose: useMotor, posePosition: motorPos, poseVelocity: motorVel);
+                    remote: useMotor, usePose: useMotor, posePosition: motorPos, poseVelocity: motorVel,
+                    poseTurnStep: motorTurn);
                 if (rollback != 0)
                 {
                     ShipTickBody rolledBody = _bodies[_bodies.Length - 1];
@@ -615,6 +635,9 @@ namespace TitanOrbit.ECS
                 DeltaP = _deltaP,
                 SolveV = _solveV,
                 SolveYaw = _solveYaw,
+                Turns = _turns,
+                TurnV = _turnV,
+                TurnPoints = _turnPoints,
                 ShipContactCount = _shipContactCount,
                 ShipHit = _shipHit,
                 FreshP = _freshP,
@@ -967,7 +990,8 @@ namespace TitanOrbit.ECS
             bool remote = false,
             bool usePose = false,
             float3 posePosition = default,
-            float3 poseVelocity = default)
+            float3 poseVelocity = default,
+            float poseTurnStep = 0f)
         {
             float3 velocity = integratedVelocity;
             velocity.y = 0f;
@@ -1008,6 +1032,9 @@ namespace TitanOrbit.ECS
                 entity, transform.Scale, hulls,
                 out float2 halfExtents, out float bevel, out float2 localCenter);
             float mass = CollisionMass(entity, motors, ships, mobility);
+            float turnStep = poseTurnStep;
+            if (!usePose && kinematics.HasComponent(entity))
+                turnStep = kinematics[entity].TurnStep;
             bodies.Add(new ShipTickBody
             {
                 Entity = entity,
@@ -1017,6 +1044,8 @@ namespace TitanOrbit.ECS
                 Rotation = transform.Rotation,
                 Mass = mass,
                 ThrustStep = ThrustStep(entity, motors, mass, mobility, dt),
+                TurnStep = turnStep,
+                TurnPush = TurnPush(entity, motors, mass, halfExtents, mobility, dt),
                 Radius = HullRadius(entity, transform.Scale, radii, colliders),
                 HullHalfExtents = halfExtents,
                 HullBevel = bevel,
@@ -1107,6 +1136,29 @@ namespace TitanOrbit.ECS
                 * dt;
         }
 
+        /// <summary>
+        /// Turn speed (radians per second) this ship's turn engine could add in one tick. Sets how
+        /// hard its nose can push. Like <see cref="ThrustStep"/>, it does not depend on whether the
+        /// player is turning right now.
+        /// </summary>
+        static float TurnPush(
+            Entity entity,
+            ComponentLookup<ShipMotorConfig> motors,
+            float mass,
+            float2 halfExtents,
+            ShipCargoMobilitySettings mobility,
+            float dt)
+        {
+            if (!motors.HasComponent(entity) || mobility == null)
+                return 0f;
+            ShipMotorConfig motor = motors[entity];
+            float turnRate = ShipMobilityResolution.ApplyMassTax(
+                motor.MaxSpeed, motor.EngineThrust, motor.RotationSpeed, mass, mobility,
+                motor.SkipMassTax != 0).RotationSpeed;
+            return ShipCollisionImpulseLogic.TurnAcceleration(
+                math.radians(turnRate), halfExtents, ShipMassLogic.ResolveBrakeDeceleration(mass)) * dt;
+        }
+
         static GemCollectMath.HullCollectFootprint FootprintOf(in ShipTickBody body)
         {
             return new GemCollectMath.HullCollectFootprint
@@ -1161,7 +1213,7 @@ namespace TitanOrbit.ECS
         /// tick from the previous slot. Map size is the caller's resolved torus.
         /// The heading is the one that tick's solve used. The live heading may already
         /// hold the twist from this same hit, and replaying with it bounces the local
-        /// ship off a different surface.
+        /// ship off a different surface. <paramref name="turnStep"/> is the turn in that heading.
         /// </summary>
         static bool TryReplayRemotePose(
             BufferLookup<ShipRemoteMotorHistoryElement> historyLookup,
@@ -1172,7 +1224,8 @@ namespace TitanOrbit.ECS
             float mapH,
             ref float3 position,
             ref float3 velocity,
-            ref quaternion rotation)
+            ref quaternion rotation,
+            ref float turnStep)
         {
             if (tick == 0 || dt <= 0f || !historyLookup.HasBuffer(entity))
                 return false;
@@ -1196,6 +1249,7 @@ namespace TitanOrbit.ECS
             ShipRemoteMotorHistoryElement current = history[(int)(tick % (uint)capacity)];
             bool hasTick = current.Valid != 0 && current.Tick == tick;
             rotation = quaternion.RotateY(hasTick ? current.ContactYaw : entry.Yaw);
+            turnStep = hasTick ? current.TurnStep : 0f;
             return true;
         }
 
@@ -1216,7 +1270,7 @@ namespace TitanOrbit.ECS
 
             entry.X = motor.Position.x;
             entry.Z = motor.Position.z;
-            // ContactYaw stays: rollback replays the hit with the heading from before the twist.
+            // ContactYaw and TurnStep stay: rollback replays the hit with the heading from before the twist.
             entry.Yaw = ShipRemoteFlightSample.YawFromRotation(motor.Rotation);
             entry.VX = motor.Velocity.x;
             entry.VZ = motor.Velocity.z;
@@ -1242,6 +1296,10 @@ namespace TitanOrbit.ECS
             public float Mass;
             /// <summary>Speed the engine adds in one tick at this weight. Tells a held push from a hit.</summary>
             public float ThrustStep;
+            /// <summary>Yaw the hull's own turn added this tick, radians. Already in <see cref="Rotation"/>.</summary>
+            public float TurnStep;
+            /// <summary>Turn speed the engine can add in one tick. Limits how hard a turn pushes.</summary>
+            public float TurnPush;
             /// <summary>Planar circle used when the covering box is not baked yet.</summary>
             public float Radius;
             /// <summary>World XZ half extents of the covering collider. X is right, Y is forward.</summary>

@@ -306,6 +306,13 @@ namespace TitanOrbit.ECS
         public float LastHostilePopulationImpactServerTime;
 
         /// <summary>
+        /// [TITAN-ORBIT] Server ElapsedTime when an enemy ship was last in this planet's orbit ring.
+        /// Written by <c>PlanetPopulationGrowthSystem</c>. Kept apart from the hit time above because
+        /// that one also raises the "planet under attack" warning, and sitting in orbit is not a hit.
+        /// </summary>
+        public float LastEnemyInOrbitServerTime;
+
+        /// <summary>
         /// [TITAN-ORBIT] Flat troop-cap bonus: 15% of base per incident link, including lone edges
         /// (four links = +60%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
         /// 0 = no links.

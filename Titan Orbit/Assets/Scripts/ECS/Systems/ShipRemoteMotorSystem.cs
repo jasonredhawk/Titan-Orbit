@@ -586,6 +586,19 @@ namespace TitanOrbit.ECS
             }
         }
 
+        /// <summary>
+        /// True while idle theatrical has the server flying this client's own hull. The hull is
+        /// then drawn from the motor, like any remote ship. Its ghosted formation center is not
+        /// usable: each snapshot rolls it back onto an older pose while the motor does not.
+        /// </summary>
+        public static bool IsFlyingOwnHull(EntityManager em, Entity ship)
+        {
+            return em.HasComponent<ShipInput>(ship)
+                   && em.GetComponentData<ShipInput>(ship).TheatricalAutopilot
+                   && em.HasComponent<ShipRemoteMotorState>(ship)
+                   && em.GetComponentData<ShipRemoteMotorState>(ship).Valid != 0;
+        }
+
         /// <summary>True for the connection-owned hull. That ship is already predicted.</summary>
         static bool IsLocalOwner(
             ComponentLookup<LocalPlayerShipTag> localPlayers,
@@ -618,6 +631,7 @@ namespace TitanOrbit.ECS
             motor.MoonDock = moon;
             motor.Orbit = orbit;
             motor.ShipHits = sample.ShipHits;
+            motor.TurnStep = 0f;
             ClearCruiseCorrection(ref motor);
             motor.CorrectionTrustTick = 0;
             motor.ShipContactTick = 0;
@@ -959,9 +973,11 @@ namespace TitanOrbit.ECS
             float appliedVz = motor.StepVelZ;
             float yaw = ShipRemoteFlightSample.YawFromRotation(motor.Rotation);
             float contactYaw = yaw;
+            float turnStep = motor.TurnStep;
             if (!writeApplied && previous.Valid != 0 && previous.Tick == motor.IntegratedTick)
             {
                 contactYaw = previous.ContactYaw;
+                turnStep = previous.TurnStep;
                 appliedX = previous.AppliedX;
                 appliedZ = previous.AppliedZ;
                 appliedYaw = previous.AppliedYaw;
@@ -979,6 +995,7 @@ namespace TitanOrbit.ECS
                 Z = motor.Position.z,
                 Yaw = yaw,
                 ContactYaw = contactYaw,
+                TurnStep = turnStep,
                 VX = motor.Velocity.x,
                 VZ = motor.Velocity.z,
                 AppliedX = appliedX,
@@ -1018,6 +1035,7 @@ namespace TitanOrbit.ECS
                 motor.Position = ToroidalMapEcs.Wrap(
                     motor.Position + motor.Velocity * step.Dt, step.MapW, step.MapH);
                 motor.Ship.OverdriveBurstActive = false;
+                motor.TurnStep = 0f;
                 // Pinned: do not keep last tick's correction in the render lead or the history slot.
                 motor.CorrectionVelocity = float3.zero;
                 motor.StepPosX = 0f;
@@ -1054,7 +1072,7 @@ namespace TitanOrbit.ECS
                 ref transform,
                 ref orbit,
                 ref territoryLatch,
-                asteroidContact,
+                out motor.TurnStep,
                 in planets,
                 dt,
                 mapW,
@@ -1428,6 +1446,9 @@ namespace TitanOrbit.ECS
         /// </summary>
         public float ContactYaw;
 
+        /// <summary><see cref="ShipRemoteMotorState.TurnStep"/> on <see cref="Tick"/>. Goes with <see cref="ContactYaw"/>.</summary>
+        public float TurnStep;
+
         /// <summary>Planar velocity X at <see cref="Tick"/>.</summary>
         public float VX;
 
@@ -1534,6 +1555,13 @@ namespace TitanOrbit.ECS
         /// Starts from the sample's count and goes up with each hit this client works out.
         /// </summary>
         public byte ShipHits;
+
+        /// <summary>
+        /// Yaw the hull's own turn added on the last step, radians, like
+        /// <see cref="ShipKinematics.TurnStep"/>. A network correction is not part of it, because
+        /// that must not press on another ship.
+        /// </summary>
+        public float TurnStep;
 
         /// <summary>Position correction applied by the last <see cref="ShipRemoteMotorSystem"/> step, X.</summary>
         public float StepPosX;

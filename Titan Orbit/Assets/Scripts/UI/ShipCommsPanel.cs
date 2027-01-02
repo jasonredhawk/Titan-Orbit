@@ -18,9 +18,14 @@ namespace TitanOrbit.UI
     /// <summary>
     /// The Comms Matrix: hold C, click up to three words, let go to send.
     /// <para>
-    /// [TITAN-ORBIT] Top to bottom the card shows the sentence, one line that says what it will do, and
-    /// four rows of words: ORDER, WHO, WHERE and TALK. On the right are five sentences to send again
-    /// with one click or one number key. On the left is the map, where a click means "Here".
+    /// [TITAN-ORBIT] Top to bottom the card shows the sentence, one line that says what it will do, four
+    /// rows of words (ORDER, WHO, WHERE and TALK), and five sentences to send again with one click or
+    /// one number key. Beside it is the map, where a click means "Here". The map takes all the room the
+    /// screen has left, because telling small planets apart is the hard part.
+    /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] ALL and TEAM only talk. COMMAND gives orders, and only commanders can pick it. So a
+    /// commander can also say "Attack Planet" as an idea.
     /// </para>
     /// <para>
     /// This class only draws and passes clicks on. <see cref="ShipCommsComposer"/> works out the
@@ -49,16 +54,36 @@ namespace TitanOrbit.UI
         const float SlotWidth = 176f;
         const float SlotHeight = 46f;
         const float PreviewHeight = 26f;
-        const float AgainWidth = 250f;
+        const float AgainHeight = 46f;
+        const float ChannelWidth = 84f;
+        const float CommandWidth = 116f;
+
+        /// <summary>Space between the words and SEND AGAIN, with a line in the middle.</summary>
+        const float SectionGap = 20f;
+
+        /// <summary>Space between the card and the map.</summary>
         const float RootGap = 14f;
+
+        /// <summary>Space that stays free at the edge of the screen.</summary>
+        const float ScreenMargin = 20f;
 
         /// <summary>Most tiles in one row: Me, You, Ally, Enemy and four other teams.</summary>
         const int MostTiles = 8;
         const int RowCount = 4;
+        const int AgainColumns = 3;
+        const int AgainRows = (ShipCommsHistory.Slots + AgainColumns - 1) / AgainColumns;
         const float MainWidth = CaptionWidth + MostTiles * TileWidth + (MostTiles - 1) * TileGap;
-        const float CardWidth = Pad + MainWidth + RootGap * 2f + AgainWidth + Pad;
-        const float CardHeight = Pad + HeaderHeight + 8f + SlotHeight + 4f + PreviewHeight + 8f
-                                 + RowCount * TileHeight + (RowCount - 1) * RowGap + Pad;
+        const float WordsHeight = RowCount * TileHeight + (RowCount - 1) * RowGap;
+        const float CardWidth = Pad + MainWidth + Pad;
+        const float CardHeight = Pad + HeaderHeight + 8f + SlotHeight + 4f + PreviewHeight + 8f + WordsHeight
+                                 + SectionGap + AgainRows * AgainHeight + (AgainRows - 1) * TileGap + Pad;
+
+        /// <summary>
+        /// Smallest and biggest side of the map. The biggest is close to the full map on M, so planets
+        /// are as easy to tell apart here as there.
+        /// </summary>
+        const float MapSideLeast = 240f;
+        const float MapSideMost = 880f;
         const float MinimapCircleInset = 14f;
 
         /// <summary>How often the target and its line are worked out again while nothing is clicked.</summary>
@@ -92,7 +117,7 @@ namespace TitanOrbit.UI
             /// <summary>Team of a color word, None for the others.</summary>
             public TeamId Team;
 
-            /// <summary>True for the six words of the ORDER row.</summary>
+            /// <summary>True for the seven words of the ORDER row.</summary>
             public bool IsOrder;
         }
 
@@ -135,14 +160,14 @@ namespace TitanOrbit.UI
         GameObject _closeButton;
         Image _allFill;
         Image _teamFill;
+        Image _commandFill;
         TextMeshProUGUI _allLabel;
         TextMeshProUGUI _teamLabel;
+        TextMeshProUGUI _commandLabel;
 
         PlayerInputHandler _input;
         Keyboard _cachedKeyboard;
         UnityEngine.Camera _playAimCamera;
-        float _overlayW = CardWidth;
-        float _dockSize = CardHeight;
         bool _built;
         bool _wasHeld;
         bool _pinned;
@@ -437,12 +462,12 @@ namespace TitanOrbit.UI
                 return;
 
             HUDController.SetCommsMatrixObscuresHud(true);
+            LayoutCardAndMap();
             DockMinimap();
             _sendButton.SetActive(_pinned);
             _closeButton.SetActive(_pinned);
             _hint.text = _pinned ? "PICK UP TO 3 WORDS, THEN SEND" : "PICK UP TO 3 WORDS, LET GO OF C TO SEND";
             LayoutTeamTiles();
-            PaintChannel();
             Paint();
         }
 
@@ -521,12 +546,21 @@ namespace TitanOrbit.UI
                 _words.Add(here);
         }
 
+        /// <summary>
+        /// Picks ALL, TEAM or COMMAND. The choice is remembered, also for the next match. Without a
+        /// command seat, COMMAND only says how to earn one.
+        /// </summary>
         void OnChannelClicked(ShipCommsChannel channel)
         {
             if (!CanEdit())
                 return;
+            if (channel == ShipCommsChannel.Commander && !TeamObjectiveRpcClient.IsCommander())
+            {
+                ShowNote("COMMAND is for commanders. Lead your team in kills, gems, troops or gifts");
+                return;
+            }
+
             ShipCommsClientState.SetChannel(channel);
-            PaintChannel();
             _dirty = true;
         }
 
@@ -655,13 +689,14 @@ namespace TitanOrbit.UI
 
         // --- Paint ---
 
-        /// <summary>Draws the sentence, its line, the tiles and the SEND AGAIN list.</summary>
+        /// <summary>Draws the switch, the sentence, its line, the tiles and the SEND AGAIN list.</summary>
         void Paint()
         {
             _dirty = false;
             _nextRefresh = Time.unscaledTime + RefreshSeconds;
             ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
             ShipCommsComposer.Draft draft = ShipCommsComposer.Build(Current());
+            bool commanding = PaintChannel(draft.IsCommander) == ShipCommsChannel.Commander;
 
             // --- Sentence ---
             for (int i = 0; i < _slots.Length; i++)
@@ -693,9 +728,11 @@ namespace TitanOrbit.UI
             }
             else if (_words.Count == 0)
             {
-                _preview.text = draft.IsCommander
+                _preview.text = commanding
                     ? "Start with an ORDER to command your team, or press 1 to 5 to send again"
-                    : "Pick a word, or press 1 to 5 to send again. Commanders also give orders";
+                    : draft.IsCommander
+                        ? "Pick a word, or press 1 to 5 to send again. Pick COMMAND to give orders"
+                        : "Pick a word, or press 1 to 5 to send again. Commanders also give orders";
                 _preview.color = CaptionTextColor;
             }
             else
@@ -729,7 +766,8 @@ namespace TitanOrbit.UI
                 tile.Outline.enabled = on;
             }
 
-            _orderCaption.color = draft.IsCommander ? TeamCommanderRules.Gold : CaptionTextColor;
+            // Gold means these words are real orders right now.
+            _orderCaption.color = commanding ? TeamCommanderRules.Gold : CaptionTextColor;
             PaintAgain(words, draft.IsCommander);
         }
 
@@ -770,16 +808,31 @@ namespace TitanOrbit.UI
             }
         }
 
-        /// <summary>Highlights ALL or TEAM.</summary>
-        void PaintChannel()
+        /// <summary>
+        /// Highlights ALL, TEAM or COMMAND, in the same colors the message will have: white, the team's
+        /// color, or gold. COMMAND is faded for players without a command seat, and lights up as soon as
+        /// they earn one.
+        /// </summary>
+        /// <param name="commander">True when the player holds a command seat.</param>
+        /// <returns>The one that is used when sending.</returns>
+        ShipCommsChannel PaintChannel(bool commander)
         {
-            bool all = ShipCommsClientState.Channel == ShipCommsChannel.All;
+            ShipCommsChannel channel = TeamCommanderRules.ResolveChannel(ShipCommsClientState.Channel, commander);
             TeamId team = ClientTeamFlowState.ResolvePresentationTeam(TeamId.None);
             Color mine = team != TeamId.None ? team.ToColor() : BodyTextColor;
+            Color gold = TeamCommanderRules.Gold;
+
+            bool all = channel == ShipCommsChannel.All;
             _allFill.color = all ? Color.Lerp(TileSelected, Color.white, 0.2f) : TileIdle;
             _allLabel.color = all ? Color.white : CaptionTextColor;
-            _teamFill.color = all ? TileIdle : Color.Lerp(TileSelected, mine, 0.4f);
-            _teamLabel.color = all ? CaptionTextColor : Color.white;
+            bool toTeam = channel == ShipCommsChannel.Team;
+            _teamFill.color = toTeam ? Color.Lerp(TileSelected, mine, 0.4f) : TileIdle;
+            _teamLabel.color = toTeam ? Color.white : CaptionTextColor;
+            bool command = channel == ShipCommsChannel.Commander;
+            _commandFill.color = command ? Color.Lerp(TileSelected, gold, 0.45f) : commander ? TileIdle : SlotEmpty;
+            _commandLabel.color = command ? Color.white
+                : commander ? gold : new Color(CaptionTextColor.r, CaptionTextColor.g, CaptionTextColor.b, 0.35f);
+            return channel;
         }
 
         /// <summary>
@@ -858,10 +911,8 @@ namespace TitanOrbit.UI
             Place(_preview.rectTransform, 2f, y, MainWidth - 2f, PreviewHeight);
             y += PreviewHeight + 8f;
             BuildWords(main, y);
-
-            RectTransform again = CreateTopLeft(
-                _panel, "SendAgain", Pad + MainWidth + RootGap * 2f, Pad, AgainWidth, CardHeight - Pad * 2f);
-            BuildAgain(again);
+            y += WordsHeight + SectionGap;
+            BuildAgain(main, y);
 
             // --- Map and jam lock ---
             BuildMinimapDock();
@@ -879,7 +930,7 @@ namespace TitanOrbit.UI
             _built = true;
         }
 
-        /// <summary>Title, a short how-to, and the ALL / TEAM switch.</summary>
+        /// <summary>Title, a short how-to, and the ALL / TEAM / COMMAND switch.</summary>
         void BuildHeader(RectTransform main)
         {
             TextMeshProUGUI title = CreateLabel(main, "Title", "COMMS", 22f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
@@ -887,15 +938,23 @@ namespace TitanOrbit.UI
             _hint = CreateLabel(main, "Hint", string.Empty, 14f, CaptionTextColor, TextAlignmentOptions.MidlineLeft);
             Place(_hint.rectTransform, 92f, 1f, 420f, HeaderHeight);
 
-            const float width = 84f;
-            _allFill = CreateTile(main, "All", MainWidth - width * 2f - TileGap, 0f, width, HeaderHeight, TileIdle);
-            _allLabel = CreateLabel(_allFill.transform, "Label", "ALL", 16f, BodyTextColor, TextAlignmentOptions.Center);
-            _teamFill = CreateTile(main, "Team", MainWidth - width, 0f, width, HeaderHeight, TileIdle);
-            _teamLabel = CreateLabel(_teamFill.transform, "Label", "TEAM", 16f, BodyTextColor, TextAlignmentOptions.Center);
-            Stretch(_allLabel.rectTransform, 2f);
-            Stretch(_teamLabel.rectTransform, 2f);
-            _allFill.GetComponent<Button>().onClick.AddListener(() => OnChannelClicked(ShipCommsChannel.All));
-            _teamFill.GetComponent<Button>().onClick.AddListener(() => OnChannelClicked(ShipCommsChannel.Team));
+            float x = MainWidth - CommandWidth;
+            _commandFill = BuildChannel(main, "COMMAND", x, CommandWidth, ShipCommsChannel.Commander, out _commandLabel);
+            x -= ChannelWidth + TileGap;
+            _teamFill = BuildChannel(main, "TEAM", x, ChannelWidth, ShipCommsChannel.Team, out _teamLabel);
+            x -= ChannelWidth + TileGap;
+            _allFill = BuildChannel(main, "ALL", x, ChannelWidth, ShipCommsChannel.All, out _allLabel);
+        }
+
+        /// <summary>One button of the ALL / TEAM / COMMAND switch.</summary>
+        Image BuildChannel(
+            RectTransform main, string text, float x, float width, ShipCommsChannel channel, out TextMeshProUGUI label)
+        {
+            Image fill = CreateTile(main, text, x, 0f, width, HeaderHeight, TileIdle);
+            label = CreateLabel(fill.transform, "Label", text, 16f, BodyTextColor, TextAlignmentOptions.Center);
+            Stretch(label.rectTransform, 2f);
+            fill.GetComponent<Button>().onClick.AddListener(() => OnChannelClicked(channel));
+            return fill;
         }
 
         /// <summary>The three places of the sentence, plus SEND and CLOSE for the button session.</summary>
@@ -969,25 +1028,26 @@ namespace TitanOrbit.UI
             }
         }
 
-        /// <summary>The five sentences that can be sent again, each with its number key.</summary>
-        void BuildAgain(RectTransform column)
+        /// <summary>
+        /// The five sentences that can be sent again, each with its number key. They sit under the words
+        /// in rows of three, so the card stays narrow and the map gets the rest of the screen.
+        /// </summary>
+        void BuildAgain(RectTransform main, float top)
         {
             TextMeshProUGUI title = CreateLabel(
-                column, "Title", "SEND AGAIN", 16f, CaptionTextColor, TextAlignmentOptions.MidlineLeft);
-            Place(title.rectTransform, 2f, 0f, AgainWidth, HeaderHeight);
-            Image line = CreateIgnoredImage(column, "Divider", BracketColor);
-            line.rectTransform.anchorMin = new Vector2(0f, 0f);
-            line.rectTransform.anchorMax = new Vector2(0f, 1f);
-            line.rectTransform.pivot = new Vector2(1f, 0.5f);
-            line.rectTransform.sizeDelta = new Vector2(1f, 0f);
-            line.rectTransform.anchoredPosition = new Vector2(-RootGap, 0f);
+                main, "SendAgain", "SEND\nAGAIN", 15f, CaptionTextColor, TextAlignmentOptions.MidlineLeft);
+            Place(title.rectTransform, 2f, top, CaptionWidth - 4f, AgainHeight);
+            Image line = CreateIgnoredImage(main, "Divider", BracketColor);
+            Place(line.rectTransform, 0f, top - SectionGap * 0.5f, MainWidth, 1f);
 
-            float top = HeaderHeight + 8f;
-            float height = (CardHeight - Pad * 2f - top - (_again.Length - 1) * TileGap) / _again.Length;
+            const float height = AgainHeight;
+            const float width = (MainWidth - CaptionWidth - (AgainColumns - 1) * TileGap) / AgainColumns;
             for (int i = 0; i < _again.Length; i++)
             {
                 int slot = i; // Each button needs its own copy of the number.
-                Image fill = CreateTile(column, "Again" + (i + 1), 0f, top + i * (height + TileGap), AgainWidth, height, TileIdle);
+                Image fill = CreateTile(
+                    main, "Again" + (i + 1), CaptionWidth + i % AgainColumns * (width + TileGap),
+                    top + i / AgainColumns * (height + TileGap), width, height, TileIdle);
                 fill.GetComponent<Button>().onClick.AddListener(() => SendAgain(slot));
 
                 Image stripe = CreateIgnoredImage(fill.transform, "Stripe", AccentColor);
@@ -1001,7 +1061,7 @@ namespace TitanOrbit.UI
                 Place(key.rectTransform, 8f, 0f, 24f, height);
                 TextMeshProUGUI label = CreateLabel(
                     fill.transform, "Label", string.Empty, 18f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
-                Place(label.rectTransform, 38f, 0f, AgainWidth - 44f, height);
+                Place(label.rectTransform, 38f, 0f, width - 44f, height);
                 Shrink(label, 11f);
                 _again[i] = new AgainRow
                 {
@@ -1158,9 +1218,9 @@ namespace TitanOrbit.UI
         // --- Map ---
 
         /// <summary>
-        /// Space-glass card to the left of the compose panel, same height, same chrome.
-        /// The live minimap reparents into the inner host while the matrix is open so the player
-        /// can ping a world point.
+        /// Square space-glass card for the map, with the same chrome as the word card. The live minimap
+        /// reparents into the inner host while the matrix is open so the player can ping a world point.
+        /// <see cref="LayoutCardAndMap"/> gives it its size and place each time the matrix opens.
         /// </summary>
         void BuildMinimapDock()
         {
@@ -1170,7 +1230,6 @@ namespace TitanOrbit.UI
             _minimapDock.anchorMin = new Vector2(0.5f, 0.5f);
             _minimapDock.anchorMax = new Vector2(0.5f, 0.5f);
             _minimapDock.pivot = new Vector2(0.5f, 0.5f);
-            LayoutMinimapDock(_dockSize);
             var bg = go.GetComponent<Image>();
             bg.color = FillColor;
             bg.raycastTarget = false;
@@ -1183,39 +1242,54 @@ namespace TitanOrbit.UI
             _minimapHost.anchorMax = new Vector2(0.5f, 0.5f);
             _minimapHost.pivot = new Vector2(0.5f, 0.5f);
             _minimapHost.anchoredPosition = Vector2.zero;
-            LayoutMinimapDock(_dockSize);
+
+            // --- Caption ---
+            // Sits in the corner that the round map leaves free.
+            TextMeshProUGUI title = CreateLabel(
+                _minimapDock, "Title", "MAP", 20f, BodyTextColor, TextAlignmentOptions.MidlineLeft);
+            Place(title.rectTransform, Pad + 2f, 12f, 100f, 24f);
+            TextMeshProUGUI hint = CreateLabel(
+                _minimapDock, "Hint", "PICK A PLANET\nOR ANY SPOT", 14f, CaptionTextColor, TextAlignmentOptions.TopLeft);
+            Place(hint.rectTransform, Pad + 2f, 37f, 120f, 36f);
 
             // Stay active until BuildJamOverlay parents the lock veil. Building TMP /
             // UGUI on an inactive dock threw in Awake and disabled this behaviour,
             // so hold-C never opened the matrix.
         }
 
-        /// <summary>Square card whose side matches the compose panel height.</summary>
-        void LayoutMinimapDock(float panelHeight)
+        /// <summary>
+        /// Makes the map as big as this screen allows and centers the card and the map together.
+        /// <para>
+        /// Normally the map is left of the card, where it can use nearly the full height. In a tall or
+        /// narrow window it goes under the card, whenever that makes it bigger.
+        /// </para>
+        /// </summary>
+        void LayoutCardAndMap()
         {
-            float side = Mathf.Max(80f, panelHeight);
-            _dockSize = side;
-            // Shift the pair so minimap + matrix sit as one centered group.
-            float groupShift = (side + RootGap) * 0.5f;
-            if (_panel != null)
-                _panel.anchoredPosition = new Vector2(groupShift, 0f);
+            // [UNITY] The canvas scales itself, so this is the screen in the same units as the sizes above.
+            Vector2 screen = ((RectTransform)transform).rect.size;
+            float beside = Mathf.Min(screen.y, screen.x - CardWidth - RootGap) - ScreenMargin * 2f;
+            float under = Mathf.Min(screen.x, screen.y - CardHeight - RootGap) - ScreenMargin * 2f;
+            float side = Mathf.Clamp(Mathf.Max(beside, under), MapSideLeast, MapSideMost);
 
-            if (_minimapDock != null)
+            // Each one moves by half of the other's size, so the pair stays in the middle.
+            if (beside >= Mathf.Min(under, MapSideMost))
             {
-                _minimapDock.sizeDelta = new Vector2(side, side);
-                _minimapDock.anchoredPosition = new Vector2(
-                    groupShift - _overlayW * 0.5f - RootGap - side * 0.5f,
-                    0f);
+                _panel.anchoredPosition = new Vector2((side + RootGap) * 0.5f, 0f);
+                _minimapDock.anchoredPosition = new Vector2(-(CardWidth + RootGap) * 0.5f, 0f);
+            }
+            else
+            {
+                _panel.anchoredPosition = new Vector2(0f, (side + RootGap) * 0.5f);
+                _minimapDock.anchoredPosition = new Vector2(0f, -(CardHeight + RootGap) * 0.5f);
             }
 
-            if (_minimapHost != null)
-            {
-                float mapSide = Mathf.Max(72f, side - MinimapCircleInset * 2f);
-                _minimapHost.sizeDelta = new Vector2(mapSide, mapSide);
-            }
+            _minimapDock.sizeDelta = new Vector2(side, side);
+            float mapSide = side - MinimapCircleInset * 2f;
+            _minimapHost.sizeDelta = new Vector2(mapSide, mapSide);
         }
 
-        /// <summary>Reparents the HUD minimap into the dock as a full-height map view.</summary>
+        /// <summary>Reparents the HUD minimap into the dock as a full map view.</summary>
         void DockMinimap()
         {
             if (_minimapDocked || _minimapHost == null)
@@ -1225,11 +1299,8 @@ namespace TitanOrbit.UI
             if (minimap == null)
                 return;
 
-            float panelH = _panel != null ? _panel.sizeDelta.y : _dockSize;
-            LayoutMinimapDock(panelH);
             _minimapDock.gameObject.SetActive(true);
-            float mapSide = _minimapHost.sizeDelta.x;
-            minimap.AttachToCommsDock(_minimapHost, mapSide);
+            minimap.AttachToCommsDock(_minimapHost, _minimapHost.sizeDelta.x);
             _minimapDocked = true;
         }
 

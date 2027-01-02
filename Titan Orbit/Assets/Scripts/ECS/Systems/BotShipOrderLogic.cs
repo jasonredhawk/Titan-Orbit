@@ -10,22 +10,17 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Turns a Comms Matrix sentence into an order on the server, and keeps the list of live orders
-    /// tidy: who may have how many, and which one makes room for a new one. What counts as an order
-    /// is decided by <see cref="ShipCommsMeaning"/>.
+    /// tidy: which old order makes room for a new one. What counts as an order is decided by
+    /// <see cref="ShipCommsMeaning"/>.
     /// <para>
-    /// [TITAN-ORBIT] Several commanders can lead at once. Each command seat keeps one team order
-    /// running, so a team has at most <see cref="TeamObjectiveRules.MaxOrders"/>. The AI ships are
-    /// shared out between them by <see cref="BotOrderSplit"/>.
+    /// [TITAN-ORBIT] A commander has one order at a time, and a new one replaces it. That is true for
+    /// every kind: a team order replaces an errand (an order for one AI ship), and an errand replaces
+    /// a team order. A team only has several orders when several commanders each gave one. The AI
+    /// ships are shared out between those by <see cref="BotOrderSplit"/>.
     /// </para>
     /// </summary>
     public static class BotShipOrderLogic
     {
-        /// <summary>
-        /// Most errands (orders for one chosen AI ship) one team can have running. The oldest makes
-        /// room for a new one. A safety limit, well above what a team of ten needs.
-        /// </summary>
-        const int MaxErrands = 8;
-
         /// <summary>
         /// How long a Comms Matrix sentence keeps retasking the team. 3 minutes.
         /// A hull that has already finished the objective leaves early
@@ -91,7 +86,6 @@ namespace TitanOrbit.ECS
         /// <param name="sentence">The checked message.</param>
         /// <param name="now">Server time in seconds.</param>
         /// <param name="isCommander">True when the speaker holds a command seat.</param>
-        /// <param name="orderLimit">How many team orders this speaker may keep running at once.</param>
         /// <returns>True when the whole team got the order. The message then goes out in gold.</returns>
         public static bool TryApply(
             EntityManager em,
@@ -101,8 +95,7 @@ namespace TitanOrbit.ECS
             float3 speakerPos,
             in ShipCommsCommand sentence,
             float now,
-            bool isCommander,
-            int orderLimit)
+            bool isCommander)
         {
             if (catalog == null || team == TeamId.None)
                 return false;
@@ -114,24 +107,24 @@ namespace TitanOrbit.ECS
             if (!TryBuild(em, catalog, team, speakerNetworkId, speakerPos, sentence, now, isCommander, out BotTeamOrder order))
                 return false;
 
-            Place(em, query.GetSingletonEntity(), order, now, orderLimit);
+            Place(em, query.GetSingletonEntity(), order, now);
             return order.LimitAudience == 0;
         }
 
-        /// <summary>Puts a finished order on the list and makes room for it when needed.</summary>
-        static void Place(EntityManager em, Entity holder, BotTeamOrder order, float now, int orderLimit)
+        /// <summary>
+        /// Puts a finished order on the list. It takes the place of whatever this commander ordered before.
+        /// </summary>
+        static void Place(EntityManager em, Entity holder, BotTeamOrder order, float now)
         {
             var counter = em.GetComponentData<BotTeamOrders>(holder);
             var orders = em.GetBuffer<BotTeamOrder>(holder);
 
-            if (order.LimitAudience != 0)
-            {
-                KeepNewest(orders, order.Team, 0, errands: true, MaxErrands - 1);
-            }
-            else
+            bool errand = order.LimitAudience != 0;
+            if (!errand)
             {
                 // --- Same job again ---
                 // Two commanders asking for the same thing is one order with more time, not two halves.
+                // It stays the order of whoever gave it first. The other one's older order still goes.
                 for (int i = 0; i < orders.Length; i++)
                 {
                     BotTeamOrder live = orders[i];
@@ -141,17 +134,18 @@ namespace TitanOrbit.ECS
                     live.WaypointX = order.WaypointX;
                     live.WaypointZ = order.WaypointZ;
                     orders[i] = live;
+                    RemoveFrom(orders, order.Team, order.CommanderNetworkId, exceptId: live.Id);
                     return;
                 }
-
-                // --- Make room ---
-                // A commander's newest word wins over their own older ones. Other commanders' orders
-                // stay, unless the team is full because an old commander lost their seat.
-                KeepNewest(orders, order.Team, order.CommanderNetworkId, errands: true, 0);
-                KeepNewest(orders, order.Team, order.CommanderNetworkId, errands: false, math.max(1, orderLimit) - 1);
-                KeepNewest(orders, order.Team, 0, errands: false, TeamObjectiveRules.MaxOrders - 1);
-                order.Number = LowestFreeNumber(orders, order.Team);
             }
+
+            // --- Make room ---
+            // Other commanders' orders stay, unless the list is full because an old commander lost
+            // their seat while their order was still running.
+            RemoveFrom(orders, order.Team, order.CommanderNetworkId, exceptId: 0);
+            KeepNewest(orders, order.Team, errand, TeamObjectiveRules.MaxOrders - 1);
+            if (!errand)
+                order.Number = LowestFreeNumber(orders, order.Team);
 
             counter.LastId++;
             order.Id = counter.LastId;
@@ -159,21 +153,33 @@ namespace TitanOrbit.ECS
             em.SetComponentData(holder, counter);
         }
 
+        /// <summary>Removes what one commander ordered before, team order or errand.</summary>
+        /// <param name="orders">The live list.</param>
+        /// <param name="team">The commander's team.</param>
+        /// <param name="commander">Whose orders go.</param>
+        /// <param name="exceptId">An order that stays, or 0 for none.</param>
+        static void RemoveFrom(DynamicBuffer<BotTeamOrder> orders, TeamId team, int commander, int exceptId)
+        {
+            for (int i = orders.Length - 1; i >= 0; i--)
+            {
+                BotTeamOrder live = orders[i];
+                if (live.Team == team && live.CommanderNetworkId == commander && live.Id != exceptId)
+                    orders.RemoveAt(i);
+            }
+        }
+
         /// <summary>Removes a team's oldest orders until no more than <paramref name="keep"/> are left.</summary>
         /// <param name="orders">The live list, oldest first, because new orders are always added last.</param>
         /// <param name="team">Only this team's orders count.</param>
-        /// <param name="commander">Only this player's orders count, or 0 for everyone's.</param>
         /// <param name="errands">True looks at errands, false at team orders.</param>
         /// <param name="keep">How many may stay.</param>
-        static void KeepNewest(
-            DynamicBuffer<BotTeamOrder> orders, TeamId team, int commander, bool errands, int keep)
+        static void KeepNewest(DynamicBuffer<BotTeamOrder> orders, TeamId team, bool errands, int keep)
         {
             for (int i = orders.Length - 1; i >= 0; i--)
             {
                 BotTeamOrder live = orders[i];
                 bool isErrand = live.LimitAudience != 0;
-                if (live.Team != team || isErrand != errands
-                    || (commander != 0 && live.CommanderNetworkId != commander))
+                if (live.Team != team || isErrand != errands)
                     continue;
                 if (keep > 0)
                     keep--;
@@ -216,7 +222,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Works out who the order is for and what it is about. False when the sentence is not an order,
-        /// when this speaker may not give it, or when it makes no sense (capture our own planet).
+        /// when this speaker may not give it, or when it makes no sense (capture our own planet, or an
+        /// ally's).
         /// </summary>
         static bool TryBuild(
             EntityManager em,
@@ -239,11 +246,13 @@ namespace TitanOrbit.ECS
             // --- Who is it for ---
             // A ship the server flies for an idle player counts as an AI ship here.
             int chosen = sentence.YouNetworkId;
-            bool planetIsOurs = TryFindPlanet(em, sentence.PlanetId, out Entity planet) &&
-                                em.GetComponentData<PlanetState>(planet).Ownership == team;
+            TeamId planetOwner = TryFindPlanet(em, sentence.PlanetId, out Entity planet)
+                ? em.GetComponentData<PlanetState>(planet).Ownership
+                : TeamId.None;
+            bool planetIsOurs = planetOwner == team;
             CommsAudience audience = meaning.AudienceFor(
                 chosen, IsCommandableHull(em, chosen), IsLivingTeammate(em, chosen, team),
-                sentence.PlanetId, planetIsOurs, isCommander);
+                sentence.PlanetId, planetIsOurs, TeamTruces.AtPeaceOnServer(planetOwner, team), isCommander);
             if (audience == CommsAudience.Nobody)
                 return false;
             bool errand = audience == CommsAudience.OneShip;
@@ -329,6 +338,7 @@ namespace TitanOrbit.ECS
                 case CommsOrder.Mine: return BotTaskKind.Mine;
                 case CommsOrder.Upgrade: return BotTaskKind.Upgrade;
                 case CommsOrder.Follow: return BotTaskKind.Follow;
+                case CommsOrder.Regroup: return BotTaskKind.Regroup;
                 default: return BotTaskKind.None;
             }
         }

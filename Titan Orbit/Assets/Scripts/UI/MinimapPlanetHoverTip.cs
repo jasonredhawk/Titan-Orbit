@@ -87,6 +87,12 @@ namespace TitanOrbit.UI
         /// </summary>
         const float HomeRoleFontSize = 9f;
 
+        /// <summary>
+        /// How much bigger the card is on the Comms Matrix map. The normal size is made for the small
+        /// corner radar and is hard to read beside a map that fills half the screen.
+        /// </summary>
+        const float CommsMapScale = 1.7f;
+
         /// <summary>Same uppercase stamp the world-space planet label uses.</summary>
         const string HomePlanetRoleLabel = "HOME PLANET";
 
@@ -932,6 +938,10 @@ namespace TitanOrbit.UI
             if (parentRt == null)
                 parentRt = canvasRt;
 
+            MinimapController map = MinimapController.Instance;
+            float cardScale = map != null && map.IsCommsDocked ? CommsMapScale : 1f;
+            s_Chrome.RootRect.localScale = new Vector3(cardScale, cardScale, 1f);
+
             // [UNITY] Qualify Camera — TitanOrbit.Camera is a namespace and would steal the short name.
             UnityEngine.Camera uiCam = s_Chrome.HostCanvas.renderMode == RenderMode.ScreenSpaceOverlay
                 ? null
@@ -1009,6 +1019,7 @@ namespace TitanOrbit.UI
             Vector2 size = child.rect.size;
             if (size.x < 1f)
                 size = child.sizeDelta;
+            size *= child.localScale.x;
 
             // Child AABB in parent pivot-local space (same space as ScreenPointToLocalPointInRectangle).
             Vector2 parentSize = parent.rect.size;

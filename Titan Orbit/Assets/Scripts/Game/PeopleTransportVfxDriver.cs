@@ -6,6 +6,7 @@ using TitanOrbit.Entities;
 using TitanOrbit.Generation;
 using TitanOrbit.Diagnostics;
 using TitanOrbit.NetCode;
+using TitanOrbit.Shared;
 using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
@@ -144,6 +145,8 @@ namespace TitanOrbit.Game
         {
             public bool Ok;
             public LocalTransform Transform;
+            /// <summary>Where the own hull is drawn. <see cref="Transform"/> is a step ahead of it.</summary>
+            public float3 Drawn;
             public float3 Velocity;
             public float3 Heading;
             public float3 Origin;
@@ -563,8 +566,11 @@ namespace TitanOrbit.Game
                     f.TargetOwnerAtSpawn != 255 &&
                     EcsGameBridge.TryGetPlanetPoseByPlanetId(
                         f.TargetPlanetId, out _, out _, out var livePlanet) &&
-                    PeopleTransportMath.ShouldRecallUnloadHop(
-                        f.TargetOwnerAtSpawn, livePlanet.Ownership))) &&
+                    // A truce with the owner turns the sphere around too, the same as on the server.
+                    (PeopleTransportMath.ShouldRecallUnloadHop(
+                         f.TargetOwnerAtSpawn, livePlanet.Ownership) ||
+                     TeamTruces.AtPeace(
+                         (TeamId)f.Team, livePlanet.Ownership, PlanetConnectionGraphSide.Client)))) &&
                   !_garrisonKeep.Contains(f.Sequence)));
 
             bool isLoad = f.IsLoad != 0;
@@ -588,19 +594,26 @@ namespace TitanOrbit.Game
 
             bool hasSlot = false;
             float3 slot = float3.zero;
+            float3 hullVelocity = float3.zero;
             if (f.TargetShipNetworkId > 0 &&
                 TryCachedShipFrame(f.TargetShipNetworkId, out var frame))
             {
-                float3 planar = frame.Transform.Position;
+                hullVelocity = frame.Velocity;
+                hullVelocity.y = 0f;
+                // The drawn hull, like the camera and the parked orbs. A sphere flying home
+                // copies every move of its slot, so the sim pose would shake it all the way.
+                float3 planar = frame.Drawn;
                 planar.y = 0f;
-                bool ownerPredicted = f.TargetShipNetworkId == EcsGameBridge.GetLocalNetworkId();
+                // Own ship in idle theatrical is flown by the server, so it joins the remote path.
+                bool ownerPredicted = f.TargetShipNetworkId == EcsGameBridge.GetLocalNetworkId() &&
+                                      !EcsGameBridge.IsServerFlownLocalShip(f.TargetShipNetworkId);
                 // Remote packs publish a trail stepped from the drawn hull. Until that
                 // exists, fall back to the predicted lag (own ship) or the hull itself.
                 float3 slotCenter;
                 float3 faceHeading;
                 if (ownerPredicted ||
                     !PeopleTransportEscortPresenter.TryGetVisualFormation(
-                        f.TargetShipNetworkId, out slotCenter, out faceHeading))
+                        f.TargetShipNetworkId, mapW, mapH, out slotCenter, out faceHeading))
                 {
                     PeopleTransportMath.ResolveVisualFormation(
                         ownerPredicted,
@@ -740,7 +753,7 @@ namespace TitanOrbit.Game
                 mapW,
                 mapH,
                 out float3 pos,
-                out float3 worldVel,
+                out _,
                 speedScale);
             f.FormationOffset = offset;
             f.FormationVelocity = offsetVel;
@@ -748,7 +761,9 @@ namespace TitanOrbit.Game
             f.FormationReady = ready;
             f.FormationAnchor = anchor;
             f.LogicalPos = pos;
-            f.Velocity = worldVel;
+            // Facing and thrust only. The hull moves in whole ticks, so distance over frame
+            // time flickers between zero and double speed on a sphere that rides along with it.
+            f.Velocity = intent.HoldWorld ? offsetVel : offsetVel + hullVelocity;
         }
 
         /// <summary>
@@ -953,6 +968,9 @@ namespace TitanOrbit.Game
                 out frame.CenterSeeded,
                 out frame.ExtentX,
                 out frame.ExtentZ);
+            frame.Drawn = ShipDisplayPose.HasLocalPose && networkId == EcsGameBridge.GetLocalNetworkId()
+                ? (float3)ShipDisplayPose.LocalPosition
+                : frame.Transform.Position;
             _shipFrames[networkId] = frame;
             return frame.Ok;
         }

@@ -11,14 +11,16 @@ namespace TitanOrbit.ECS
     /// <para>
     /// A truce starts when both teams ask for it. One commander says "Red Ally" (or presses OFFER
     /// TRUCE on a Red planet), and Red answers the same way. It ends ten seconds after either side
-    /// says so, after one side keeps attacking the other's planets, or when only two teams are left,
-    /// because only one team can win.
+    /// says so, after one side keeps shooting the other's turrets or moons, or when only two teams are
+    /// left, because only one team can win. Until it is over, neither side can land troops on the
+    /// other's planets (see <see cref="PeopleTransportDispatchSystem"/>).
     /// </para>
     /// <para>
     /// [TITAN-ORBIT] Two rules keep this fair in a match with five teams. Only commanders can offer,
     /// accept and end a truce. And a team has <b>one truce at a time</b>, so at most two teams can work
     /// together and nobody has to fight four at once. A team may ask several others. The first one that
-    /// says yes gets it, and the other offers close. Truces between two players have no such limit.
+    /// says yes gets it, and the other offers close. A commander who asks while either team already has
+    /// a truce is told so. Truces between two players have no such limit.
     /// See <see cref="PlayerTruceSystem"/>.
     /// </para>
     /// <para>
@@ -49,7 +51,7 @@ namespace TitanOrbit.ECS
         /// Hits on a partner's planets that end the truce, counted over <see cref="HitWindowSeconds"/>.
         /// High enough that a few stray shots in a brawl do not.
         /// </summary>
-        public const int HitsToEnd = 8;
+        const int HitsToEnd = 8;
         const double HitWindowSeconds = 5d;
 
         /// <summary>Everything about one pair of teams.</summary>
@@ -144,8 +146,9 @@ namespace TitanOrbit.ECS
         /// so the card and the server always agree.
         /// </summary>
         /// <param name="team">Speaker's team.</param>
+        /// <param name="speaker">Network id of the speaker, who hears it when the offer is not possible.</param>
         /// <param name="meaning">What the sentence means.</param>
-        public static void ReadSentence(TeamId team, in ShipCommsMeaning meaning)
+        public static void ReadSentence(TeamId team, int speaker, in ShipCommsMeaning meaning)
         {
             if (!meaning.OffersTruce && !meaning.EndsTruce)
                 return;
@@ -154,6 +157,7 @@ namespace TitanOrbit.ECS
                 From = team,
                 To = meaning.OtherTeam,
                 End = meaning.EndsTruce,
+                Asker = speaker,
             });
         }
 
@@ -178,8 +182,12 @@ namespace TitanOrbit.ECS
                 return;
 
             // One truce per team. The old one has to be over first, including its goodbye.
-            if (HasTruce(request.From) || HasTruce(request.To))
+            TeamId allied = AlreadyAllied(request.From, request.To);
+            if (allied != TeamId.None)
+            {
+                TellAsker(request, allied);
                 return;
+            }
 
             if (pair.Phase == TrucePhase.Offered && pair.OfferedBy == request.To)
             {
@@ -276,6 +284,13 @@ namespace TitanOrbit.ECS
 
         /// <summary>True when the team is one of the two.</summary>
         static bool Has(Pair pair, TeamId team) => pair.A == team || pair.B == team;
+
+        /// <summary>
+        /// The team that makes an offer impossible because it already has a truce, or None. The asking
+        /// team comes first, because that is the part its commander can change.
+        /// </summary>
+        TeamId AlreadyAllied(TeamId from, TeamId to) =>
+            HasTruce(from) ? from : HasTruce(to) ? to : TeamId.None;
 
         /// <summary>True while a team has a truce with anyone. One that is ending still counts.</summary>
         bool HasTruce(TeamId team)
@@ -407,12 +422,41 @@ namespace TitanOrbit.ECS
                         From = team,
                         To = (TeamId)commands[i].OtherTeam,
                         End = commands[i].End != 0,
+                        Asker = id,
                     });
                     break;
                 }
             }
 
             EntityManager.DestroyEntity(requests);
+        }
+
+        /// <summary>
+        /// Tells the commander who asked that <paramref name="allied"/> already has a truce. Nobody else
+        /// hears it: no offer was made, so there is no news for the teams.
+        /// </summary>
+        void TellAsker(in TeamTruces.Request request, TeamId allied)
+        {
+            var ecb = new EntityCommandBuffer(Allocator.Temp);
+            foreach (var (id, connection) in SystemAPI.Query<RefRO<NetworkId>>()
+                         .WithAll<NetworkStreamInGame>().WithEntityAccess())
+            {
+                if (id.ValueRO.Value != request.Asker)
+                    continue;
+                Entity message = ecb.CreateEntity();
+                ecb.AddComponent(message, new TruceRpc
+                {
+                    TeamA = (byte)request.From,
+                    TeamB = (byte)request.To,
+                    Phase = (byte)TrucePhase.AlreadyAllied,
+                    By = (byte)allied,
+                });
+                ecb.AddComponent(message, new SendRpcCommandRequest { TargetConnection = connection });
+                break;
+            }
+
+            ecb.Playback(EntityManager);
+            ecb.Dispose();
         }
 
         /// <summary>
