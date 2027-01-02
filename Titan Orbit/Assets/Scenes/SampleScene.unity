@@ -1272,7 +1272,10 @@ MonoBehaviour:
   sizeMargin: 1.35
   tint: {r: 1, g: 1, b: 1, a: 1}
   brightness: 0.9
-  twinkle: 0.18
+  twinkle: 0.298
+  parallaxSpeed: 5
+  menuDriftTopSpeed: 10.2
+  menuDriftEaseTime: 0.25
   farDensity: 0.42
   farParallax: 0.0022
   farSize: 0.028
@@ -2318,14 +2321,20 @@ MonoBehaviour:
   buttonWidth: 112
   buttonSpacing: 10
   chipBandHeight: 34
+  statsChipFontSize: 10
   mobileHudScale: 1.48
   titleAreaTopInset: 16
   tickColumnRightInset: 14
   tickColumnFromRight: -5
   ticksCenterYOffset: -3
+  tickSquareSize: 10
+  tickSquareGap: 1
+  tickColumnVerticalPad: 2
   titleFontSize: 11
   abilityResetHoldSeconds: 3
   statsChipsVisible: 1
+  abilityStatHoverDelaySeconds: 1
+  abilityTipMaxScreenHeight: 0.7
   statsToggleWidth: 52
   statsToggleHeight: 18
   glassFillColor: {r: 0.04, g: 0.06, b: 0.09, a: 0.92}
@@ -3564,7 +3573,7 @@ Canvas:
   m_GameObject: {fileID: 651054943}
   m_Enabled: 1
   serializedVersion: 3
-  m_RenderMode: 2
+  m_RenderMode: 0
   m_Camera: {fileID: 0}
   m_PlaneDistance: 100
   m_PixelPerfect: 0
@@ -3577,7 +3586,7 @@ Canvas:
   m_AdditionalShaderChannelsFlag: 25
   m_UpdateRectTransformForStandalone: 0
   m_SortingLayerID: 0
-  m_SortingOrder: 0
+  m_SortingOrder: 100
   m_TargetDisplay: 0
 --- !u!1 &685662740
 GameObject:
@@ -8483,6 +8492,8 @@ GameObject:
   - component: {fileID: 1418200286}
   - component: {fileID: 1418200287}
   - component: {fileID: 1418200288}
+  - component: {fileID: 1418200289}
+  - component: {fileID: 1418200290}
   m_Layer: 0
   m_Name: NceGameRoot
   m_TagString: Untagged
@@ -8743,7 +8754,7 @@ MonoBehaviour:
   debugMegaShipsAutoFireAsteroids: 1
   debugDisableMegaShipAutoFire: 0
   debugAiShips: 1
-  debugAiShipsPerTeam: 4
+  debugAiShipsPerTeam: 5
   debugLogAsteroidDestroyPerf: 0
   debugEnableInstructionImageCapture: 0
   debugEnableStutterIsolator: 0
@@ -8816,9 +8827,36 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 3a8c1e7f5b294d6e9c0d2a4b6e8f1c3d, type: 3}
   m_Name: 
   m_EditorClassIdentifier: TitanOrbit.Game::TitanOrbit.Game.GameplayCursorController
-  generalCursor: {fileID: 2800000, guid: 8d5f2b0c3e9a4f7b82c4d6e8f0a1b3c5, type: 3}
+  generalCursor: {fileID: 2800000, guid: c39ac81f0fd8eba45b10cc63b4a93daf, type: 3}
   megaCursor: {fileID: 2800000, guid: 9e6a3c1d4f0b5a8c93d5e7f9a1b2c4d6, type: 3}
   megaManualCursor: {fileID: 2800000, guid: 0f7b4d2e5a1c6b9d04e6f8a0b2c3d5e7, type: 3}
+  menuCursor: {fileID: 2800000, guid: 4d379ae01c1b405494100c7708ada6ab, type: 3}
+--- !u!114 &1418200289
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1418200267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a2e11ae79602a154a910a63ba9141ce1, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TitanOrbit.Game::TitanOrbit.Game.ShipBulletRecoilSettingsLoader
+  settings: {fileID: 0}
+--- !u!114 &1418200290
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1418200267}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6e0a3c9d4f1b5a8c0d5e7f9a1b2c3d4e, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: TitanOrbit.Game::TitanOrbit.Game.ShipSpaceBrakeSettingsLoader
+  settings: {fileID: 0}
 --- !u!1 &1427633624
 GameObject:
   m_ObjectHideFlags: 0

@@ -273,6 +273,10 @@ namespace TitanOrbit.ECS
             in PlanetaryDefenseHitCredit credit)
         {
             int occupant = ReadOccupantNetworkId(em, planetEntity, slotIndex);
+            // Shooting a truce partner's turrets is what ends the truce.
+            if (TeamTruces.Any(PlanetConnectionGraphSide.Server) && em.HasComponent<PlanetState>(planetEntity))
+                TeamTruces.ReportAttack(
+                    credit.AttackerTeam, em.GetComponentData<PlanetState>(planetEntity).Ownership);
             ApplyDamage(em, planetEntity, slotIndex, damage, serverElapsed);
             if (occupant <= 0)
                 return Entity.Null;
@@ -313,6 +317,10 @@ namespace TitanOrbit.ECS
 
             var ship = em.GetComponentData<ShipState>(shipEntity);
             if (ship.IsDead)
+                return Entity.Null;
+            // The turret itself takes the hit. The truce partner sitting in it does not.
+            if (TeamTruces.ShipsAtPeace(
+                    credit.AttackerNetworkId, credit.AttackerTeam, occupantNetworkId, ship.Team))
                 return Entity.Null;
 
             bool moonImmune = ShipMoonDockState.IsFullyLandedOnMoon(em, shipEntity);
@@ -382,7 +390,8 @@ namespace TitanOrbit.ECS
                     intensity: 0.5f,
                     salt: (uint)(shipEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                     credit.GemSpawnServerTime,
-                    sourceNetworkId);
+                    sourceNetworkId,
+                    ShipGemExpulsion.ResolveSpillHullRadius(em, shipEntity));
             }
 
             if (moonImmune || ship.IsDead)

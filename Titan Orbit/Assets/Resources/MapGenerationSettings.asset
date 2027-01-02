@@ -13,18 +13,18 @@ MonoBehaviour:
   m_Name: MapGenerationSettings
   m_EditorClassIdentifier: TitanOrbit.Data::TitanOrbit.Data.MapGenerationSettings
   seed: 0
-  minMapSize: 444
-  maxMapSize: 555
+  minMapSize: 400
+  maxMapSize: 500
   minTeamsPerMatch: 5
   maxTeamsPerMatch: 5
-  maxPlayersPerTeam: 12
-  homePlanetSize: 27
+  maxPlayersPerTeam: 10
+  homePlanetSize: 25
   homePlanetLevel: 3
   homePlanetDistance: 80
   minHomePlanetPairSeparation: 90
   clearanceRadiusAroundHomePlanet: 40
   minNeutralPlanets: 6
-  maxNeutralPlanets: 12
+  maxNeutralPlanets: 9
   startingOwnedNeutralPlanetsPerTeam: 3
   startingRandomDefenseTurretsMax: 6
   minPlanetSize: 9

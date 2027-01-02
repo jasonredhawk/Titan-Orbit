@@ -1,5 +1,6 @@
 using TitanOrbit.Core;
 using TitanOrbit.Data;
+using TitanOrbit.ECS;
 using TitanOrbit.Game;
 using TMPro;
 using UnityEngine;
@@ -26,7 +27,8 @@ namespace TitanOrbit.UI
     /// [TITAN-ORBIT] One shared tip instance for the whole minimap so we do not spawn a
     /// GameObject per planet. Dark void glass matches <see cref="ShipStatTooltipChrome"/>.
     /// </summary>
-    public sealed class MinimapPlanetHoverTip : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler
+    public sealed class MinimapPlanetHoverTip :
+        MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, IPointerClickHandler
     {
         /// <summary>Minimum hover pad in canvas pixels so tiny collapsed-map discs stay clickable.</summary>
         public const float MinHitSize = 20f;
@@ -84,6 +86,12 @@ namespace TitanOrbit.UI
         /// than the family line so it reads as a rank.
         /// </summary>
         const float HomeRoleFontSize = 9f;
+
+        /// <summary>
+        /// How much bigger the card is on the Comms Matrix map. The normal size is made for the small
+        /// corner radar and is hard to read beside a map that fills half the screen.
+        /// </summary>
+        const float CommsMapScale = 1.7f;
 
         /// <summary>Same uppercase stamp the world-space planet label uses.</summary>
         const string HomePlanetRoleLabel = "HOME PLANET";
@@ -261,6 +269,19 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// [UNITY] EventSystem click. A commander gets the order menu for this planet. Everyone
+        /// else's click does nothing here, and the Comms Matrix and the respawn picker keep their
+        /// own click handling in <see cref="MinimapController"/>.
+        /// </summary>
+        public void OnPointerClick(PointerEventData eventData)
+        {
+            if (eventData.button != PointerEventData.InputButton.Left || !MinimapOrderMenu.CanOpen)
+                return;
+            HideSharedTip();
+            MinimapOrderMenu.Open(_anchor, ResolvePlanetName(_anchor), eventData.position);
+        }
+
+        /// <summary>
         /// [UNITY] EventSystem hover exit. Hides the tip only if this pad still owns it
         /// (moving onto another planet fires Enter on the new pad first in some frames).
         /// </summary>
@@ -382,7 +403,9 @@ namespace TitanOrbit.UI
         /// <param name="anchor">Hovered planet blip (null-safe).</param>
         static void ApplyIdentityLines(MinimapBlipAnchor anchor)
         {
-            bool isHome = anchor != null && anchor.IsHomePlanet;
+            // Same rule as the crown: a captured capital is an ordinary planet.
+            bool isHome = anchor != null &&
+                          TeamElimination.IsStandingCapital(anchor.PlanetId, anchor.IsHomePlanet, anchor.Team);
             ApplyLine(
                 s_Chrome.HomeRoleLabel,
                 isHome ? HomePlanetRoleLabel : string.Empty,
@@ -399,9 +422,13 @@ namespace TitanOrbit.UI
                 FontWeight.Regular,
                 0f,
                 new Color(0.72f, 0.84f, 0.96f, 0.92f));
+            // Commanders learn about the order menu right where they can use it.
+            string weapon = ResolveWeaponName(anchor);
+            if (MinimapOrderMenu.CanOpen)
+                weapon += (string.IsNullOrEmpty(weapon) ? "" : "\n") + "<color=#FFCC52>Click to give an order</color>";
             ApplyLine(
                 s_Chrome.WeaponLabel,
-                ResolveWeaponName(anchor),
+                weapon,
                 WeaponNameFontSize,
                 FontStyles.Bold,
                 FontWeight.Regular,
@@ -911,6 +938,10 @@ namespace TitanOrbit.UI
             if (parentRt == null)
                 parentRt = canvasRt;
 
+            MinimapController map = MinimapController.Instance;
+            float cardScale = map != null && map.IsCommsDocked ? CommsMapScale : 1f;
+            s_Chrome.RootRect.localScale = new Vector3(cardScale, cardScale, 1f);
+
             // [UNITY] Qualify Camera — TitanOrbit.Camera is a namespace and would steal the short name.
             UnityEngine.Camera uiCam = s_Chrome.HostCanvas.renderMode == RenderMode.ScreenSpaceOverlay
                 ? null
@@ -988,6 +1019,7 @@ namespace TitanOrbit.UI
             Vector2 size = child.rect.size;
             if (size.x < 1f)
                 size = child.sizeDelta;
+            size *= child.localScale.x;
 
             // Child AABB in parent pivot-local space (same space as ScreenPointToLocalPointInRectangle).
             Vector2 parentSize = parent.rect.size;

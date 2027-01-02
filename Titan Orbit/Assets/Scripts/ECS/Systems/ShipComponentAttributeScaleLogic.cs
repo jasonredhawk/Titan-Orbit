@@ -1,13 +1,15 @@
 using System.Collections.Generic;
 using TitanOrbit.Data;
 using TitanOrbit.Simulation;
+using Unity.Entities;
+using Unity.Mathematics;
 using UnityEngine;
 
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Maps bottom-bar attribute upgrade levels (and optional moon-store purchase grow) to
-    /// per-component scale factors on ship parts.
+    /// Maps ship levels and bottom-bar attribute upgrades (and optional moon-store purchase grow)
+    /// to per-component scale factors on ship parts.
     /// Each chassis part group grows by its Part Profile <b>per-level percent of base</b>
     /// (<c>perLevel / base</c> from <c>ShipFamilyPartCalcProfileSet.asset</c>
     /// <c>EvaluateAtVersion(1)</c>). Multiple bottom-bar drivers on one part <b>share</b> growth
@@ -41,9 +43,11 @@ namespace TitanOrbit.ECS
     /// plus ship level and numeric attribute multipliers — not prefab or live mesh scale.
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Whole-ship tier size (+10%/level) is <c>LocalTransform.Scale</c> /
-    /// <see cref="BodyCollisionMath.GetShipTierScale"/> — not this per-part grow. Attribute
-    /// scale stacks on top of that uniform hull size.
+    /// [TITAN-ORBIT] This is the only thing that makes a regular ship bigger. Its
+    /// <c>LocalTransform.Scale</c> stays <see cref="BodyCollisionMath.ShipHullScale"/>. The stats
+    /// add <c>PerExtra × (shipLevel + abilityLevel)</c>, so each ship level above 1 grows the parts
+    /// exactly like one purchase of every ability (<see cref="ReadGrowthSteps"/>). A level 1 ship
+    /// with no upgrades and no GEAR is its authored size.
     /// </para>
     /// <para>
     /// Keep driver field maps in sync with <c>Assets/Resources/ShipFamilyPartCalcProfileSet.asset</c>
@@ -121,6 +125,54 @@ namespace TitanOrbit.ECS
             public List<Vector3> BaseScales;
             /// <summary>Authored localPosition at bind — scaled outward with the same factor.</summary>
             public List<Vector3> BasePositions;
+            /// <summary>
+            /// True for a part that stays where it is while it grows
+            /// (<see cref="ChassisComponentStats.MovesOutwardWhenGrown"/>).
+            /// </summary>
+            public List<bool> GrowsInPlace;
+
+            /// <summary>Position factor for one part: 1 when it grows in place.</summary>
+            public float PositionScaleAt(int index, float positionScale) => GrowsInPlace[index] ? 1f : positionScale;
+        }
+
+        /// <summary>
+        /// The PerExtra steps that size a ship's parts: its ability purchases plus its ship levels
+        /// above 1. The mesh and the hull collider must both use this, or they stop matching.
+        /// </summary>
+        /// <param name="em">Server or client world. Both inputs are ghosted.</param>
+        /// <param name="ship">Ship ghost.</param>
+        /// <returns>Steps per ability. Titans do not level, so theirs are purchases only.</returns>
+        public static ShipAttributeUpgradeState ReadGrowthSteps(EntityManager em, Entity ship)
+        {
+            ShipAttributeUpgradeState purchases = em.HasComponent<ShipAttributeUpgradeState>(ship)
+                ? em.GetComponentData<ShipAttributeUpgradeState>(ship)
+                : default;
+            bool isMega = em.HasComponent<MegaShipState>(ship)
+                && em.GetComponentData<MegaShipState>(ship).IsMega;
+            if (isMega || !em.HasComponent<ShipState>(ship))
+                return purchases;
+
+            return AddShipLevels(purchases, em.GetComponentData<ShipState>(ship).ShipLevel);
+        }
+
+        /// <summary>
+        /// Adds one step per ship level above 1 to every ability that ship level raises.
+        /// Bullet Speed is left out because only its own purchases raise it
+        /// (<see cref="ShipComponentExtraLevelMath.EvaluateWeaponBulletSpeed"/>).
+        /// </summary>
+        public static ShipAttributeUpgradeState AddShipLevels(ShipAttributeUpgradeState steps, int shipLevel)
+        {
+            int levels = Mathf.Max(0, shipLevel - 1);
+            steps.FirePower += levels;
+            steps.MaxHealth += levels;
+            steps.HealthRegen += levels;
+            steps.EnergyCapacity += levels;
+            steps.EnergyRegen += levels;
+            steps.MovementSpeed += levels;
+            steps.RotationSpeed += levels;
+            steps.GemCapacity += levels;
+            steps.PeopleCapacity += levels;
+            return steps;
         }
 
         /// <summary>
@@ -256,13 +308,14 @@ namespace TitanOrbit.ECS
         /// Captures current local scale/position for each transform in a component group.
         /// Nested same-group children are dropped — see <see cref="PruneNestedTransforms"/>.
         /// </summary>
-        public static ScaleGroup BuildGroup(List<Transform> transforms)
+        public static ScaleGroup BuildGroup(List<Transform> transforms, string familyPrefix)
         {
             var group = new ScaleGroup
             {
                 Transforms = new List<Transform>(),
                 BaseScales = new List<Vector3>(),
                 BasePositions = new List<Vector3>(),
+                GrowsInPlace = new List<bool>(),
             };
 
             if (transforms == null)
@@ -276,6 +329,7 @@ namespace TitanOrbit.ECS
                 group.Transforms.Add(t);
                 group.BaseScales.Add(t.localScale);
                 group.BasePositions.Add(t.localPosition);
+                group.GrowsInPlace.Add(!ChassisComponentStats.MovesOutwardWhenGrown(t.name, familyPrefix));
             }
 
             // --- Outermost-only ---
@@ -326,7 +380,7 @@ namespace TitanOrbit.ECS
             }
         }
 
-        /// <summary>Drops one index from all three parallel lists on a scale group.</summary>
+        /// <summary>Drops one index from all the parallel lists on a scale group.</summary>
         static void RemoveAt(ref ScaleGroup group, int index)
         {
             group.Transforms.RemoveAt(index);
@@ -334,6 +388,8 @@ namespace TitanOrbit.ECS
                 group.BaseScales.RemoveAt(index);
             if (index < group.BasePositions.Count)
                 group.BasePositions.RemoveAt(index);
+            if (index < group.GrowsInPlace.Count)
+                group.GrowsInPlace.RemoveAt(index);
         }
 
         /// <summary>
@@ -437,9 +493,8 @@ namespace TitanOrbit.ECS
         /// so the rear assembly stays one set. Pass 1 for colliders.
         /// </param>
         /// <param name="storeFactors">
-        /// Equipped GEAR scale. <see cref="ShipComponentStoreVisualScaleLogic.ComputeForShip"/>
-        /// returns identity, so a purchase does not resize parts. Default / zeros = ×1.
-        /// Applied after attribute compute and before territory / overdrive.
+        /// Growth from purchased GEAR (<see cref="ShipComponentStoreVisualScaleLogic.ComputeForShip"/>).
+        /// Default / zeros = ×1. Scale only: the part gets bigger where it is.
         /// </param>
         public static void Apply(
             in ShipAttributeUpgradeState attrs,
@@ -466,15 +521,7 @@ namespace TitanOrbit.ECS
                 out float tailScale,
                 out float partScale);
 
-            // Orbit GEAR purchases pass identity — bought parts must not resize the hull.
             var store = ShipComponentStoreVisualScaleLogic.Resolve(storeFactors);
-            cockpitScale *= store.Cockpit;
-            wingScale *= store.Wing;
-            weaponScale *= store.Weapon;
-            engineScale *= store.Engine;
-            thrusterScale *= store.Thruster;
-            tailScale *= store.Tail;
-            partScale *= store.Part;
 
             // --- Territory / OVERDRIVE bloom (Engine + Thruster, scale only) ---
             // [TITAN-ORBIT] Faster in a friendly triangle or Shift+RMB burst → bigger
@@ -485,21 +532,17 @@ namespace TitanOrbit.ECS
             float propulsionBloom = Mathf.Max(1f, territoryMovementMult)
                 * Mathf.Max(1f, overdriveThrusterMult);
 
-            // Store grow enlarges the gun mesh in place. Multiplying localPosition
-            // by that ratio slung every barrel off its hardpoint (same peel as
-            // thruster bloom on AstroEagle). Attribute grow still nudges the mount
-            // outward so a bigger hull keeps the muzzle on the silhouette.
-            float weaponPositionScale = weaponScale;
-            if (store.Weapon > 1.001f)
-                weaponPositionScale /= store.Weapon;
-
-            ApplyGroup(cockpit, cockpitScale, cockpitScale);
-            ApplyGroup(wing, wingScale, wingScale);
-            ApplyGroup(weapon, weaponScale, weaponPositionScale);
-            ApplyGroup(engine, engineScale * propulsionBloom, engineScale);
-            ApplyGroup(thruster, thrusterScale * propulsionBloom, thrusterScale);
-            ApplyGroup(tail, tailScale, tailScale);
-            ApplyGroup(part, partScale, partScale);
+            // Gear growth enlarges each part in place. Multiplying localPosition by it
+            // slung barrels off their hardpoints and would pull wings and cockpits off
+            // the hull (same peel as thruster bloom on AstroEagle). Attribute grow still
+            // nudges the mount outward so a bigger hull keeps the muzzle on the silhouette.
+            ApplyGroup(cockpit, cockpitScale * store.Cockpit, cockpitScale);
+            ApplyGroup(wing, wingScale * store.Wing, wingScale);
+            ApplyGroup(weapon, weaponScale * store.Weapon, weaponScale);
+            ApplyGroup(engine, engineScale * store.Engine * propulsionBloom, engineScale);
+            ApplyGroup(thruster, thrusterScale * store.Thruster * propulsionBloom, thrusterScale);
+            ApplyGroup(tail, tailScale * store.Tail, tailScale);
+            ApplyGroup(part, partScale * store.Part, partScale);
         }
 
         /// <summary>
@@ -509,12 +552,12 @@ namespace TitanOrbit.ECS
         /// </summary>
         /// <param name="root">Chassis prefab instance or hybrid hull proxy root.</param>
         /// <param name="familyPrefix">USC family token (e.g. AstroEagle from AstroEagle_Wing_2).</param>
-        /// <param name="attrs">Ghosted bottom-bar upgrade levels on the ship entity.</param>
+        /// <param name="attrs">Growth steps from <see cref="ReadGrowthSteps"/>.</param>
         /// <param name="territoryMovementMult">
         /// Pass 1 for collider bake. Presentation may pass friendly-triangle speed mult.
         /// </param>
         /// <param name="storeFactors">
-        /// Equipped GEAR scale. Purchases pass identity and do not resize the bake.
+        /// Growth from purchased GEAR, so the collider matches the bigger parts.
         /// </param>
         /// <returns>True when at least one part group was found and scaled.</returns>
         public static bool ApplyToHierarchy(
@@ -571,7 +614,88 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Scans a chassis hierarchy into legacy USC attribute-scale groups (outermost mounts only).
+        /// Hull-root-local positions <paramref name="points"/> will have once the parts are grown by
+        /// <see cref="ApplyToHierarchy"/>. Reads the hierarchy without moving it, so it is safe on a
+        /// prefab asset. The server uses it to fire from the barrel the player sees.
+        /// </summary>
+        /// <param name="root">Chassis prefab root, not grown yet.</param>
+        /// <param name="points">Transforms under <paramref name="root"/>.</param>
+        /// <param name="dst">Cleared, then one position per point in the same order.</param>
+        public static void MeasureGrownPositions(
+            Transform root,
+            string familyPrefix,
+            in ShipAttributeUpgradeState attrs,
+            ShipComponentStoreVisualScaleLogic.StoreVisualScaleFactors storeFactors,
+            List<Transform> points,
+            List<float3> dst)
+        {
+            dst.Clear();
+            ComputeScaleFactors(
+                attrs,
+                BuildRatesFromProfileSet(ShipFamilyPartCalcProfileSet.LoadShared()),
+                out float cockpitScale,
+                out float wingScale,
+                out float weaponScale,
+                out float engineScale,
+                out float thrusterScale,
+                out float tailScale,
+                out float partScale);
+            var store = ShipComponentStoreVisualScaleLogic.Resolve(storeFactors);
+            BuildGroupsFromHierarchy(
+                root, familyPrefix,
+                out ScaleGroup cockpit, out ScaleGroup wing, out ScaleGroup weapon, out ScaleGroup engine,
+                out ScaleGroup thruster, out ScaleGroup tail, out ScaleGroup part);
+
+            for (int i = 0; i < points.Count; i++)
+            {
+                Transform point = points[i];
+                Vector3 local = root.InverseTransformPoint(point.position);
+                // Groups never nest (PruneNestedAcrossGroups), so at most one of these moves the point.
+                _ = TryGrowPoint(root, cockpit, cockpitScale * store.Cockpit, cockpitScale, point, ref local)
+                    || TryGrowPoint(root, wing, wingScale * store.Wing, wingScale, point, ref local)
+                    || TryGrowPoint(root, weapon, weaponScale * store.Weapon, weaponScale, point, ref local)
+                    || TryGrowPoint(root, engine, engineScale * store.Engine, engineScale, point, ref local)
+                    || TryGrowPoint(root, thruster, thrusterScale * store.Thruster, thrusterScale, point, ref local)
+                    || TryGrowPoint(root, tail, tailScale * store.Tail, tailScale, point, ref local)
+                    || TryGrowPoint(root, part, partScale * store.Part, partScale, point, ref local);
+                dst.Add(local);
+            }
+        }
+
+        /// <summary>
+        /// Same result as <see cref="ApplyGroup"/> for one point that is a member of
+        /// <paramref name="group"/> or sits under one. False when the group does not carry it.
+        /// </summary>
+        static bool TryGrowPoint(
+            Transform root,
+            in ScaleGroup group,
+            float visualScale,
+            float positionScale,
+            Transform point,
+            ref Vector3 rootLocal)
+        {
+            if (group.Transforms == null)
+                return false;
+
+            for (int i = 0; i < group.Transforms.Count; i++)
+            {
+                Transform member = group.Transforms[i];
+                // [UNITY] IsChildOf is also true for the transform itself.
+                if (member == null || member.parent == null || !point.IsChildOf(member))
+                    continue;
+
+                Vector3 inMember = member.InverseTransformPoint(point.position);
+                Vector3 inParent = member.localPosition * group.PositionScaleAt(i, positionScale)
+                    + member.localRotation * Vector3.Scale(member.localScale * visualScale, inMember);
+                rootLocal = root.InverseTransformPoint(member.parent.TransformPoint(inParent));
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// Scans a chassis hierarchy into the part groups that grow (outermost mounts only).
         /// </summary>
         public static void BuildGroupsFromHierarchy(
             Transform root,
@@ -596,36 +720,43 @@ namespace TitanOrbit.ECS
 
             var stats = ChassisComponentStats.FromTransform(root, familyPrefix);
 
-            // [TITAN-ORBIT] Legacy USC tokens only — Body/Cover/EngineComp must not get a second grow.
+            // [TITAN-ORBIT] Parts that carry stats only. Covers, holders and body pieces keep their size.
             cockpit = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.cockpitTransforms, familyPrefix, "Cockpit"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.cockpitTransforms, familyPrefix, "Cockpit"),
+                familyPrefix);
             wing = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.wingTransforms, familyPrefix, "Wing"));
-            weapon = BuildGroup(stats.weaponTransforms);
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.wingTransforms, familyPrefix, "Wing"),
+                familyPrefix);
+            weapon = BuildGroup(ChassisComponentStats.CollectAttributeScaleWeapons(root), familyPrefix);
             engine = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.engineTransforms, familyPrefix, "Engine"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.engineTransforms, familyPrefix, "Engine"),
+                familyPrefix);
             thruster = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.thrusterTransforms, familyPrefix, "Thruster"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.thrusterTransforms, familyPrefix, "Thruster"),
+                familyPrefix);
             tail = BuildGroup(
-                ChassisComponentStats.FilterLegacyTailAttributeScaleTransforms(
-                    stats.tailTransforms, familyPrefix));
+                ChassisComponentStats.FilterTailAttributeScaleTransforms(
+                    stats.tailTransforms, familyPrefix),
+                familyPrefix);
             part = BuildGroup(
-                ChassisComponentStats.FilterLegacyAttributeScaleTransforms(
-                    stats.partTransforms, familyPrefix, "Part"));
+                ChassisComponentStats.FilterAttributeScaleTransforms(
+                    stats.partTransforms, familyPrefix, "Part"),
+                familyPrefix);
 
             // --- Optional Hull root (cockpit body grow) ---
             Transform hull = root.Find("Hull");
             if (hull != null)
             {
                 if (cockpit.Transforms == null)
-                    cockpit = BuildGroup(null);
+                    cockpit = BuildGroup(null, familyPrefix);
                 cockpit.Transforms.Add(hull);
                 cockpit.BaseScales.Add(hull.localScale);
                 cockpit.BasePositions.Add(hull.localPosition);
+                cockpit.GrowsInPlace.Add(false);
                 PruneNestedTransforms(ref cockpit);
             }
 
@@ -653,7 +784,7 @@ namespace TitanOrbit.ECS
             out float tailScale,
             out float partScale)
         {
-            // [NETCODE] Levels come from ghosted ShipAttributeUpgradeState on the ship entity.
+            // [NETCODE] Steps come from ReadGrowthSteps: ghosted purchases plus ghosted ship level.
             //
             // [TITAN-ORBIT] N = bottom-bar ability slots for that Part Profile (not tractor).
             // Each slot contributes (level × fraction) / N so product compounding cannot explode.
@@ -800,8 +931,9 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Writes bind-time localScale × <paramref name="visualScale"/> and localPosition ×
         /// <paramref name="positionScale"/> onto each mount. Territory / OVERDRIVE pass a
-        /// larger visual scale and leave position at the attribute/store factor so bloom
-        /// cannot peel a second propulsion cluster off the hull.
+        /// larger visual scale, and so does purchased GEAR. Position stays at the attribute
+        /// factor, or at 1 for a part that grows in place, so none of them can peel a part off
+        /// the hull.
         /// </summary>
         static void ApplyGroup(ScaleGroup group, float visualScale, float positionScale)
         {
@@ -816,7 +948,7 @@ namespace TitanOrbit.ECS
 
                 t.localScale = group.BaseScales[i] * visualScale;
                 if (i < group.BasePositions.Count)
-                    t.localPosition = group.BasePositions[i] * positionScale;
+                    t.localPosition = group.BasePositions[i] * group.PositionScaleAt(i, positionScale);
             }
         }
     }

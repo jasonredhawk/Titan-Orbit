@@ -16,8 +16,17 @@ namespace TitanOrbit.ECS
         /// <summary>Planets this ship was the siege top contributor for.</summary>
         public int PlanetsCaptured;
 
-        /// <summary>Gem value a teammate scooped from this ship's voluntary cargo dump.</summary>
+        /// <summary>
+        /// Gems this player gave that teammates used, minus gifts this player used themselves. Swapping
+        /// gems back and forth stays at 0. Below 0 for someone who got more than they gave.
+        /// </summary>
         public float GemsGifted;
+
+        /// <summary>
+        /// Part of a gem this giver has not scored yet. Gifts are used in uneven bites, and only
+        /// whole gems score, so the leftover waits here for the next bite. Server only.
+        /// </summary>
+        public float SharedRemainder;
 
         /// <summary>Hull health this ship actually lost.</summary>
         public float DamageTaken;

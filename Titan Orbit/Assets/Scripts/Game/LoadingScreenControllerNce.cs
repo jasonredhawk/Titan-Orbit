@@ -1,5 +1,8 @@
 using System.Collections.Generic;
+using TitanOrbit.Core;
 using TitanOrbit.ECS;
+using TitanOrbit.NetCode;
+using TitanOrbit.Shared;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -9,8 +12,8 @@ namespace TitanOrbit.Game
     /// <summary>
     /// Full-screen join overlay shown while the map builds on the client.
     /// Content sits in a tight vertical cluster in the middle of the screen (not pinned to
-    /// the top/bottom edges): HOW TO PLAY → five instruction cards → BUILDING GALAXY →
-    /// one progress bar (live status + % drawn inside the track).
+    /// the top/bottom edges): HOW TO PLAY → six picture cards → controls line →
+    /// BUILDING GALAXY → one progress bar (live status + % drawn inside the track).
     /// <para>
     /// Fill is world sync + map visuals + hidden join warmup (Orbit Menu chrome / family
     /// stores + minimap blips + graphics / VFX). Join Team stays hidden until
@@ -18,9 +21,10 @@ namespace TitanOrbit.Game
     /// so first spawn does not Instantiates those widgets or compile URP variants.
     /// </para>
     /// <para>
-    /// The instruction strip matches the five-step guide from <c>InstructionScreenUI</c>.
-    /// Art loads from <c>Resources/InstructionScreens/</c>. Does not gather asteroid entities
-    /// (Crash!!! on Windows).
+    /// The cards tell the match loop in order: mine → upgrade → break turrets → land troops →
+    /// fly the captured fleet → own the map. Each picture fills its card and the words sit on a
+    /// dark fade at the bottom. Art loads from <c>Resources/InstructionScreens/</c> (real gameplay
+    /// frames, 1024×576). Does not gather asteroid entities (Crash!!! on Windows).
     /// </para>
     /// </summary>
     public class LoadingScreenControllerNce : MonoBehaviour
@@ -34,87 +38,116 @@ namespace TitanOrbit.Game
         // --- Centered content cluster ---
         // [TITAN-ORBIT] Pack labels + cards + bar toward screen center so large monitors
         // do not leave a huge empty gap between a top title and a bottom progress bar.
-        // Wide strip so each instruction image is physically larger (width × height), not
-        // just a taller empty frame around the same sprite.
-        const float ContentMaxWidth = 1770f; // ~1.5× original 1180 — bigger cards end-to-end
-        const float ContentWidthScreenFraction = 0.94f;
+        // These two widths set the card size: lower them for smaller cards, raise them for bigger.
+        const float ContentMaxWidth = 1600f;
+        const float ContentWidthScreenFraction = 0.86f;
         const float ContentSidePadding = 24f;
-        const float SectionGap = 14f;
+
+        /// <summary>Space between the stacked rows: heading, cards, controls line, title.</summary>
+        const float SectionGap = 22f;
         const float HowToHeight = 36f;
+        const float ControlsHeight = 28f;
         const float TitleHeight = 40f;
+        const float TitleToBarGap = 6f;
 
-        // --- Instruction strip (matches InstructionScreenUI topics) ---
-        const int StepCount = 5;
-        const float ColumnGap = 10f;
-        const float CardInnerPadding = 8f;
-        // [TITAN-ORBIT] Instruction PNGs are 1536×1024 (3:2 → height/width = 2/3).
-        // Using 4:3 (0.75) made the frame taller than the art → black bars top/bottom.
-        const float ImageAspect = 2f / 3f;
-        /// <summary>Cap card height so the cluster stays compact on tall monitors.</summary>
-        const float MaxCardHeight = 560f;
+        /// <summary>Tallest the whole cluster may be, as a share of the screen.</summary>
+        const float MaxClusterScreenFraction = 0.92f;
 
-        /// <summary>One how-to-play step: short title, body copy, and Resources sprite path.</summary>
+        // --- How-to-play card grid ---
+        /// <summary>
+        /// Gap between cards, both across and down. [TITAN-ORBIT] Wide on purpose, so the six
+        /// pictures read as separate steps and not as one busy block.
+        /// </summary>
+        const float CardGap = 28f;
+
+        /// <summary>
+        /// Card height ÷ width. [TITAN-ORBIT] Matches the 1024×576 (16:9) art, so a picture fills
+        /// its card edge to edge with no letterbox and no stretching.
+        /// </summary>
+        const float CardAspect = 9f / 16f;
+
+        /// <summary>Below this content width (canvas units) the grid drops from 3 columns to 2.</summary>
+        const float TwoColumnBelowWidth = 1100f;
+
+        /// <summary>Space between the card edge and its words.</summary>
+        const float CardTextPadding = 18f;
+
+        /// <summary>Height of the thin colored rail along the top of each card.</summary>
+        const float AccentRailHeight = 3f;
+
+        /// <summary>Share of the card height covered by the dark fade behind the words.</summary>
+        const float FadeHeightFraction = 0.62f;
+
+        /// <summary>Near-black navy used by the project's HUD panels (card fill and fade color).</summary>
+        static readonly Color VoidColor = new Color(0.012f, 0.016f, 0.028f, 1f);
+
+        /// <summary>One how-to-play step: short title, body copy, accent color, and Resources art path.</summary>
         struct InstructionStep
         {
             public string Title;
             public string Body;
+            /// <summary>Tint for the top rail and the step number.</summary>
+            public Color Accent;
             public string SpriteResourcePath;
 
-            public InstructionStep(string title, string body, string spriteResourcePath)
+            public InstructionStep(string title, string body, Color accent, string spriteResourcePath)
             {
                 Title = title;
                 Body = body;
+                Accent = accent;
                 SpriteResourcePath = spriteResourcePath;
             }
         }
 
-        /// <summary>Runtime refs for one vertical card in the horizontal strip.</summary>
-        sealed class StepColumn
+        /// <summary>Runtime refs for one picture card in the grid.</summary>
+        sealed class StepCard
         {
-            public RectTransform ColumnRoot;
-            public RectTransform AccentBar;
-            public TextMeshProUGUI Title;
-            public RectTransform ImageFrame;
+            public RectTransform Root;
             public Image Illustration;
+            public TextMeshProUGUI Title;
             public TextMeshProUGUI Body;
         }
 
         /// <summary>
-        /// Five quick steps — objective, transport, mining, upgrades, planet ships.
-        /// Same copy / art paths as <c>TitanOrbit.UI.InstructionScreenUI</c>.
+        /// The match loop, in the order a new player meets it. Card numbers come from the array
+        /// index. Keep each body to about 95 characters so it stays on two lines.
         /// </summary>
         static readonly InstructionStep[] Steps =
         {
             new InstructionStep(
-                "Capture All Planets",
-                "Win by controlling every planet. Move population between worlds to grow your empire.",
-                "InstructionScreens/instruction_objective"),
-            new InstructionStep(
-                "Transport Troops",
-                "Pick up troops at friendly planets and deliver them to capture neutral or enemy worlds.",
-                "InstructionScreens/instruction_transport"),
-            new InstructionStep(
-                "Mine Asteroids",
-                "Fly into asteroid fields and mine them. Gems are currency for upgrades.",
+                "MINE ASTEROIDS",
+                "Shoot asteroids and fly through the gems they drop. Gems buy your upgrades.",
+                new Color(0.95f, 0.72f, 0.28f, 1f),
                 "InstructionScreens/instruction_mining"),
             new InstructionStep(
-                "Upgrade",
-                "Spend gems to upgrade your ship and level up planets for a stronger fleet.",
+                "GROW YOUR SHIP",
+                "Spend gems on better stats and bigger ships. At level 7 you fly a Titan.",
+                new Color(0.78f, 0.42f, 0.95f, 1f),
                 "InstructionScreens/instruction_upgrades"),
             new InstructionStep(
-                "Planet Ships",
-                "Each planet sells unique ships. Visit new worlds to expand your fleet.",
+                "BREAK DEFENSES",
+                "Turrets guard planets and shoot down troops. Destroy them before you land.",
+                new Color(0.98f, 0.48f, 0.38f, 1f),
+                "InstructionScreens/instruction_defenses"),
+            // [TITAN-ORBIT] "Stop" is the part players miss: troops only load and unload while
+            // the ship is parked in the orbit ring (see OrbitRingTroopPrompt).
+            new InstructionStep(
+                "LAND TROOPS",
+                "Stop in a friendly planet's ring to load troops, then in another world's ring to take it.",
+                new Color(0.34f, 0.78f, 0.62f, 1f),
+                "InstructionScreens/instruction_transport"),
+            new InstructionStep(
+                "FLY NEW FLEETS",
+                "Each planet sells its own ships. Linked planets hold more troops.",
+                new Color(0.28f, 0.62f, 0.98f, 1f),
                 "InstructionScreens/instruction_planet_ships"),
-        };
-
-        /// <summary>Accent stripe colors per card (left → right).</summary>
-        static readonly Color[] AccentColors =
-        {
-            new Color(0.28f, 0.62f, 0.98f, 1f),
-            new Color(0.34f, 0.78f, 0.62f, 1f),
-            new Color(0.95f, 0.72f, 0.28f, 1f),
-            new Color(0.78f, 0.42f, 0.95f, 1f),
-            new Color(0.98f, 0.48f, 0.38f, 1f),
+            // [TITAN-ORBIT] The whole win rule (see CaptureSystem): losing the original home planet
+            // puts a team out. The crown is the mark on the planet label and the minimap.
+            new InstructionStep(
+                "TAKE THEIR CROWN",
+                "Capture an enemy's crowned home planet to knock that team out. Last team standing wins.",
+                new Color(0.36f, 0.85f, 0.95f, 1f),
+                "InstructionScreens/instruction_objective"),
         };
 
         /// <summary>
@@ -132,12 +165,20 @@ namespace TitanOrbit.Game
         RectTransform _contentRoot;
         ProgressBarUi _loadBar;
         TextMeshProUGUI _howToText;
+        /// <summary>One line under the cards: mouse and keys, or stick and FIRE on a phone.</summary>
+        TextMeshProUGUI _controlsText;
         TextMeshProUGUI _titleText;
-        RectTransform _instructionsRow;
-        readonly List<StepColumn> _columns = new List<StepColumn>();
+
+        /// <summary>Way out of an automatic reconnect. Hidden during an ordinary join.</summary>
+        GameObject _backToMenu;
+
+        /// <summary>Parent of the picture cards; sized to the grid in <see cref="LayoutContent"/>.</summary>
+        RectTransform _cardGrid;
+        readonly List<StepCard> _cards = new List<StepCard>();
         readonly Dictionary<string, Sprite> _spriteCache = new Dictionary<string, Sprite>();
         bool _uiBuilt;
         static Sprite _whiteSprite;
+        static Sprite _fadeSprite;
 
         /// <summary>1×1 white sprite used for solid UI fills (bar track / fill).</summary>
         static Sprite WhiteSprite
@@ -154,6 +195,47 @@ namespace TitanOrbit.Game
                 }
 
                 return _whiteSprite;
+            }
+        }
+
+        /// <summary>
+        /// Vertical fade: solid at the bottom, clear at the top. Built once in code so the words stay
+        /// readable over any picture without baking a dark band into the art.
+        /// </summary>
+        static Sprite FadeSprite
+        {
+            get
+            {
+                if (_fadeSprite == null)
+                {
+                    // --- 1-pixel-wide alpha ramp ---
+                    // [UNITY] Texture row 0 is the bottom row, so alpha starts high and falls with y.
+                    const int height = 64;
+                    var texture = new Texture2D(1, height, TextureFormat.RGBA32, false)
+                    {
+                        wrapMode = TextureWrapMode.Clamp,
+                        filterMode = FilterMode.Bilinear,
+                    };
+                    for (int y = 0; y < height; y++)
+                    {
+                        float t = y / (float)(height - 1);
+                        // SmoothStep eases both ends, so the top of the fade has no visible edge.
+                        float darkness = 0.96f * (1f - Mathf.SmoothStep(0f, 1f, t));
+                        // [UNITY] This project blends UI in linear color space, where a plain ramp looks
+                        // much lighter than its number. The power curve gives the darkness we asked for.
+                        float alpha = 1f - Mathf.Pow(1f - darkness, 2.2f);
+                        texture.SetPixel(0, y, new Color(1f, 1f, 1f, alpha));
+                    }
+
+                    texture.Apply(false, true);
+                    _fadeSprite = Sprite.Create(
+                        texture,
+                        new Rect(0f, 0f, 1f, height),
+                        new Vector2(0.5f, 0.5f),
+                        100f);
+                }
+
+                return _fadeSprite;
             }
         }
 
@@ -302,11 +384,52 @@ namespace TitanOrbit.Game
             else
                 status = EcsGameBridge.GetJoinLoadStatusLabel();
 
+            // --- Automatic reconnect ---
+            // The same bar covers the way back. Say what it is, and offer the menu.
+            bool reconnecting = ClientReconnectFlow.IsActive;
+            if (reconnecting)
+            {
+                if (ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking && !EcsGameBridge.HasClientNetworkId())
+                {
+                    status = ClientReconnectFlow.Attempt > 1
+                        ? "Finding your match, try " + ClientReconnectFlow.Attempt
+                        : "Finding your match";
+                    mapHint = null;
+                }
+                else if (mapDone && menuDone && gfxDone)
+                    status = "Getting your ship back";
+            }
+
+            SetReconnectChrome(reconnecting);
             ApplyBar(_loadBar, combined, status, graphicsTail ? null : mapHint);
         }
 
+        void SetReconnectChrome(bool reconnecting)
+        {
+            if (_backToMenu == null || _backToMenu.activeSelf == reconnecting)
+                return;
+            _backToMenu.SetActive(reconnecting);
+            _titleText.text = reconnecting ? "RECONNECTING" : "BUILDING GALAXY";
+        }
+
+        /// <summary>[UNITY] Button callback. Ends the reconnect and shows the main menu.</summary>
+        async void OnBackToMenuClicked()
+        {
+            var session = TitanOrbitSessionManager.Instance;
+            if (session == null)
+                return;
+            try
+            {
+                await session.ReturnToMainMenuAsync();
+            }
+            catch (System.Exception e)
+            {
+                Debug.LogException(e);
+            }
+        }
+
         /// <summary>
-        /// [UNITY] Canvas / resolution change — reflow the centered cluster and equal-width cards.
+        /// [UNITY] Canvas / resolution change — reflow the centered cluster and the card grid.
         /// </summary>
         void OnRectTransformDimensionsChange()
         {
@@ -332,9 +455,9 @@ namespace TitanOrbit.Game
             }
 
             // --- Instruction art + layout ---
-            // Cards need an active frame so rect sizes are valid before we measure columns.
-            PreloadInstructionSprites();
+            // Cards need an active frame so rect sizes are valid before we measure the grid.
             ApplyInstructionSprites();
+            RefreshControlsText();
             LayoutContent();
         }
 
@@ -375,7 +498,7 @@ namespace TitanOrbit.Game
         /// <summary>
         /// [UNITY] Builds the full-screen panel once under the parent Canvas:
         /// full-screen backdrop + centered content cluster
-        /// (HOW TO PLAY → cards → BUILDING GALAXY → combined load bar).
+        /// (HOW TO PLAY → cards → controls line → BUILDING GALAXY → combined load bar).
         /// </summary>
         void BuildUi()
         {
@@ -420,13 +543,24 @@ namespace TitanOrbit.Game
             _howToText.alignment = TextAlignmentOptions.Center;
             _howToText.color = new Color(0.85f, 0.92f, 1f, 1f);
 
-            // Five instruction cards
-            _instructionsRow = CreateRect("InstructionsRow", _contentRoot);
-            _columns.Clear();
-            for (int i = 0; i < StepCount; i++)
-                _columns.Add(CreateInstructionColumn(_instructionsRow, Steps[i], i));
+            // Picture cards, one per step
+            _cardGrid = CreateRect("InstructionCards", _contentRoot);
+            _cards.Clear();
+            for (int i = 0; i < Steps.Length; i++)
+                _cards.Add(CreateInstructionCard(_cardGrid, Steps[i], i));
 
-            // BUILDING GALAXY — under the cards
+            // Controls line — text is filled in Show, once we know mouse or touch
+            _controlsText = CreateText(_contentRoot, "Controls", string.Empty, 18, FontStyles.Normal);
+            _controlsText.alignment = TextAlignmentOptions.Center;
+            _controlsText.verticalAlignment = VerticalAlignmentOptions.Middle;
+            _controlsText.color = new Color(0.88f, 0.92f, 0.98f, 1f);
+            // One line always: shrink on narrow screens and never wrap into the title below.
+            _controlsText.enableWordWrapping = false;
+            _controlsText.enableAutoSizing = true;
+            _controlsText.fontSizeMin = 11f;
+            _controlsText.fontSizeMax = 18f;
+
+            // BUILDING GALAXY — under the controls line
             _titleText = CreateText(_contentRoot, "Title", "BUILDING GALAXY", 30, FontStyles.Bold);
             _titleText.alignment = TextAlignmentOptions.Center;
             _titleText.color = new Color(0.85f, 0.92f, 1f, 1f);
@@ -437,7 +571,36 @@ namespace TitanOrbit.Game
                 "LoadBar",
                 new Color(0.28f, 0.62f, 0.98f, 1f));
 
+            BuildBackToMenu();
             _uiBuilt = true;
+        }
+
+        /// <summary>Top-left button, clear of the centered cards. Sized for a thumb.</summary>
+        void BuildBackToMenu()
+        {
+            var rect = CreateRect("BackToMenu", _panelRoot);
+            rect.anchorMin = new Vector2(0f, 1f);
+            rect.anchorMax = new Vector2(0f, 1f);
+            rect.pivot = new Vector2(0f, 1f);
+            rect.anchoredPosition = new Vector2(32f, -24f);
+            rect.sizeDelta = new Vector2(220f, 64f);
+
+            var plate = rect.gameObject.AddComponent<Image>();
+            plate.sprite = WhiteSprite;
+            plate.color = new Color(0.08f, 0.12f, 0.2f, 0.95f);
+
+            var button = rect.gameObject.AddComponent<Button>();
+            button.targetGraphic = plate;
+            button.onClick.AddListener(OnBackToMenuClicked);
+
+            var label = CreateText(rect, "Label", "MAIN MENU", 20, FontStyles.Bold);
+            StretchFill(label.rectTransform);
+            label.alignment = TextAlignmentOptions.Center;
+            label.verticalAlignment = VerticalAlignmentOptions.Middle;
+            label.color = new Color(0.85f, 0.92f, 1f, 1f);
+
+            _backToMenu = rect.gameObject;
+            _backToMenu.SetActive(false);
         }
 
         /// <summary>
@@ -483,65 +646,109 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Builds one vertical card: accent → title → image frame → body.
-        /// Positioned later by <see cref="LayoutContent"/>.
+        /// Builds one picture card, back to front: art → dark fade → accent rail → title and body.
+        /// Sized and positioned later by <see cref="LayoutContent"/>.
         /// </summary>
-        StepColumn CreateInstructionColumn(RectTransform row, InstructionStep step, int index)
+        /// <param name="grid">Parent that holds every card.</param>
+        /// <param name="step">Words, accent color, and art path for this card.</param>
+        /// <param name="index">Zero-based position; the player sees index + 1.</param>
+        StepCard CreateInstructionCard(RectTransform grid, InstructionStep step, int index)
         {
-            var columnRoot = CreateRect("Column_" + (index + 1), row);
-            var cardBg = columnRoot.gameObject.AddComponent<Image>();
-            cardBg.color = new Color(0.07f, 0.1f, 0.18f, 0.94f);
-            cardBg.raycastTarget = false;
+            // --- Card fill (shows only if the art is missing) ---
+            var root = CreateRect("Card_" + (index + 1), grid);
+            var fill = root.gameObject.AddComponent<Image>();
+            fill.color = VoidColor;
+            fill.raycastTarget = false;
 
-            var accentBar = CreateRect("Accent", columnRoot);
-            var accentImage = accentBar.gameObject.AddComponent<Image>();
-            accentImage.color = AccentColors[index % AccentColors.Length];
-            accentImage.raycastTarget = false;
+            // --- Picture, edge to edge ---
+            // Card and art are both 16:9, so stretching to the card does not distort it.
+            var artRect = CreateRect("Illustration", root);
+            StretchFill(artRect);
+            var art = artRect.gameObject.AddComponent<Image>();
+            art.type = Image.Type.Simple;
+            art.raycastTarget = false;
 
-            var title = CreateText(columnRoot, "Title", step.Title, 18, FontStyles.Bold);
-            title.alignment = TextAlignmentOptions.Center;
-            title.color = new Color(0.94f, 0.97f, 1f, 1f);
+            // --- Dark fade behind the words ---
+            var fadeRect = CreateRect("Fade", root);
+            fadeRect.anchorMin = Vector2.zero;
+            fadeRect.anchorMax = new Vector2(1f, FadeHeightFraction);
+            fadeRect.offsetMin = Vector2.zero;
+            fadeRect.offsetMax = Vector2.zero;
+            var fade = fadeRect.gameObject.AddComponent<Image>();
+            fade.sprite = FadeSprite;
+            fade.color = VoidColor;
+            fade.raycastTarget = false;
 
-            var imageFrame = CreateRect("ImageFrame", columnRoot);
-            // Transparent — never show a dark letterbox behind preserveAspect.
-            var frameBg = imageFrame.gameObject.AddComponent<Image>();
-            frameBg.color = new Color(0f, 0f, 0f, 0f);
-            frameBg.raycastTarget = false;
+            // --- Accent rail along the top edge ---
+            var railRect = CreateRect("Accent", root);
+            railRect.anchorMin = new Vector2(0f, 1f);
+            railRect.anchorMax = new Vector2(1f, 1f);
+            railRect.pivot = new Vector2(0.5f, 1f);
+            railRect.anchoredPosition = Vector2.zero;
+            railRect.sizeDelta = new Vector2(0f, AccentRailHeight);
+            var rail = railRect.gameObject.AddComponent<Image>();
+            rail.color = step.Accent;
+            rail.raycastTarget = false;
 
-            // Illustration fills a frame sized to the sprite's real aspect (see LayoutContent).
-            var illustrationGo = CreateRect("Illustration", imageFrame);
-            StretchFill(illustrationGo, 0f, 0f, 0f, 0f);
-            var illustration = illustrationGo.gameObject.AddComponent<Image>();
-            illustration.preserveAspect = true;
-            illustration.type = Image.Type.Simple;
-            illustration.color = new Color(0.18f, 0.22f, 0.32f, 1f);
-            illustration.raycastTarget = false;
+            // --- Words ---
+            // [UNITY] TMP rich text tints only the step number with the accent color.
+            string numberTag = "<color=#" + ColorUtility.ToHtmlStringRGB(step.Accent) + ">" + (index + 1) + "</color>  ";
+            var title = CreateText(root, "Title", numberTag + step.Title, 28, FontStyles.Bold);
+            title.alignment = TextAlignmentOptions.BottomLeft;
+            title.color = Color.white;
+            title.enableWordWrapping = false;
 
-            var body = CreateText(columnRoot, "Body", step.Body, 14, FontStyles.Normal);
-            body.alignment = TextAlignmentOptions.Top;
-            body.color = new Color(0.7f, 0.8f, 0.92f, 0.98f);
+            var body = CreateText(root, "Body", step.Body, 19, FontStyles.Normal);
+            body.alignment = TextAlignmentOptions.BottomLeft;
+            body.color = new Color(0.88f, 0.92f, 0.98f, 1f);
             body.enableWordWrapping = true;
-            body.overflowMode = TextOverflowModes.Ellipsis;
-            body.lineSpacing = -4f;
 
-            return new StepColumn
+            return new StepCard
             {
-                ColumnRoot = columnRoot,
-                AccentBar = accentBar,
+                Root = root,
+                Illustration = art,
                 Title = title,
-                ImageFrame = imageFrame,
-                Illustration = illustration,
                 Body = body,
             };
         }
 
         /// <summary>
-        /// Packs the content cluster toward screen center and lays out equal-width cards.
-        /// Order: HOW TO PLAY → cards → BUILDING GALAXY → combined load bar.
+        /// Writes the controls line for the way this machine is played. Called from
+        /// <see cref="Show"/> because the Editor's Force Mobile switch can change between joins.
+        /// </summary>
+        void RefreshControlsText()
+        {
+            if (_controlsText == null)
+                return;
+
+            // [TITAN-ORBIT] Same check the combat HUD uses to pick stick + FIRE over the mouse.
+            _controlsText.text = TitanOrbitTouchPlay.IsActive
+                ? Control("LEFT STICK", "Aim, push out to fly") + ControlSpacer
+                  + Control("FIRE", "Hold to shoot") + ControlSpacer
+                  + Control("BRAKES", "Stop")
+                : Control("MOUSE", "Aim") + ControlSpacer
+                  + Control("RIGHT CLICK", "Hold to fly") + ControlSpacer
+                  + Control("LEFT CLICK", "Shoot") + ControlSpacer
+                  + Control("CTRL", "Brakes on / off") + ControlSpacer
+                  + Control("M", "Map");
+        }
+
+        /// <summary>Gap between two entries on the controls line.</summary>
+        const string ControlSpacer = "<space=2em>";
+
+        /// <summary>One controls entry: the key in ice blue, then what it does.</summary>
+        static string Control(string key, string action)
+        {
+            return "<color=#7CC4FF><b>" + key + "</b></color>  " + action;
+        }
+
+        /// <summary>
+        /// Packs the content cluster toward screen center and lays out the card grid.
+        /// Order: HOW TO PLAY → cards → controls line → BUILDING GALAXY → combined load bar.
         /// </summary>
         void LayoutContent()
         {
-            if (_contentRoot == null || _panelRoot == null || _columns.Count == 0)
+            if (_contentRoot == null || _panelRoot == null || _cards.Count == 0)
                 return;
 
             Canvas.ForceUpdateCanvases();
@@ -558,49 +765,37 @@ namespace TitanOrbit.Game
                 panelWidth - ContentSidePadding * 2f);
             contentWidth = Mathf.Max(contentWidth, 480f);
 
-            float totalGaps = ColumnGap * (StepCount - 1);
-            float columnWidth = Mathf.Max((contentWidth - totalGaps) / StepCount, 40f);
+            // --- Grid shape ---
+            int columns = contentWidth < TwoColumnBelowWidth ? 2 : 3;
+            int rows = Mathf.CeilToInt(_cards.Count / (float)columns);
 
-            // --- Measure cards first (drives cluster height) ---
-            // Use a generous row budget so image height is not crushed; we then clamp card height.
-            float measureBudget = MaxCardHeight;
-            var metrics = new ColumnLayoutMetrics[_columns.Count];
-            float maxCardHeight = 0f;
-            for (int i = 0; i < _columns.Count; i++)
-            {
-                metrics[i] = ComputeColumnMetrics(_columns[i], columnWidth, measureBudget);
-                maxCardHeight = Mathf.Max(maxCardHeight, metrics[i].TotalHeight);
-            }
-
-            float cardHeight = Mathf.Min(maxCardHeight, MaxCardHeight);
-
-            // --- Total cluster height (tight stack, single bar) ---
-            float clusterHeight =
+            // --- Height used by everything that is not a card ---
+            float chromeHeight =
                 HowToHeight
                 + SectionGap
-                + cardHeight
+                + SectionGap
+                + ControlsHeight
                 + SectionGap
                 + TitleHeight
-                + 6f
+                + TitleToBarGap
                 + ProgressBarHeight;
 
-            // Cap to ~78% of screen so it never feels edge-to-edge on short windows.
-            float maxCluster = panelHeight * 0.78f;
-            if (clusterHeight > maxCluster && cardHeight > 200f)
+            // --- Card size: as wide as fits, then shrink if the rows are too tall ---
+            // Shrinking keeps 16:9, so a short window gets smaller cards and never cropped art.
+            float cardWidth = (contentWidth - CardGap * (columns - 1)) / columns;
+            float cardHeight = cardWidth * CardAspect;
+            float tallestCard =
+                (panelHeight * MaxClusterScreenFraction - chromeHeight - CardGap * (rows - 1)) / rows;
+            if (cardHeight > tallestCard)
             {
-                float shrink = clusterHeight - maxCluster;
-                cardHeight = Mathf.Max(200f, cardHeight - shrink);
-                clusterHeight =
-                    HowToHeight
-                    + SectionGap
-                    + cardHeight
-                    + SectionGap
-                    + TitleHeight
-                    + 6f
-                    + ProgressBarHeight;
+                cardHeight = Mathf.Max(tallestCard, 90f);
+                cardWidth = cardHeight / CardAspect;
             }
 
-            _contentRoot.sizeDelta = new Vector2(contentWidth, clusterHeight);
+            float gridWidth = cardWidth * columns + CardGap * (columns - 1);
+            float gridHeight = cardHeight * rows + CardGap * (rows - 1);
+
+            _contentRoot.sizeDelta = new Vector2(contentWidth, chromeHeight + gridHeight);
             _contentRoot.anchoredPosition = Vector2.zero;
 
             // --- Stack from top of content (y decreases downward; pivot is center) ---
@@ -609,35 +804,65 @@ namespace TitanOrbit.Game
             PlaceTopBand(_howToText.rectTransform, contentWidth, HowToHeight, ref yFromTop);
             yFromTop += SectionGap;
 
-            // Instructions row
-            _instructionsRow.anchorMin = new Vector2(0.5f, 1f);
-            _instructionsRow.anchorMax = new Vector2(0.5f, 1f);
-            _instructionsRow.pivot = new Vector2(0.5f, 1f);
-            _instructionsRow.anchoredPosition = new Vector2(0f, -yFromTop);
-            _instructionsRow.sizeDelta = new Vector2(contentWidth, cardHeight);
-
-            for (int i = 0; i < _columns.Count; i++)
+            PlaceTopBand(_cardGrid, gridWidth, gridHeight, ref yFromTop);
+            for (int i = 0; i < _cards.Count; i++)
             {
-                StepColumn col = _columns[i];
-                float x = i * (columnWidth + ColumnGap);
+                // Left to right, then down: 1 2 3 on the first row, 4 5 6 on the second.
+                float x = (i % columns) * (cardWidth + CardGap);
+                float y = (i / columns) * (cardHeight + CardGap);
 
-                col.ColumnRoot.anchorMin = new Vector2(0f, 1f);
-                col.ColumnRoot.anchorMax = new Vector2(0f, 1f);
-                col.ColumnRoot.pivot = new Vector2(0f, 1f);
-                col.ColumnRoot.anchoredPosition = new Vector2(x, 0f);
-                col.ColumnRoot.sizeDelta = new Vector2(columnWidth, cardHeight);
+                RectTransform root = _cards[i].Root;
+                root.anchorMin = new Vector2(0f, 1f);
+                root.anchorMax = new Vector2(0f, 1f);
+                root.pivot = new Vector2(0f, 1f);
+                root.anchoredPosition = new Vector2(x, -y);
+                root.sizeDelta = new Vector2(cardWidth, cardHeight);
 
-                // Re-measure with the final card height budget so images fit.
-                metrics[i] = ComputeColumnMetrics(col, columnWidth, cardHeight);
-                ApplyColumnLayout(col, columnWidth, metrics[i]);
+                LayoutCardText(_cards[i], cardWidth);
             }
 
-            yFromTop += cardHeight + SectionGap;
+            yFromTop += SectionGap;
+
+            PlaceTopBand(_controlsText.rectTransform, contentWidth, ControlsHeight, ref yFromTop);
+            yFromTop += SectionGap;
 
             PlaceTopBand(_titleText.rectTransform, contentWidth, TitleHeight, ref yFromTop);
-            yFromTop += 6f;
+            yFromTop += TitleToBarGap;
 
             PlaceProgressBar(_loadBar, ref yFromTop);
+        }
+
+        /// <summary>
+        /// Sizes one card's words to the card and stacks them up from the bottom edge:
+        /// body first, then the title directly above it.
+        /// </summary>
+        static void LayoutCardText(StepCard card, float cardWidth)
+        {
+            // --- Font sizes follow the card, inside readable limits ---
+            card.Title.fontSize = Mathf.Clamp(cardWidth * 0.05f, 16f, 30f);
+            card.Body.fontSize = Mathf.Clamp(cardWidth * 0.034f, 12f, 20f);
+
+            float textWidth = cardWidth - CardTextPadding * 2f;
+            float bodyHeight = card.Body.GetPreferredValues(card.Body.text, textWidth, 0f).y;
+            float titleHeight = card.Title.GetPreferredValues(card.Title.text, textWidth, 0f).y;
+
+            // --- Bottom-up stack ---
+            const float bottomPadding = 14f;
+            const float titleGap = 2f;
+            PlaceBottomBand(card.Body.rectTransform, bottomPadding, bodyHeight);
+            PlaceBottomBand(card.Title.rectTransform, bottomPadding + bodyHeight + titleGap, titleHeight);
+        }
+
+        /// <summary>
+        /// Stretches a rect across its card (minus the text padding) at a height above the bottom edge.
+        /// </summary>
+        static void PlaceBottomBand(RectTransform rect, float yFromBottom, float height)
+        {
+            rect.anchorMin = new Vector2(0f, 0f);
+            rect.anchorMax = new Vector2(1f, 0f);
+            rect.pivot = new Vector2(0.5f, 0f);
+            rect.anchoredPosition = new Vector2(0f, yFromBottom);
+            rect.sizeDelta = new Vector2(-CardTextPadding * 2f, height);
         }
 
         /// <summary>
@@ -658,139 +883,25 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Places a full-width band at the current top offset inside the content cluster,
+        /// Places a centered band at the current top offset inside the content cluster,
         /// then advances <paramref name="yFromTop"/> by <paramref name="height"/>.
         /// </summary>
-        static void PlaceTopBand(RectTransform rect, float contentWidth, float height, ref float yFromTop)
+        static void PlaceTopBand(RectTransform rect, float width, float height, ref float yFromTop)
         {
             rect.anchorMin = new Vector2(0.5f, 1f);
             rect.anchorMax = new Vector2(0.5f, 1f);
             rect.pivot = new Vector2(0.5f, 1f);
             rect.anchoredPosition = new Vector2(0f, -yFromTop);
-            rect.sizeDelta = new Vector2(contentWidth, height);
+            rect.sizeDelta = new Vector2(width, height);
             yFromTop += height;
         }
 
-        /// <summary>Preferred sizes for one column at the given width.</summary>
-        struct ColumnLayoutMetrics
-        {
-            public float TitleFontSize;
-            public float TitleHeight;
-            public float ImageHeight;
-            public float BodyFontSize;
-            public float BodyHeight;
-            public float TotalHeight;
-        }
-
-        /// <summary>Computes title / image / body heights for a column at <paramref name="columnWidth"/>.</summary>
-        static ColumnLayoutMetrics ComputeColumnMetrics(StepColumn col, float columnWidth, float rowHeight)
-        {
-            const float accentHeight = 4f;
-            const float titleGap = 8f;
-            const float imageGap = 10f;
-
-            float innerWidth = columnWidth - CardInnerPadding * 2f;
-            float titleFontSize = Mathf.Clamp(columnWidth * 0.085f, 14f, 20f);
-            float bodyFontSize = Mathf.Clamp(columnWidth * 0.068f, 12f, 16f);
-
-            col.Title.fontSize = titleFontSize;
-            col.Body.fontSize = bodyFontSize;
-
-            float titleHeight = col.Title.GetPreferredValues(col.Title.text, innerWidth, 0f).y;
-            float bodyHeight = col.Body.GetPreferredValues(col.Body.text, innerWidth, 0f).y;
-
-            // Prefer the loaded sprite's aspect so the frame matches the art exactly.
-            float aspect = ImageAspect;
-            if (col.Illustration != null && col.Illustration.sprite != null)
-            {
-                Rect spriteRect = col.Illustration.sprite.rect;
-                if (spriteRect.width > 1f)
-                    aspect = spriteRect.height / spriteRect.width;
-            }
-
-            float imageHeight = innerWidth * aspect;
-            // Image is the hero of each card — leave enough room for title + body under it.
-            float maxImageHeight = rowHeight * 0.62f;
-            imageHeight = Mathf.Min(imageHeight, maxImageHeight);
-
-            float chrome =
-                accentHeight
-                + CardInnerPadding
-                + titleHeight
-                + titleGap
-                + imageGap
-                + bodyHeight
-                + CardInnerPadding;
-
-            // If the preferred stack is taller than the card budget, shrink the image first.
-            if (chrome + imageHeight > rowHeight && rowHeight > chrome + 40f)
-                imageHeight = rowHeight - chrome;
-
-            float totalHeight = chrome + imageHeight;
-
-            return new ColumnLayoutMetrics
-            {
-                TitleFontSize = titleFontSize,
-                TitleHeight = titleHeight,
-                ImageHeight = imageHeight,
-                BodyFontSize = bodyFontSize,
-                BodyHeight = bodyHeight,
-                TotalHeight = totalHeight,
-            };
-        }
-
-        /// <summary>Applies measured metrics to accent / title / image / body RectTransforms.</summary>
-        static void ApplyColumnLayout(StepColumn col, float columnWidth, ColumnLayoutMetrics metrics)
-        {
-            const float accentHeight = 4f;
-            const float titleGap = 8f;
-            const float imageGap = 10f;
-
-            float titleTop = CardInnerPadding;
-            float imageTop = titleTop + metrics.TitleHeight + titleGap;
-            float bodyTop = imageTop + metrics.ImageHeight + imageGap;
-
-            // Accent stripe along the top edge of the card
-            col.AccentBar.anchorMin = new Vector2(0f, 1f);
-            col.AccentBar.anchorMax = new Vector2(1f, 1f);
-            col.AccentBar.pivot = new Vector2(0.5f, 1f);
-            col.AccentBar.anchoredPosition = Vector2.zero;
-            col.AccentBar.sizeDelta = new Vector2(0f, accentHeight);
-
-            col.Title.fontSize = metrics.TitleFontSize;
-            col.Title.rectTransform.anchorMin = new Vector2(0f, 1f);
-            col.Title.rectTransform.anchorMax = new Vector2(1f, 1f);
-            col.Title.rectTransform.pivot = new Vector2(0.5f, 1f);
-            col.Title.rectTransform.anchoredPosition = new Vector2(0f, -(titleTop + accentHeight));
-            col.Title.rectTransform.sizeDelta = new Vector2(-CardInnerPadding * 2f, metrics.TitleHeight);
-
-            col.ImageFrame.anchorMin = new Vector2(0f, 1f);
-            col.ImageFrame.anchorMax = new Vector2(1f, 1f);
-            col.ImageFrame.pivot = new Vector2(0.5f, 1f);
-            col.ImageFrame.anchoredPosition = new Vector2(0f, -(imageTop + accentHeight));
-            col.ImageFrame.sizeDelta = new Vector2(-CardInnerPadding * 2f, metrics.ImageHeight);
-
-            col.Body.fontSize = metrics.BodyFontSize;
-            col.Body.rectTransform.anchorMin = new Vector2(0f, 1f);
-            col.Body.rectTransform.anchorMax = new Vector2(1f, 1f);
-            col.Body.rectTransform.pivot = new Vector2(0.5f, 1f);
-            col.Body.rectTransform.anchoredPosition = new Vector2(0f, -(bodyTop + accentHeight));
-            col.Body.rectTransform.sizeDelta = new Vector2(-CardInnerPadding * 2f, metrics.BodyHeight);
-        }
-
-        /// <summary>Warm the sprite cache for all five instruction Resources paths.</summary>
-        void PreloadInstructionSprites()
-        {
-            for (int i = 0; i < Steps.Length; i++)
-                LoadSprite(Steps[i].SpriteResourcePath);
-        }
-
-        /// <summary>Assigns sprites (or keeps slate placeholder tint if art is missing).</summary>
+        /// <summary>Assigns each card's picture (or keeps a slate tint if the art is missing).</summary>
         void ApplyInstructionSprites()
         {
-            for (int i = 0; i < _columns.Count; i++)
+            for (int i = 0; i < _cards.Count; i++)
             {
-                Image image = _columns[i].Illustration;
+                Image image = _cards[i].Illustration;
                 if (image == null)
                     continue;
 
@@ -801,9 +912,11 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Loads instruction art from Resources as a Texture2D, trims baked letterbox bars
-        /// when the texture is readable, then builds a Sprite that fills the UI frame.
+        /// Loads one card picture from Resources and wraps the whole texture in a Sprite.
+        /// Cached, so a second join in the same session does not load it again.
         /// </summary>
+        /// <param name="resourcePath">Path under a Resources folder, without the extension.</param>
+        /// <returns>The sprite, or null when the file is missing (a warning is logged).</returns>
         Sprite LoadSprite(string resourcePath)
         {
             if (string.IsNullOrEmpty(resourcePath))
@@ -816,12 +929,9 @@ namespace TitanOrbit.Game
             Texture2D texture = Resources.Load<Texture2D>(resourcePath);
             if (texture != null)
             {
-                // --- Crop baked black bars (e.g. instruction_upgrades) ---
-                // [UNITY] Sprite.Create rect uses bottom-left origin in texture pixels.
-                Rect rect = GetTrimmedContentRect(texture);
                 sprite = Sprite.Create(
                     texture,
-                    rect,
+                    new Rect(0f, 0f, texture.width, texture.height),
                     new Vector2(0.5f, 0.5f),
                     100f);
             }
@@ -836,111 +946,6 @@ namespace TitanOrbit.Game
 
             _spriteCache[resourcePath] = sprite;
             return sprite;
-        }
-
-        /// <summary>
-        /// Returns the largest content rect after stripping near-black letterbox rows/columns.
-        /// Falls back to the full texture when Read/Write is off or trim finds nothing.
-        /// [UNITY] GetPixels32 is bottom-left origin — y=0 is the bottom row of the image.
-        /// </summary>
-        static Rect GetTrimmedContentRect(Texture2D texture)
-        {
-            int width = texture.width;
-            int height = texture.height;
-            var full = new Rect(0f, 0f, width, height);
-
-            if (!texture.isReadable)
-                return full;
-
-            Color32[] pixels;
-            try
-            {
-                pixels = texture.GetPixels32();
-            }
-            catch
-            {
-                return full;
-            }
-
-            const byte darkThreshold = 18;
-
-            // --- Visual top = high y; visual bottom = low y ---
-            int yMax = height - 1;
-            int yMin = 0;
-
-            for (; yMax >= 0; yMax--)
-            {
-                if (!RowIsDark(pixels, width, height, yMax, darkThreshold))
-                    break;
-            }
-
-            for (; yMin <= yMax; yMin++)
-            {
-                if (!RowIsDark(pixels, width, height, yMin, darkThreshold))
-                    break;
-            }
-
-            int left = 0;
-            int right = width - 1;
-            for (; left < width; left++)
-            {
-                if (!ColumnIsDark(pixels, width, height, left, yMin, yMax, darkThreshold))
-                    break;
-            }
-
-            for (; right > left; right--)
-            {
-                if (!ColumnIsDark(pixels, width, height, right, yMin, yMax, darkThreshold))
-                    break;
-            }
-
-            int contentHeight = yMax - yMin + 1;
-            int contentWidth = right - left + 1;
-            if (contentWidth < width / 4 || contentHeight < height / 4)
-                return full;
-
-            return new Rect(left, yMin, contentWidth, contentHeight);
-        }
-
-        /// <summary>True when every pixel in texture row <paramref name="y"/> is near-black.</summary>
-        static bool RowIsDark(Color32[] pixels, int width, int height, int y, byte threshold)
-        {
-            if (y < 0 || y >= height)
-                return true;
-
-            int row = y * width;
-            // Sample every 8th pixel for speed — letterbox bars are solid.
-            for (int x = 0; x < width; x += 8)
-            {
-                Color32 c = pixels[row + x];
-                if (c.r > threshold || c.g > threshold || c.b > threshold)
-                    return false;
-            }
-
-            return true;
-        }
-
-        /// <summary>True when every sampled pixel in column <paramref name="x"/> (between yMin..yMax) is near-black.</summary>
-        static bool ColumnIsDark(
-            Color32[] pixels,
-            int width,
-            int height,
-            int x,
-            int yMin,
-            int yMax,
-            byte threshold)
-        {
-            if (x < 0 || x >= width)
-                return true;
-
-            for (int y = yMin; y <= yMax; y += 8)
-            {
-                Color32 c = pixels[y * width + x];
-                if (c.r > threshold || c.g > threshold || c.b > threshold)
-                    return false;
-            }
-
-            return true;
         }
 
         /// <summary>Creates an empty RectTransform child.</summary>

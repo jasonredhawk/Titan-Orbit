@@ -24,12 +24,6 @@ namespace TitanOrbit.ECS
         public const float TransferSpeedMultiplier = 1f;
 
         /// <summary>
-        /// Seconds between ship→planet unload hops (wall-clock ElapsedTime).
-        /// One packed sphere per interval; first hop of a dwell can fire immediately.
-        /// </summary>
-        public const float UnloadDispatchIntervalSeconds = 1f;
-
-        /// <summary>
         /// Seconds between hold-X space drops. One parked sphere per pulse, same cadence
         /// as a gem dump, so a full hold does not spawn a dozen transports in one tick.
         /// </summary>
@@ -61,7 +55,7 @@ namespace TitanOrbit.ECS
         /// that overlaps the pod takes the people onto its own troop capacity.
         /// The pod still self-destructs at <see cref="TroopDropLifetimeSeconds"/>.
         /// </summary>
-        public const float TroopDropTeamBoundSeconds = 15f;
+        public const float TroopDropTeamBoundSeconds = 10f;
 
         /// <summary>
         /// Seconds a space-dropped pod stays in the world, measured on the hop clock
@@ -116,7 +110,9 @@ namespace TitanOrbit.ECS
     /// <para>
     /// [TITAN-ORBIT] One batch = one transport sphere carrying <c>Amount</c> people (scaled up).
     /// Load batch = <c>shipLevel × planetLevel</c> (L6 ship at L3 planet → one +18).
-    /// Unload uses the same packed size, one sphere every 0.5s.
+    /// Unload uses the same packed size. The wait between two spheres is
+    /// <see cref="PeopleTransportMath.GetUnloadIntervalSeconds"/>: 2 × ship level troops per second,
+    /// and never faster than one sphere per second.
     /// Packing into a single sphere cuts spawn/pose RPC traffic and client Instantiates vs N
     /// separate +1 flights.
     /// </para>
@@ -127,7 +123,7 @@ namespace TitanOrbit.ECS
     /// A hull with <see cref="BotShipBrain"/> whose <c>PausePartialLoad</c> flag is set
     /// does not take that partial. It waits for spheres already in flight, then leaves
     /// for a friendly world that can still fill one pack. With nowhere better to load,
-    /// the bot keeps the trickle.
+    /// the bot keeps the trickle. A flag of 2 stops every launch, for a ship about to leave.
     /// An AI hull also does not start a transfer at all unless its job is a troop
     /// load, unload, or a drop already underway. Coasting through a full home ring
     /// on the way to mine is not a capture.
@@ -142,8 +138,8 @@ namespace TitanOrbit.ECS
     {
         /// <summary>
         /// Each frame: dwell timers → load/unload chunks → CreateEntity transports + VFX RPC.
-        /// Load and unload chunk = <c>shipLevel × planetLevel</c>. Unload fires once per
-        /// <see cref="PeopleTransportConstants.UnloadDispatchIntervalSeconds"/>.
+        /// Load and unload chunk = <c>shipLevel × planetLevel</c>. Unload is paced by
+        /// <see cref="PeopleTransportMath.GetUnloadIntervalSeconds"/>.
         /// </summary>
         public void OnUpdate(ref SystemState state)
         {
@@ -210,6 +206,12 @@ namespace TitanOrbit.ECS
                 garrisonInbound[hop.TargetPlanetId] = sum + people;
             }
 
+            // Teams that already lost their capital. Their ships are destroyed, and nothing of theirs
+            // may load or land troops any more.
+            int eliminatedTeams = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teamState)
+                ? teamState.EliminatedTeamsMask
+                : 0;
+
             foreach (var (shipState, shipInput, orbit, moonDock, transferState, shipTransform, shipEntity) in SystemAPI
                          .Query<RefRW<ShipState>, RefRO<ShipInput>, RefRW<ShipOrbitState>, RefRO<ShipMoonDockState>,
                              RefRW<ShipPeopleTransferState>, RefRO<LocalTransform>>()
@@ -233,6 +235,13 @@ namespace TitanOrbit.ECS
                 }
 
                 ref var transfer = ref transferState.ValueRW;
+                if (TeamElimination.IsOut(eliminatedTeams, shipState.ValueRO.Team))
+                {
+                    ResetTransferDwell(ref transfer);
+                    orbit.ValueRW.IsTransferringPeople = false;
+                    continue;
+                }
+
                 int shipLevelEarly = math.max(1, shipState.ValueRO.ShipLevel);
                 PeopleTransportEscortLogic.SyncParkedEscorts(
                     state.EntityManager, shipEntity, shipState.ValueRO.CurrentPeople,
@@ -260,6 +269,18 @@ namespace TitanOrbit.ECS
                 {
                     transfer.LastOrbitPlanetId = orbitPlanetId;
                     ResetTransferDwell(ref transfer);
+                }
+
+                // --- A truce partner's planet ---
+                // Allies do not capture each other's planets, so no troops leave the ship here. The
+                // wait stays at zero, so a ship that is still parked when the truce ends gets the
+                // usual two seconds before its first launch.
+                if (TeamTruces.AtPeaceOnServer(
+                        planetStateById[orbitPlanetId].Ownership, shipState.ValueRO.Team))
+                {
+                    ResetTransferDwell(ref transfer);
+                    orbit.ValueRW.IsTransferringPeople = false;
+                    continue;
                 }
 
                 // Home starts at full population, so any coast in that ring has surplus.
@@ -347,9 +368,8 @@ namespace TitanOrbit.ECS
                     // The old unload chunk carved a big seat into a smaller sphere and the
                     // replacement spawned at full health.
                     transfer.TransferDirection = PeopleTransferDirection.Unload;
-                    bool intervalReady = transfer.UnloadAccumulator <= 0.01f ||
-                        (now - transfer.UnloadAccumulator) >=
-                        PeopleTransportConstants.UnloadDispatchIntervalSeconds;
+                    bool intervalReady = now >= transfer.NextUnloadTime;
+                    int peopleBefore = shipState.ValueRO.CurrentPeople;
                     if (intervalReady &&
                         shipState.ValueRO.CurrentPeople > 0 &&
                         TryDispatchUnload(
@@ -358,7 +378,11 @@ namespace TitanOrbit.ECS
                             shipTransform.ValueRO, planetPos, planetSize,
                             mapW, mapH, now, hopClock))
                     {
-                        transfer.UnloadAccumulator = now;
+                        // The ship already paid for this transport, so the drop in its hold is
+                        // exactly how many troops just left. That size sets the next wait.
+                        int launched = peopleBefore - shipState.ValueRO.CurrentPeople;
+                        transfer.NextUnloadTime = now +
+                            PeopleTransportMath.GetUnloadIntervalSeconds(launched, shipLevel);
                     }
                 }
                 else if (!lockedUnload && friendly)
@@ -380,10 +404,12 @@ namespace TitanOrbit.ECS
                     // spheres already in flight can seat, then the hull leaves. A full
                     // sphere still launches. A player ship, and a bot with nowhere better
                     // to load, still takes the partial.
+                    // An AI ship that is ready to leave (2) takes no more spheres of any size.
                     int fullChunk = PeopleTransportMath.GetTransferChunk(shipLevel, planetLevel);
-                    bool pausePartial = surplus < fullChunk &&
-                        state.EntityManager.HasComponent<BotShipBrain>(shipEntity) &&
-                        state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad != 0;
+                    int pause = state.EntityManager.HasComponent<BotShipBrain>(shipEntity)
+                        ? state.EntityManager.GetComponentData<BotShipBrain>(shipEntity).PausePartialLoad
+                        : 0;
+                    bool pausePartial = pause == 2 || (pause != 0 && surplus < fullChunk);
                     if (space > 0 && surplus > 0 && !pausePartial)
                     {
                         transfer.TransferDirection = PeopleTransferDirection.Load;
@@ -394,7 +420,8 @@ namespace TitanOrbit.ECS
                             if (send > 0 && TryDispatchLoad(
                                     ref ecb, ref state, shipEntity, ref shipState.ValueRW, ref planetState,
                                     ref transfer, send, (int)loadChunk, shipNetworkId, planetState.PlanetId,
-                                    shipState.ValueRO.Team, shipPos, planetPos, planetSize, mapW, mapH, now, hopClock))
+                                    shipState.ValueRO.Team, shipTransform.ValueRO, planetPos, planetSize,
+                                    mapW, mapH, now, hopClock))
                             {
                                 transfer.LastLoadCombineMax = (int)loadChunk;
                                 transfer.LoadAccumulator = 0f;
@@ -422,11 +449,15 @@ namespace TitanOrbit.ECS
             reserved[planetId] = sum + people;
         }
 
-        static void ResetTransferDwell(ref ShipPeopleTransferState transfer)
+        /// <summary>
+        /// Starts the orbit wait over. Used when the ship thrusts, shoots, or leaves the ring,
+        /// and by <see cref="ShipRocketFireSystem"/> when a rocket leaves the hull.
+        /// </summary>
+        internal static void ResetTransferDwell(ref ShipPeopleTransferState transfer)
         {
             transfer.OrbitDwellSeconds = 0f;
             transfer.LoadAccumulator = 0f;
-            transfer.UnloadAccumulator = 0f;
+            // NextUnloadTime stays. Clearing it here would let a tap of thrust skip the unload wait.
             transfer.TransferDirection = PeopleTransferDirection.None;
         }
 
@@ -508,9 +539,9 @@ namespace TitanOrbit.ECS
         {
             if (!orbit.InOrbitRing || orbitPlanetId == 0 || orbit.OrbitPlanetId != orbitPlanetId)
                 return false;
-            // [TITAN-ORBIT] Thrust breaks dwell (player is flying). Fire is ignored — weapons are
-            // locked in the orbit ring, so holding shoot must not block people load/unload.
-            if (input.Thrust)
+            // [TITAN-ORBIT] Thrust breaks dwell (player is flying). So does Fire: a ship may shoot
+            // from the ring, but it moves no troops until the full wait has passed again.
+            if (input.Thrust || input.IsFireDown())
                 return false;
             if (moonDock.MoonPlanetId != 0 && moonDock.LandingProgress > 0.01f)
                 return false;
@@ -555,7 +586,7 @@ namespace TitanOrbit.ECS
             int shipNetworkId,
             int planetId,
             TeamId team,
-            float3 shipPos,
+            in LocalTransform shipTransform,
             float3 planetPos,
             float planetSize,
             float mapW,
@@ -568,25 +599,29 @@ namespace TitanOrbit.ECS
                 return false;
 
             // --- Spawn on planet surface toward the ship ---
+            float3 shipPos = shipTransform.Position;
             float3 spawnPos = PeopleTransportMath.GetPlanetSurfaceSpawnToward(planetPos, planetSize, shipPos, mapW, mapH);
             float3 targetPos = shipPos;
             float3 loadDir = ToroidalMapEcs.ToroidalDirection(spawnPos, targetPos, mapW, mapH);
             spawnPos += loadDir * 0.2f;
-            // Seat this sphere as if everyone already inbound has landed. The one
-            // that fills a capsule homes there; the next reserves the following
-            // seat instead of chasing the same capsule.
+            // This sphere flies to one seat and never changes it, so pick it as if everyone
+            // already inbound has landed. Repack first: a new pack size (another planet
+            // level) moves the capsules, and the seat must come from the new layout.
+            PeopleTransportEscortLogic.SyncParkedEscorts(
+                state.EntityManager, shipEntity, ship.CurrentPeople, combineChunk, shipNetworkId);
             int inbound = (int)math.round(math.max(0f, transfer.PeopleInTransit));
             int peopleBefore = math.max(0, ship.CurrentPeople) + inbound;
             PeopleTransportEscortLogic.ResolveLoadHomeSeat(
-                state.EntityManager, shipEntity, peopleBefore,
-                amount, combineChunk, out byte seatId, out bool ownsSeat);
+                state.EntityManager, shipEntity, peopleBefore, amount, combineChunk,
+                shipTransform, shipNetworkId, planetPos, hopClock, mapW, mapH,
+                out byte seatId, out bool ownsSeat);
 
             // --- One packed sphere for the whole batch ---
             // [TITAN-ORBIT] Amount drives visual scale, HP, and ±N floating text. One spawn/pose
             // RPC stream instead of N × +1 flights (less bandwidth + fewer client Instantiates).
             // Target baked here is only a fallback — the live flight homes on the seat above.
             SpawnTransport(ref ecb, spawnPos, targetPos, amount, shipNetworkId, planetId, 0,
-                shipNetworkId, true, team, hopClock, mapW, mapH, seatId, ownsSeat, peopleBefore, -1f, 0);
+                shipNetworkId, true, team, hopClock, mapW, mapH, seatId, ownsSeat, -1f, 0);
 
             // [TITAN-ORBIT] Planet pays immediately; ship gains only on DeliverLoad (transitory vessel).
             planet.Population -= amount;
@@ -648,7 +683,7 @@ namespace TitanOrbit.ECS
                 planetPos, planetSize, spawnPos, mapW, mapH);
 
             SpawnTransport(ref ecb, spawnPos, targetPos, amount, 0, 0, planetId,
-                shipNetworkId, false, team, hopClock, mapW, mapH, seatId, false, 0, peeledHealth,
+                shipNetworkId, false, team, hopClock, mapW, mapH, seatId, false, peeledHealth,
                 (byte)planetOwnership);
 
             ship.CurrentPeople = math.max(0, ship.CurrentPeople - amount);
@@ -711,7 +746,7 @@ namespace TitanOrbit.ECS
 
             SpawnTransport(ref ecb, spawnPos, holdPos, amount, 0, 0,
                 PeopleTransportConstants.SpaceDropPlanetId,
-                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, seatId, false, 0, peeledHealth,
+                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, seatId, false, peeledHealth,
                 255);
 
             ship.CurrentPeople = math.max(0, ship.CurrentPeople - amount);
@@ -780,7 +815,7 @@ namespace TitanOrbit.ECS
             int leftover = ship.CurrentPeople;
             SpawnTransport(ref ecb, hold, hold, leftover, 0, 0,
                 PeopleTransportConstants.SpaceDropPlanetId,
-                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, 0, false, 0, -1f, 255);
+                shipNetworkId, false, ship.Team, hopClock, mapW, mapH, 0, false, -1f, 255);
             ship.CurrentPeople = 0;
         }
 
@@ -805,7 +840,6 @@ namespace TitanOrbit.ECS
             float mapH,
             byte seatId,
             bool ownsSeat,
-            int seatClaimPeople,
             float healthOverride = -1f,
             byte targetOwnerAtSpawn = 0)
         {
@@ -860,7 +894,6 @@ namespace TitanOrbit.ECS
                 Team = teamByte,
                 SeatId = seatId,
                 OwnsSeat = (byte)(ownsSeat ? 1 : 0),
-                SeatClaimPeople = math.max(0, seatClaimPeople),
                 TargetOwnerAtSpawn = targetOwnerAtSpawn,
                 Returning = 0,
                 AdriftAnchor = adriftAnchor,
@@ -920,7 +953,7 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Server authoritative simulation of people-transport spheres. A load that opens
     /// a new escort slot joins that seeded seat. A load that only tops up cargo homes
-    /// on the parked capsule that grows. Unload sorties leave a slot and rejoin it
+    /// on the capsule that grows. The seat is fixed at launch. Unload sorties leave a slot and rejoin it
     /// with the same formation step as fighter and mining drones. Runs after dispatch
     /// and bullets.
     /// </summary>
@@ -985,8 +1018,14 @@ namespace TitanOrbit.ECS
                 shipOrbitByNetworkId[id] = shipOrbit.ValueRO;
             }
 
+            int eliminatedTeams = SystemAPI.TryGetSingleton<TeamStateSingleton>(out var teamState)
+                ? teamState.EliminatedTeamsMask
+                : 0;
+            float matchClock = SystemAPI.TryGetSingleton<MatchStateSingleton>(out var matchState)
+                ? matchState.MatchTimer
+                : 0f;
+
             var ecb = new EntityCommandBuffer(Allocator.Temp);
-            var claimReleases = new NativeList<PeopleInboundClaimRelease>(4, Allocator.Temp);
 
             // Friendly unloads already in the air count against the 49% line. Capture
             // leftovers are judged later in this tick, after a hop may have flipped ownership.
@@ -1027,47 +1066,13 @@ namespace TitanOrbit.ECS
                     continue;
                 }
 
-                if (isLoad &&
-                    t.TargetShipNetworkId != 0 &&
-                    shipByNetworkId.TryGetValue(t.TargetShipNetworkId, out var loadShip) &&
-                    shipStateByNetworkId.TryGetValue(t.TargetShipNetworkId, out var loadState) &&
-                    state.EntityManager.HasBuffer<PeopleEscortVitalElement>(loadShip))
-                {
-                    int combine = 0;
-                    if (state.EntityManager.HasComponent<ShipPeopleTransferState>(loadShip))
-                        combine = state.EntityManager.GetComponentData<ShipPeopleTransferState>(loadShip).LastLoadCombineMax;
-                    int chunk = PeopleTransportEscortLogic.ResolveChunk(
-                        math.max(1, loadState.ShipLevel), combine);
-                    float3 approach = myPos;
-                    if (planetTransformById.TryGetValue(t.SourcePlanetId, out var approachPlanet))
-                        approach = approachPlanet.Position;
-                    shipTransformByNetworkId.TryGetValue(t.TargetShipNetworkId, out var loadXfForSeat);
-                    if (PeopleTransportEscortLogic.TryRetargetLoadSeat(
-                            state.EntityManager, loadShip, t.SeatClaimPeople, (int)math.max(1f, t.Amount),
-                            chunk, t.SeatId, t.OwnsSeat != 0, approach, loadXfForSeat,
-                            t.TargetShipNetworkId, hopClock, mapW, mapH,
-                            out byte retargeted, out bool ownsNewSeat))
-                    {
-                        // Drop a reservation only when this hop is leaving it for a
-                        // parked capsule. A fresh reserve is the seat it now owns.
-                        if (t.OwnsSeat != 0 && !ownsNewSeat && retargeted != t.SeatId)
-                            PeopleTransportEscortLogic.RemoveSeat(state.EntityManager, loadShip, t.SeatId);
-
-                        t.OwnsSeat = (byte)(ownsNewSeat ? 1 : 0);
-                        if (retargeted != t.SeatId)
-                        {
-                            t.SeatId = retargeted;
-                            // Rebase onto the new seat. StepTroopDrone keeps speed
-                            // so the sphere curves instead of braking to a stop.
-                            t.FormationReady = 0;
-                            float3 shipPos = shipTransformByNetworkId.TryGetValue(t.TargetShipNetworkId, out var loadXf)
-                                ? loadXf.Position
-                                : myPos;
-                            PeopleTransportNetNotify.SendSeatRetarget(
-                                ref ecb, t.Sequence, retargeted, shipPos, t.TargetShipNetworkId);
-                        }
-                    }
-                }
+                // A truce can start while this sphere is in the air. It turns around and its troops
+                // board their ship again, so an ally's planet never loses a single defender.
+                if (!isLoad && t.Returning == 0 &&
+                    TeamTruces.Any(PlanetConnectionGraphSide.Server) &&
+                    planetStateById.TryGetValue(t.TargetPlanetId, out var trucePlanet) &&
+                    TeamTruces.AtPeaceOnServer(trucePlanet.Ownership, team))
+                    t.Returning = 1;
 
                 // A capture this tick (earlier hop) leaves this sphere aimed at the old owner.
                 // Keep it unloading while the planet is under 49%; otherwise fly it home.
@@ -1136,7 +1141,6 @@ namespace TitanOrbit.ECS
                         planetStateById[t.SourcePlanetId] = sourcePlanetOnly;
                         ecb.SetComponent(planetById[t.SourcePlanetId], sourcePlanetOnly);
                         ClearInboundPeopleInTransit(ref state, t.TargetShipNetworkId, t.Amount, shipByNetworkId);
-                        NoteInboundClaimRelease(ref claimReleases, t.TargetShipNetworkId, t.Sequence, t.Amount);
                         PeopleTransportNetNotify.EndAndDestroy(
                             ref ecb, entity, in t, myPos, PeopleTransportPoseStatus.Returned);
                         continue;
@@ -1161,7 +1165,6 @@ namespace TitanOrbit.ECS
                                 ref state, planetById[t.SourcePlanetId], sourcePlanetSize, sourcePlanet.PlanetLevel);
                             ReturnLoadToPlanet(
                                 ref state, ref sourcePlanet, shipEntity, t.Amount, sourceMax, t.SeatId, t.OwnsSeat != 0);
-                            NoteInboundClaimRelease(ref claimReleases, t.TargetShipNetworkId, t.Sequence, t.Amount);
                             planetStateById[t.SourcePlanetId] = sourcePlanet;
                             ecb.SetComponent(planetById[t.SourcePlanetId], sourcePlanet);
                             PeopleTransportNetNotify.EndAndDestroy(
@@ -1285,8 +1288,11 @@ namespace TitanOrbit.ECS
                         var planetEntity = planetById[t.TargetPlanetId];
                         int planetMax = EffectiveMaxPopulation(
                             ref state, planetEntity, planetSize, planetState.PlanetLevel);
+                        TeamId ownerBefore = planetState.Ownership;
+                        bool wasCapital = TeamElimination.IsStandingCapital(planetState);
                         var unloadOutcome = DeliverUnload(
-                            ref planetState, t.Amount, team, planetMax);
+                            ref planetState, t.Amount, team, planetMax,
+                            canCapture: !TeamElimination.IsOut(eliminatedTeams, team));
 
                         // --- Per-planet siege ledger (hostile drain + the capturing unload) ---
                         // [TITAN-ORBIT] Top contributor = most troops delivered by the capturing team.
@@ -1306,6 +1312,13 @@ namespace TitanOrbit.ECS
 
                         if (unloadOutcome == PeopleUnloadOutcome.Captured)
                         {
+                            // Read the siege totals before the next line clears them.
+                            PlanetPeopleContributionLogic.Summarize(
+                                state.EntityManager, planetEntity, team, out int siegeShips, out float topShare);
+                            MatchEventLog.PlanetCaptured(
+                                matchClock, planetState.PlanetId, planetState.PlanetLevel, ownerBefore, team,
+                                siegeShips, topShare, wasCapital);
+
                             planetState.TopContributorNetworkId =
                                 PlanetPeopleContributionLogic.ResolveTopAndClear(
                                     state.EntityManager,
@@ -1379,7 +1392,11 @@ namespace TitanOrbit.ECS
                             var growth = state.EntityManager.GetComponentData<PlanetGrowthState>(planetEntity);
                             growth.FractionalPopulation = math.max(0f, planetState.Population);
                             if (unloadOutcome == PeopleUnloadOutcome.Captured)
+                            {
+                                // The new owner does not wait out the pause its own attack caused.
                                 growth.LastHostilePopulationImpactServerTime = 0f;
+                                growth.LastEnemyInOrbitServerTime = 0f;
+                            }
                             else if (unloadOutcome == PeopleUnloadOutcome.HostileDrain)
                                 growth.LastHostilePopulationImpactServerTime = now;
                             ecb.SetComponent(planetEntity, growth);
@@ -1392,8 +1409,6 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            ApplyInboundClaimReleases(state.EntityManager, claimReleases);
-            claimReleases.Dispose();
             garrisonReserved.Dispose();
             ecb.Playback(state.EntityManager);
             ecb.Dispose();
@@ -1598,7 +1613,8 @@ namespace TitanOrbit.ECS
             byte formationAnchor = transport.FormationAnchor;
             PeopleTransportEscortLogic.StepTroopDrone(
                 ref offset, ref offsetVel, ref prevIdle, ref ready, ref formationAnchor,
-                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel);
+                myPos, in intent, dt, mapW, mapH, out float3 pos, out float3 worldVel,
+                PeopleTransportMath.SpaceDropSpeedMultiplier);
             transport.FormationOffset = offset;
             transport.FormationVelocity = offsetVel;
             transport.FormationPrevIdle = prevIdle;
@@ -1732,7 +1748,7 @@ namespace TitanOrbit.ECS
                 transport.Returning = 0;
 
             // Inbound loads onto a hull inside its own team triangle cruise 50% faster.
-            // Recall and unload keep the normal 0.7 formation scale.
+            // Recall and unload keep the normal load/unload scale.
             float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
             if (isLoad && loadEligible &&
                 shipTransformByNetworkId.TryGetValue(transport.TargetShipNetworkId, out var boostXf) &&
@@ -1817,9 +1833,9 @@ namespace TitanOrbit.ECS
         {
             if (ship.IsDead || ship.AwaitingTeamSelection)
                 return false;
-            // [TITAN-ORBIT] Same as CanTransferPeople — thrust cancels unload dwell; Fire does not
-            // (orbit-ring weapons lock; holding shoot must not starve unload).
-            if (input.Thrust)
+            // [TITAN-ORBIT] Same as CanTransferPeople — thrust and Fire both take the ship out of
+            // orbit, so troops still on their way up turn around.
+            if (input.Thrust || input.IsFireDown())
                 return false;
             if (!orbit.InOrbitRing || orbit.OrbitPlanetId != sourcePlanetId)
                 return false;
@@ -1851,14 +1867,14 @@ namespace TitanOrbit.ECS
             }
 
             _ = planetLevel;
-            PeopleTransportEscortLogic.MarkSeatParked(state.EntityManager, shipEntity, seatId);
             int combine = 0;
             if (state.EntityManager.HasComponent<ShipPeopleTransferState>(shipEntity))
                 combine = state.EntityManager.GetComponentData<ShipPeopleTransferState>(shipEntity).LastLoadCombineMax;
+            int chunk = PeopleTransportEscortLogic.ResolveChunk(math.max(1, ship.ShipLevel), combine);
+            PeopleTransportEscortLogic.ParkLoadSeat(
+                state.EntityManager, shipEntity, seatId, toAdd, ship.CurrentPeople, chunk);
             PeopleTransportEscortLogic.SyncParkedEscorts(
-                state.EntityManager, shipEntity, ship.CurrentPeople,
-                PeopleTransportEscortLogic.ResolveChunk(math.max(1, ship.ShipLevel), combine),
-                0);
+                state.EntityManager, shipEntity, ship.CurrentPeople, chunk, 0);
             ClearPeopleInTransitOnShip(ref state, shipEntity, amount);
             LogPeopleEvent("Load", toAdd, team);
         }
@@ -1890,10 +1906,10 @@ namespace TitanOrbit.ECS
             bool ownsSeat)
         {
             planet.Population = math.min(planet.Population + (int)amount, maxPop);
-            // Merge hops home on a parked capsule. Deleting that seat would erase
-            // the escort the sphere was flying into.
+            // Merge hops home on a capsule another sphere opened. Deleting that seat
+            // would erase the escort the sphere was flying into.
             if (ownsSeat)
-                PeopleTransportEscortLogic.RemoveSeat(state.EntityManager, shipEntity, seatId);
+                PeopleTransportEscortLogic.ReleaseReservedSeat(state.EntityManager, shipEntity, seatId);
             ClearPeopleInTransitOnShip(ref state, shipEntity, amount);
         }
 
@@ -1960,79 +1976,17 @@ namespace TitanOrbit.ECS
             ClearPeopleInTransitOnShip(ref state, shipEntity, amount);
         }
 
-        /// <summary>Earlier load that will not land, and the people later claims should drop.</summary>
-        struct PeopleInboundClaimRelease
-        {
-            public int ShipNetworkId;
-            public uint Sequence;
-            public int Amount;
-        }
-
-        static void NoteInboundClaimRelease(
-            ref NativeList<PeopleInboundClaimRelease> releases,
-            int shipNetworkId,
-            uint sequence,
-            float amount)
-        {
-            int people = (int)math.round(math.max(0f, amount));
-            if (people <= 0 || shipNetworkId == 0 || sequence == 0)
-                return;
-            releases.Add(new PeopleInboundClaimRelease
-            {
-                ShipNetworkId = shipNetworkId,
-                Sequence = sequence,
-                Amount = people,
-            });
-        }
-
-        static void ReleaseInboundClaim(EntityManager em, int shipNetworkId, uint sequence, float amount)
-        {
-            var releases = new NativeList<PeopleInboundClaimRelease>(1, Allocator.Temp);
-            NoteInboundClaimRelease(ref releases, shipNetworkId, sequence, amount);
-            ApplyInboundClaimReleases(em, releases);
-            releases.Dispose();
-        }
-
         /// <summary>
-        /// Shrink seat claims on loads that spawned after a hop which will not land.
-        /// One query for the whole batch — this runs on abort, not every tick.
+        /// Applies one landed transport to its planet: reinforce a friendly world, drain a hostile one,
+        /// or take it when the last defender falls.
         /// </summary>
-        static void ApplyInboundClaimReleases(EntityManager em, NativeList<PeopleInboundClaimRelease> releases)
-        {
-            if (releases.Length == 0)
-                return;
-
-            using var query = em.CreateEntityQuery(
-                ComponentType.ReadWrite<PeopleTransportState>(),
-                ComponentType.ReadOnly<PeopleTransportTag>());
-            using var hops = query.ToEntityArray(Allocator.Temp);
-            for (int i = 0; i < hops.Length; i++)
-            {
-                var hop = em.GetComponentData<PeopleTransportState>(hops[i]);
-                if (hop.IsLoad == 0 || hop.Sequence == 0)
-                    continue;
-
-                int claim = hop.SeatClaimPeople;
-                bool changed = false;
-                for (int r = 0; r < releases.Length; r++)
-                {
-                    PeopleInboundClaimRelease rel = releases[r];
-                    if (rel.Amount <= 0 || hop.TargetShipNetworkId != rel.ShipNetworkId)
-                        continue;
-                    if (hop.Sequence <= rel.Sequence)
-                        continue;
-                    claim = math.max(0, claim - rel.Amount);
-                    changed = true;
-                }
-
-                if (!changed || claim == hop.SeatClaimPeople)
-                    continue;
-                hop.SeatClaimPeople = claim;
-                em.SetComponentData(hops[i], hop);
-            }
-        }
-
-        static PeopleUnloadOutcome DeliverUnload(ref PlanetState planet, float amount, TeamId team, int maxPop)
+        /// <param name="maxPop">Effective cap (CAP + LINK), not the base size/level cap.</param>
+        /// <param name="canCapture">
+        /// False when this team already lost its capital. Its last transports still fight the garrison,
+        /// but they cannot claim the world, so a fallen team can never come back.
+        /// </param>
+        static PeopleUnloadOutcome DeliverUnload(
+            ref PlanetState planet, float amount, TeamId team, int maxPop, bool canCapture)
         {
             // --- DeliverUnload ---
             // maxPop is the effective cap (CAP + LINK), not the base size/level cap.
@@ -2046,7 +2000,9 @@ namespace TitanOrbit.ECS
             }
 
             planet.Population -= moved;
-            if (planet.Population <= 0)
+            if (planet.Population <= 0 && !canCapture)
+                planet.Population = 0;
+            else if (planet.Population <= 0)
             {
                 planet.Ownership = team;
                 planet.Population = 0;
@@ -2093,9 +2049,7 @@ namespace TitanOrbit.ECS
 
                     ClearPeopleInTransitOnShip(ref state, ships[i], transport.Amount);
                     if (transport.OwnsSeat != 0)
-                        PeopleTransportEscortLogic.RemoveSeat(em, ships[i], transport.SeatId);
-                    ReleaseInboundClaim(
-                        em, transport.TargetShipNetworkId, transport.Sequence, transport.Amount);
+                        PeopleTransportEscortLogic.ReleaseReservedSeat(em, ships[i], transport.SeatId);
                     break;
                 }
             }

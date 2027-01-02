@@ -80,9 +80,8 @@ namespace TitanOrbit.Game
         /// <summary>Optional single prefab override when shipFamily is unset.</summary>
         [SerializeField] GameObject shipVisualPrefab;
         /// <summary>
-        /// Level-1 presentation multiplier on top of ECS <see cref="LocalTransform.Scale"/>.
-        /// [TITAN-ORBIT] Tier growth is on <c>LocalTransform.Scale</c> (+10%/ship level via
-        /// <see cref="BodyCollisionMath.GetShipTierScale"/>) — final draw scale is Scale × this.
+        /// Presentation multiplier on top of ECS <see cref="LocalTransform.Scale"/>. That scale is 1
+        /// for regular ships (their parts grow instead), and the catalog size for Titans. Draw scale is Scale × this.
         /// </summary>
         [SerializeField] float shipVisualScale = BodyCollisionMath.ShipPresentationScale;
         /// <summary>Fallback muzzle offset when ship entity lacks <see cref="ShipWeaponConfig"/>.</summary>
@@ -1363,17 +1362,21 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Camera ground rectangle, not a circle around the ship. Static planets and rocks
-        /// outside it turn off. Gems and transports are not hidden from a stale GameObject.
+        /// outside it turn off. While the camera sees the horizon, rocks outside its real view
+        /// turn off too. Gems and transports are not hidden from a stale GameObject.
         /// </summary>
         bool TrySkipWorldBodyOutsideCamera(Entity entity, GameObject go, ProxyVisualKind kind)
         {
             if (!_proxyViewPlaced.Contains(entity))
                 return false;
 
-            float margin = kind == ProxyVisualKind.Planet
-                ? CameraGroundView.PlanetMargin
-                : CameraGroundView.BodyMargin;
-            if (!CameraGroundView.IsOutside(go.transform.position, margin))
+            Transform body = go.transform;
+            bool outside = kind == ProxyVisualKind.Asteroid
+                ? CameraGroundView.IsAsteroidOutside(body.position, body.localScale.x)
+                : CameraGroundView.IsOutside(
+                    body.position,
+                    kind == ProxyVisualKind.Planet ? CameraGroundView.PlanetMargin : CameraGroundView.BodyMargin);
+            if (!outside)
                 return false;
 
             // Gems and transports move. A stale GameObject position would hide one
@@ -3145,6 +3148,11 @@ namespace TitanOrbit.Game
             if (!_nameplateRankByNetworkId.TryGetValue(networkId, out int rank))
                 rank = 1;
 
+            // --- Truce partner ---
+            // The team comes from the HUD's own cache, so a ship that cannot be read costs nothing.
+            bool isAlly = TruceFeed.IsAlly(_nameplateLocalTeam, networkId, ship.Team, out float allyUntil);
+            int allySeconds = allyUntil > 0f ? Mathf.Max(0, Mathf.CeilToInt(allyUntil - Time.unscaledTime)) : -1;
+
             nameplate.ApplyPresentation(
                 networkId,
                 displayName,
@@ -3166,8 +3174,14 @@ namespace TitanOrbit.Game
                 ShipTopOfTeamRoles.IsKiller(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsMiner(ship.Team, networkId),
                 ShipTopOfTeamRoles.IsTransporter(ship.Team, networkId),
-                isMega);
+                ShipTopOfTeamRoles.IsQuartermaster(ship.Team, networkId),
+                isMega,
+                isAlly,
+                allySeconds);
         }
+
+        /// <summary>Local player's team, read once per nameplate batch. None before joining one.</summary>
+        TeamId _nameplateLocalTeam;
 
         /// <summary>
         /// Recomputes top-of-team winners and per-team ranks, refreshes the player-name
@@ -3175,6 +3189,8 @@ namespace TitanOrbit.Game
         /// </summary>
         void FlushPendingShipNameplates()
         {
+            _nameplateLocalTeam = EcsGameBridge.TryGetLocalShipState(out ShipState mine) ? mine.Team : TeamId.None;
+
             // --- Role winners + ranks + name cache (once per ship sync batch) ---
             ShipTopOfTeamRoles.Recompute(_nameplateRoleCandidates);
             ShipMatchScoreLogic.ComputeTeamRanks(_nameplateRoleCandidates, _nameplateRankByNetworkId);
@@ -3217,6 +3233,7 @@ namespace TitanOrbit.Game
             int kills = 0;
             int gemsDeposited = 0;
             int peopleDelivered = 0;
+            int gemsShared = 0;
             int score = 0;
             if (em.HasComponent<ShipMatchStats>(entity))
             {
@@ -3224,6 +3241,7 @@ namespace TitanOrbit.Game
                 kills = stats.Kills;
                 gemsDeposited = stats.GemsDeposited;
                 peopleDelivered = stats.PeopleDelivered;
+                gemsShared = stats.GemsShared;
                 score = stats.Score;
             }
 
@@ -3241,6 +3259,7 @@ namespace TitanOrbit.Game
                 Kills = kills,
                 GemsDeposited = gemsDeposited,
                 PeopleDelivered = peopleDelivered,
+                GemsShared = gemsShared,
                 Score = score,
                 IsDead = ship.IsDead,
             });
@@ -3591,7 +3610,7 @@ namespace TitanOrbit.Game
         /// <summary>Tears down proxy GameObject and clears all per-entity registry entries.</summary>
         void DestroyProxy(Entity entity)
         {
-            ShipDeathDebrisDriver.End(entity);
+            ShipDeathDebrisDriver.EndWithShip(entity);
 
             if (entity == _cachedDedicatedLocalShipEntity)
                 _cachedDedicatedLocalShipEntity = Entity.Null;

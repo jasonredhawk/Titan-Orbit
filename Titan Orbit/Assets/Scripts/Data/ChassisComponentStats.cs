@@ -10,8 +10,8 @@ namespace TitanOrbit.Data
     /// mesh scaling. Not ECS data — built once from GameObject hierarchy at load or in editor.
     /// <para>
     /// [TITAN-ORBIT] <see cref="FromTransform"/> classifies with Part Calc ProfileSet (mass + VFX).
-    /// Attribute mesh grow must call <see cref="FilterLegacyAttributeScaleTransforms"/> so only
-    /// classic USC tokens (Wing/Engine/Thruster/Cockpit/Tail/Fin/Part) scale — not Body/Cover/EngineComp.
+    /// Attribute mesh grow must call <see cref="FilterAttributeScaleTransforms"/> so only parts that
+    /// carry stats scale. Covers, holders and body pieces stay at their own size.
     /// </para>
     /// </summary>
     public class ChassisComponentStats
@@ -118,73 +118,6 @@ namespace TitanOrbit.Data
             // --- Pass 4: jet particle mounts only (does not clear thrusterTransforms scale group) ---
             CollectPropulsionVfxMounts(root, stats, familyPrefix, family);
             return stats;
-        }
-
-        /// <summary>
-        /// [TITAN-ORBIT] Heuristic mass from summed module scales. Floored at 0.5 so empty scans
-        /// still produce a playable default.
-        /// </summary>
-        public float ComputeComponentMass()
-        {
-            float weaponScaleTotal = 0f;
-            for (int w = 0; w < weaponScales.Count; w++)
-                weaponScaleTotal += weaponScales[w];
-
-            float mass = engineScaleTotal +
-                         thrusterScaleTotal +
-                         wingScaleTotal +
-                         cockpitScaleTotal +
-                         partScaleTotal +
-                         tailScaleTotal +
-                         finScaleTotal +
-                         weaponScaleTotal;
-            return Mathf.Max(0.5f, mass);
-        }
-
-        /// <summary>
-        /// Same module-scale mass as <see cref="ComputeComponentMass"/>, then the
-        /// attribute-grow factor for each part group and the whole-ship tier scale.
-        /// Client and dedicated server both call this. Box-volume mass needs colliders
-        /// that the server build strips, so the HUD taxed cruise down to the floor
-        /// while the authoritative hull stayed light and flew faster.
-        /// Fins share the tail grow. Scales of 1 and tier 1 match <see cref="ComputeComponentMass"/>.
-        /// </summary>
-        public float ComputeComponentMassWithUpgradeScale(
-            float cockpitScale,
-            float wingScale,
-            float weaponScale,
-            float engineScale,
-            float thrusterScale,
-            float tailScale,
-            float partScale,
-            float tierScale)
-        {
-            float weapon = 0f;
-            if (weaponScales != null)
-            {
-                float weaponMul = Mathf.Max(0f, weaponScale);
-                for (int w = 0; w < weaponScales.Count; w++)
-                    weapon += weaponScales[w] * weaponMul;
-            }
-
-            float mass = engineScaleTotal * Mathf.Max(0f, engineScale)
-                         + thrusterScaleTotal * Mathf.Max(0f, thrusterScale)
-                         + wingScaleTotal * Mathf.Max(0f, wingScale)
-                         + cockpitScaleTotal * Mathf.Max(0f, cockpitScale)
-                         + partScaleTotal * Mathf.Max(0f, partScale)
-                         + tailScaleTotal * Mathf.Max(0f, tailScale)
-                         + finScaleTotal * Mathf.Max(0f, tailScale)
-                         + weapon;
-            mass *= Mathf.Max(0.01f, tierScale);
-            return Mathf.Max(0.5f, mass);
-        }
-
-        /// <summary>Convenience wrapper: scan prefab root then return <see cref="ComputeComponentMass"/>.</summary>
-        public static float ComputeComponentMassFromTransform(Transform prefabRoot, string familyPrefix = "AstroEagle")
-        {
-            if (prefabRoot == null)
-                return 0f;
-            return FromTransform(prefabRoot, familyPrefix).ComputeComponentMass();
         }
 
         /// <summary>Inspects only immediate children of <paramref name="root"/> — populates counts and scale totals.</summary>
@@ -776,30 +709,35 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Filters a transform list down to modules the pre–Part-Calc classifier would have scaled.
-        /// ProfileSet maps EngineComp / CockpitCover / Tiny_Wing etc. into buckets for mass + VFX;
-        /// attribute mesh grow must stay on classic USC tokens
-        /// (Wing, Engine, Thruster, Cockpit, Tail, Fin, Part) or the whole ship swells on every
-        /// ability upgrade.
+        /// Keeps the parts of one group that grow with ship levels and ability upgrades: every part
+        /// whose Part Type is set to this group and that carries stats, plus the classic
+        /// <c>Family_Type_Index</c> names.
         /// </summary>
-        /// <param name="source">Transforms from <see cref="FromTransform"/> (may include ProfileSet extras).</param>
-        /// <param name="familyPrefix">Family prefix used for USC <c>Family_Type_Index</c> parsing.</param>
-        /// <param name="legacyType">Expected old switch label: Wing, Engine, Thruster, Cockpit, Tail, Fin, or Part.</param>
-        public static List<Transform> FilterLegacyAttributeScaleTransforms(
+        /// <remarks>
+        /// [TITAN-ORBIT] The name alone is not enough. Some families write <c>CosmicShark_Wing1</c>,
+        /// <c>NightAye_WingMain</c> or <c>HyperFalcon_Exhaust</c>, and those parts gained stats without
+        /// ever getting bigger. Covers and holders carry no stats, so they still keep their size.
+        /// </remarks>
+        /// <param name="source">One typed list from <see cref="FromTransform"/>.</param>
+        /// <param name="familyPrefix">Family prefix used for <c>Family_Type_Index</c> parsing.</param>
+        /// <param name="groupType">Wing, Engine, Thruster, Cockpit, Tail, Fin, or Part.</param>
+        public static List<Transform> FilterAttributeScaleTransforms(
             List<Transform> source,
             string familyPrefix,
-            string legacyType)
+            string groupType)
         {
             var result = new List<Transform>();
-            if (source == null || string.IsNullOrEmpty(legacyType))
+            if (source == null || string.IsNullOrEmpty(groupType))
                 return result;
 
+            var profileSet = ShipFamilyPartCalcProfileSet.LoadShared();
             for (int i = 0; i < source.Count; i++)
             {
                 Transform t = source[i];
                 if (t == null || ShouldSkipPresentationChild(t))
                     continue;
-                if (!MatchesLegacyAttributeScaleType(t.name, familyPrefix, legacyType))
+                if (!IsMappedStatPart(t.name, profileSet)
+                    && !MatchesLegacyAttributeScaleType(t.name, familyPrefix, groupType))
                     continue;
                 result.Add(t);
             }
@@ -808,15 +746,15 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
-        /// Filters Tail + Fin USC tokens from <see cref="tailTransforms"/> into one list for
+        /// Filters Tail and Fin parts from <see cref="tailTransforms"/> into one list for
         /// RotationSpeed attribute mesh grow (shared Tail Part Profile).
         /// </summary>
-        public static List<Transform> FilterLegacyTailAttributeScaleTransforms(
+        public static List<Transform> FilterTailAttributeScaleTransforms(
             List<Transform> source,
             string familyPrefix)
         {
-            var result = FilterLegacyAttributeScaleTransforms(source, familyPrefix, "Tail");
-            List<Transform> fins = FilterLegacyAttributeScaleTransforms(source, familyPrefix, "Fin");
+            var result = FilterAttributeScaleTransforms(source, familyPrefix, "Tail");
+            List<Transform> fins = FilterAttributeScaleTransforms(source, familyPrefix, "Fin");
             for (int i = 0; i < fins.Count; i++)
             {
                 Transform t = fins[i];
@@ -827,6 +765,80 @@ namespace TitanOrbit.Data
 
             return result;
         }
+
+        /// <summary>
+        /// Guns that grow with Fire Power, Bullet Speed and Energy Cap: every name with "Weapon" in it,
+        /// plus parts whose Part Type is a weapon (<c>GalaxyRaptor_Gun</c>, <c>NightAye_Missile</c>).
+        /// Outermost only, because a nested gun already grows with its parent.
+        /// </summary>
+        public static List<Transform> CollectAttributeScaleWeapons(Transform root)
+        {
+            var result = new List<Transform>();
+            CollectAttributeScaleWeapons(root, ShipFamilyPartCalcProfileSet.LoadShared(), result);
+            return result;
+        }
+
+        static void CollectAttributeScaleWeapons(
+            Transform parent,
+            ShipFamilyPartCalcProfileSet profileSet,
+            List<Transform> result)
+        {
+            if (parent == null)
+                return;
+
+            for (int i = 0; i < parent.childCount; i++)
+            {
+                Transform child = parent.GetChild(i);
+                if (child == null)
+                    continue;
+
+                bool isGun = child.name.IndexOf("Weapon", System.StringComparison.OrdinalIgnoreCase) >= 0
+                    || (IsMappedStatPart(child.name, profileSet)
+                        && ShipFamilyPartTypes.IsWeapon(profileSet.ResolvePartType(child.name))
+                        && !ShouldSkipPresentationChild(child));
+                if (isGun)
+                    result.Add(child);
+                else
+                    CollectAttributeScaleWeapons(child, profileSet, result);
+            }
+        }
+
+        /// <summary>
+        /// True when this part has its own row in the Part Calc list and that row gives it stats.
+        /// Titan modules have no row there, so they keep the name rule.
+        /// </summary>
+        static bool IsMappedStatPart(string name, ShipFamilyPartCalcProfileSet profileSet) =>
+            profileSet != null
+            && profileSet.TryGetNameMapping(name, out ShipFamilyPartNameMapping mapping)
+            && mapping != null
+            && mapping.contributesAbilityStats;
+
+        /// <summary>
+        /// True when growth also pushes this part away from the ship's center. False makes it grow
+        /// where it is.
+        /// </summary>
+        /// <remarks>
+        /// [TITAN-ORBIT] Only the classic names move outward. The families that write
+        /// <c>CosmicShark_Wing1</c> or <c>NightAye_WingMain</c> have a body that never grows, so a part
+        /// pushed outward slides off it and floats beside the ship.
+        /// </remarks>
+        public static bool MovesOutwardWhenGrown(string name, string familyPrefix)
+        {
+            if (string.IsNullOrEmpty(name))
+                return false;
+            if (name.IndexOf("Weapon", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                return true;
+            foreach (string type in ClassicPartTypes)
+            {
+                if (MatchesLegacyAttributeScaleType(name, familyPrefix, type))
+                    return true;
+            }
+
+            return false;
+        }
+
+        static readonly string[] ClassicPartTypes =
+            { "Cockpit", "Wing", "Engine", "Thruster", "Tail", "Fin", "Part" };
 
         /// <summary>
         /// True when <paramref name="name"/> matches the old DirectOnly/Recursive switch label.
@@ -841,7 +853,7 @@ namespace TitanOrbit.Data
                 return false;
 
             // [UNITY] A duplicated prefab instance is "AstroEagle_Thruster (1)". Leaving the
-            // suffix on made the token "Thruster (1)", so FilterLegacy dropped that mount.
+            // suffix on made the token "Thruster (1)", so the filter dropped that mount.
             // OVERDRIVE / attribute bloom then grew only the unsuffixed sibling.
             string cleaned = MegaShipPartClassifier.StripUnityDuplicateSuffix(name);
 

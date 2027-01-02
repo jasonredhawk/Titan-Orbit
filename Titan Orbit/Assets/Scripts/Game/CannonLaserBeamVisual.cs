@@ -19,7 +19,7 @@ namespace TitanOrbit.Game
     /// Client-only pooled Archanor <c>LaserStatic</c> beams for MEGA cannons.
     /// Stretch each live beam from the hybrid barrel to the ghosted lock
     /// (<see cref="MegaShipGunnerSlotElement"/>). Cosmetic — damage is server hitscan.
-    /// Shift mouse-aim follows the cursor, then clips to the first collider along
+    /// Point aim (Shift) follows the mouse, then clips to the first collider along
     /// that segment via <see cref="BulletCosmeticHitQuery"/> (same spheres / MEGA
     /// parts as tracers) so the line stops on the hull instead of tunneling through
     /// to the mouse. While a lock is burning, this driver reports each replicated
@@ -27,10 +27,13 @@ namespace TitanOrbit.Game
     /// <see cref="EcsFloatingCountPresenter"/> — not a local <c>Time.deltaTime</c>
     /// guess, which reached 0 HP before the asteroid pop. Lasers stay hidden while the
     /// 10% recharge lockout is latched.
-    /// Beam width tracks the 50%→300% DPS ramp so the line starts thin and fattens.
-    /// Beams stay on while a live lock (or Shift mouse-aim) is burning.
+    /// Beam width tracks the 50%→500% DPS ramp so the line starts thin and fattens.
+    /// Beams stay on while a live lock (or point aim) is burning.
     /// Barrels the arsenal HUD muted (<see cref="ShipWeaponArmState"/>) stay dark
     /// even while Fire is held — local auto-lock used to draw every cannon.
+    /// The server picks the player's laser targets, including the next one after a
+    /// kill. Once a barrel has shown a server lock, it only draws server locks and
+    /// never searches for its own until Fire is let go.
     /// <para>
     /// The Archanor line is world-space. Pose the root and snap the
     /// <see cref="LineRenderer"/> after hybrid hulls move — otherwise the beam sits
@@ -110,13 +113,35 @@ namespace TitanOrbit.Game
         AudioClip _humClip;
 
         /// <summary>
-        /// Local copy of the 10% recharge latch so Shift mouse-aim cannot keep
+        /// Local copy of the 10% recharge latch so point aim cannot keep
         /// drawing after the pool hits empty (server lockout can lag one snapshot).
         /// </summary>
         bool _localEnergyLockout;
 
         /// <summary>Keep a beam drawn across one-tick TargetDistance ghost drops.</summary>
         const float HoldSeconds = 0.45f;
+
+        /// <summary>
+        /// Keep another player's beams through a snapshot or two without
+        /// <see cref="MegaShipState.CannonLaserPulseOn"/>, so one missed slice does not blink.
+        /// </summary>
+        const float RemotePulseHoldSeconds = 0.1f;
+
+        /// <summary>
+        /// How long a local beam outlives the server's lock while Fire is held. Covers
+        /// a dropped snapshot. After it the target died or left range, so the beam goes
+        /// dark instead of stretching after it.
+        /// </summary>
+        const float PressLockHoldSeconds = 0.15f;
+
+        /// <summary>
+        /// Local barrels that already had a server lock on the current Fire press, and
+        /// when that lock was last seen. Emptied when Fire is let go.
+        /// </summary>
+        readonly Dictionary<BeamKey, float> _pressLockSeenAt = new Dictionary<BeamKey, float>(8);
+
+        /// <summary>Last time each remote titan (by ship entity index) had its lasers burning.</summary>
+        readonly Dictionary<int, float> _remotePulseAt = new Dictionary<int, float>(8);
 
         /// <summary>
         /// Local Fire + a recent lock keeps the hum even when one snapshot
@@ -128,7 +153,7 @@ namespace TitanOrbit.Game
         const float HumPitchAtMinDps = 0.25f;
 
         /// <summary>
-        /// Hum pitch at 300% DPS. Kept in hum range so full charge does not
+        /// Hum pitch at 500% DPS. Kept in hum range so full charge does not
         /// jump to the frantic 1.0 from the first pass.
         /// </summary>
         const float HumPitchAtMaxDps = 0.52f;
@@ -138,7 +163,7 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Line + muzzle/impact FX vs the stock LaserStatic width at 100% authored
-        /// DPS. Live width is this × the 50%–300% ramp multiplier.
+        /// DPS. Live width is this × the 50%–500% ramp multiplier.
         /// </summary>
         const float VisualScale = 0.5f;
 
@@ -308,12 +333,10 @@ namespace TitanOrbit.Game
             if (!em.HasBuffer<ShipWeaponMountElement>(binding.ShipEntity)
                 || !em.HasBuffer<MegaShipGunnerSlotElement>(binding.ShipEntity))
                 return;
-            // Landed hulls and orbit-ring hulls cannot fire. Cut the beam the same
+            // Landed hulls cannot fire. Cut the beam the same
             // frame Fire is still held. Local auto-lock would otherwise keep a
             // cosmetic beam (and its hum) after the server weapons lock.
-            bool inOrbitRing = em.HasComponent<ShipOrbitState>(binding.ShipEntity)
-                && em.GetComponentData<ShipOrbitState>(binding.ShipEntity).InOrbitRing;
-            if (inOrbitRing || ShipMoonDockState.IsFullyLandedOnMoon(em, binding.ShipEntity))
+            if (ShipMoonDockState.IsFullyLandedOnMoon(em, binding.ShipEntity))
             {
                 ResetRampsForShip(binding.ShipEntity.Index);
                 ClearStickyForShip(binding.ShipEntity.Index);
@@ -340,14 +363,18 @@ namespace TitanOrbit.Game
             var localInput = localOwner && em.HasComponent<ShipInput>(binding.ShipEntity)
                 ? em.GetComponentData<ShipInput>(binding.ShipEntity)
                 : default;
-            bool localFiring = localOwner && localInput.Fire.IsSet;
-            // Lasers follow a lock unless Shift is held. Stopping the hull does
-            // not switch them to the cursor.
-            bool localMouseAim = localFiring && localInput.Overdrive && !energyLockout;
+            bool localFiring = localOwner && localInput.IsFireDown();
+            // Lasers follow a lock with Shift up. Holding Shift puts them on the mouse
+            // unless the GameManager checkbox makes it auto-target.
+            bool localMouseAim = localFiring
+                && MegaShipWeaponAim.IsPointAim(in localInput)
+                && !energyLockout;
             // Local Fire release / energy lockout must cut the beam and hum
             // immediately. Ghosted TargetDistance can stay > 0 for a snapshot.
             if (localOwner && !localFiring)
             {
+                // The next press may pick a new target.
+                _pressLockSeenAt.Clear();
                 ClearStickyForShip(binding.ShipEntity.Index);
                 return;
             }
@@ -364,6 +391,11 @@ namespace TitanOrbit.Game
             var arm = ShipWeaponArmState.Resolve(em, binding.ShipEntity);
             if (localOwner)
                 arm = WeaponArmSelection.Overlay(in arm, mounts);
+
+            // Shift publishes laser locks before the first shot, so another player's
+            // lock alone does not mean that titan is burning anything.
+            bool lasersBurning = localOwner
+                || StepRemoteLasersBurning(binding.ShipEntity.Index, pulseOn, now);
 
             int count = math.min(mounts.Length, gunners.Length);
             for (int m = 0; m < count; m++)
@@ -382,17 +414,41 @@ namespace TitanOrbit.Game
                     HideMountImmediate(key);
                     continue;
                 }
-                bool tracking = MegaShipWeaponAim.IsTrackingAim(gunners[m])
+                bool tracking = lasersBurning
+                    && MegaShipWeaponAim.IsTrackingAim(gunners[m])
                     && MegaShipWeaponVisualTargets.IsLiveLock(
                         em,
                         gunners[m].TargetGhostId,
                         gunners[m].AimWorldX,
                         gunners[m].AimWorldZ);
-                bool sticky = !localMouseAim
+                // The server decides when a target is gone and which one is next, so
+                // this barrel must not find itself another one to draw.
+                bool pressHasTarget = false;
+                if (localFiring && !localMouseAim)
+                {
+                    if (tracking)
+                        _pressLockSeenAt[key] = now;
+                    pressHasTarget = _pressLockSeenAt.TryGetValue(key, out float lockSeenAt);
+                    if (pressHasTarget
+                        && !tracking
+                        && (now - lockSeenAt > PressLockHoldSeconds
+                            || StickyPlanetSubjectGone(em, key, team, mapW, mapH)))
+                    {
+                        ReportReplicatedBurn(
+                            em, binding.ShipEntity, team, mounts[m], gunners[m], key, Entity.Null, default,
+                            mapW, mapH);
+                        MatchParkedRamp(key, gunners[m]);
+                        HideMountImmediate(key);
+                        continue;
+                    }
+                }
+
+                bool sticky = lasersBurning
+                    && !localMouseAim
                     && !tracking
                     && HasStickyLock(key);
                 // Local Fire must try to pose this frame — waiting on ghosted
-                // tracking hid the first auto-lock until a Shift mouse-aim.
+                // tracking hid the first auto-lock until a point aim.
                 if (!localMouseAim && !tracking && !sticky && !localFiring)
                 {
                     // Kill snapshot clears the lock in the same tick it counts the
@@ -407,7 +463,8 @@ namespace TitanOrbit.Game
 
                 if (!TryResolveBeamEnds(
                         em, binding, hull, mounts[m], gunners[m], m, team, mapW, mapH,
-                        localFiring && !localMouseAim, out Vector3 muzzle, out Vector3 end,
+                        localFiring && !localMouseAim && !pressHasTarget,
+                        out Vector3 muzzle, out Vector3 end,
                         out Entity beamHit))
                 {
                     ReportReplicatedBurn(
@@ -532,6 +589,8 @@ namespace TitanOrbit.Game
             if (slice <= 0.01f)
                 return;
 
+            // Any ship's beam moves the bar. The number below is local shots only.
+            AsteroidHealthBarDriver.NotifyLaserSlice(em, shooter, target, slice);
             EcsFloatingCountPresenter.TryNotifyLaserBeamSlice(
                 shooter, target, slice, ownerTeam, impactDisplayPos);
         }
@@ -724,7 +783,7 @@ namespace TitanOrbit.Game
                     && TryFindLocalAutoLock(
                         em, binding, team, in mount, muzzle, mapW, mapH, out rawEnd))
                 {
-                    // First auto-fire frame, or retarget after the last rock popped.
+                    // First frames of a Fire press, before the server's lock arrives.
                 }
                 else
                 {
@@ -841,9 +900,9 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Local Shift mouse-aim: beam follows the cursor (clamped to cannon range)
-        /// so it matches the projectile guns without waiting on a ghost snapshot.
-        /// Stopping the hull does not use this path — lasers keep auto-aim.
+        /// Point aim on the local hull (Shift held): beam follows the mouse (clamped to
+        /// cannon range) so it matches the projectile guns without waiting on a ghost
+        /// snapshot. False with Shift up, when lasers auto-aim.
         /// </summary>
         static bool TryGetLocalMouseBeamEnd(
             EntityManager em,
@@ -862,7 +921,7 @@ namespace TitanOrbit.Game
                 return false;
 
             var input = em.GetComponentData<ShipInput>(binding.ShipEntity);
-            if (!input.Overdrive || !input.Fire.IsSet)
+            if (!MegaShipWeaponAim.IsPointAim(in input) || !input.IsFireDown())
                 return false;
             if (!MegaShipWeaponAim.TryGetOwnerMouseAimPoint(in hull, in input, out float3 mouse))
                 return false;
@@ -894,6 +953,19 @@ namespace TitanOrbit.Game
                 kv.Value.StickyAimZ = 0f;
                 kv.Value.LastSeenLive = 0f;
             }
+        }
+
+        /// <summary>True while a remote titan's lasers burn, plus a short hold for a missed slice.</summary>
+        bool StepRemoteLasersBurning(int shipIndex, bool pulseOn, float now)
+        {
+            if (pulseOn)
+            {
+                _remotePulseAt[shipIndex] = now;
+                return true;
+            }
+
+            return _remotePulseAt.TryGetValue(shipIndex, out float at)
+                && now - at <= RemotePulseHoldSeconds;
         }
 
         bool HasStickyLock(BeamKey key)
@@ -938,6 +1010,40 @@ namespace TitanOrbit.Game
             slot.StickyGhostId = 0;
             slot.StickyAimX = 0f;
             slot.StickyAimZ = 0f;
+        }
+
+        /// <summary>
+        /// True when this beam's last lock was a pad or moon that is no longer there.
+        /// The planet itself stays a live ghost, and its nearest living pad would
+        /// answer for the old aim point, which drew the beam onto that neighbor.
+        /// </summary>
+        bool StickyPlanetSubjectGone(EntityManager em, BeamKey key, TeamId team, float mapW, float mapH)
+        {
+            if (!_live.TryGetValue(key, out BeamSlot slot) || slot == null
+                || slot.RampFocus == int.MinValue)
+                return false;
+            Entity planet = slot.RampTarget;
+            if (planet == Entity.Null || !em.Exists(planet) || !em.HasComponent<PlanetState>(planet))
+                return false;
+            return !TryResolveRampFocus(
+                       em, planet, team, slot.StickyAimX, slot.StickyAimZ, mapW, mapH, out int focus)
+                   || focus != slot.RampFocus;
+        }
+
+        /// <summary>
+        /// Drops the local charge of a dark beam once the server has dropped it (target
+        /// dead or out of range), so the same target coming back starts thin on both
+        /// sides. A server that kept the charge leaves the local one alone.
+        /// </summary>
+        void MatchParkedRamp(BeamKey key, in MegaShipGunnerSlotElement gunner)
+        {
+            if (gunner.CannonLaserRampSeconds > 0.01f
+                || !_live.TryGetValue(key, out BeamSlot slot) || slot == null)
+                return;
+            slot.LocalRampSeconds = 0f;
+            slot.RampTarget = Entity.Null;
+            slot.RampGhostId = 0;
+            slot.RampFocus = int.MinValue;
         }
 
         static void ClearStickyMount(MegaShipWeaponVisualBinding binding, int mountIndex)
@@ -1486,7 +1592,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Maps the 50%→300% DPS ramp onto hum pitch (low → higher, still a hum).
+        /// Maps the 50%→500% DPS ramp onto hum pitch (low → higher, still a hum).
         /// </summary>
         static float ComputeHumPitch(float rampSeconds)
         {

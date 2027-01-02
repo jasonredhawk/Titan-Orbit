@@ -612,6 +612,7 @@ namespace TitanOrbit.Editor
             importer.spriteImportMode = SpriteImportMode.Single;
             importer.alphaIsTransparency = true;
             importer.mipmapEnabled = false;
+            MenuArtImportSettings.CapWebGlSize(importer, MenuArtImportSettings.MenuPreviewWebGlMaxSize);
             importer.SaveAndReimport();
         }
 

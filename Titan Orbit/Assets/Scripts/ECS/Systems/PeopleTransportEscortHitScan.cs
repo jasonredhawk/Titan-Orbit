@@ -134,6 +134,11 @@ namespace TitanOrbit.ECS
                     continue;
                 if (bullet.OwnerNetworkId > 0 && t.OwnerNetworkId == bullet.OwnerNetworkId)
                     continue;
+                // Parked transports belong to the ship, so a truce covers them. Once launched at a
+                // planet they are an attack, and anyone may shoot them.
+                if (TeamTruces.ShipsAtPeace(
+                        bullet.OwnerNetworkId, (TeamId)bullet.OwnerTeam, t.OwnerNetworkId, (TeamId)t.Team))
+                    continue;
 
                 float radius = t.Radius + pad;
                 if (!BulletCollision.SegmentHitsSphereToroidal(

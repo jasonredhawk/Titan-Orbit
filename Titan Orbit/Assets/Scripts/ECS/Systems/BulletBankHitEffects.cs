@@ -7,7 +7,6 @@ using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
-using Unity.Physics;
 using Unity.Transforms;
 
 namespace TitanOrbit.ECS
@@ -22,7 +21,8 @@ namespace TitanOrbit.ECS
         /// Enemy-ship on-hit: shock, burn, concussive push. Gravity wells are spawned separately
         /// for any impact kind.
         /// </summary>
-        public static void ApplyShipOnHit(
+        /// <returns>Velocity the concussive push added, or zero.</returns>
+        public static float3 ApplyShipOnHit(
             EntityManager em,
             EntityCommandBuffer ecb,
             Entity shipEntity,
@@ -35,7 +35,7 @@ namespace TitanOrbit.ECS
             float mapH)
         {
             if (profile == null || shipEntity == Entity.Null)
-                return;
+                return float3.zero;
 
             int extras = bullet.FirePowerExtraLevels;
             if (profile.TryGetResolvedAbility(BulletBankAbilityType.ElectricShockDisable, extras, out BulletBankAbility shock) &&
@@ -48,7 +48,9 @@ namespace TitanOrbit.ECS
 
             if (profile.TryGetResolvedAbility(BulletBankAbilityType.ConcussivePush, extras, out BulletBankAbility push) &&
                 push != null)
-                ApplyConcussivePush(em, shipEntity, hitPoint, shipPos, push, mapW, mapH, bullet.StrengthScale);
+                return ApplyConcussivePush(
+                    em, shipEntity, hitPoint, shipPos, push, mapW, mapH, bullet.StrengthScale);
+            return float3.zero;
         }
 
         /// <summary>Spawns a gravity well at <paramref name="hitPoint"/> when the profile has GravityPull.</summary>
@@ -329,7 +331,7 @@ namespace TitanOrbit.ECS
             em.SetComponentData(shipEntity, state);
         }
 
-        public static void ApplyConcussivePush(
+        public static float3 ApplyConcussivePush(
             EntityManager em,
             Entity shipEntity,
             float3 hitPoint,
@@ -340,14 +342,15 @@ namespace TitanOrbit.ECS
             float strengthScale = 1f)
         {
             float force = (push.magnitude > 0f ? push.magnitude : 12f) * ResolveStrengthScale(strengthScale);
-            ApplyConcussivePushForce(em, shipEntity, hitPoint, shipPos, force, mapW, mapH);
+            return ApplyConcussivePushForce(em, shipEntity, hitPoint, shipPos, force, mapW, mapH);
         }
 
         /// <summary>
         /// Knockback from a world point using a raw force (mines — no bullet-bank ability row).
         /// Same mass-aware impulse as <see cref="ApplyConcussivePush"/>.
         /// </summary>
-        public static void ApplyConcussivePushForce(
+        /// <returns>Velocity added, or zero.</returns>
+        public static float3 ApplyConcussivePushForce(
             EntityManager em,
             Entity shipEntity,
             float3 hitPoint,
@@ -356,29 +359,17 @@ namespace TitanOrbit.ECS
             float mapW,
             float mapH)
         {
-            if (!em.HasComponent<PhysicsVelocity>(shipEntity))
-                return;
             if (force <= 0.01f)
-                return;
+                return float3.zero;
 
             float3 dir = ToroidalMapEcs.ShortestOffsetXZ(hitPoint, shipPos, mapW, mapH);
             dir.y = 0f;
             if (math.lengthsq(dir) < 0.0001f)
                 dir = new float3(0f, 0f, 1f);
-            else
-                dir = math.normalize(dir);
 
-            float mass = 1f;
-            if (em.HasComponent<PhysicsMass>(shipEntity))
-            {
-                float inv = em.GetComponentData<PhysicsMass>(shipEntity).InverseMass;
-                if (inv > 1e-5f)
-                    mass = 1f / inv;
-            }
-
-            var vel = em.GetComponentData<PhysicsVelocity>(shipEntity);
-            vel.Linear += dir * (force / math.max(ShipCollisionImpulseLogic.MinCollisionMass, mass));
-            em.SetComponentData(shipEntity, vel);
+            // [TITAN-ORBIT] Not PhysicsVelocity: the drive reloads that from ShipKinematics
+            // every tick, so a push written there never moved the ship.
+            return ShipBulletRecoilApply.ApplyImpulse(em, shipEntity, dir, force);
         }
 
         /// <summary>
@@ -446,6 +437,9 @@ namespace TitanOrbit.ECS
                     if (ownerTeam != 0 && (byte)states[i].Team == ownerTeam)
                         continue;
                 }
+
+                if (TeamTruces.ShipsAtPeace(ownerNetworkId, (TeamId)ownerTeam, owners[i].NetworkId, states[i].Team))
+                    continue;
 
                 float3 pos = transforms[i].Position;
                 pos.y = 0f;
@@ -587,6 +581,10 @@ namespace TitanOrbit.ECS
                         continue;
                 }
 
+                // A truce covers blasts as well, also when the shot was meant for someone else.
+                if (TeamTruces.ShipsAtPeace(ownerNet, (TeamId)ownerTeam, owners[i].NetworkId, states[i].Team))
+                    continue;
+
                 float3 pos = transforms[i].Position;
                 pos.y = 0f;
                 float dist = ToroidalMapEcs.ToroidalDistance(center, pos, mapW, mapH);
@@ -652,7 +650,8 @@ namespace TitanOrbit.ECS
                         intensity: 0.5f,
                         salt: (uint)(shipEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                         PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(em, serverElapsed),
-                        sourceNetworkId);
+                        sourceNetworkId,
+                        ShipGemExpulsion.ResolveSpillHullRadius(em, shipEntity));
                 }
             }
         }
@@ -801,6 +800,8 @@ namespace TitanOrbit.ECS
                 if (ownerNet > 0 && drone.OwnerNetworkId == ownerNet)
                     continue;
                 if (ownerTeam != 0 && drone.Team == ownerTeam)
+                    continue;
+                if (TeamTruces.ShipsAtPeace(ownerNet, (TeamId)ownerTeam, drone.OwnerNetworkId, (TeamId)drone.Team))
                     continue;
 
                 float3 pos = drone.Position;

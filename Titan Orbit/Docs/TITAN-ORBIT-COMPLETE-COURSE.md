@@ -867,17 +867,24 @@ So host uses **dual input paths** converging on the same motor math in different
 
 ## 5.6 Mobile input
 
-**File:** `Input/MobileInputHandler.cs`
+**Files:** `Shared/TitanOrbitTouchPlay.cs`, `Input/MobileInputHandler.cs`, `UI/MobileControls.cs`
 
-Touch model:
+Touch play turns on for native Android / iOS, WebGL phone browsers (user-agent plugin — `Application.isMobilePlatform` is false on WebGL), and Editor **Force Mobile**. Desktop WebGL, including touchscreen laptops, keeps mouse aim.
 
-- **Left half:** anchor steering — drag sets aim; drag distance > threshold enables thrust
-- **Right half:** hold to shoot
-- Exclusion rects prevent shooting through UI buttons
+Touch model (same `ShipInput` bits as desktop mouse + RMB + LMB):
+
+- **Left thumb — floating stick.** Plant anywhere on the left ~45% that is not a HUD button. The rest hint sits above the bottom upgrade strip. Drag direction = aim. Inside the ring = turn only. Past the ring (~20% of the short screen side) = thrust along the nose. Lift = stop thrust, keep last facing.
+- **Right thumb — FIRE hold button.** Dedicated button, not “anywhere on the right half,” so upgrade / map / COMMS taps do not shoot. Hold stays on if the thumb slides off FIRE; only lift stops fire. FIRE and the cluster sit left of the minimap / leaderboard column. Phone browsers spawn the same bank particle prefabs as desktop, then retarget AllIn1 / built-in particle shaders to URP Particles/Unlit so the glow textures draw on Android Chrome.
+- **Cluster:** BRAKES (toggle), BOOST (hold = Shift / overdrive), ROCKET (tap = Q).
+- Stick / FIRE hide while death, expanded map, comms, upgrade tree, or the orbit station is open.
+- Native phones lock to landscape. Portrait WebGL shows **ROTATE TO LANDSCAPE**.
+- **FULL** chip (top-left) enters browser fullscreen so Android Chrome can hide the address bar. Tap **EXIT** to leave. The page requests fullscreen on the tap itself, because Chrome ignores a later Unity click. iPhone Safari may keep its browser chrome even after the tap.
+
+`MobileInputHandler` runs at execution order **−10100**, before `PlayerInputHandler` (−10050), so this frame’s finger is what the ship reads. Aim origin is the local hull presentation pose, not `NceGameRoot`.
 
 `PlayerInputHandler` delegates when `TouchUiActive`.
 
-**Cosmetic smoothing:** `MobileSteerVisualUI` may smooth stick display — **allowed** per architecture rules (UI only, not hull sim).
+**Cosmetic smoothing:** `MobileSteerVisualUI` may smooth stick display — **allowed** per architecture rules (UI only, not hull sim). A faint rest hint sits lower-left when the stick is idle.
 
 **CrossPlatformManager** sets mobile 30 FPS vs desktop 60 — affects render, not sim Hz. Mobile can feel different because of frame pacing, not because motor changed.
 
@@ -954,11 +961,11 @@ Only if `integratePosition == true`. **Ships pass false.**
 
 ---
 
-**Mass** comes from `ShipMassLogic.ComputeMovementMass` — heavier (more HP, more **current** gems and people) → slower acceleration via F/m. Mass alone does **not** lower MaxSpeed or turn.
+**Mass** is one number per ship: hull mass + **current** gems and people (`ShipMassLogic.ComputeShipMass`). Hull mass comes from the ship's final stats. `Assets/Resources/StatMassRates.asset` says how much one point of each stat weighs, and the total is the hull. Regular ships and Titans use the same table. The server sends hull mass to clients in `ShipState.HullMass`. Bounces, recoil, orbit, and the mass tax on speed, acceleration, brakes, and turn all use this total. Titans skip the tax on speed and turn, but still speed up and stop slower for their mass. Titans also take no recoil from their own shots; hits from other ships still push them.
 
 **Capacity tax** (empty-hold identity) lives in `ShipMobilityResolution` + `ShipCargoMobilitySettings`: summed component `maxGems` / `maxPeople` automatically scale MaxSpeed, EngineThrust, and RotationSpeed before they land in `ShipMotorConfig`. People hit top speed harder; gems hit accel harder; turn has separate gem/people weights (same defaults for now). A freighter with a huge people hold is slow even when empty.
 
-**Current-load tax** uses the same MaxSpeed/turn weights on `CurrentGems` / `CurrentPeople` each motor tick (and on the speedometer). Accel when collecting still comes mainly from movement mass (F/m).
+**Current-load tax** uses the same MaxSpeed/turn weights on `CurrentGems` / `CurrentPeople` each motor tick (and on the speedometer). Accel and space brakes work differently: each is divided by `1 + mass × slowdown`, using `accelSlowdownPerMass` and `brakeSlowdownPerMass` in `Assets/Resources/ShipCargoMobilitySettings.asset`. At 0.003, a ship of mass 80 keeps 81% of both. Bots plan their stops with the same number.
 
 **Per-level mobility drag** is also on that settings asset: `levelMaxSpeedPenaltyFractionPerLevel` (default 0.11), `levelTurnPenaltyFractionPerLevel` (default 0.11), `levelAccelPenaltyFractionPerLevel` (default 0). Set any to **0** to disable that level effect.
 
@@ -1411,7 +1418,7 @@ Spends **personal contributed gems** at home moon — not shared planet treasury
 
 ## 10.4 Capture win condition
 
-**`CaptureSystem`** — if **all** non-neutral planets share one team → set `WinningTeam`. Any neutral planet blocks victory.
+**`CaptureSystem`** — a team is out when its **original home planet** (its capital) is captured. Its other planets turn neutral. The last team still holding its capital wins → set `WinningTeam`. Neutral planets do not block victory.
 
 ## 10.5 People transports
 
@@ -1772,7 +1779,11 @@ Runs in **PresentationSystemGroup** on client and server worlds. Consumes `Bulle
 
 ### `CaptureSystem.cs`
 
-Win condition: all planets non-neutral and same team. Runs after people transport sim. **Design intent:** domination victory, not kill count. One neutral planet blocks win — UI should communicate that.
+Win condition: last team still holding its original capital. Runs after people transport sim. **Design intent:** a siege with a clear target, not a kill count and not a long mop-up. A captured capital becomes an ordinary planet. `TeamElimination` holds the rule, and the gold crown shows it.
+
+### `EliminatedTeamShipSystem.cs`
+
+Blows up every ship of a team the moment its capital falls: players, AI ships and Titans. Runs right after `CaptureSystem` and before `ShipDeathRecordingSystem`, so the normal death work happens in the same tick. Nobody gets the kill, and the cargo spills into space. On the client, `ShipDeathDebrisDriver` keeps that wreckage drifting for the rest of the match.
 
 ### `ClientCommandTargetSystem.cs`
 
@@ -1812,7 +1823,7 @@ Server store: contributed gems query, deposit toggle, ship upgrade purchase, sto
 
 ### `PeopleTransportSystem.cs` (multiple systems in file)
 
-People transports are magnet-steered entities affecting planet capture/influence. `PeopleTransportDispatchSystem` fires transports from ships after orbit dwell (`PeopleTransportConstants.OrbitDwellBeforeTransferSeconds = 2`). **Separate from gems** but shares orbit ring math with `PlanetOrbitMath`. Presentation: `PeopleTransportVisualApplier` + presentation cache.
+People transports are magnet-steered entities affecting planet capture/influence. `PeopleTransportDispatchSystem` fires transports from ships after orbit dwell (`PeopleTransportConstants.OrbitDwellBeforeTransferSeconds = 2`). Ships may shoot from the ring; thrust, guns and rockets all restart that wait. **Separate from gems** but shares orbit ring math with `PlanetOrbitMath`. Presentation: `PeopleTransportVisualApplier` + presentation cache.
 
 ### `PlanetGemMoonCombatLogic.cs`
 
@@ -2100,7 +2111,7 @@ Browser tab throttling, no threads, download size, WebSocket relay, COOP/COEP he
 
 ### Scenario D: "Match ends"
 
-1. `CaptureSystem` sets `WinningTeam` when all planets owned by one team.
+1. `CaptureSystem` sets `WinningTeam` when only one team still holds its original capital.
 2. `MatchStateSingleton` replicates to clients.
 3. `NceGameFlowController` hides gameplay HUD (`WinningTeam != None`).
 4. `MatchEndScreenController` shows winner.

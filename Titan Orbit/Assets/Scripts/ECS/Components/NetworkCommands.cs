@@ -307,7 +307,8 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Client removes an equipped store item / component at the given slot index (free discard).
+    /// [NETCODE] Client sells an equipped store item / component at the given slot index.
+    /// The server removes the row and credits half the gems spent at purchase.
     /// </summary>
     public struct RemoveEquippedEquipmentCommand : IRpcCommand
     {
@@ -367,6 +368,31 @@ namespace TitanOrbit.ECS
     /// re-picking team. Handled by <see cref="RejoinShipManagementSystem"/>.
     /// </summary>
     public struct ResumeExistingShipCommand : IRpcCommand { }
+
+    /// <summary>
+    /// [NETCODE] This client lost its link and came straight back by itself. The server puts it
+    /// back in the hull that is waiting in the world, where it was and with its cargo, or
+    /// resumes the saved ship at home when that time has run out. Resent until
+    /// <see cref="RejoinShipResultRpc"/> arrives. Handled by <see cref="RejoinShipManagementSystem"/>.
+    /// The numbers are only for the server log: nobody can read a phone browser's console.
+    /// </summary>
+    public struct ReconnectShipCommand : IRpcCommand
+    {
+        /// <summary>What the client noticed. A <c>ClientReconnectFlow.DropCause</c> value.</summary>
+        public byte Cause;
+
+        /// <summary>How many joins it took to get back in.</summary>
+        public byte Attempts;
+
+        /// <summary>Seconds with no server update before the client gave the old link up.</summary>
+        public float SilentSeconds;
+
+        /// <summary>Seconds the page was hidden just before the drop. 0 when it stayed in front.</summary>
+        public float HiddenSeconds;
+
+        /// <summary>Seconds from giving up the old link to being back in the match.</summary>
+        public float OutageSeconds;
+    }
 
     /// <summary>
     /// [NETCODE] Client wants a new ship and team; server destroys the persisted ship and clears
@@ -689,6 +715,7 @@ namespace TitanOrbit.ECS
     /// Wire size is 60 bytes — do not add fields (SizeInChunk mismatch aborts the whole
     /// RpcSystem ECB and breaks asteroid occupancy / ram). Troop HP rides unused
     /// asteroid/PD slots when those hits are idle: see <see cref="UnpackTroop"/>.
+    /// A ship hit's push rides the same slots: see <see cref="TryUnpackShipPush"/>.
     /// </summary>
     public struct BulletHitRpc : IRpcCommand
     {
@@ -819,6 +846,58 @@ namespace TitanOrbit.ECS
                 PlanetaryDefenseHealthAfter = troopHealthAfter;
             }
         }
+
+        /// <summary>
+        /// Packs the velocity a ship hit added into the unused asteroid/PD slots.
+        /// A negative <see cref="PlanetaryDefensePlanetId"/> marks it. No-op when the slots
+        /// already carry an asteroid, PD, or troop hit.
+        /// </summary>
+        /// <param name="shipNetworkId">Hull that was pushed.</param>
+        /// <param name="push">Planar velocity the server added.</param>
+        /// <param name="firstTick">First server tick whose flight step starts with the push.</param>
+        public void PackShipPush(int shipNetworkId, float3 push, uint firstTick)
+        {
+            float speed = math.length(push.xz);
+            if (shipNetworkId <= 0 || speed <= 1e-4f)
+                return;
+            if (AsteroidHealthAfter >= 0f || PlanetaryDefensePlanetId != 0 || AsteroidLayoutSlot != -1)
+                return;
+
+            PlanetaryDefensePlanetId = -shipNetworkId;
+            PlanetaryDefenseSlotIndex = (byte)firstTick;
+            PlanetaryDefenseHealthAfter = math.atan2(push.x, push.z);
+            // Stays below zero, which every reader takes as "not an asteroid".
+            AsteroidHealthAfter = -1f - speed;
+        }
+
+        /// <summary>
+        /// Reads a push stored by <see cref="PackShipPush"/> and puts the borrowed slots back
+        /// to "unused", so the rest of the hit handling sees a plain ship hit.
+        /// </summary>
+        /// <param name="firstTickLow">
+        /// Low byte of the first pushed tick. The caller knows the current tick, and a hit
+        /// is never 128 ticks away from it.
+        /// </param>
+        public bool TryUnpackShipPush(out int shipNetworkId, out float3 push, out byte firstTickLow)
+        {
+            shipNetworkId = 0;
+            push = float3.zero;
+            firstTickLow = 0;
+            if (PlanetaryDefensePlanetId >= 0)
+                return false;
+
+            shipNetworkId = -PlanetaryDefensePlanetId;
+            firstTickLow = PlanetaryDefenseSlotIndex;
+            float speed = math.max(0f, -1f - AsteroidHealthAfter);
+            math.sincos(PlanetaryDefenseHealthAfter, out float x, out float z);
+            push = new float3(x * speed, 0f, z * speed);
+
+            PlanetaryDefensePlanetId = 0;
+            PlanetaryDefenseSlotIndex = 0;
+            PlanetaryDefenseHealthAfter = -1f;
+            AsteroidHealthAfter = -1f;
+            return math.all(math.isfinite(push));
+        }
     }
 
     /// <summary>
@@ -927,8 +1006,182 @@ namespace TitanOrbit.ECS
         /// <summary>Crew after the link change (the new cap when the world was already full).</summary>
         public int Population;
 
-        /// <summary>Flat per-link bonus fraction written to <c>PlanetGrowthState</c> (0.10 × links).</summary>
+        /// <summary>Flat per-link bonus fraction written to <c>PlanetGrowthState</c> (0.20 × links).</summary>
         public float BonusFraction;
+
+        /// <summary>
+        /// Troops that left because the world lost a link and its limit shrank. 0 when nothing was
+        /// lost. Clients show it as "-27" over the planet, so cutting links is visible.
+        /// </summary>
+        public int CrewLost;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → clients: news about a truce between two teams. Offers and refusals only
+    /// reach those two teams. Sent by <see cref="TeamTruceSystem"/>. Wire layout must match Linux
+    /// headless.
+    /// </summary>
+    public struct TruceRpc : IRpcCommand
+    {
+        /// <summary>First team of the pair, as a <see cref="TeamId"/> byte.</summary>
+        public byte TeamA;
+
+        /// <summary>Second team of the pair.</summary>
+        public byte TeamB;
+
+        /// <summary><see cref="TrucePhase"/> byte.</summary>
+        public byte Phase;
+
+        /// <summary>
+        /// Team that offered, refused or ended it. 0 when no team did. For
+        /// <see cref="TrucePhase.AlreadyAllied"/> the team that already has a truce.
+        /// </summary>
+        public byte By;
+
+        /// <summary>1 = a reminder for players who just joined. No banner, no sound.</summary>
+        public byte Quiet;
+
+        /// <summary>Seconds until the offer closes or the truce ends. 0 = no countdown.</summary>
+        public float Seconds;
+    }
+
+    /// <summary>
+    /// [NETCODE] Client → server: a truce button. The server checks the sender's team and seat.
+    /// </summary>
+    public struct TruceCommand : IRpcCommand
+    {
+        /// <summary>The other team, as a <see cref="TeamId"/> byte.</summary>
+        public byte OtherTeam;
+
+        /// <summary>0 = offer or accept. 1 = refuse, cancel or end.</summary>
+        public byte End;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → one player: news about a truce between them and one other player. Sent by
+    /// <see cref="PlayerTruceSystem"/> to those two only. Wire layout must match Linux headless.
+    /// </summary>
+    public struct PlayerTruceRpc : IRpcCommand
+    {
+        /// <summary>Network id of the other player.</summary>
+        public int OtherNetworkId;
+
+        /// <summary><see cref="TrucePhase"/> byte.</summary>
+        public byte Phase;
+
+        /// <summary>Who did it. 0 = nobody (time ran out, or someone left), 1 = you, 2 = the other player.</summary>
+        public byte By;
+
+        /// <summary>Seconds until the offer closes or the truce ends. 0 = no countdown.</summary>
+        public float Seconds;
+    }
+
+    /// <summary>[NETCODE] Client → server: a player truce button.</summary>
+    public struct PlayerTruceCommand : IRpcCommand
+    {
+        /// <summary>Network id of the other player.</summary>
+        public int OtherNetworkId;
+
+        /// <summary>0 = offer or accept. 1 = refuse, take back or end.</summary>
+        public byte End;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → one team: one of the orders their commanders gave, and how it is going. A
+    /// team can have several at once, and each one is its own message. Sent when it changes and every
+    /// few seconds by <see cref="TeamObjectiveSystem"/>. Wire layout must match Linux headless.
+    /// </summary>
+    public struct TeamObjectiveRpc : IRpcCommand
+    {
+        /// <summary><see cref="BotTeamOrder.Id"/>. The reward and cancel buttons send it back.</summary>
+        public int OrderId;
+
+        /// <summary>1 to 4: the number shown on the list and the minimap. Never 0.</summary>
+        public byte Number;
+
+        /// <summary>AI ships working on this order right now.</summary>
+        public byte AiShips;
+
+        /// <summary>1 when the player receiving this is close enough to count as helping.</summary>
+        public byte YouHelp;
+
+        /// <summary><see cref="TeamObjectiveStatus"/> byte.</summary>
+        public byte Status;
+
+        /// <summary><see cref="BotTaskKind"/> byte. The same task the AI ships are flying.</summary>
+        public byte Task;
+
+        /// <summary><see cref="BotUpgradeNoun"/> when the task is Upgrade.</summary>
+        public byte UpgradeTarget;
+
+        /// <summary>Teammates near the goal planet right now, AI ships included.</summary>
+        public byte Helping;
+
+        /// <summary>Ships on the team.</summary>
+        public byte TeamSize;
+
+        /// <summary>Goal planet, or 0 for a goal with no planet, such as "Mine gems".</summary>
+        public int PlanetId;
+
+        /// <summary>Ship to follow or protect. 0 when unused.</summary>
+        public int SubjectNetworkId;
+
+        /// <summary>Player who gave the order.</summary>
+        public int CommanderNetworkId;
+
+        /// <summary>Seconds until the goal ends by itself.</summary>
+        public float SecondsLeft;
+
+        /// <summary>Gems players have put on this goal, all together.</summary>
+        public int Reward;
+
+        /// <summary>Gems this player was just paid. Only set with the Done status.</summary>
+        public int YourShare;
+    }
+
+    /// <summary>
+    /// [NETCODE] Client → server: a button on one of my team's orders. Either put
+    /// <see cref="TeamObjectiveRules.RewardStep"/> gems from my own bank on it, or call it off. The
+    /// server sets the amount and checks who may cancel, so a client cannot cheat with either.
+    /// </summary>
+    public struct TeamOrderCommand : IRpcCommand
+    {
+        /// <summary>Order the player was looking at. Ignored when that order is already over.</summary>
+        public int OrderId;
+
+        /// <summary>0 = add gems. 1 = cancel, which only the player who gave the order may do.</summary>
+        public byte Cancel;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → the owning team only: enemies are hitting one of your planets (its moon, its
+    /// turrets, or by landing troops). Repeats at most every few seconds per planet while it lasts.
+    /// Sent by <see cref="PlanetAttackAlertSystem"/>. Wire layout must match Linux headless.
+    /// </summary>
+    public struct PlanetUnderAttackRpc : IRpcCommand
+    {
+        /// <summary>Stable <see cref="PlanetState.PlanetId"/>.</summary>
+        public int PlanetId;
+
+        /// <summary>1 when this is the team's standing capital, which earns the siren. 0 = minimap flash only.</summary>
+        public byte IsCapital;
+    }
+
+    /// <summary>
+    /// [NETCODE] Server → all clients: a team lost its capital and is out of the match. Its other
+    /// planets just turned neutral (each one also arrives as <see cref="PlanetOwnershipChangedRpc"/>).
+    /// Sent by <see cref="CaptureSystem"/>. Wire layout must match Linux headless.
+    /// </summary>
+    public struct TeamOutRpc : IRpcCommand
+    {
+        /// <summary>The fallen team (<see cref="TeamId"/>). Its capital has the same number as planet id.</summary>
+        public byte Team;
+
+        /// <summary>Team that captured the capital.</summary>
+        public byte CapturedBy;
+
+        /// <summary>How many other planets turned neutral.</summary>
+        public byte PlanetsReleased;
     }
 
     /// <summary>
@@ -1056,7 +1309,7 @@ namespace TitanOrbit.ECS
     /// </summary>
     public struct ShipCommsCommand : IRpcCommand
     {
-        /// <summary>How many chips are live (1–5). Slots after this are ignored.</summary>
+        /// <summary>How many words there are (1–3). Slots after this are ignored.</summary>
         public byte Count;
 
         /// <summary>First keyword index. Required when <see cref="Count"/> ≥ 1.</summary>
@@ -1067,12 +1320,6 @@ namespace TitanOrbit.ECS
 
         /// <summary>Third keyword index. Ignored when <see cref="Count"/> is under 3.</summary>
         public byte K2;
-
-        /// <summary>Fourth keyword index. Ignored when <see cref="Count"/> is under 4.</summary>
-        public byte K3;
-
-        /// <summary>Fifth keyword index. Ignored when <see cref="Count"/> is under 5.</summary>
-        public byte K4;
 
         /// <summary>
         /// Audience request: 0 = All, 1 = Team, 2 = Commander. The server re-reads the
@@ -1105,20 +1352,8 @@ namespace TitanOrbit.ECS
         /// <summary>Resolved planet id for "Orange Planet" / Base. 0 when unused.</summary>
         public int PlanetId;
 
-        /// <summary>1 when the sentence fans out to every teammate (Everyone / Team).</summary>
+        /// <summary>1 when this is an order for the whole team. The server decides, whatever the client says.</summary>
         public byte Everyone;
-
-        /// <summary>Closest-in-range ships for "Us" (0 when unused).</summary>
-        public int Us0;
-
-        /// <summary>Second closest-in-range ship for "Us".</summary>
-        public int Us1;
-
-        /// <summary>Third closest-in-range ship for "Us".</summary>
-        public int Us2;
-
-        /// <summary>Fourth closest-in-range ship for "Us".</summary>
-        public int Us3;
 
         public float MeX; public float MeZ;
         public float YouX; public float YouZ;
@@ -1134,7 +1369,7 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// [NETCODE] Server → clients: one player's 1–5 keyword callout. Presentation-only
+    /// [NETCODE] Server → clients: one player's sentence of up to three words. Presentation-only
     /// on the client (<c>ShipCommsInbox</c> → chips above the hull). Not a ghost field —
     /// the sentence is ephemeral and must not pay snapshot bandwidth every tick.
     /// Team-only rows are targeted per connection; All rows use TargetConnection Null.
@@ -1144,7 +1379,7 @@ namespace TitanOrbit.ECS
         /// <summary>[NETCODE] Speaker's GhostOwner.NetworkId (from the connection, not the client).</summary>
         public int NetworkId;
 
-        /// <summary>How many chips are live (1–5).</summary>
+        /// <summary>How many words there are (1–3).</summary>
         public byte Count;
 
         /// <summary>First keyword index. See <see cref="ShipCommsCommand.K0"/>.</summary>
@@ -1155,12 +1390,6 @@ namespace TitanOrbit.ECS
 
         /// <summary>Third keyword index. See <see cref="ShipCommsCommand.K2"/>.</summary>
         public byte K2;
-
-        /// <summary>Fourth keyword index. See <see cref="ShipCommsCommand.K3"/>.</summary>
-        public byte K3;
-
-        /// <summary>Fifth keyword index. See <see cref="ShipCommsCommand.K4"/>.</summary>
-        public byte K4;
 
         /// <summary>
         /// Audience the server accepted: 0 = All, 1 = Team, 2 = Commander. Clients use
@@ -1187,20 +1416,8 @@ namespace TitanOrbit.ECS
         /// <summary>Resolved planet id. 0 when unused.</summary>
         public int PlanetId;
 
-        /// <summary>1 when the sentence fans out to every teammate (Everyone / Team).</summary>
+        /// <summary>1 when this is an order for the whole team. The server decides, whatever the client says.</summary>
         public byte Everyone;
-
-        /// <summary>Closest-in-range ships for "Us" (0 when unused).</summary>
-        public int Us0;
-
-        /// <summary>Second closest-in-range ship for "Us".</summary>
-        public int Us1;
-
-        /// <summary>Third closest-in-range ship for "Us".</summary>
-        public int Us2;
-
-        /// <summary>Fourth closest-in-range ship for "Us".</summary>
-        public int Us3;
 
         public float MeX; public float MeZ;
         public float YouX; public float YouZ;
@@ -1268,7 +1485,10 @@ namespace TitanOrbit.ECS
         /// <summary>Extra world velocity (usually ship velocity on V-dump).</summary>
         public float3 AddVelocity;
 
-        /// <summary>Burst / nudge speed multiplier. V-dump suppresses this; throw speed is in AddVelocity.</summary>
+        /// <summary>
+        /// Burst / nudge speed multiplier. Damage spills carry the hull-size ratio here.
+        /// V-dump suppresses this; throw speed is in AddVelocity.
+        /// </summary>
         public float LaunchSpeedMul;
 
         /// <summary>
@@ -1313,8 +1533,9 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// [NETCODE] Server → all clients: this SpawnId was scooped into cargo or expired.
-    /// Hide and destroy locally. Pickup fields drive the per-tint collect sting;
-    /// expiry leaves <see cref="CollectorNetworkId"/> at 0 so no collect sound plays.
+    /// Hide and destroy locally. Pickup fields drive the per-tint collect sting and the
+    /// hull-center suck-in; expiry leaves <see cref="CollectorNetworkId"/> at 0 so no
+    /// collect sound or scoop animation plays.
     /// </summary>
     public struct GemConsumedRpc : IRpcCommand
     {
@@ -1629,6 +1850,8 @@ namespace TitanOrbit.ECS
         public int Gems0;
         /// <summary>People delivered, slot 0.</summary>
         public int People0;
+        /// <summary>Gems given away that teammates used, slot 0.</summary>
+        public int Shared0;
         /// <summary>Match score, slot 0.</summary>
         public int Score0;
 
@@ -1652,6 +1875,8 @@ namespace TitanOrbit.ECS
         public int Gems1;
         /// <summary>People delivered, slot 1.</summary>
         public int People1;
+        /// <summary>Gems given away that teammates used, slot 1.</summary>
+        public int Shared1;
         /// <summary>Match score, slot 1.</summary>
         public int Score1;
 
@@ -1675,6 +1900,8 @@ namespace TitanOrbit.ECS
         public int Gems2;
         /// <summary>People delivered, slot 2.</summary>
         public int People2;
+        /// <summary>Gems given away that teammates used, slot 2.</summary>
+        public int Shared2;
         /// <summary>Match score, slot 2.</summary>
         public int Score2;
 
@@ -1698,6 +1925,8 @@ namespace TitanOrbit.ECS
         public int Gems3;
         /// <summary>People delivered, slot 3.</summary>
         public int People3;
+        /// <summary>Gems given away that teammates used, slot 3.</summary>
+        public int Shared3;
         /// <summary>Match score, slot 3.</summary>
         public int Score3;
     }
@@ -2006,7 +2235,7 @@ namespace TitanOrbit.ECS
 
     /// <summary>
     /// [NETCODE] Server → the owning client, once when a ship↔ship contact starts.
-    /// Carries the other hull's pre-collision velocity and masses so resim can run
+    /// Carries the other hull's pre-collision velocity and mass so resim can run
     /// the same velocity impulse. It does not correct position. Not sent again on
     /// later ticks of that overlap.
     /// </summary>
@@ -2018,11 +2247,8 @@ namespace TitanOrbit.ECS
         /// <summary>Other hull's planar velocity at contact, before the bounce impulse.</summary>
         public float3 OtherVelocity;
 
-        /// <summary>Movement mass of the other hull at contact. The impulse uses ramming mass.</summary>
-        public float OtherMovementMass;
-
-        /// <summary>Ramming mass used for the other hull's half of the bounce impulse.</summary>
-        public float OtherRammingMass;
+        /// <summary>Hull + cargo mass of the other ship, for its half of the bounce impulse.</summary>
+        public float OtherMass;
     }
 
     /// <summary>

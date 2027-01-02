@@ -13,9 +13,9 @@ namespace TitanOrbit.Simulation
     public static class PlanetPopulationMath
     {
         /// <summary>
-        /// [TITAN-ORBIT] Seconds to pause passive growth after a hostile people unload.
-        /// Each new attack restamps the timer, so regen cannot restart until 3 seconds
-        /// after the last hit.
+        /// [TITAN-ORBIT] Seconds a planet waits before passive growth starts again. The count
+        /// starts at the last hostile people unload or when the last enemy ship leaves the orbit
+        /// ring, whichever is later, so nothing grows while an enemy is in orbit.
         /// </summary>
         public const float PopulationGrowthPauseAfterAttackSeconds = 3f;
 
@@ -62,7 +62,7 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Effective population cap after the flat per-link bonus.
         /// Matches server growth: <c>round(baseMax × (1 + bonusFraction))</c>, at least 1.
-        /// <paramref name="connectionBonusFraction"/> is <c>0.10 × link count</c> (four links = +40%).
+        /// <paramref name="connectionBonusFraction"/> is <c>0.20 × link count</c> (four links = +80%).
         /// </summary>
         /// <param name="planetSize">World/visual scale of the planet (minimum 0.25).</param>
         /// <param name="planetLevel">Planet level (minimum 1).</param>
@@ -76,7 +76,7 @@ namespace TitanOrbit.Simulation
             int planetLevel,
             float connectionBonusFraction)
         {
-            // --- Base cap × (1 + 10% per link) ---
+            // --- Base cap × (1 + 20% per link) ---
             // [TITAN-ORBIT] Same formula as PlanetPopulationGrowthSystem — keep label + sim in sync.
             int baseMax = GetMaxPopulation(planetSize, planetLevel);
             float bonus = math.max(0f, connectionBonusFraction);

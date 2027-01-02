@@ -188,6 +188,10 @@ namespace TitanOrbit.ECS
             ref var current = ref UnsafeUtility.AsRef<ShipKinematics>(currentData.ToPointer());
             ref var previous = ref UnsafeUtility.AsRef<ShipKinematics>(previousData.ToPointer());
 
+            // A ship hit this client had not shown yet. Easing a bounce in is what makes it feel soft.
+            if (ShipDeterministicTickSystem.IsNewerHit(current.ShipHits, previous.ShipHits))
+                return;
+
             float3 delta = current.Velocity - previous.Velocity;
             delta.y = 0f;
             float speed = math.length(delta);

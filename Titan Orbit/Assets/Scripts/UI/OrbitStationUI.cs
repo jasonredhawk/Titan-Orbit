@@ -453,6 +453,7 @@ namespace TitanOrbit.UI
 
         private GameObject moonDockCenterBackdrop;
         private RectTransform moonDockSplitRow;
+        private OrbitMenuTitleBar _moonDockTitleBar;
         private RectTransform moonDockSidebarHost;
         private RectTransform moonDockMainHost;
         /// <summary>Dark plate over SHIPS / GEAR / CARDS until this planet's one ad completes.</summary>
@@ -467,7 +468,24 @@ namespace TitanOrbit.UI
         private RectTransform moonDockCenterGearHost;
         private ScrollRect moonDockGearScroll;
         private RectTransform moonDockCenterShipsHost;
+        // --- Orbit Menu frame, as fractions of the screen ---
+        // Top to bottom: margin, title bar, gap, panels, margin. The two margins are equal.
+        /// <summary>Empty strip above the title bar and below the panels.</summary>
+        const float MoonDockScreenMargin = 0.03f;
+        const float MoonDockPanelBottom = MoonDockScreenMargin;
+        const float MoonDockPanelTop = 0.91f;
+        const float MoonDockTitleBottom = 0.92f;
+        const float MoonDockTitleTop = 1f - MoonDockScreenMargin;
+        /// <summary>Right edge of the title bar and the panels. The × lines up with it.</summary>
+        const float MoonDockPanelRight = 0.96f;
+        const float MoonDockPanelLeft = 0.04f;
+        /// <summary>Name of this screen, as the player reads it in the title bar.</summary>
+        const string OrbitMenuTitle = "Orbit Menu";
         private Button moonDockCloseButton;
+        /// <summary>Plate alpha before the button's own normal / hover / pressed tint.</summary>
+        const float MoonDockClosePlateAlpha = 0.5f;
+        /// <summary>The × glyph. Scales with the button on touch play.</summary>
+        TextMeshProUGUI _moonDockCloseLabel;
         private Transform _moonDockSavedSlotPanelParent;
         private int _moonDockSavedSlotPanelSibling;
         private Transform _moonDockSavedEquipmentPanelParent;
@@ -3077,7 +3095,7 @@ namespace TitanOrbit.UI
         /// <param name="bgImage">Card background image.</param>
         /// <param name="titleText">Item name (or "Empty").</param>
         /// <param name="descText">Unused on compact cards — kept for array wiring compatibility (hidden).</param>
-        /// <param name="deleteButton">Top-left ×. One click discards that gear row with no confirm dialog.</param>
+        /// <param name="deleteButton">Top-left ×. One click sells that gear row back for half its purchase price.</param>
         /// <param name="slotUi">Runtime refs for refresh.</param>
         private void CreateSidebarEquipmentSlotCard(
             Transform gridParent,
@@ -3255,7 +3273,7 @@ namespace TitanOrbit.UI
                 MoonDockEquipmentPowerBarPairGap,
                 trackWidth);
 
-            // --- Delete × (layout-ignored overlay). Click discards the row immediately. ---
+            // --- Sell × (layout-ignored overlay). Click sells the row back for half price. ---
             var delGo = new GameObject("Delete");
             delGo.transform.SetParent(boxRoot.transform, false);
             var delRt = delGo.AddComponent<RectTransform>();
@@ -4632,8 +4650,7 @@ namespace TitanOrbit.UI
                     ApplyGearCardLevel(card.levelText, shipLevel);
                     if (componentEntry != null)
                     {
-                        if (!weapon)
-                            gearRole = GearStorePrimaryContext.Classify(componentEntry);
+                        gearRole = GearStorePrimaryContext.Classify(componentEntry);
                         gearAccent = ShipAbilityCategoryColors.GetPowerBreakdownStatColorForHud(
                             ShipComponentStoreData.GetAbilityColorStatIndex(componentEntry), 0.92f);
                         GearCardStripes stripes = StripesForComponent(componentEntry);
@@ -4645,10 +4662,10 @@ namespace TitanOrbit.UI
                     {
                         ResolveOldPrimary(
                             componentEntry, shipLevel, family, ResolveStoreFamilyBulletBankIndex(),
-                            out bool hasDisplaced, out bool oldIsThisCard, out ShipComponentAbilityStats oldAdjusted);
+                            out bool hasDisplaced, out ShipComponentAbilityStats oldAdjusted);
                         ApplyEquipmentCardAbilityDescription(
                             card.descriptionText, componentEntry, shipLevel, family, gearRole,
-                            hasDisplaced, oldAdjusted, oldIsThisCard);
+                            hasDisplaced, oldAdjusted);
                     }
                     if (weapon)
                         ApplyGearUnderTitleCaption(
@@ -4743,8 +4760,9 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Fills the visible GEAR scroll for one hull family.
-        /// Drones, rockets, and mines go in the top block. Hull components go underneath,
+        /// Drones, rockets, and mines go in the top block. Ship components go underneath,
         /// ordered like the ship ability list: offense, health, energy, movement, cargo.
+        /// Hull parts are left out (<see cref="ShipComponentStoreData.IsSoldInOrbitMenu"/>).
         /// Runs when a family grid is first built and again when the card layout version changes.
         /// </summary>
         private void RebuildMoonDockEquipmentStore(ShipFamilyDefinition family)
@@ -4752,7 +4770,7 @@ namespace TitanOrbit.UI
             if (_moonDockStoreGridContent == null)
                 return;
 
-            // --- Drones, rockets, mines, then hull parts ---
+            // --- Drones, rockets, mines, then ship parts ---
             // A cached family may still be one flat grid. Split it before parenting cards,
             // or the section headers would be treated as extra tiles.
             EnsureMoonDockGearSplitGrids();
@@ -4780,8 +4798,9 @@ namespace TitanOrbit.UI
                 var sorted = new List<ShipFamilyComponentEntry>();
                 for (int i = 0; i < family.components.Count; i++)
                 {
-                    if (family.components[i] != null)
-                        sorted.Add(family.components[i]);
+                    ShipFamilyComponentEntry entry = family.components[i];
+                    if (entry != null && ShipComponentStoreData.IsSoldInOrbitMenu(entry.componentId))
+                        sorted.Add(entry);
                 }
                 // Same pair order as the ship ability bar. Name is only a tie-break inside a pair.
                 sorted.Sort(CompareMoonDockGearCards);
@@ -5269,8 +5288,6 @@ namespace TitanOrbit.UI
 
             ShipComponentStackAggregation.GearCardRole gearRole = GearStorePrimaryContext.Classify(entry);
             bool weapon = ShipComponentAbilityStats.IsWeaponComponent(entry.componentId);
-            if (weapon)
-                gearRole = ShipComponentStackAggregation.GearCardRole.Unclassified;
             if (titleTmp != null)
                 titleTmp.text = ShipComponentStoreData.GetDisplayName(entry);
             ApplyGearCardLevel(root.transform.Find("CardHeader/TitleRow/Level")?.GetComponent<TextMeshProUGUI>(), shipLevel);
@@ -5278,10 +5295,10 @@ namespace TitanOrbit.UI
             ApplyGearCardStripes(root, stripes);
             ResolveOldPrimary(
                 entry, shipLevel, family, familyBank,
-                out bool hasDisplaced, out bool oldIsThisCard, out ShipComponentAbilityStats oldAdjusted);
+                out bool hasDisplaced, out ShipComponentAbilityStats oldAdjusted);
             if (descriptionTmp != null)
                 ApplyEquipmentCardAbilityDescription(
-                    descriptionTmp, entry, shipLevel, family, gearRole, hasDisplaced, oldAdjusted, oldIsThisCard);
+                    descriptionTmp, entry, shipLevel, family, gearRole, hasDisplaced, oldAdjusted);
             if (weapon)
                 ApplyGearUnderTitleCaption(
                     roleTmp,
@@ -5964,6 +5981,52 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
+        /// Half the gems this equipped row cost, shown on the owned gear card so the
+        /// × button reads as a sell-back. Uses the stamped purchase price when present.
+        /// </summary>
+        static string FormatEquippedGearSellBack(in EquippedEquipmentEntry entry)
+        {
+            // --- Paid amount ---
+            // Stamped free-gear buys stay 0. Older rows without a stamp fall back to catalog.
+            float paid = GearSellBackLogic.ResolvePaidGems(
+                entry.paidGemsStamped,
+                entry.paidGems,
+                entry.ItemType,
+                entry.ComponentId,
+                entry.itemLevel);
+            return GearSellBackLogic.FormatSellBackCaption(GearSellBackLogic.RefundGems(paid));
+        }
+
+        /// <summary>
+        /// Appends the sell-back caption to a loadout stats line, e.g. <c>Lv 3 · PWR 40 · Sell 100g</c>.
+        /// </summary>
+        static string AppendSellBackCaption(string statsLine, in EquippedEquipmentEntry entry)
+        {
+            string sell = FormatEquippedGearSellBack(entry);
+            if (string.IsNullOrEmpty(statsLine))
+                return sell;
+            return statsLine + " · " + sell;
+        }
+
+        /// <summary>
+        /// Adds the sell-back caption onto the second line of a two-line loadout meta
+        /// string from <see cref="FormatEquippedComponentMeta"/>.
+        /// </summary>
+        static string AppendSellBackToMeta(string meta, in EquippedEquipmentEntry entry)
+        {
+            if (string.IsNullOrEmpty(meta))
+                return FormatEquippedGearSellBack(entry);
+
+            int breakAt = meta.LastIndexOf('\n');
+            if (breakAt < 0)
+                return AppendSellBackCaption(meta, entry);
+
+            string origin = meta.Substring(0, breakAt);
+            string stats = meta.Substring(breakAt + 1);
+            return JoinOriginAndStats(origin, AppendSellBackCaption(stats, entry));
+        }
+
+        /// <summary>
         /// First glance line on an owned loadout card: planet name, and when the row
         /// fires a planet gun, that bullet type after a middle dot.
         /// Either half may be missing (older gear, or a non-weapon).
@@ -6076,7 +6139,7 @@ namespace TitanOrbit.UI
         /// If that body is not in the ghost set, the name is still deterministic from
         /// the id (homes under 100, neutrals from 100 up).
         /// </summary>
-        static string ResolveGearSourcePlanetName(int planetId)
+        internal static string ResolveGearSourcePlanetName(int planetId)
         {
             if (planetId <= 0)
                 return string.Empty;
@@ -6248,8 +6311,8 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Caption under the part name. Primary is the best of that type, or the
-        /// card that would become it. Extra is every other piece of the type.
+        /// Caption under the part name. Primary is a part that would beat the best of its
+        /// type already on the ship. Extra is every other piece, including one already owned.
         /// Weapons use this same line for the bullet type instead.
         /// </summary>
         private static void ApplyGearRoleLabel(
@@ -6292,10 +6355,9 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// The owned primary of this card’s type. When that piece is a different part,
-        /// <paramref name="adjusted"/> is its post-bonus total. When it is this card,
-        /// <paramref name="oldIsThisCard"/> is set and the grid uses this card’s own total
-        /// so OLD still prints even though it matches.
+        /// The owned primary of this card’s type, for the OLD column of an upgrade.
+        /// <paramref name="adjusted"/> is its post-bonus total, including the prefab scale
+        /// of a hull part.
         /// </summary>
         private static void ResolveOldPrimary(
             ShipFamilyComponentEntry entry,
@@ -6303,22 +6365,14 @@ namespace TitanOrbit.UI
             ShipFamilyDefinition family,
             int bankIndex,
             out bool hasDisplaced,
-            out bool oldIsThisCard,
             out ShipComponentAbilityStats adjusted)
         {
             hasDisplaced = false;
-            oldIsThisCard = false;
             adjusted = default;
             if (entry == null
                 || !GearStorePrimaryContext.TryGetOwnedPrimary(
                     entry, out string oldId, out ShipComponentAbilityStats raw, out ShipFamilySpecialBonuses fleet))
                 return;
-
-            if (string.Equals(oldId, entry.componentId, System.StringComparison.OrdinalIgnoreCase))
-            {
-                oldIsThisCard = true;
-                return;
-            }
 
             ShipFamilyComponentEntry oldEntry = null;
             if (family == null || !family.TryGetComponentEntry(oldId, out oldEntry) || oldEntry == null)
@@ -6337,15 +6391,14 @@ namespace TitanOrbit.UI
             int planetOrHullBankIndex = -1,
             ShipComponentStackAggregation.GearCardRole role = ShipComponentStackAggregation.GearCardRole.Unclassified,
             bool hasDisplacedPrimary = false,
-            ShipComponentAbilityStats displacedAdjusted = default,
-            bool oldPrimaryIsThisCard = false)
+            ShipComponentAbilityStats displacedAdjusted = default)
         {
             // [TITAN-ORBIT] Compact Extra Level list (family muls already baked into the numbers).
             // BEST keeps the full part. EACH prints PerExtra × ship level after the moon roll.
             // Primary OLD is always shown. DLTA is the post-bonus total minus that old value.
             return ShipComponentStoreData.BuildAbilityDescriptionRichText(
                 entry, shipLevel, family, maxLines, planetOrHullBankIndex, role,
-                hasDisplacedPrimary, displacedAdjusted, oldPrimaryIsThisCard,
+                hasDisplacedPrimary, displacedAdjusted,
                 includeBulletTypeLine: false);
         }
 
@@ -6362,8 +6415,7 @@ namespace TitanOrbit.UI
             ShipFamilyDefinition family = null,
             ShipComponentStackAggregation.GearCardRole role = ShipComponentStackAggregation.GearCardRole.Unclassified,
             bool hasDisplacedPrimary = false,
-            ShipComponentAbilityStats displacedAdjusted = default,
-            bool oldPrimaryIsThisCard = false)
+            ShipComponentAbilityStats displacedAdjusted = default)
         {
             if (descriptionTmp == null)
                 return;
@@ -6377,8 +6429,7 @@ namespace TitanOrbit.UI
             descriptionTmp.text = entry != null
                 ? BuildMoonDockComponentStatRichText(
                     entry, shipLevel, family, planetOrHullBankIndex: ResolveStoreFamilyBulletBankIndex(), role: role,
-                    hasDisplacedPrimary: hasDisplacedPrimary, displacedAdjusted: displacedAdjusted,
-                    oldPrimaryIsThisCard: oldPrimaryIsThisCard)
+                    hasDisplacedPrimary: hasDisplacedPrimary, displacedAdjusted: displacedAdjusted)
                 : string.Empty;
             descriptionTmp.ForceMeshUpdate(true);
 
@@ -7398,14 +7449,16 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Drops one piece of gear from the left Orbit Menu list the moment the player
-        /// taps that row's delete button. There is no confirm dialog — the click is the discard.
-        /// The dedicated server still owns the loadout; this only asks it to remove
-        /// that slot via <see cref="OrbitStationShipView.RemoveEquipmentServerRpc"/>.
+        /// Sells one piece of gear from the left Orbit Menu list the moment the player
+        /// taps that row's × button. There is no confirm dialog — the click is the sale.
+        /// The dedicated server still owns the loadout and the gem bank; this only asks
+        /// it to sell that slot via <see cref="OrbitStationShipView.RemoveEquipmentServerRpc"/>.
+        /// A 200-gem engine returns 100 contributed gems.
         /// </summary>
         /// <param name="slotIndex">Index into the docked ship's equipped-gear list (filled rows only).</param>
         private void RemoveEquippedGearImmediately(int slotIndex)
         {
+            // --- Guard ---
             if (currentShip == null || slotIndex < 0)
                 return;
 
@@ -7414,7 +7467,13 @@ namespace TitanOrbit.UI
                 return;
 
             // Display row is not the buffer index once destroyed drones are hidden.
+            // [NETCODE] Server removes the row and credits half the stamped purchase price.
             currentShip.RemoveEquipmentServerRpc(equipment[slotIndex].bufferIndex);
+
+            // Refresh the contributed bank so the store header shows the sell-back gems.
+            pendingGemsRequest = true;
+            if (HomePlanetStoreSystem.Instance != null)
+                HomePlanetStoreSystem.Instance.RequestContributedGemsServerRpc();
         }
 
         private void RefreshSlots()
@@ -7742,7 +7801,8 @@ namespace TitanOrbit.UI
                             : string.Empty;
                         string planetName = ResolveEquippedGearPlanetName(entry, componentFamily);
                         equipmentDescTexts[i].text = JoinOriginAndStats(
-                            FormatLoadoutOriginLine(planetName, bullet), stats);
+                            FormatLoadoutOriginLine(planetName, bullet),
+                            AppendSellBackCaption(stats, entry));
                     }
                     else
                     {
@@ -7768,7 +7828,7 @@ namespace TitanOrbit.UI
 
                         equipmentDescTexts[i].text = JoinOriginAndStats(
                             FormatLoadoutOriginLine(planetName, bullet),
-                            stats);
+                            AppendSellBackCaption(stats, entry));
                     }
                 }
                 if (equipmentChargeTexts != null && i < equipmentChargeTexts.Length && equipmentChargeTexts[i] != null)
@@ -8082,8 +8142,10 @@ namespace TitanOrbit.UI
                     int sourceBank = ResolveEquippedComponentBulletBank(entry, family);
                     float power = ShipComponentStoreData.GetComponentPowerScore(
                         componentEntry, componentLevel, family, sourceBank);
-                    slotUi.sublineText.text = FormatEquippedComponentMeta(
-                        componentEntry, family, componentLevel, power, sourceBank, planetName);
+                    slotUi.sublineText.text = AppendSellBackToMeta(
+                        FormatEquippedComponentMeta(
+                            componentEntry, family, componentLevel, power, sourceBank, planetName),
+                        entry);
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsDrone(itemType))
@@ -8097,27 +8159,31 @@ namespace TitanOrbit.UI
                         : $"{entry.remainingCharges}/{maxHp} HP";
                     string origin = FormatLoadoutOriginLine(
                         planetName, ResolveDroneBulletTypeName(entry, family));
-                    slotUi.sublineText.text = JoinOriginAndStats(origin, hpLine);
+                    slotUi.sublineText.text = JoinOriginAndStats(
+                        origin, AppendSellBackCaption(hpLine, entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsRocket(itemType))
                 {
                     int rocketLevel = entry.itemLevel > 0 ? entry.itemLevel : 1;
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"Lv.{rocketLevel} · \u00d7{entry.remainingCharges}");
+                        planetName,
+                        AppendSellBackCaption($"Lv.{rocketLevel} · \u00d7{entry.remainingCharges}", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && StoreItemData.IsMine(itemType))
                 {
                     int mineLevel = entry.itemLevel > 0 ? entry.itemLevel : 1;
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"Lv.{mineLevel} · \u00d7{entry.remainingCharges}");
+                        planetName,
+                        AppendSellBackCaption($"Lv.{mineLevel} · \u00d7{entry.remainingCharges}", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else if (filled && !entry.IsShipComponent)
                 {
                     slotUi.sublineText.text = JoinOriginAndStats(
-                        planetName, $"\u00d7{entry.remainingCharges} charges");
+                        planetName,
+                        AppendSellBackCaption($"\u00d7{entry.remainingCharges} charges", entry));
                     slotUi.sublineText.gameObject.SetActive(true);
                 }
                 else
@@ -8512,6 +8578,7 @@ namespace TitanOrbit.UI
         {
             if (_moonDockChromeReady && moonDockCenterBackdrop != null)
             {
+                EnsureMoonDockTitleBarExists();
                 EnsureMoonDockCloseButtonExists();
                 CreateMoonDockGearHost();
                 return;
@@ -8529,8 +8596,8 @@ namespace TitanOrbit.UI
 
             moonDockSplitRow = new GameObject("MoonDockSplitRow").AddComponent<RectTransform>();
             moonDockSplitRow.SetParent(moonDockCenterBackdrop.transform, false);
-            moonDockSplitRow.anchorMin = new Vector2(0.04f, 0.06f);
-            moonDockSplitRow.anchorMax = new Vector2(0.96f, 0.94f);
+            moonDockSplitRow.anchorMin = new Vector2(MoonDockPanelLeft, MoonDockPanelBottom);
+            moonDockSplitRow.anchorMax = new Vector2(MoonDockPanelRight, MoonDockPanelTop);
             moonDockSplitRow.offsetMin = moonDockSplitRow.offsetMax = Vector2.zero;
             var splitHlg = moonDockSplitRow.gameObject.AddComponent<HorizontalLayoutGroup>();
             splitHlg.spacing = 10f;
@@ -8613,7 +8680,7 @@ namespace TitanOrbit.UI
             cardsVlg.childControlHeight = true;
             cardsVlg.childForceExpandWidth = true;
             cardsVlg.childForceExpandHeight = true;
-            cardsVlg.padding = new RectOffset(20, 20, 16, 20);
+            cardsVlg.padding = new RectOffset(20, 20, 18, 18);
             var cardsFitter = moonDockCenterCardsHost.gameObject.AddComponent<ContentSizeFitter>();
             cardsFitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             cardsFitter.horizontalFit = ContentSizeFitter.FitMode.Unconstrained;
@@ -8640,9 +8707,10 @@ namespace TitanOrbit.UI
             shipsHostVlg.childControlHeight = true;
             shipsHostVlg.childForceExpandWidth = true;
             shipsHostVlg.childForceExpandHeight = true;
-            shipsHostVlg.padding = new RectOffset(12, 12, 10, 22);
+            shipsHostVlg.padding = new RectOffset(12, 12, 16, 16);
             shipsHostVlg.spacing = 4f;
 
+            EnsureMoonDockTitleBarExists();
             EnsureMoonDockCloseButtonExists();
 
             _moonDockChromeReady = true;
@@ -8701,9 +8769,52 @@ namespace TitanOrbit.UI
             gearVlg.childControlHeight = true;
             gearVlg.childForceExpandWidth = true;
             gearVlg.childForceExpandHeight = true;
-            gearVlg.padding = new RectOffset(16, 16, 12, 16);
+            gearVlg.padding = new RectOffset(16, 16, 14, 14);
             moonDockGearScroll.content = moonDockCenterGearHost;
             gearScrollGo.SetActive(false);
+        }
+
+        /// <summary>
+        /// "Orbit Menu" title bar above the dock and the main panel.
+        /// It stays up on SHIPS, GEAR, and CARDS.
+        /// </summary>
+        private void EnsureMoonDockTitleBarExists()
+        {
+            if (moonDockCenterBackdrop == null || moonDockSplitRow == null || _moonDockTitleBar != null)
+                return;
+
+            SpinCardShiftVisuals visuals = GetSpinCardShiftVisuals();
+            TMP_FontAsset font = visuals != null && visuals.rajdhaniBold != null
+                ? visuals.rajdhaniBold
+                : ShipStatTooltipChrome.ResolveRajdhani();
+            _moonDockTitleBar = OrbitMenuTitleBar.Build(moonDockCenterBackdrop.transform, OrbitMenuTitle, font);
+            var bar = (RectTransform)_moonDockTitleBar.transform;
+            bar.anchorMin = new Vector2(MoonDockPanelLeft, MoonDockTitleBottom);
+            bar.anchorMax = new Vector2(MoonDockPanelRight, MoonDockTitleTop);
+            bar.offsetMin = bar.offsetMax = Vector2.zero;
+            // Right after the panels, so the × at the end of this bar still draws on top.
+            bar.SetSiblingIndex(moonDockSplitRow.GetSiblingIndex() + 1);
+        }
+
+        /// <summary>
+        /// Lights the title bar and its × in the player's team color.
+        /// Runs on every open: the menu is built before the player has a team, and the team can
+        /// change between matches.
+        /// </summary>
+        void ApplyMoonDockTeamColor()
+        {
+            if (_moonDockTitleBar == null)
+                return;
+
+            _moonDockTitleBar.SetTeam(ClientTeamFlowState.ResolvePresentationTeam(
+                currentShip != null ? TeamManager.ToTeamId(currentShip.ShipTeam) : TeamId.None));
+
+            if (moonDockCloseButton != null && moonDockCloseButton.targetGraphic != null)
+            {
+                Color plate = _moonDockTitleBar.AccentColor;
+                plate.a = MoonDockClosePlateAlpha;
+                moonDockCloseButton.targetGraphic.color = plate;
+            }
         }
 
         private void EnsureMoonDockCloseButtonExists()
@@ -8712,18 +8823,17 @@ namespace TitanOrbit.UI
 
             var go = new GameObject("MoonDockClose");
             go.transform.SetParent(moonDockCenterBackdrop.transform, false);
-            var rt = go.AddComponent<RectTransform>();
-            rt.anchorMin = new Vector2(1f, 1f);
-            rt.anchorMax = new Vector2(1f, 1f);
-            rt.pivot = new Vector2(1f, 1f);
-            rt.anchoredPosition = new Vector2(-14f, -12f);
-            rt.sizeDelta = new Vector2(44f, 44f);
+            go.AddComponent<RectTransform>();
             var img = go.AddComponent<Image>();
-            img.color = new Color(0.12f, 0.14f, 0.2f, 0.94f);
+            // See-through, so the title bar's right brackets frame the button.
+            // ApplyMoonDockTeamColor sets the hue.
+            img.color = new Color(1f, 1f, 1f, MoonDockClosePlateAlpha);
             if (buttonSprite != null) { img.sprite = buttonSprite; img.type = Image.Type.Sliced; }
             moonDockCloseButton = go.AddComponent<Button>();
             var colors = moonDockCloseButton.colors;
-            colors.highlightedColor = new Color(1.05f, 1.05f, 1.08f, 1f);
+            colors.normalColor = colors.selectedColor = new Color(1f, 1f, 1f, 0.3f);
+            colors.highlightedColor = new Color(1f, 1f, 1f, 0.8f);
+            colors.pressedColor = Color.white;
             moonDockCloseButton.colors = colors;
             moonDockCloseButton.onClick.AddListener(CloseMoonDockMenu);
             var textGo = new GameObject("Text");
@@ -8735,12 +8845,57 @@ namespace TitanOrbit.UI
             tr.offsetMax = Vector2.zero;
             var tmp = textGo.AddComponent<TextMeshProUGUI>();
             tmp.text = "\u00d7";
-            tmp.fontSize = 28f;
             tmp.fontStyle = FontStyles.Bold;
             tmp.alignment = TextAlignmentOptions.Center;
             tmp.color = new Color(0.92f, 0.94f, 0.98f, 1f);
             tmp.raycastTarget = false;
             if (fontAsset != null) tmp.font = fontAsset;
+            _moonDockCloseLabel = tmp;
+            ApplyMoonDockCloseButtonLayout();
+        }
+
+        /// <summary>
+        /// Centers the × in the right end of the title bar instead of in the screen corner,
+        /// where a thumb cannot reach it. Touch play also gets a wider button and a hit pad
+        /// that covers the empty strips above, below and beside the bar.
+        /// Runs on every open because the safe area flips when the phone is turned around.
+        /// </summary>
+        void ApplyMoonDockCloseButtonLayout()
+        {
+            if (moonDockCloseButton == null)
+                return;
+
+            bool touch = TitanOrbit.Shared.TitanOrbitTouchPlay.IsActive;
+
+            // --- Anchor: end of the bar, or the notch / rounded corner if that reaches further in ---
+            float safeRight = Mathf.Clamp01(Screen.safeArea.xMax / Mathf.Max(1f, Screen.width));
+            float right = Mathf.Min(MoonDockPanelRight, safeRight);
+
+            // Same inset above, below and beside the ×, so it sits evenly in the bar.
+            const float inset = OrbitMenuTitleBar.BracketInset;
+            var rt = (RectTransform)moonDockCloseButton.transform;
+            rt.anchorMin = new Vector2(right, MoonDockTitleBottom);
+            rt.anchorMax = new Vector2(right, MoonDockTitleTop);
+            rt.pivot = new Vector2(1f, 0.5f);
+            rt.anchoredPosition = new Vector2(-inset, 0f);
+            rt.sizeDelta = new Vector2(touch ? 96f : 44f, -2f * inset);
+
+            // [UNITY] raycastPadding is left, bottom, right, top. Negative grows the hit area.
+            // It stops at the panel's top edge so it never steals a tap from the card underneath.
+            if (moonDockCloseButton.targetGraphic != null)
+            {
+                float screenHeight = moonDockCenterBackdrop != null
+                    ? ((RectTransform)moonDockCenterBackdrop.transform).rect.height
+                    : 0f;
+                float above = (1f - MoonDockTitleTop) * screenHeight + inset;
+                float below = (MoonDockTitleBottom - MoonDockPanelTop) * screenHeight + inset;
+                moonDockCloseButton.targetGraphic.raycastPadding = touch
+                    ? new Vector4(-20f, -below, -28f, -above)
+                    : Vector4.zero;
+            }
+
+            if (_moonDockCloseLabel != null)
+                _moonDockCloseLabel.fontSize = touch ? 40f : 30f;
         }
 
         private void EnterMoonDockLayout()
@@ -8971,7 +9126,8 @@ namespace TitanOrbit.UI
             if (cardsVlg != null)
             {
                 cardsVlg.spacing = 8f;
-                cardsVlg.padding = new RectOffset(20, 20, 10, 16);
+                // The tab under this adds 8 more at the bottom, so both ends come to 17.
+                cardsVlg.padding = new RectOffset(20, 20, 17, 9);
                 cardsVlg.childAlignment = TextAnchor.UpperCenter;
                 cardsVlg.childForceExpandHeight = true;
             }
@@ -9588,6 +9744,8 @@ namespace TitanOrbit.UI
             if (gear && moonDockGearScroll != null) moonDockGearScroll.verticalNormalizedPosition = 1f;
             if (moonDockCenterBackdrop != null) moonDockCenterBackdrop.transform.SetAsLastSibling();
             if (moonDockCloseButton != null) moonDockCloseButton.transform.SetAsLastSibling();
+            ApplyMoonDockCloseButtonLayout();
+            ApplyMoonDockTeamColor();
             ApplyMoonDockShipTreeRowLayout();
             // --- Hover trays + STAT TELEMETRY overlay ---
             // [UNITY] Canvas.ForceUpdateCanvases rebuilds every canvas in the game

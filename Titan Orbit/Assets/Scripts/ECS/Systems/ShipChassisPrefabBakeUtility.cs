@@ -82,6 +82,84 @@ namespace TitanOrbit.ECS
             return dst.Count > 0;
         }
 
+        /// <summary>
+        /// Hull-root-local muzzle positions after the ship's parts have grown, in the order of a
+        /// weapon buffer sorted by <c>CannonIndex</c>. False when the prefab has no weapons.
+        /// </summary>
+        public static bool TryGetGrownWeaponPositions(
+            GameObject chassisPrefab,
+            string familyPrefix,
+            in ShipAttributeUpgradeState growthSteps,
+            ShipComponentStoreVisualScaleLogic.StoreVisualScaleFactors storeFactors,
+            List<float3> dst)
+        {
+            dst.Clear();
+            var mounts = new List<ShipWeaponMountBakeData>(8);
+            if (!TryBakeWeaponMounts(chassisPrefab, mounts))
+                return false;
+
+            // Same walk and pose source as BakeWeaponMounts, so index i is the same barrel.
+            Transform root = chassisPrefab.transform;
+            var points = new List<Transform>(8);
+            CollectDistinctWeaponBodies(root, points);
+            if (points.Count != mounts.Count)
+                return false;
+
+            var authorings = root.GetComponentsInChildren<ShipWeaponMountAuthoring>(true);
+            for (int i = 0; i < points.Count; i++)
+            {
+                ShipWeaponMountAuthoring auth = FindAuthoringForWeaponBody(root, points[i], authorings);
+                if (auth != null)
+                    points[i] = auth.transform;
+            }
+
+            ShipComponentAttributeScaleLogic.MeasureGrownPositions(
+                root, familyPrefix, growthSteps, storeFactors, points, dst);
+
+            // Stable, like SortWeaponMountBufferByCannonIndex.
+            for (int i = 1; i < mounts.Count; i++)
+            {
+                for (int j = i; j > 0 && mounts[j - 1].CannonIndex > mounts[j].CannonIndex; j--)
+                {
+                    (mounts[j - 1], mounts[j]) = (mounts[j], mounts[j - 1]);
+                    (dst[j - 1], dst[j]) = (dst[j], dst[j - 1]);
+                }
+            }
+
+            return true;
+        }
+
+        /// <summary>
+        /// Hull-root-local tractor beam positions after the ship's parts have grown, in wing buffer
+        /// order. False when the prefab has no wings (its one beam stays at the hull center).
+        /// </summary>
+        public static bool TryGetGrownWingPositions(
+            GameObject chassisPrefab,
+            string familyPrefix,
+            in ShipAttributeUpgradeState growthSteps,
+            ShipComponentStoreVisualScaleLogic.StoreVisualScaleFactors storeFactors,
+            List<float3> dst)
+        {
+            dst.Clear();
+            Transform root = chassisPrefab.transform;
+            var points = new List<Transform>(8);
+            CollectDistinctWingBodies(root, points);
+            if (points.Count == 0)
+                return false;
+
+            var authorings = root.GetComponentsInChildren<ShipWingTractorBeamAuthoring>(true);
+            for (int i = 0; i < points.Count; i++)
+            {
+                ShipWingTractorBeamAuthoring auth = FindAuthoringForWingBody(root, points[i], authorings);
+                if (auth != null)
+                    points[i] = auth.transform;
+            }
+
+            ShipComponentAttributeScaleLogic.MeasureGrownPositions(
+                root, familyPrefix, growthSteps, storeFactors, points, dst);
+            return true;
+        }
+
         static bool TryCopyCachedWeaponMounts(GameObject chassisPrefab, List<ShipWeaponMountBakeData> dst)
         {
             if (!WeaponMountBakeCache.TryGetValue(chassisPrefab.GetInstanceID(), out var cached))

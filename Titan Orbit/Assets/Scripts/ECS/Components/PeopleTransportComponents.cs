@@ -69,26 +69,19 @@ namespace TitanOrbit.ECS
         public byte Team;
 
         /// <summary>
-        /// Escort seat this hop homes on. A new load parks here on consume.
-        /// A merge load homes on the parked capsule it joins and does not own the seat.
+        /// Escort seat this hop homes on, chosen once at launch. It never changes in
+        /// flight, so the sphere always flies to the spot it set out for. A new load parks
+        /// here on consume. A merge load homes on the capsule it joins and does not own the seat.
         /// Unload hops launch from this seat.
         /// </summary>
         public byte SeatId;
 
         /// <summary>
         /// 1 when this load reserved a new in-flight seat. Abort and shot-down
-        /// must free that seat. 0 when the hop is joining a parked capsule —
+        /// must free that seat. 0 when the hop is joining another sphere's capsule —
         /// removing <see cref="SeatId"/> would delete the escort it is flying into.
         /// </summary>
         public byte OwnsSeat;
-
-        /// <summary>
-        /// Crew committed ahead of this load when its seat was chosen: people
-        /// already aboard plus earlier planet→ship hops. The next sphere uses a
-        /// higher total, so it does not chase a capsule those hops are about to
-        /// fill. Shrinks when an earlier hop is shot down or sent home.
-        /// </summary>
-        public int SeatClaimPeople;
 
         /// <summary>
         /// Planet <see cref="PlanetState.Ownership"/> when this unload launched.
@@ -161,13 +154,6 @@ namespace TitanOrbit.ECS
         /// <summary>Unused for voyage orbs. Load hops magnet locally; do not stream Active poses.</summary>
         public const byte Active = 0;
 
-        /// <summary>
-        /// Active pose with <c>Velocity.y</c> set to this value is a seat change, not a
-        /// position snap. <c>Position.y</c> is <c>seatId + 1</c>. Clients must not flatten
-        /// that Y before the VFX driver reads it.
-        /// </summary>
-        public const float SeatRetargetVelocityY = -2f;
-
         /// <summary>Delivered to the intended target (ship for load, planet for unload).</summary>
         public const byte Consumed = 1;
 
@@ -235,7 +221,14 @@ namespace TitanOrbit.ECS
     public struct PeopleEscortVitalElement : IBufferElementData
     {
         [GhostField] public byte SeatId;
-        [GhostField] public byte Health;
+
+        /// <summary>
+        /// Combat hull points. Full is 4 per person, so a Titan seat of 115 people holds
+        /// 460. This was a byte once: every seat past 63 people stuck at 255 and its bar
+        /// could never fill. Write it through <c>PeopleTransportEscortLogic.PackSeatHealth</c>.
+        /// </summary>
+        [GhostField] public ushort Health;
+
         [GhostField] public byte Amount;
         [GhostField] public byte InFlight;
     }

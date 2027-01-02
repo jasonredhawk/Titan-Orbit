@@ -182,6 +182,20 @@ namespace TitanOrbit.Data
         [Header("Components")]
         public List<ShipFamilyComponentEntry> components = new List<ShipFamilyComponentEntry>();
 
+        /// <summary>
+        /// Every ship prefab in this family's folder, usable or not. The inspector keeps it in
+        /// step with the folder and shows which ships the upgrade tree will cut and why.
+        /// <para>
+        /// [TITAN-ORBIT] Stored as GUID text, not prefab references. A direct reference would pull
+        /// every unfinished ship into the player and server builds, because
+        /// <see cref="PlanetShipFamilyConfig"/> loads this asset from Resources. The game never
+        /// reads this list; it reads <see cref="upgradeTree"/>.
+        /// </para>
+        /// </summary>
+        [Header("Ship List")]
+        [Tooltip("Every ship prefab in this family's folder. Filled in automatically.")]
+        public List<ShipFamilyListedShip> shipList = new List<ShipFamilyListedShip>();
+
         [Header("Upgrade Tree")]
         public List<ShipFamilyChassisTierEntry> upgradeTree = new List<ShipFamilyChassisTierEntry>();
 
@@ -192,16 +206,11 @@ namespace TitanOrbit.Data
         [Tooltip("Optional authored card deck. When null, runtime uses procedural defaults.")]
         public CardDeckDefinition upgradeCardDeck;
 
-        [Header("Mass (editor)")]
-        [Tooltip("Sum of average localScale across chassis parts — used by editor mass tools.")]
-        public float TotalComponentMass;
 
         [NonSerialized] bool _lookupBuilt;
         [NonSerialized] readonly Dictionary<string, ShipComponentAbilityStats> _lookup = new Dictionary<string, ShipComponentAbilityStats>(StringComparer.OrdinalIgnoreCase);
         [NonSerialized] List<CardData> _runtimeProceduralCards;
 
-        /// <summary>Default hull mass scale matching legacy Starship HUD (component mass × 0.7).</summary>
-        public const float DefaultHullMassScale = 0.7f;
 
         /// <summary>
         /// Returns authored fallback stats, or the global baseline when the asset field is all zero.
@@ -284,39 +293,19 @@ namespace TitanOrbit.Data
             InvalidateComponentStatsLookup();
         }
 
-        /// <summary>Component mass from a chassis prefab hierarchy (average localScale sum).</summary>
-        public float ComputeComponentMassFromPrefab(GameObject prefab)
+        /// <summary>
+        /// Hull mass this prefab would have in a match at ship level 1, with no upgrades, gear,
+        /// or cargo. Same stats and same <see cref="StatMassRates"/> table the live ship uses.
+        /// For editor previews.
+        /// </summary>
+        /// <param name="prefab">Chassis root whose children are this family's parts.</param>
+        /// <returns>Hull mass, or 0 when no part on the prefab matches this family.</returns>
+        public float ComputeHullMassFromPrefab(GameObject prefab)
         {
-            if (prefab == null)
+            if (!ShipFamilyStatsCalculator.TrySumFromPrefab(
+                    prefab, this, shipLevel: 1, out ShipComponentAbilityStats stats))
                 return 0f;
-            string prefix = !string.IsNullOrWhiteSpace(familyId)
-                ? familyId.Trim()
-                : prefab.name;
-            return ChassisComponentStats.ComputeComponentMassFromTransform(prefab.transform, prefix);
-        }
-
-        /// <summary>HUD-style hull mass at level 1 with empty cargo.</summary>
-        public float ComputeHudHullMassFromPrefab(GameObject prefab) =>
-            Mathf.Max(0.5f, ComputeComponentMassFromPrefab(prefab) * DefaultHullMassScale);
-
-        /// <summary>HUD hull mass from the cached <see cref="TotalComponentMass"/>.</summary>
-        public float ComputeHudHullMassFromTotal() =>
-            Mathf.Max(0.5f, TotalComponentMass * DefaultHullMassScale);
-
-        /// <summary>Recomputes <see cref="TotalComponentMass"/> from the first upgrade-tree prefab with a hull.</summary>
-        public void RecalculateTotalComponentMass()
-        {
-            TotalComponentMass = 0f;
-            if (upgradeTree == null)
-                return;
-            for (int i = 0; i < upgradeTree.Count; i++)
-            {
-                var tier = upgradeTree[i];
-                if (tier?.prefab == null)
-                    continue;
-                TotalComponentMass = ComputeComponentMassFromPrefab(tier.prefab);
-                return;
-            }
+            return StatMassRates.Load().ComputeHullMass(in stats, isTitan: false);
         }
 
         /// <summary>
@@ -773,6 +762,31 @@ namespace TitanOrbit.Data
 #endif
     }
 
+    /// <summary>
+    /// One ship prefab from a family's folder, on <see cref="ShipFamilyDefinition.shipList"/>.
+    /// Holds the designer's choice (use it or leave it out) and remembers the chassis id and
+    /// ship name, so a ship that is cut and later repaired comes back as the same ship.
+    /// Editor authoring data only.
+    /// </summary>
+    [Serializable]
+    public class ShipFamilyListedShip
+    {
+        /// <summary>[UNITY] Asset GUID of the prefab. Survives a rename or a move.</summary>
+        public string prefabGuid;
+
+        /// <summary>Prefab file name, so the list still reads well if the prefab cannot load.</summary>
+        public string prefabName;
+
+        /// <summary>True when the designer does not want this ship in the upgrade tree.</summary>
+        public bool leaveOut;
+
+        /// <summary>Last chassis id this ship had in the tree. Empty if it was never in one.</summary>
+        public string chassisId;
+
+        /// <summary>Last Orbit Menu name this ship had in the tree (Astro Eagle Hawk).</summary>
+        public string shipName;
+    }
+
     /// <summary>One upgrade-tree slot: chassis id, prefab, unlock level, and baked power breakdown.</summary>
     [Serializable]
     public class ShipFamilyChassisTierEntry
@@ -807,7 +821,6 @@ namespace TitanOrbit.Data
         /// menu itself live-sums the prefab the same way.
         /// </summary>
         public ShipFamilyPowerScoreBreakdown powerScoreBreakdownAtShipLevel;
-        public float componentMass;
         public bool lockedInUpgradeTree;
 
         /// <summary>

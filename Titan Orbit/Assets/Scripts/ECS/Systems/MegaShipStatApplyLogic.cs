@@ -13,7 +13,7 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Writes MEGA / Titan motor / weapon / vitals onto a ship. Hull parts stay frozen
     /// (no Extra Level, no attribute upgrades). Equipped moon-store ship components in
-    /// LOADOUT slots add PerExtra × shipLevel only (no Base) onto those frozen totals.
+    /// LOADOUT slots add their stats at the level they were bought at onto those frozen totals.
     /// Gem cargo uses the same cockpit / wing / cargo formula as a regular hull at this
     /// ship level, with no gem-ability purchases. Cannon / missile / sniper mounts fire the catalog unique-component
     /// (or type-table) bank. Titan Bullet mounts follow the B-key hull cycle
@@ -84,12 +84,18 @@ namespace TitanOrbit.ECS
         /// Base 3 and per-extra 0.75 is 13.5. Bullet speed, fire rate, and bullet range
         /// use that same maxed ship (<see cref="ShipAbilityLevelCounts.Maxed"/> at level 7)
         /// through each stat's own Extra Level rule. Regular ships never call this.
+        /// Purchased weapons then raise that firepower by the same percent as the Titan's
+        /// other barrels (<see cref="ShipWeaponMountElement.GearFirePowerMul"/>).
         /// </remarks>
         /// <param name="em">World that owns <paramref name="shipEntity"/>.</param>
         /// <param name="shipEntity">Titan whose B-key bank is firing.</param>
         /// <param name="bankIndex">Bullet bank this shot will use.</param>
-        /// <param name="firepower">Level-7 family firepower, or 0 when this shot keeps the catalog gun.</param>
-        /// <param name="baseFirePower">Authored family-weapon base (before Extra Level).</param>
+        /// <param name="firepower">
+        /// Level-7 family firepower with purchased weapons shared in
+        /// (<see cref="ShipWeaponMountElement.GearFirePowerMul"/>), or 0 when this shot
+        /// keeps the catalog gun.
+        /// </param>
+        /// <param name="baseFirePower">Authored family-weapon base (before Extra Level and gear).</param>
         /// <param name="perExtraLevel">Authored fire power per Extra Level.</param>
         /// <param name="fireRate">Maxed level-7 fire rate. 0 when this bank keeps the asset rate.</param>
         /// <param name="bulletSpeed">Maxed level-7 muzzle speed. 0 when this bank keeps the asset speed.</param>
@@ -136,7 +142,7 @@ namespace TitanOrbit.ECS
                 if (!s_FamilyWeaponFirepowerCache.Ok)
                     return false;
 
-                firepower = s_FamilyWeaponFirepowerCache.Firepower;
+                firepower = s_FamilyWeaponFirepowerCache.Firepower * ReadGearFirePowerMul(em, shipEntity);
                 baseFirePower = s_FamilyWeaponFirepowerCache.Base;
                 perExtraLevel = s_FamilyWeaponFirepowerCache.PerExtra;
                 fireRate = s_FamilyWeaponFirepowerCache.FireRate;
@@ -182,7 +188,23 @@ namespace TitanOrbit.ECS
                 BulletSpeed = bulletSpeed,
                 BulletRange = bulletRange,
             };
+            // Outside the cache: the cached number is the weapon alone, and the mounts
+            // can pick up new gear a tick later than the loadout fingerprint changes.
+            firepower *= ReadGearFirePowerMul(em, shipEntity);
             return ok;
+        }
+
+        /// <summary>
+        /// The percent purchased weapons added to this Titan's barrels. The same on every
+        /// barrel, so the first one answers for the hull. 1 when there are no mounts.
+        /// </summary>
+        public static float ReadGearFirePowerMul(EntityManager em, Entity shipEntity)
+        {
+            if (!em.HasBuffer<ShipWeaponMountElement>(shipEntity))
+                return 1f;
+            DynamicBuffer<ShipWeaponMountElement> mounts =
+                em.GetBuffer<ShipWeaponMountElement>(shipEntity, isReadOnly: true);
+            return mounts.Length > 0 ? ShipWeaponMountElement.ResolveGearFirePowerMul(mounts[0]) : 1f;
         }
 
         /// <summary>
@@ -214,13 +236,20 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipState>(shipEntity))
                 shipLevel = math.max(1, em.GetComponentData<ShipState>(shipEntity).ShipLevel);
             MegaShipStatsCalculator.SumFromEntry(
-                entry, catalog, extraComponentIds: null, shipLevel, out ShipComponentAbilityStats effective);
+                entry, catalog, shipLevel, out ShipComponentAbilityStats effective);
             ShipFamilySpecialBonuses fleet = MegaShipStatsCalculator.ResolveFleetBonuses(familyIndex);
             effective = fleet.Apply(effective);
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> gearFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> gearFamilies,
+                out List<int> gearLevels);
             MegaShipStatsCalculator.AddEquippedStoreComponents(
-                ref effective, extraIds, shipLevel, gearFamilies);
+                ref effective, extraIds, gearLevels, gearFamilies);
+
+            // --- Hull mass from the final stats ---
+            // [TITAN-ORBIT] Same table as regular ships, with no minimum weight. A Titan is
+            // heavy because its health and guns are big. StatMassRates.titanMassMultiplier
+            // (1 = off) is the one Titan-only knob.
+            float hullMass = StatMassRates.Load().ComputeHullMass(in effective, isTitan: true);
 
             // --- Caps (server / authoritative only) ---
             if (writeGhostedShipState && em.HasComponent<ShipState>(shipEntity))
@@ -244,6 +273,7 @@ namespace TitanOrbit.ECS
                 // SumFromEntry already resolved catalog defaults/mins. Do not clamp
                 // to MinHullPeople (400) — that hid cockpit+wing sums of 40–300.
                 ship.PeopleCapacity = Mathf.Max(0, Mathf.RoundToInt(effective.maxPeople));
+                ship.HullMass = hullMass;
                 ship.ShipLevel = 7;
                 ship.BranchIndex = mega.MegaSlotIndex;
                 ship.Health = ship.AwaitingTeamSelection || ship.Health <= 0.01f
@@ -349,18 +379,13 @@ namespace TitanOrbit.ECS
                 motor.BaseMaxSpeed = moveVal;
                 motor.EngineThrust = accel;
                 motor.RotationSpeed = turnVal;
-                motor.BrakeDeceleration = ShipMassLogic.DefaultBrakeDeceleration;
-                motor.Mass = MegaShipCatalog.DefaultHullCollisionMass;
-                motor.HullMassReference = Mathf.Max(
-                    MegaShipCatalog.MinHullCollisionMass,
-                    ShipMassLogic.ComputeHullMassReference(
-                        Mathf.Max(MegaShipCatalog.MinHullCollisionMass, effective.healthCap * 0.35f),
-                        MegaShipCatalog.DefaultHullCollisionMass));
-                motor.ChassisReferenceHealth = Mathf.Max(1f, effective.healthCap);
+                // [TITAN-ORBIT] Titans share the same space-brake asset as regular hulls.
+                motor.BrakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
+                motor.HullMassReference = hullMass;
                 motor.RammingPower = Mathf.Max(0f, effective.rammingPower);
                 motor.ThrustEnergyDrainPerSecond = 2f;
-                // [TITAN-ORBIT] MEGAs have no overdrive. Shift locks heading and aims
-                // all MEGA guns at the mouse — keep OD multipliers at 1 so HUD / motor stay flat.
+                // [TITAN-ORBIT] MEGAs have no overdrive. Shift locks heading and
+                // auto-targets with every gun — keep OD multipliers at 1 so HUD / motor stay flat.
                 motor.OverdriveSpeedMultiplier = 1f;
                 motor.OverdriveThrustMultiplier = 1f;
                 motor.OverdriveEnergyDrainMultiplier = 1f;
@@ -381,11 +406,11 @@ namespace TitanOrbit.ECS
             else
                 em.AddComponentData(shipEntity, vitals);
 
-            // MEGA hull size: tier-7 baseline × this visual family's catalog scale.
+            // MEGA hull size: Titan baseline × this visual family's catalog scale.
             if (em.HasComponent<LocalTransform>(shipEntity))
             {
                 var lt = em.GetComponentData<LocalTransform>(shipEntity);
-                float hullScale = BodyCollisionMath.GetShipTierScale(7) * catalog.GetScaleForEntry(entry);
+                float hullScale = BodyCollisionMath.TitanHullBaseScale * catalog.GetScaleForEntry(entry);
                 if (!Mathf.Approximately(lt.Scale, hullScale))
                 {
                     lt.Scale = hullScale;
@@ -418,6 +443,11 @@ namespace TitanOrbit.ECS
                 AppliedShipLevel = 7,
                 AppliedBranchIndex = mega.MegaSlotIndex,
                 AppliedShipFamilyConfigIndex = (byte)familyIndex,
+                // ShipStatApplySystem compares this with the live stamp. Left at 0, every
+                // Titan from a non-Laserbolt planet looked changed and re-applied each tick.
+                AppliedHullBulletBankIndex = em.HasComponent<ShipState>(shipEntity)
+                    ? em.GetComponentData<ShipState>(shipEntity).HullBulletBankIndex
+                    : PlanetShipFamilyAssignment.DefaultBulletBankIndex,
                 AppliedAttributeSum = 0,
                 // Must match ShipStatApplySystem's local-owner poll. Writing 0 here made
                 // every client tick dirty (empty loadout hash is never 0) and re-apply
@@ -426,7 +456,8 @@ namespace TitanOrbit.ECS
                 AppliedEquipmentFingerprint = ShipStatApplyLogic.ComputeEquippedLoadoutFingerprint(
                     em, shipEntity),
                 AppliedMatchBonusSeed = ShipFamilyMatchBonuses.ActiveMatchSeed,
-                AppliedHullMassFormula = ShipStatApplyLogic.HullMassFormulaVersion,
+                AppliedMassRatesRevision = StatMassRates.Revision,
+                AppliedHullGearKey = ShipStatApplyLogic.ReadHullGearKey(em, shipEntity),
             };
             if (em.HasComponent<ShipChassisState>(shipEntity))
                 em.SetComponentData(shipEntity, chassisState);
@@ -442,7 +473,8 @@ namespace TitanOrbit.ECS
         /// bank / tracer scale from the unique component named like that prefab child.
         /// Family combat apply runs first and would otherwise stamp regular-ship numbers
         /// onto MEGA barrels. After that catalog write, the planet family's fleet rolls
-        /// scale fire power, fire rate, bullet speed, and range on each barrel.
+        /// scale fire power, fire rate, bullet speed, and range on each barrel, and
+        /// purchased weapons share their fire power over all of them.
         /// <para>
         /// Dedicated IL2CPP (Docker / Edgegap) cannot use Editor PrefabUtility names. If the
         /// unique-row lookup misses, type-table stats (or <c>componentCounts</c> when the
@@ -503,6 +535,46 @@ namespace TitanOrbit.ECS
             if (em.HasComponent<ShipState>(shipEntity))
                 familyIndex = em.GetComponentData<ShipState>(shipEntity).ShipFamilyConfigIndex;
             ApplyFleetBonusesToMounts(mounts, MegaShipStatsCalculator.ResolveFleetBonuses(familyIndex));
+            ApplyGearFirePowerToMounts(em, shipEntity, mounts, armed);
+        }
+
+        /// <summary>
+        /// Shares the fire power of every purchased weapon over this Titan's barrels, in
+        /// proportion to what each one already does. Runs after the family fleet roll, so the
+        /// split uses the damage each barrel really fires with. The gear keeps its own moon's roll
+        /// and the level it was bought at.
+        /// </summary>
+        /// <param name="armed">
+        /// Barrels the catalog wrote on this call. A barrel past that count still holds its
+        /// old number, and multiplying it again on every apply would never stop growing.
+        /// </param>
+        static void ApplyGearFirePowerToMounts(
+            EntityManager em,
+            Entity shipEntity,
+            DynamicBuffer<ShipWeaponMountElement> mounts,
+            int armed)
+        {
+            int count = math.min(armed, mounts.Length);
+            float hullFirePower = 0f;
+            for (int i = 0; i < count; i++)
+                hullFirePower += mounts[i].FirePower;
+
+            ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
+                em, shipEntity, out List<string> gearIds, out List<int> gearFamilies,
+                out List<int> gearLevels);
+            float mul = ShipWeaponDpsMath.GearShareMultiplier(
+                hullFirePower,
+                MegaShipStatsCalculator.SumGearFirePower(gearIds, gearLevels, gearFamilies));
+
+            for (int i = 0; i < count; i++)
+            {
+                ShipWeaponMountElement mount = mounts[i];
+                mount.GearFirePowerMul = mul;
+                mount.FirePower *= mul;
+                // Same rule as the fleet roll: more damage, same tracer art size.
+                mount.ReferenceFirePower *= mul;
+                mounts[i] = mount;
+            }
         }
 
         /// <summary>
@@ -531,7 +603,7 @@ namespace TitanOrbit.ECS
                 ShipWeaponMountElement mount = mounts[i];
                 mount.FirePower *= firePower;
                 mount.ReferenceFirePower *= firePower;
-                mount.FireRate = math.max(0.15f, mount.FireRate * fireRate);
+                mount.FireRate = math.max(MegaShipCatalog.MinGunFireRate, mount.FireRate * fireRate);
                 mount.ReferenceFireRate = mount.FireRate;
                 mount.BulletSpeed = math.max(0.1f, mount.BulletSpeed * bulletSpeed);
                 mount.BulletRange = math.max(0.5f, mount.BulletRange * bulletRange);
@@ -577,6 +649,7 @@ namespace TitanOrbit.ECS
 
                 WriteMountCombat(
                     catalog, em, shipEntity, mounts, w, row, raw, partType,
+                    t.localScale,
                     MegaShipPartClassifier.GetPrefabAssetName(t));
                 w++;
             }
@@ -614,7 +687,7 @@ namespace TitanOrbit.ECS
                 for (int c = 0; c < copies && w < mounts.Length; c++)
                 {
                     WriteMountCombat(
-                        catalog, em, shipEntity, mounts, w, row, row.stats, row.partType);
+                        catalog, em, shipEntity, mounts, w, row, row.stats, row.partType, count.GetScale(c));
                     w++;
                 }
             }
@@ -622,7 +695,10 @@ namespace TitanOrbit.ECS
             return w;
         }
 
-        /// <summary>Writes one barrel's catalog / type-table combat fields and ghosted park yaw.</summary>
+        /// <summary>
+        /// Writes one barrel's catalog / type-table combat fields, at the size the gun has on the
+        /// hull, and its ghosted park yaw.
+        /// </summary>
         static void WriteMountCombat(
             MegaShipCatalog catalog,
             EntityManager em,
@@ -632,16 +708,18 @@ namespace TitanOrbit.ECS
             MegaShipComponentEntry row,
             in MegaShipPartStats raw,
             string partType,
+            Vector3 scale,
             string instanceName = null)
         {
             // Unique-row firePower stays raw (0 = authored unarmed). Type-table fallback
             // uses the resolved type numbers so dedicated barrels are never mute.
             // Family stat scale is health and energy only — a barrel keeps its
-            // catalog damage, cadence, speed, and range.
-            MegaShipPartStats resolved = catalog.ResolveRuntimeStats(raw);
+            // catalog damage, cadence, speed, and range. The gun's own size does count, as on
+            // regular ships: a bigger barrel hits harder and fires slower.
+            MegaShipPartStats resolved = catalog.ResolveGunStats(raw, partType, scale);
             var mount = mounts[mountIndex];
-            mount.FirePower = math.max(0f, raw.firePower);
-            mount.FireRate = math.max(0.15f, resolved.fireRate > 0.01f ? resolved.fireRate : raw.fireRate);
+            mount.FirePower = math.max(0f, resolved.firePower);
+            mount.FireRate = resolved.fireRate;
             mount.BulletRange = math.max(
                 4f, resolved.bulletRange > 0.5f ? resolved.bulletRange : raw.bulletRange);
             float partSpeed = resolved.bulletSpeed > 0.01f ? resolved.bulletSpeed : raw.bulletSpeed;
@@ -656,7 +734,8 @@ namespace TitanOrbit.ECS
                     partSpeed = missileSpeed;
             }
             mount.BulletSpeed = math.max(0.1f, partSpeed);
-            mount.ReferenceFirePower = math.max(0f, raw.firePower);
+            // The drawn bullet follows this, so a bigger barrel also fires a bigger bullet.
+            mount.ReferenceFirePower = mount.FirePower;
             mount.ReferenceFireRate = mount.FireRate;
             mount.FirePowerPerExtraLevel = 0f;
             mount.WeaponRotationSpeed = 0f;
@@ -815,8 +894,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Restores the previous L6 hull after MEGA death: frees the planet slot (idempotent),
-        /// clears MEGA flags, writes the parked ability purchases back onto the live bar,
-        /// and reapplies regular chassis stats so those levels affect the old hull.
+        /// clears MEGA flags, puts the old hull's own gun back, writes the parked ability
+        /// purchases back onto the live bar, and reapplies regular chassis stats so those
+        /// levels affect the old hull.
         /// </summary>
         public static void RestorePreviousHull(EntityManager em, Entity shipEntity)
         {
@@ -833,6 +913,8 @@ namespace TitanOrbit.ECS
             int prevLevel = math.max(1, mega.PreviousLevel);
             int prevBranch = math.max(0, mega.PreviousBranch);
             byte prevFamily = mega.PreviousFamilyIndex;
+            byte prevHullBank = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
+                mega.PreviousHullBulletBankIndex);
 
             mega.IsMega = false;
             mega.CatalogIndex = 0;
@@ -845,7 +927,19 @@ namespace TitanOrbit.ECS
             ship.ShipLevel = prevLevel;
             ship.BranchIndex = prevBranch;
             ship.ShipFamilyConfigIndex = prevFamily;
+            ship.HullBulletBankIndex = prevHullBank;
             em.SetComponentData(shipEntity, ship);
+
+            // --- Hull gun from before this Titan ---
+            // [TITAN-ORBIT] The selected bank is still the Titan's (usually catalog
+            // "Bullets"). ApplyToShip keeps a selection the hull still owns, so a bought
+            // gun of that same type would leave the L6 on it. Select the hull gun here.
+            if (em.HasComponent<ShipLoadoutState>(shipEntity))
+            {
+                var loadout = em.GetComponentData<ShipLoadoutState>(shipEntity);
+                loadout.RuntimeBulletIndex = prevHullBank;
+                em.SetComponentData(shipEntity, loadout);
+            }
 
             // --- Ability bar from before this Titan ---
             // [TITAN-ORBIT] Purchase zeroed the ghosted bar because Titans do not
@@ -869,7 +963,8 @@ namespace TitanOrbit.ECS
 
             var motor = em.GetComponentData<ShipMotorConfig>(shipEntity);
             motor.RammingPower = 0f;
-            motor.Mass = ShipMassLogic.DefaultBaseMass;
+            // 0 = not weighed yet. Readers use the light bake mass until the next apply.
+            motor.HullMassReference = 0f;
             motor.SkipMassTax = 0;
             em.SetComponentData(shipEntity, motor);
         }

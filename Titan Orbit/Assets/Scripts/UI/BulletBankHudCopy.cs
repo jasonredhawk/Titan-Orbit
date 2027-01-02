@@ -131,8 +131,9 @@ namespace TitanOrbit.UI
             if (bank == null || !bank.TryGetProfile(live.FireBankIndex, out BulletBankProfile profile) ||
                 profile == null)
             {
-                ShipStatTooltipChrome.AppendSectionBanner(sb, WeaponTypeCaption, HexAccent);
-                sb.Append("<color=#").Append(HexMute).Append(">No bullet bank loaded.</color>").AppendLine();
+                ShipStatTooltipChrome.AppendSectionBanner(
+                    sb, WeaponTypeCaption, HexAccent,
+                    "<color=#" + HexMute + ">No bullet bank loaded.</color>");
                 return;
             }
 
@@ -140,20 +141,17 @@ namespace TitanOrbit.UI
             if (string.IsNullOrEmpty(typeName))
                 typeName = "Bank " + live.FireBankIndex.ToString(CultureInfo.InvariantCulture);
 
-            ShipStatTooltipChrome.AppendSectionBanner(sb, WeaponTypeCaption, HexAccent);
-            sb.Append("<b><color=#E8F4FF>").Append(typeName).Append("</color></b>");
-            if (live.HealingBulletsActive)
-                sb.Append("  <color=#7DFFB2>HEAL</color>");
-            sb.AppendLine();
-
-            sb.Append("<color=#").Append(HexMute).Append(">Extra Levels  </color>");
-            AppendTint(sb, HexResult, extras.ToString(CultureInfo.InvariantCulture));
-            sb.Append("  <color=#").Append(HexMute).Append(">(ship ")
-                .Append(Mathf.Max(1, live.Ship.ShipLevel).ToString(CultureInfo.InvariantCulture))
-                .Append(" + FP ")
-                .Append(Mathf.Max(0, firePowerLv).ToString(CultureInfo.InvariantCulture))
-                .Append(")</color>")
-                .AppendLine();
+            // Type name, HEAL, and the Extra Level count share the section title's line.
+            string note = "<b><color=#E8F4FF>" + typeName + "</color></b>"
+                + (live.HealingBulletsActive ? "  <color=#7DFFB2>HEAL</color>" : string.Empty)
+                + "   <color=#" + HexMute + ">Extra Levels</color> <color=#" + HexResult + ">"
+                + extras.ToString(CultureInfo.InvariantCulture)
+                + "</color> <color=#" + HexMute + ">(ship "
+                + Mathf.Max(1, live.Ship.ShipLevel).ToString(CultureInfo.InvariantCulture)
+                + " + FP "
+                + Mathf.Max(0, firePowerLv).ToString(CultureInfo.InvariantCulture)
+                + ")</color>";
+            ShipStatTooltipChrome.AppendSectionBanner(sb, WeaponTypeCaption, HexAccent, note);
 
             AppendStatModifiers(sb, profile.statModifiers, live.Weapon.BulletDamage);
 

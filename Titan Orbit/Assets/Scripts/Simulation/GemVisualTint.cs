@@ -8,7 +8,7 @@ namespace TitanOrbit.Simulation
     /// <list type="bullet">
     /// <item><see cref="Standard"/> — ordinary mined / destroy leftover (<c>AsteroidSettings.DefaultGemColor</c>).</item>
     /// <item><see cref="TerritoryBonus"/> — yellow extra yield from a friendly triangle.</item>
-    /// <item><see cref="MinerCommander"/> — blue extra yield from that team's top miner (5%).</item>
+    /// <item><see cref="MinerCommander"/> — blue extra yield from that team's top miner.</item>
     /// </list>
     /// Packed into <c>GemSpawnRecipe.Flags</c> and the gem RPC <c>IsBonusGem</c> byte so
     /// client hydrate matches the server Instantiates without a gem ghost.
@@ -44,7 +44,7 @@ namespace TitanOrbit.Simulation
         /// <summary>Yellow — triangle bonus (NGO bonusGemTintColor).</summary>
         public static readonly UnityEngine.Color TerritoryBonus = new UnityEngine.Color(1f, 0.9f, 0.15f, 0.55f);
 
-        /// <summary>Ice blue — top-miner 5% so it cannot be mistaken for yellow triangles.</summary>
+        /// <summary>Ice blue — top-miner bonus so it cannot be mistaken for yellow triangles.</summary>
         public static readonly UnityEngine.Color MinerCommander = new UnityEngine.Color(0.25f, 0.55f, 1f, 0.55f);
 
         /// <summary>Opaque fallback for CreateLitMaterial (alpha is ignored there).</summary>

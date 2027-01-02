@@ -25,6 +25,9 @@ namespace TitanOrbit.Game
 
             /// <summary>Owner NetworkId with the most troops delivered on this team (0 = none).</summary>
             public int TransporterNetworkId;
+
+            /// <summary>Owner NetworkId whose gifted gems teammates used most (0 = none).</summary>
+            public int QuartermasterNetworkId;
         }
 
         /// <summary>
@@ -47,6 +50,9 @@ namespace TitanOrbit.Game
 
             /// <summary>Match-long troops delivered.</summary>
             public int PeopleDelivered;
+
+            /// <summary>Match-long gems given away that teammates then used.</summary>
+            public int GemsShared;
 
             /// <summary>
             /// Ghosted match score (gems, troops, and kill transfers). Used to rank a team.
@@ -78,6 +84,7 @@ namespace TitanOrbit.Game
             var bestKillScore = new Dictionary<TeamId, int>(8);
             var bestGemScore = new Dictionary<TeamId, int>(8);
             var bestPeopleScore = new Dictionary<TeamId, int>(8);
+            var bestSharedScore = new Dictionary<TeamId, int>(8);
             var topsByTeam = new Dictionary<TeamId, Ids>(8);
 
             for (int i = 0; i < candidates.Count; i++)
@@ -128,6 +135,18 @@ namespace TitanOrbit.Game
                     }
                 }
 
+                // --- Quartermaster (mint) ---
+                if (ship.GemsShared > 0)
+                {
+                    bestSharedScore.TryGetValue(ship.Team, out int curScore);
+                    int curId = tops.QuartermasterNetworkId;
+                    if (curId == 0 || IsBetterTop(ship.GemsShared, ship.OwnerNetworkId, curScore, curId))
+                    {
+                        tops.QuartermasterNetworkId = ship.OwnerNetworkId;
+                        bestSharedScore[ship.Team] = ship.GemsShared;
+                    }
+                }
+
                 topsByTeam[ship.Team] = tops;
             }
 
@@ -166,6 +185,14 @@ namespace TitanOrbit.Game
                    ids.TransporterNetworkId == networkId;
         }
 
+        /// <summary>True when teammates used more of this player's gifted gems than anyone else's.</summary>
+        public static bool IsQuartermaster(TeamId team, int networkId)
+        {
+            return networkId > 0 &&
+                   TryGet(team, out var ids) &&
+                   ids.QuartermasterNetworkId == networkId;
+        }
+
         /// <summary>
         /// True when this owner holds at least one living title on <paramref name="team"/>.
         /// Same rule as the Command Deck / Team Commander pill — score rank alone is not enough.
@@ -175,7 +202,8 @@ namespace TitanOrbit.Game
             return TeamCommanderRules.HoldsCommandSeat(
                 IsKiller(team, networkId),
                 IsMiner(team, networkId),
-                IsTransporter(team, networkId));
+                IsTransporter(team, networkId),
+                IsQuartermaster(team, networkId));
         }
 
         /// <summary>Higher score wins; equal score → lower NetworkId. Shared with the server snapshot.</summary>

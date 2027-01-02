@@ -122,6 +122,9 @@ namespace TitanOrbit.ECS
         /// <param name="planetaryDefenseHealthAfter">
         /// Turret Health after damage (0 = destroyed); ignored when PlanetId is 0.
         /// </param>
+        /// <param name="shipPushNetworkId">Hull this hit pushed; 0 when it pushed none.</param>
+        /// <param name="shipPush">Planar velocity the push added.</param>
+        /// <param name="shipPushTick">First server tick that flies with the push.</param>
         public static void SendHit(
             ref EntityCommandBuffer ecb,
             in BulletElement bullet,
@@ -135,7 +138,10 @@ namespace TitanOrbit.ECS
             int troopShipNetworkId = 0,
             byte troopSeatId = 0,
             float troopHealthAfter = -1f,
-            uint troopSequence = 0)
+            uint troopSequence = 0,
+            int shipPushNetworkId = 0,
+            float3 shipPush = default,
+            uint shipPushTick = 0)
         {
             if (bullet.Sequence == 0)
                 return;
@@ -184,6 +190,7 @@ namespace TitanOrbit.ECS
                 AsteroidLayoutSlot = asteroidHealthAfter >= 0f ? asteroidLayoutSlot : -1,
             };
             rpc.PackTroop(troopShipNetworkId, troopSeatId, troopHealthAfter, troopSequence);
+            rpc.PackShipPush(shipPushNetworkId, shipPush, shipPushTick);
             ViewInterestFanout.EmitPoint(ref ecb, rpc, hitPosition, 6f, bullet.OwnerNetworkId);
         }
 

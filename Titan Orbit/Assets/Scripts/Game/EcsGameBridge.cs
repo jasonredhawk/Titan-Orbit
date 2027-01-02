@@ -52,6 +52,10 @@ namespace TitanOrbit.Game
             ClientLocalAsteroidCombatSync.ClearPendingQueues();
             PlanetaryDefenseClientHealthSync.Clear();
             PlanetConnectionGraphCache.Clear();
+            MatchAlertFeed.Clear();
+            TeamObjectiveFeed.Clear();
+            TruceFeed.Clear();
+            ShipCommsHistory.ForgetPlaces();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();
@@ -287,6 +291,18 @@ namespace TitanOrbit.Game
                 return false;
 
             return TryGetShipTransformByNetworkId(world.EntityManager, networkId, out transform);
+        }
+
+        /// <summary>
+        /// True when <paramref name="networkId"/> is this player's ship and idle theatrical has
+        /// the server flying it, so it is drawn like a remote hull instead of a predicted one.
+        /// </summary>
+        public static bool IsServerFlownLocalShip(int networkId)
+        {
+            if (networkId <= 0 || networkId != GetLocalNetworkId())
+                return false;
+            return TryGetCachedLocalPlayerShipEntity(out var em, out var ship) &&
+                   ShipRemoteMotorSystem.IsFlyingOwnHull(em, ship);
         }
 
         /// <summary>
@@ -970,6 +986,22 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// This match's totals for the local ship: kills, gems, troops, gifts and score.
+        /// Reads the cached ship first, so it costs one component copy in normal play.
+        /// </summary>
+        /// <returns>False before the ship exists or while the join is still settling.</returns>
+        public static bool TryGetLocalShipMatchStats(out ShipMatchStats stats)
+        {
+            stats = default;
+            if (!TryGetCachedLocalPlayerShipEntity(out var em, out var shipEntity) ||
+                !em.HasComponent<ShipMatchStats>(shipEntity))
+                return false;
+
+            stats = em.GetComponentData<ShipMatchStats>(shipEntity);
+            return true;
+        }
+
+        /// <summary>
         /// Ghosted deposit metronome feedback for the local ship (server BeatSequence / chunk).
         /// Prefers cached <see cref="LocalPlayerShipTag"/> entity so Instantiates do not blank SFX.
         /// </summary>
@@ -1344,6 +1376,7 @@ namespace TitanOrbit.Game
             if (!s_WasNetworkInGame)
             {
                 s_MapLoadingLatchedComplete = false;
+                ResetMapTail();
                 s_JoinLoadSmoothStart = -1f;
                 s_ProxyPlateauCount = -1;
                 s_ProxyPlateauSince = -1f;
@@ -1360,6 +1393,64 @@ namespace TitanOrbit.Game
             if (complete)
                 s_MapLoadingLatchedComplete = true;
             return complete;
+        }
+
+        /// <summary>
+        /// True when the map has stopped growing, not just when it is good enough to dismiss.
+        /// <para>
+        /// [TITAN-ORBIT] <see cref="IsMapLoadingComplete"/> opens at 92% of planets and rocks,
+        /// because the last few can fail to arrive and used to hang loading at 314/315. The
+        /// remaining 8% then popped in after Join Team. The join warmups wait on this instead:
+        /// every body is in, or no new one has appeared for a short while.
+        /// </para>
+        /// </summary>
+        /// <returns>True once per session, then stays true until the session ends.</returns>
+        public static bool IsMapFullyBuilt()
+        {
+            // --- Read the latch only ---
+            // Calling IsMapLoadingComplete here would also advance its leave-session counter,
+            // which counts calls. NceGameFlowController already runs it every frame.
+            if (!s_MapLoadingLatchedComplete)
+            {
+                ResetMapTail();
+                return false;
+            }
+
+            if (s_MapFullyBuilt)
+                return true;
+
+            // --- Watch the highest count, not the current one ---
+            // Bots mine rocks while we load, so the live count goes up and down forever.
+            // The highest count can only rise until the map total, so this always finishes.
+            int proxies = EcsWorldVisualizer.MapLoadingProxyCount;
+            float now = Time.realtimeSinceStartup;
+            if (proxies > s_MapTailPeak)
+            {
+                s_MapTailPeak = proxies;
+                s_MapTailSince = now;
+                s_MapTailFrame = Time.frameCount;
+            }
+
+            int total = ResolveMapLoadingDenominator();
+            bool everyBodyIn = total > 0 && proxies >= total;
+
+            // Need both: one slow frame can use up the seconds without giving a body the
+            // chance to appear, and a fast PC can run through the frames in no time.
+            bool stoppedGrowing =
+                now - s_MapTailSince >= MapTailQuietSeconds &&
+                Time.frameCount - s_MapTailFrame >= MapTailQuietFrames;
+
+            s_MapFullyBuilt = everyBodyIn || stoppedGrowing;
+            return s_MapFullyBuilt;
+        }
+
+        /// <summary>Forgets the map-tail watch so the next session measures its own map.</summary>
+        static void ResetMapTail()
+        {
+            s_MapFullyBuilt = false;
+            s_MapTailPeak = -1;
+            s_MapTailSince = 0f;
+            s_MapTailFrame = 0;
         }
 
         /// <summary>
@@ -2292,6 +2383,24 @@ namespace TitanOrbit.Game
         /// <summary>Stays true after first successful <see cref="IsMapLoadingComplete"/> until session reset.</summary>
         static bool s_MapLoadingLatchedComplete;
 
+        /// <summary>Seconds without a new planet or rock before <see cref="IsMapFullyBuilt"/> is true.</summary>
+        const float MapTailQuietSeconds = 0.5f;
+
+        /// <summary>Frames without a new planet or rock, checked together with the seconds.</summary>
+        const int MapTailQuietFrames = 15;
+
+        /// <summary>Latched answer of <see cref="IsMapFullyBuilt"/> for this session.</summary>
+        static bool s_MapFullyBuilt;
+
+        /// <summary>Highest planet + rock GameObject count seen since the map became ready.</summary>
+        static int s_MapTailPeak = -1;
+
+        /// <summary>Realtime when <see cref="s_MapTailPeak"/> last rose.</summary>
+        static float s_MapTailSince;
+
+        /// <summary>Unity frame when <see cref="s_MapTailPeak"/> last rose.</summary>
+        static int s_MapTailFrame;
+
         /// <summary>
         /// Previous <see cref="IsNetworkInGame"/> sample — detects leave/enter so latches cannot
         /// survive a second Play or a reconnect without Domain Reload.
@@ -2352,6 +2461,7 @@ namespace TitanOrbit.Game
             s_RemoteMapAsteroidCount = -1;
             s_RemoteMapStableSince = -1f;
             s_MapLoadingLatchedComplete = false;
+            ResetMapTail();
             s_LatchedActiveTeamCount = 0;
             s_LatchedLoadingTotalSteps = 0;
             s_JoinLoadSmoothStart = -1f;
@@ -2371,6 +2481,10 @@ namespace TitanOrbit.Game
             ClientLocalAsteroidCombatSync.ClearPendingQueues();
             PlanetaryDefenseClientHealthSync.Clear();
             PlanetConnectionGraphCache.Clear();
+            MatchAlertFeed.Clear();
+            TeamObjectiveFeed.Clear();
+            TruceFeed.Clear();
+            ShipCommsHistory.ForgetPlaces();
             PlanetConnectionPresentationTriangles.Clear();
             s_PlanetStateByIdCache.Clear();
             s_PlanetPoseByIdCache.Clear();
@@ -3446,8 +3560,8 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Closest world this team does not own (neutral or enemy). Capture coaching uses it
-        /// so a full troop ship can point at the next planet. Walks the frame planet cache —
+        /// Closest world this team can take (neutral or enemy, never a truce partner's). Capture coaching
+        /// uses it so a full troop ship can point at the next planet. Walks the frame planet cache —
         /// no new entity query. Distance is toroidal.
         /// </summary>
         /// <param name="team">Ship team. <see cref="TeamId.None"/> never matches.</param>
@@ -3455,7 +3569,7 @@ namespace TitanOrbit.Game
         /// <param name="planetId">Nearest capturable <see cref="PlanetState.PlanetId"/>.</param>
         /// <param name="position">That planet's pose.</param>
         /// <param name="radius">Planet scale, used as the body radius the path stops at.</param>
-        /// <returns>False when the team owns every cached world, or the cache is empty.</returns>
+        /// <returns>False when there is no world left to take, or the cache is empty.</returns>
         public static bool TryGetNearestCapturablePlanet(
             TeamId team,
             Vector3 from,
@@ -3476,6 +3590,8 @@ namespace TitanOrbit.Game
             {
                 PlanetState planet = kv.Value;
                 if (planet.PlanetId == 0 || planet.Ownership == team)
+                    continue;
+                if (TeamTruces.AtPeace(team, planet.Ownership, PlanetConnectionGraphSide.Client))
                     continue;
                 if (!s_PlanetPoseByIdCache.TryGetValue(planet.PlanetId, out PlanetPoseCacheEntry pose) ||
                     !pose.HasPose)
@@ -3800,6 +3916,9 @@ namespace TitanOrbit.Game
             public PlanetGemMoonState Moon;
             public bool HasMoon;
             public bool HasPose;
+
+            /// <summary>The planet itself, for data that is only needed now and then, like its turrets.</summary>
+            public Entity Entity;
         }
 
         static readonly Dictionary<int, PlanetPoseCacheEntry> s_PlanetPoseByIdCache =
@@ -3884,6 +4003,7 @@ namespace TitanOrbit.Game
         /// </summary>
         static void FillPlanetStateCacheFromWorld(World world, bool allowFullQuery)
         {
+            s_PlanetCacheWorld = world;
             var em = world.EntityManager;
 
             if (allowFullQuery ||
@@ -3907,6 +4027,7 @@ namespace TitanOrbit.Game
                         Position = transforms[i].Position,
                         Scale = math.max(0.25f, transforms[i].Scale),
                         HasPose = true,
+                        Entity = entities[i],
                     };
                     if (em.HasComponent<PlanetGemMoonState>(entities[i]))
                     {
@@ -3935,7 +4056,7 @@ namespace TitanOrbit.Game
                 if (s.PlanetId == 0)
                     continue;
                 s_PlanetStateByIdCache[s.PlanetId] = s;
-                var entry = new PlanetPoseCacheEntry { HasPose = false };
+                var entry = new PlanetPoseCacheEntry { HasPose = false, Entity = entity };
                 if (em.HasComponent<LocalTransform>(entity))
                 {
                     var lt = em.GetComponentData<LocalTransform>(entity);
@@ -3950,6 +4071,26 @@ namespace TitanOrbit.Game
                 }
                 s_PlanetPoseByIdCache[s.PlanetId] = entry;
             }
+        }
+
+        /// <summary>World the planets in this frame's cache came from.</summary>
+        static World s_PlanetCacheWorld;
+
+        /// <summary>
+        /// True when none of a planet's defense turrets can be built or raised any further right now.
+        /// The Comms Matrix asks this to pick a planet for "Upgrade Turret". Not known counts as false.
+        /// </summary>
+        /// <param name="planetId">Planet to look at.</param>
+        public static bool AreTurretsAtCap(int planetId)
+        {
+            EnsurePlanetStateCacheForFrame();
+            if (s_PlanetCacheWorld == null || !s_PlanetCacheWorld.IsCreated
+                || !s_PlanetPoseByIdCache.TryGetValue(planetId, out PlanetPoseCacheEntry pose)
+                || !s_PlanetStateByIdCache.TryGetValue(planetId, out PlanetState planet))
+                return false;
+            return PlanetTurrets.AllAtCap(
+                s_PlanetCacheWorld.EntityManager, pose.Entity, planet.PlanetLevel, planet.CurrentGems,
+                GetPlanetBodyScaleOrHome(planetId), ResolveLiveHomePlanetScale());
         }
 
         /// <summary>Linear search for <see cref="PlanetState"/> by planet id in a world.</summary>

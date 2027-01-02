@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: StarForce_Body1
     displayName: Body 1
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -114,14 +114,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 4c3d3e0fa857bfe4285cbf2ba8eb4a5e, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4c3d3e0fa857bfe4285cbf2ba8eb4a5e, type: 3}
@@ -161,7 +161,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StarForce_Body2
     displayName: Body 2
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -191,14 +191,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 8
+      maxGemsPerExtraLevel: 4
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 7
+      maxPeoplePerExtraLevel: 2
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 5457b9a4faf770b44ae3ae445ab2f302, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5457b9a4faf770b44ae3ae445ab2f302, type: 3}
@@ -238,7 +238,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StarForce_Cockpit
     displayName: Cockpit
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -248,16 +248,16 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 3
-      rammingPowerPerExtraLevel: 0.5
+      rammingPower: 5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -332,17 +332,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 18
-      energyCapPerExtraLevel: 6
-      energyRegen: 6
-      energyRegenPerExtraLevel: 2
-      moveSpeed: 5
+      energyCapPerExtraLevel: 4
+      energyRegen: 5
+      energyRegenPerExtraLevel: 1
+      moveSpeed: 4
       moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -409,17 +409,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 18
-      energyCapPerExtraLevel: 6
-      energyRegen: 6
-      energyRegenPerExtraLevel: 2
-      moveSpeed: 5
+      energyCapPerExtraLevel: 4
+      energyRegen: 5
+      energyRegenPerExtraLevel: 1
+      moveSpeed: 4
       moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -486,17 +486,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 24
-      energyCapPerExtraLevel: 7
-      energyRegen: 7
-      energyRegenPerExtraLevel: 2.5
-      moveSpeed: 6
+      energyCapPerExtraLevel: 5
+      energyRegen: 6
+      energyRegenPerExtraLevel: 1.5
+      moveSpeed: 5
       moveSpeedPerExtraLevel: 0.035
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -546,7 +546,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StarForce_Flap
     displayName: Flap
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -576,14 +576,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 75be3b84cbc84834ebbce5d98d2ce03a, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 75be3b84cbc84834ebbce5d98d2ce03a, type: 3}
@@ -652,7 +652,7 @@ MonoBehaviour:
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 50
-      turnSpeedPerExtraLevel: 5
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -777,7 +777,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StarForce_Wing
     displayName: Wing
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -793,10 +793,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -852,1126 +852,1866 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 5e83170a62dc7e249959c79762fc6e13, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
+  shipList:
+  - prefabGuid: 1a09c4983003046438e6f93dfd95985a
+    prefabName: StarForce1
+    leaveOut: 0
+    chassisId: StarForce_01
+    shipName: Star Force 1
+  - prefabGuid: 566892a41a53e584080f6a8f608c5ea1
+    prefabName: StarForce2
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: d0a4f19c645009348a59d628786d4445
+    prefabName: StarForce3
+    leaveOut: 0
+    chassisId: StarForce_08
+    shipName: Star Force 3
+  - prefabGuid: bd5051ec34ab0b24c928e7a5d86db5b2
+    prefabName: StarForce4
+    leaveOut: 0
+    chassisId: StarForce_13
+    shipName: Star Force 4
+  - prefabGuid: af32b3e346d8e394eb545e4200008775
+    prefabName: StarForce5
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 2335292d07f0e7b45a7099f25e66dad0
+    prefabName: StarForce6
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: f1af5b223a5e63b4e8fbab51635e42f3
+    prefabName: StarForce7
+    leaveOut: 0
+    chassisId: StarForce_14
+    shipName: Star Force 7
+  - prefabGuid: 77f7a8126347bb34ab9891385cdf974f
+    prefabName: StarForce8
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 5e8491b8e01e2754ba260bdbd7ed6773
+    prefabName: StarForce9
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 701c1ede5fe46c945a9bacdb50d37d09
+    prefabName: StarForce10
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: ae64acab2a1f11447aac3f7d07194f67
+    prefabName: StarForce11
+    leaveOut: 0
+    chassisId: StarForce_21
+    shipName: Star Force 11
+  - prefabGuid: b29eaa68b20470c43941b74de8dbfcf2
+    prefabName: StarForce12
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: e892640057270f7429b97d187d123ec4
+    prefabName: StarForce13
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: f748aab24aa285540b4101a0a542af2c
+    prefabName: StarForce14
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 71b4301a571be424a8e8b88a00ee7939
+    prefabName: StarForce15
+    leaveOut: 0
+    chassisId: StarForce_24
+    shipName: Star Force 15
+  - prefabGuid: 5da34221b90cdb04b8c5dcb32105dcae
+    prefabName: StarForce16
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 8534d33122a026a4297fdbb1a92c3850
+    prefabName: StarForce17
+    leaveOut: 0
+    chassisId: StarForce_26
+    shipName: Star Force 17
+  - prefabGuid: 7498768ddd17e7e4fb7397cbb428c06b
+    prefabName: StarForce18
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 902717dd8e5490f4294fbef94da86ab7
+    prefabName: StarForce19
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 2b30ee5d10ee13a48ad92af355266e0d
+    prefabName: StarForce20
+    leaveOut: 0
+    chassisId: StarForce_28
+    shipName: Star Force 20
+  - prefabGuid: 5fbbd96bf7602344da631be953e0ebe3
+    prefabName: StarForce21
+    leaveOut: 0
+    chassisId: StarForce_29
+    shipName: Star Force 21
+  - prefabGuid: 03d652ffeee3341408e03c5daa98551a
+    prefabName: StarForce22
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 0ff33fa81b49ec0438417c37dfe361bc
+    prefabName: StarForce23
+    leaveOut: 0
+    chassisId: StarForce_30
+    shipName: Star Force 23
+  - prefabGuid: 4d2195fe7ae843d40adfa5f13ee5ecf9
+    prefabName: StarForce24
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: fd42c9df98750df41b7a845b080778d8
+    prefabName: StarForce25
+    leaveOut: 0
+    chassisId: StarForce_32
+    shipName: Star Force 25
+  - prefabGuid: 5a6097f1f6bbd9049a2c3b953fb7d935
+    prefabName: StarForce26
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 0190cc580c225ee44ae847e1e6354cba
+    prefabName: StarForce27
+    leaveOut: 0
+    chassisId: StarForce_34
+    shipName: Star Force 27
+  - prefabGuid: f94d85d381ec0a644bf3dcf40ba82323
+    prefabName: StarForce28
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: cf7cbff7f5bbe0848885399ed4faf737
+    prefabName: StarForce29
+    leaveOut: 0
+    chassisId: StarForce_35
+    shipName: Star Force 29
+  - prefabGuid: 187c278cb7d64b8419ef038c8124386c
+    prefabName: StarForce30
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: b8fd4222fac327f4ab9e2a1fab96223e
+    prefabName: StarForce31
+    leaveOut: 0
+    chassisId: StarForce_36
+    shipName: Star Force 31
+  - prefabGuid: 5e202c9211fcf174bbbf714ec48c0d35
+    prefabName: StarForce32
+    leaveOut: 0
+    chassisId: StarForce_37
+    shipName: Star Force 32
+  - prefabGuid: 32682ba82ab4af548bfe4890e228a8dd
+    prefabName: StarForce33
+    leaveOut: 0
+    chassisId: StarForce_38
+    shipName: Star Force 33
+  - prefabGuid: 4fb6de7f99c4c5143bffeb8f211b0fcd
+    prefabName: StarForce34
+    leaveOut: 0
+    chassisId: StarForce_39
+    shipName: Star Force 34
+  - prefabGuid: bb2c5345634a90a4495cdf3d4086f0e9
+    prefabName: StarForce35
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: a3724ea279dea12449d80ae8cbb091d4
+    prefabName: StarForce36
+    leaveOut: 0
+    chassisId: StarForce_40
+    shipName: Star Force 36
+  - prefabGuid: 074b1ed847ca2c64187b1195bc69bffc
+    prefabName: StarForce37
+    leaveOut: 0
+    chassisId: StarForce_41
+    shipName: Star Force 37
+  - prefabGuid: a6eae9f6ee4d0af4580f1d4e3aec9e3f
+    prefabName: StarForce38
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 3e14aa0e5159d29439de104ee2e5a9ad
+    prefabName: StarForce39
+    leaveOut: 0
+    chassisId: StarForce_42
+    shipName: Star Force 39
+  - prefabGuid: eb334845144045c4590466bdb9237451
+    prefabName: StarForce40
+    leaveOut: 0
+    chassisId: StarForce_43
+    shipName: Star Force 40
   upgradeTree:
-  - chassisId: StarForce_02
-    upgradeTreeShipName: Wedge
-    prefab: {fileID: 1845889154025737743, guid: cef9f84da4e843c42b63fd28a4ca2ad1, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: e79de1430a34f1a4fbf95449ee8bfd31, type: 3}
+  - chassisId: StarForce_40
+    upgradeTreeShipName: Star Force 36
+    prefab: {fileID: 4335416917315885079, guid: a3724ea279dea12449d80ae8cbb091d4, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e79de1430a34f1a4fbf95449ee8bfd31, type: 3}
+      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: caa3a70c9a8ad8542b3c549eb2e1f122, type: 3}
+      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 3d5d395ecd30f604a9ecfb0c608bc729, type: 3}
+      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 4e97ad4971554dc4db54e926d2fe0aa3, type: 3}
+      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 41ecaed0cb7f4d04c8263fb120d01b68, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: e79de1430a34f1a4fbf95449ee8bfd31, type: 3}
+      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e79de1430a34f1a4fbf95449ee8bfd31, type: 3}
+      sprite: {fileID: 21300000, guid: be9f00cf1d097464cabdc7e244fb22ca, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: caa3a70c9a8ad8542b3c549eb2e1f122, type: 3}
+      sprite: {fileID: 21300000, guid: f615a3551087ee8439b22dfcc7a0f148, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 3d5d395ecd30f604a9ecfb0c608bc729, type: 3}
+      sprite: {fileID: 21300000, guid: a511b73e9db6210448422ec5a01832fe, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 4e97ad4971554dc4db54e926d2fe0aa3, type: 3}
+      sprite: {fileID: 21300000, guid: 03eddb1db83524e45a2dfeecc74c0c1f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 41ecaed0cb7f4d04c8263fb120d01b68, type: 3}
+      sprite: {fileID: 21300000, guid: e30c5bbd790b17f4d99d7e15718c6787, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 328.20477
-    powerScoreAtMaxLevel: 441.65506
+    powerScore: 393.05203
+    powerScoreAtMaxLevel: 553.0286
     powerScoreBreakdown:
-      offense: 52.125
-      defense: 47.897625
-      energy: 142.26938
-      mobility: 24.662766
-      capacity: 77.9
-      firePower: 8.625
+      offense: 55.088356
+      defense: 88.273865
+      energy: 125.46805
+      mobility: 19.64
+      capacity: 124.66761
+      firePower: 6.084633
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 25.875
-      rammingPower: 3.5
-      healthCap: 46.245983
-      healthRegen: 1.6516423
-      energyCap: 123.88682
-      energyRegen: 18.382565
-      moveSpeed: 8.262766
+      fireRate: 8.349722
+      sustainedDps: 25.402496
+      rammingPower: 6.654
+      healthCap: 86.0626
+      healthRegen: 2.2112694
+      energyCap: 112.579124
+      energyRegen: 12.888925
+      moveSpeed: 3.24
       turnSpeed: 14
-      gemCap: 45.9
-      peopleCap: 32
+      gemCap: 75.91353
+      peopleCap: 48.75408
     powerScoreBreakdownAtShipLevel:
-      offense: 52.125
-      defense: 47.897625
-      energy: 142.26938
-      mobility: 24.662766
-      capacity: 77.9
-      firePower: 8.625
+      offense: 55.088356
+      defense: 88.273865
+      energy: 125.46805
+      mobility: 19.64
+      capacity: 124.66761
+      firePower: 6.084633
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 25.875
-      rammingPower: 3.5
-      healthCap: 46.245983
-      healthRegen: 1.6516423
-      energyCap: 123.88682
-      energyRegen: 18.382565
-      moveSpeed: 8.262766
+      fireRate: 8.349722
+      sustainedDps: 25.402496
+      rammingPower: 6.654
+      healthCap: 86.0626
+      healthRegen: 2.2112694
+      energyCap: 112.579124
+      energyRegen: 12.888925
+      moveSpeed: 3.24
       turnSpeed: 14
-      gemCap: 45.9
-      peopleCap: 32
-    componentMass: 10.725639
+      gemCap: 75.91353
+      peopleCap: 48.75408
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_10
-    upgradeTreeShipName: Echelon
-    prefab: {fileID: 3051297257712118882, guid: a91963ce6578c9848be1a973713660f9, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: e26fb8be5f70023438beead45f96b74b, type: 3}
+  - chassisId: StarForce_39
+    upgradeTreeShipName: Star Force 34
+    prefab: {fileID: 330836131929609016, guid: 4fb6de7f99c4c5143bffeb8f211b0fcd, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 31e7b6c0a166a594e891e9885e225150, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e26fb8be5f70023438beead45f96b74b, type: 3}
+      sprite: {fileID: 21300000, guid: 31e7b6c0a166a594e891e9885e225150, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 958395697211e654f95d0be857e1e3ce, type: 3}
+      sprite: {fileID: 21300000, guid: 9b9cc4734e25b6f4ca734453e7076aaf, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 5ad256d96b40cfe41aa67514ee610144, type: 3}
+      sprite: {fileID: 21300000, guid: b40d4509081609541b5229d4e2b8f5ad, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 9e79b7045c8622f4382df6d1057a9f66, type: 3}
+      sprite: {fileID: 21300000, guid: 43fab0a4ce9f54c4c8007465267dbb16, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 267ecdc8006170c44a0287679041e410, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: e26fb8be5f70023438beead45f96b74b, type: 3}
+      sprite: {fileID: 21300000, guid: f80e76e2f577fa544b219e9153b4bf26, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 31e7b6c0a166a594e891e9885e225150, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e26fb8be5f70023438beead45f96b74b, type: 3}
+      sprite: {fileID: 21300000, guid: 31e7b6c0a166a594e891e9885e225150, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 958395697211e654f95d0be857e1e3ce, type: 3}
+      sprite: {fileID: 21300000, guid: 9b9cc4734e25b6f4ca734453e7076aaf, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 5ad256d96b40cfe41aa67514ee610144, type: 3}
+      sprite: {fileID: 21300000, guid: b40d4509081609541b5229d4e2b8f5ad, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 9e79b7045c8622f4382df6d1057a9f66, type: 3}
+      sprite: {fileID: 21300000, guid: 43fab0a4ce9f54c4c8007465267dbb16, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 267ecdc8006170c44a0287679041e410, type: 3}
+      sprite: {fileID: 21300000, guid: f80e76e2f577fa544b219e9153b4bf26, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 327.49286
-    powerScoreAtMaxLevel: 702.0763
+    powerScore: 359.65363
+    powerScoreAtMaxLevel: 778.43976
     powerScoreBreakdown:
-      offense: 56.301018
-      defense: 69.46484
-      energy: 112
-      mobility: 53.375122
-      capacity: 63.189384
-      firePower: 15.451922
+      offense: 47.788513
+      defense: 80.70371
+      energy: 91.45029
+      mobility: 54.709
+      capacity: 114.94837
+      firePower: 3.412095
       bulletSpeed: 12
-      fireRate: 3.3490973
-      sustainedDps: 25.874994
-      rammingPower: 3.5
-      healthCap: 67.0695
-      healthRegen: 2.3953393
-      energyCap: 100.8
-      energyRegen: 11.2
-      moveSpeed: 5.05
-      turnSpeed: 41.98865
-      gemCap: 35.33322
-      peopleCap: 27.856165
+      fireRate: 3.7224193
+      sustainedDps: 12.701248
+      rammingPower: 6.654
+      healthCap: 78.682076
+      healthRegen: 2.0216365
+      energyCap: 79.152466
+      energyRegen: 12.297817
+      moveSpeed: 4.025
+      turnSpeed: 43.825
+      gemCap: 69.23145
+      peopleCap: 45.71692
     powerScoreBreakdownAtShipLevel:
-      offense: 61.891403
-      defense: 125.06486
-      energy: 152.48001
-      mobility: 57.4713
-      capacity: 81.57004
-      firePower: 18.542307
+      offense: 51.579933
+      defense: 138.82986
+      energy: 115.14057
+      mobility: 59.018
+      capacity: 165.67043
+      firePower: 4.0945144
       bulletSpeed: 12
-      fireRate: 3.3490973
-      sustainedDps: 31.049994
-      rammingPower: 4
-      healthCap: 120.75227
-      healthRegen: 4.3125815
-      energyCap: 136.8
-      energyRegen: 15.68
-      moveSpeed: 5.1000004
-      turnSpeed: 45.8058
-      gemCap: 48.749832
-      peopleCap: 32.820206
-    componentMass: 14.928128
+      fireRate: 3.7224193
+      sustainedDps: 15.241498
+      rammingPower: 7.7629995
+      healthCap: 135.35216
+      healthRegen: 3.477702
+      energyCap: 99.50494
+      energyRegen: 15.635634
+      moveSpeed: 4.05
+      turnSpeed: 47.65
+      gemCap: 105.82965
+      peopleCap: 59.840775
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_12
-    upgradeTreeShipName: Spearhead
-    prefab: {fileID: 7276422960931814866, guid: eddaa3272700ea04580b04c96a2df74c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: b762a83b7ded71a44b5f55cb611d4820, type: 3}
+  - chassisId: StarForce_32
+    upgradeTreeShipName: Star Force 25
+    prefab: {fileID: 4393012797932911575, guid: fd42c9df98750df41b7a845b080778d8, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 8f6b9ece1567f6e41b555b80742cbcaa, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: b762a83b7ded71a44b5f55cb611d4820, type: 3}
+      sprite: {fileID: 21300000, guid: 8f6b9ece1567f6e41b555b80742cbcaa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6d4dba0bf1a5e62479fa1467683a3708, type: 3}
+      sprite: {fileID: 21300000, guid: bb14e5cb4aef3784faf305a2c474d8fd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 52309632f7407944d9b182c5481d231a, type: 3}
+      sprite: {fileID: 21300000, guid: aefff2b921b5f4340ac1006364fb431f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: b0f9430de1915d94ba26fdcf8cb14b91, type: 3}
+      sprite: {fileID: 21300000, guid: a250a5e31a230a049acb318220038bf5, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: b23cd4388510f034ea6cca28ad75f419, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b762a83b7ded71a44b5f55cb611d4820, type: 3}
+      sprite: {fileID: 21300000, guid: b3a015bf78951c34d9d12c874afed910, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 8f6b9ece1567f6e41b555b80742cbcaa, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: b762a83b7ded71a44b5f55cb611d4820, type: 3}
+      sprite: {fileID: 21300000, guid: 8f6b9ece1567f6e41b555b80742cbcaa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6d4dba0bf1a5e62479fa1467683a3708, type: 3}
+      sprite: {fileID: 21300000, guid: bb14e5cb4aef3784faf305a2c474d8fd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 52309632f7407944d9b182c5481d231a, type: 3}
+      sprite: {fileID: 21300000, guid: aefff2b921b5f4340ac1006364fb431f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: b0f9430de1915d94ba26fdcf8cb14b91, type: 3}
+      sprite: {fileID: 21300000, guid: a250a5e31a230a049acb318220038bf5, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: b23cd4388510f034ea6cca28ad75f419, type: 3}
+      sprite: {fileID: 21300000, guid: b3a015bf78951c34d9d12c874afed910, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 412.6134
-    powerScoreAtMaxLevel: 830.3016
+    powerScore: 395.68
+    powerScoreAtMaxLevel: 867.1977
     powerScoreBreakdown:
-      offense: 52.125
-      defense: 70.56612
-      energy: 112.472015
-      mobility: 134.6198
-      capacity: 75.98125
-      firePower: 8.625
+      offense: 56.2305
+      defense: 80.0311
+      energy: 137.63608
+      mobility: 21.554314
+      capacity: 121.45601
+      firePower: 8.4675
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 25.875
-      rammingPower: 3.5
-      healthCap: 68.132805
+      sustainedDps: 25.402498
+      rammingPower: 7.7629995
+      healthCap: 78.02631
+      healthRegen: 2.0047872
+      energyCap: 122.023155
+      energyRegen: 15.612916
+      moveSpeed: 5.1543145
+      turnSpeed: 14
+      gemCap: 73.006134
+      peopleCap: 48.44988
+    powerScoreBreakdownAtShipLevel:
+      offense: 62.142
+      defense: 136.32407
+      energy: 178.28049
+      mobility: 21.586329
+      capacity: 175.91202
+      firePower: 10.160999
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 30.482998
+      rammingPower: 9.981
+      healthCap: 132.90913
+      healthRegen: 3.4149313
+      energyCap: 157.58588
+      energyRegen: 20.694613
+      moveSpeed: 5.186329
+      turnSpeed: 14
+      gemCap: 112.01226
+      peopleCap: 63.899757
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_26
+    upgradeTreeShipName: Star Force 17
+    prefab: {fileID: 1845889154025737743, guid: 8534d33122a026a4297fdbb1a92c3850, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 4fc4d18475e1fed41a65cd502e51c002, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 4fc4d18475e1fed41a65cd502e51c002, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 713be01072b385540bf4af81f5afd631, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: d48e35efd42efa14d94305500d8ea820, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: dc920fea2cd0f0f4188e0217f95e050f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c65d425ea37d4b34680aac6404287258, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4fc4d18475e1fed41a65cd502e51c002, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 4fc4d18475e1fed41a65cd502e51c002, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 713be01072b385540bf4af81f5afd631, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: d48e35efd42efa14d94305500d8ea820, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: dc920fea2cd0f0f4188e0217f95e050f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c65d425ea37d4b34680aac6404287258, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 386.54575
+    powerScoreAtMaxLevel: 1050.037
+    powerScoreBreakdown:
+      offense: 55.1215
+      defense: 65.933556
+      energy: 154.82693
+      mobility: 23.026707
+      capacity: 107.756065
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 64.28191
+      healthRegen: 1.6516423
+      energyCap: 136.37086
+      energyRegen: 18.456062
+      moveSpeed: 6.6267056
+      turnSpeed: 14
+      gemCap: 62.405792
+      peopleCap: 45.350273
+    powerScoreBreakdownAtShipLevel:
+      offense: 64.7265
+      defense: 147.85696
+      energy: 251.15898
+      mobility: 23.191622
+      capacity: 183.37115
+      firePower: 11.8545
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 35.5635
+      rammingPower: 8.872
+      healthCap: 144.15314
+      healthRegen: 3.703832
+      energyCap: 220.83469
+      energyRegen: 30.32429
+      moveSpeed: 6.791621
+      turnSpeed: 14
+      gemCap: 116.311584
+      peopleCap: 67.05956
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_42
+    upgradeTreeShipName: Star Force 39
+    prefab: {fileID: 326117737830873295, guid: 3e14aa0e5159d29439de104ee2e5a9ad, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 0ea1fcaedcfe95f4fba7990fa6cd0300, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0ea1fcaedcfe95f4fba7990fa6cd0300, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 367d546d3fff13941bfef29b8cca15e7, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 2a7df83cc7604164a80e07a87cfcb2dc, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 844754b6530f5b240824ddc3650013b7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4c791772d1648804da129adc803d98d8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0ea1fcaedcfe95f4fba7990fa6cd0300, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0ea1fcaedcfe95f4fba7990fa6cd0300, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 367d546d3fff13941bfef29b8cca15e7, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 2a7df83cc7604164a80e07a87cfcb2dc, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 844754b6530f5b240824ddc3650013b7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4c791772d1648804da129adc803d98d8, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 449.1632
+    powerScoreAtMaxLevel: 1140.3251
+    powerScoreBreakdown:
+      offense: 55.1215
+      defense: 73.652405
+      energy: 139.656
+      mobility: 96.837746
+      capacity: 114.009995
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 71.8074
+      healthRegen: 1.845
+      energyCap: 124.200005
+      energyRegen: 15.456
+      moveSpeed: 6.0375
+      turnSpeed: 78.404816
+      gemCap: 66.81
+      peopleCap: 47.2
+    powerScoreBreakdownAtShipLevel:
+      offense: 64.7265
+      defense: 170.658
+      energy: 213.992
+      mobility: 105.27592
+      capacity: 200.23
+      firePower: 11.8545
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 35.5635
+      rammingPower: 8.872
+      healthCap: 166.38301
+      healthRegen: 4.275
+      energyCap: 190.92
+      energyRegen: 23.072
+      moveSpeed: 6.1125
+      turnSpeed: 85.87193
+      gemCap: 129.03
+      peopleCap: 71.2
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_41
+    upgradeTreeShipName: Star Force 37
+    prefab: {fileID: 8359858960150229636, guid: 074b1ed847ca2c64187b1195bc69bffc, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 3d32da374394a8d4db9bf94710d52e43, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 3d32da374394a8d4db9bf94710d52e43, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2631fb4d3361cd84d91a3c6d283f83a8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: e13969c7062c0bf4295da910b661c633, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: bab4a7b09326f474f872dcca914dd7d2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ecc3064fbf49a014396c8911bf2d3820, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3d32da374394a8d4db9bf94710d52e43, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 3d32da374394a8d4db9bf94710d52e43, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2631fb4d3361cd84d91a3c6d283f83a8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: e13969c7062c0bf4295da910b661c633, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: bab4a7b09326f474f872dcca914dd7d2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ecc3064fbf49a014396c8911bf2d3820, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 366.1736
+    powerScoreAtMaxLevel: 1100.7845
+    powerScoreBreakdown:
+      offense: 53.95375
+      defense: 69.34496
+      energy: 138.56319
+      mobility: 20.5
+      capacity: 102.762955
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 5.4862494
+      healthCap: 67.607864
+      healthRegen: 1.7370983
+      energyCap: 123.472855
+      energyRegen: 15.090334
+      moveSpeed: 4.1000004
+      turnSpeed: 14
+      gemCap: 60.974857
+      peopleCap: 41.788094
+    powerScoreBreakdownAtShipLevel:
+      offense: 63.1695
+      defense: 163.71121
+      energy: 241.96771
+      mobility: 20.699999
+      capacity: 187.27554
+      firePower: 11.8545
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 35.5635
+      rammingPower: 7.3149996
+      healthCap: 159.61023
+      healthRegen: 4.1009827
+      energyCap: 213.83049
+      energyRegen: 28.137222
+      moveSpeed: 4.299999
+      turnSpeed: 14
+      gemCap: 120.891426
+      peopleCap: 66.384125
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_29
+    upgradeTreeShipName: Star Force 21
+    prefab: {fileID: 8867327258245706847, guid: 5fbbd96bf7602344da631be953e0ebe3, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 700b01c8d70577e43893609ee79499aa, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 05489ef5725d03940afbdb7067cd2f86, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 36836647148bc264f98914d388d9cb2b, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 98affd13bae1db94f97aacf23e6452c2, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 415b6f362ffa2e340a8940153f3da295, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 395.26968
+    powerScoreAtMaxLevel: 1397.1691
+    powerScoreBreakdown:
+      offense: 54.91851
+      defense: 66.90402
+      energy: 143.15526
+      mobility: 51.655
+      capacity: 102.53787
+      firePower: 7.3853827
+      bulletSpeed: 12
+      fireRate: 6.8791285
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 65.22807
+      healthRegen: 1.6759527
+      energyCap: 127.06171
+      energyRegen: 16.093555
+      moveSpeed: 4.883079
+      turnSpeed: 40.386936
+      gemCap: 60.682564
+      peopleCap: 41.85531
+    powerScoreBreakdownAtShipLevel:
+      offense: 68.67674
+      defense: 203.89374
+      energy: 289.63705
+      mobility: 58.366142
+      capacity: 225.47728
+      firePower: 11.816612
+      bulletSpeed: 12
+      fireRate: 6.8791285
+      sustainedDps: 40.643997
+      rammingPower: 9.981
+      healthCap: 198.78618
+      healthRegen: 5.1075587
+      energyCap: 255.16682
+      energyRegen: 34.47022
+      moveSpeed: 5.132313
+      turnSpeed: 46.156498
+      gemCap: 149.44006
+      peopleCap: 76.03722
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_30
+    upgradeTreeShipName: Star Force 23
+    prefab: {fileID: 3244688368037869193, guid: 0ff33fa81b49ec0438417c37dfe361bc, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c331a144b34041442b081ac06e255dc4, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c331a144b34041442b081ac06e255dc4, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 1f66b2289aa57024b858b3e4d54119f2, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6d6d67fa3fa5fb14184b4fdb21829c22, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: d10dc83a7a3f01c4bb73d32d75edb618, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 0346d98510cd04042868461967fc0877, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c331a144b34041442b081ac06e255dc4, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c331a144b34041442b081ac06e255dc4, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 1f66b2289aa57024b858b3e4d54119f2, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6d6d67fa3fa5fb14184b4fdb21829c22, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: d10dc83a7a3f01c4bb73d32d75edb618, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 0346d98510cd04042868461967fc0877, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 370.54407
+    powerScoreAtMaxLevel: 1337.8679
+    powerScoreBreakdown:
+      offense: 53.99553
+      defense: 64.20231
+      energy: 123.437584
+      mobility: 59.018
+      capacity: 93.80168
+      firePower: 5.9874263
+      bulletSpeed: 12
+      fireRate: 8.485281
+      sustainedDps: 25.402496
+      rammingPower: 5.52282
+      healthCap: 62.594032
+      healthRegen: 1.6082742
+      energyCap: 111.488495
+      energyRegen: 11.949087
+      moveSpeed: 4.05
+      turnSpeed: 47.65
+      gemCap: 55.619946
+      peopleCap: 38.18174
+    powerScoreBreakdownAtShipLevel:
+      offense: 66.349396
+      defense: 202.1054
+      energy: 238.74658
+      mobility: 84.872
+      capacity: 215.10121
+      firePower: 9.579882
+      bulletSpeed: 12
+      fireRate: 8.485281
+      sustainedDps: 40.643993
+      rammingPower: 8.28423
+      healthCap: 197.04263
+      healthRegen: 5.06276
+      energyCap: 215.30827
+      energyRegen: 23.438316
+      moveSpeed: 4.2
+      turnSpeed: 70.6
+      gemCap: 142.7337
+      peopleCap: 72.36751
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_13
+    upgradeTreeShipName: Star Force 4
+    prefab: {fileID: 7276422960931814866, guid: bd5051ec34ab0b24c928e7a5d86db5b2, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 2c063f46520a8dd499a0c2096cfabc12, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2c063f46520a8dd499a0c2096cfabc12, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 496b9a46005e30e4297717d0ff7d27a7, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dfa0d0b5e6deba24e8d15d42eb2fe8b0, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: dd488f3677e635a4c81b5fcb73d8f43b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a0677317087b6c842b5e57c90fb6a6bb, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2c063f46520a8dd499a0c2096cfabc12, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2c063f46520a8dd499a0c2096cfabc12, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 496b9a46005e30e4297717d0ff7d27a7, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dfa0d0b5e6deba24e8d15d42eb2fe8b0, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: dd488f3677e635a4c81b5fcb73d8f43b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a0677317087b6c842b5e57c90fb6a6bb, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 504.84866
+    powerScoreAtMaxLevel: 1861.9851
+    powerScoreBreakdown:
+      offense: 55.1215
+      defense: 97.13791
+      energy: 129.66528
+      mobility: 128.4945
+      capacity: 129.13126
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 94.7046
       healthRegen: 2.4333138
-      energyCap: 101.16001
-      energyRegen: 11.312
-      moveSpeed: 5.1005
-      turnSpeed: 112.536514
-      gemCap: 45.134
-      peopleCap: 30.847246
+      energyCap: 116.230995
+      energyRegen: 13.434292
+      moveSpeed: 4.0905
+      turnSpeed: 107.42122
+      gemCap: 78.28401
+      peopleCap: 50.847244
     powerScoreBreakdownAtShipLevel:
-      offense: 56.35
-      defense: 125.52302
-      energy: 153.14081
-      mobility: 145.51472
-      capacity: 102.82286
-      firePower: 10.349999
+      offense: 69.529
+      defense: 324.09088
+      energy: 253.31422
+      mobility: 145.83339
+      capacity: 327.7061
+      firePower: 13.547999
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 31.05
-      rammingPower: 4
-      healthCap: 121.19464
-      healthRegen: 4.3283787
-      energyCap: 137.304
-      energyRegen: 15.836801
-      moveSpeed: 5.151
+      sustainedDps: 40.643997
+      rammingPower: 9.981
+      healthCap: 315.97238
+      healthRegen: 8.118508
+      energyCap: 225.78291
+      energyRegen: 27.531311
+      moveSpeed: 4.2419996
       turnSpeed: 122.767105
-      gemCap: 65.62453
-      peopleCap: 37.19833
-    componentMass: 18.417202
+      gemCap: 218.80557
+      peopleCap: 108.900505
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_05
-    upgradeTreeShipName: Salvo
-    prefab: {fileID: 3550640062790148241, guid: 4abd3e259599d2a429e477d8e089b86b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: a1aa827364e8cc54b993b96a7bef753b, type: 3}
+  - chassisId: StarForce_14
+    upgradeTreeShipName: Star Force 7
+    prefab: {fileID: 3051297257712118882, guid: f1af5b223a5e63b4e8fbab51635e42f3, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 7ecf3c9f4ce39c24192cf2aab2190033, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: a1aa827364e8cc54b993b96a7bef753b, type: 3}
+      sprite: {fileID: 21300000, guid: 7ecf3c9f4ce39c24192cf2aab2190033, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: cd3e68ec3ebb254428c911326bc7c63a, type: 3}
+      sprite: {fileID: 21300000, guid: 4acfbda03dfc0804dbd95791f76c8ffd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 4e122ab4bbff9ef4d88a4f45f242498b, type: 3}
+      sprite: {fileID: 21300000, guid: 94aafc53e1c9f2a42ab08bb2dc75ed8f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: c173139038ed6614abd536e4b8b6ce06, type: 3}
+      sprite: {fileID: 21300000, guid: 71c2aa1ef3bc1dd49801728eb1df5553, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: e3faa86b5ad8fc1469281f21a1b5bb5a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a1aa827364e8cc54b993b96a7bef753b, type: 3}
+      sprite: {fileID: 21300000, guid: aba5010cb2454d544966cc65bf3611d0, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7ecf3c9f4ce39c24192cf2aab2190033, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: a1aa827364e8cc54b993b96a7bef753b, type: 3}
+      sprite: {fileID: 21300000, guid: 7ecf3c9f4ce39c24192cf2aab2190033, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: cd3e68ec3ebb254428c911326bc7c63a, type: 3}
+      sprite: {fileID: 21300000, guid: 4acfbda03dfc0804dbd95791f76c8ffd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 4e122ab4bbff9ef4d88a4f45f242498b, type: 3}
+      sprite: {fileID: 21300000, guid: 94aafc53e1c9f2a42ab08bb2dc75ed8f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: c173139038ed6614abd536e4b8b6ce06, type: 3}
+      sprite: {fileID: 21300000, guid: 71c2aa1ef3bc1dd49801728eb1df5553, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: e3faa86b5ad8fc1469281f21a1b5bb5a, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 422.77786
-    powerScoreAtMaxLevel: 1244.3489
-    powerScoreBreakdown:
-      offense: 81.26299
-      defense: 53.432816
-      energy: 230.46184
-      mobility: 19.408873
-      capacity: 73.57922
-      firePower: 20.901476
-      bulletSpeed: 12
-      fireRate: 22.861515
-      sustainedDps: 77.625
-      rammingPower: 3.5
-      healthCap: 51.590305
-      healthRegen: 1.8425109
-      energyCap: 221.9048
-      energyRegen: 8.557041
-      moveSpeed: 3.008873
-      turnSpeed: 14
-      gemCap: 43.533085
-      peopleCap: 30.046139
-    powerScoreBreakdownAtShipLevel:
-      offense: 94.62358
-      defense: 130.66951
-      energy: 398.68024
-      mobility: 19.511147
-      capacity: 126.404724
-      firePower: 29.262064
-      bulletSpeed: 12
-      fireRate: 22.861515
-      sustainedDps: 108.674995
-      rammingPower: 4.5
-      healthCap: 126.163666
-      healthRegen: 4.5058455
-      energyCap: 380.9595
-      energyRegen: 17.720726
-      moveSpeed: 3.1111465
-      turnSpeed: 14
-      gemCap: 83.79703
-      peopleCap: 42.607697
-    componentMass: 13.749235
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_11
-    upgradeTreeShipName: Picket
-    prefab: {fileID: 8767561897813782063, guid: 09c56edee860ff14bbcc397976d1987c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: b2467179c42d2984285948ff4a8bbce7, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: b2467179c42d2984285948ff4a8bbce7, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ac47fb01216fe94429ec709abb2df2a6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4fd4531a835e8ab44b9dbfbb51fbaaa2, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8875cd41bb910144e9d597a2a022d3ea, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 9447607cba7ed5041b53991dd1adf073, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b2467179c42d2984285948ff4a8bbce7, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: b2467179c42d2984285948ff4a8bbce7, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ac47fb01216fe94429ec709abb2df2a6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4fd4531a835e8ab44b9dbfbb51fbaaa2, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8875cd41bb910144e9d597a2a022d3ea, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 9447607cba7ed5041b53991dd1adf073, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 466.28906
-    powerScoreAtMaxLevel: 1306.5566
-    powerScoreBreakdown:
-      offense: 66.360855
-      defense: 56.310417
-      energy: 200.38028
-      mobility: 82.16391
-      capacity: 85.60068
-      firePower: 13.31813
-      bulletSpeed: 12
-      fireRate: 15.542723
-      sustainedDps: 51.75
-      rammingPower: 3.5
-      healthCap: 54.36868
-      healthRegen: 1.9417384
-      energyCap: 183.58496
-      energyRegen: 16.795317
-      moveSpeed: 6.587889
-      turnSpeed: 65.66637
-      gemCap: 52.33827
-      peopleCap: 33.262405
-    powerScoreBreakdownAtShipLevel:
-      offense: 76.6881
-      defense: 134.44196
-      energy: 354.73248
-      mobility: 94.999565
-      capacity: 150.40202
-      firePower: 18.64538
-      bulletSpeed: 12
-      fireRate: 15.542723
-      sustainedDps: 72.45
-      rammingPower: 4.5
-      healthCap: 129.80603
-      healthRegen: 4.635929
-      energyCap: 321.81293
-      energyRegen: 32.91957
-      moveSpeed: 6.767847
-      turnSpeed: 77.605705
-      gemCap: 102.61481
-      peopleCap: 47.787216
-    componentMass: 14.6764965
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_03
-    upgradeTreeShipName: Cohort
-    prefab: {fileID: 6054296683574211029, guid: fe6a219d160abad458be214870d3d90b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: cdce9fc2e587f4249ae40021221cca73, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: cdce9fc2e587f4249ae40021221cca73, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f49b65ffbb84dba489e5bcea8c0ac293, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: f7e08054f81c62341a18128ddf698c34, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: bebe88d4e0324d549a9de8b11d0b4dc9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: dbb84e5d500870a4f89d32fc82ede2b7, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: cdce9fc2e587f4249ae40021221cca73, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: cdce9fc2e587f4249ae40021221cca73, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f49b65ffbb84dba489e5bcea8c0ac293, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: f7e08054f81c62341a18128ddf698c34, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: bebe88d4e0324d549a9de8b11d0b4dc9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: dbb84e5d500870a4f89d32fc82ede2b7, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 443.7116
-    powerScoreAtMaxLevel: 1272.537
-    powerScoreBreakdown:
-      offense: 81.875
-      defense: 47.99821
-      energy: 242.544
-      mobility: 21.550999
-      capacity: 81.70438
-      firePower: 25.875
-      bulletSpeed: 12
-      fireRate: 18
-      sustainedDps: 77.625
-      rammingPower: 4
-      healthCap: 46.3431
-      healthRegen: 1.6551108
-      energyCap: 231.12001
-      energyRegen: 11.424
-      moveSpeed: 5.1509995
-      turnSpeed: 14
-      gemCap: 48.15385
-      peopleCap: 33.55053
-    powerScoreBreakdownAtShipLevel:
-      offense: 98.225
-      defense: 114.17084
-      energy: 410.65924
-      mobility: 21.653
-      capacity: 148.6335
-      firePower: 36.225
-      bulletSpeed: 12
-      fireRate: 18
-      sustainedDps: 108.674995
-      rammingPower: 6
-      healthCap: 110.23391
-      healthRegen: 3.9369247
-      energyCap: 390.09604
-      energyRegen: 20.5632
-      moveSpeed: 5.253
-      turnSpeed: 14
-      gemCap: 96.3077
-      peopleCap: 52.325794
-    componentMass: 14.267958
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_09
-    upgradeTreeShipName: Rampart
-    prefab: {fileID: 8365838326503892194, guid: e1379034dd2eeb742ada6c38bfff7e2b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 56f8f8ea643b92e45bd79a18a7df4a7c, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 56f8f8ea643b92e45bd79a18a7df4a7c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a5ad667c00950ab438a0e0b85b522d37, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ab0afa9eed03c0f4b95eea907022a1d7, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: bf7c4b11b3238744c8f39d7ad01d3cd1, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: c1315984b9cbd8541b9e51f03b87d81a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 56f8f8ea643b92e45bd79a18a7df4a7c, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 56f8f8ea643b92e45bd79a18a7df4a7c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a5ad667c00950ab438a0e0b85b522d37, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ab0afa9eed03c0f4b95eea907022a1d7, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: bf7c4b11b3238744c8f39d7ad01d3cd1, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: c1315984b9cbd8541b9e51f03b87d81a, type: 3}
+      sprite: {fileID: 21300000, guid: aba5010cb2454d544966cc65bf3611d0, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 350.8996
-    powerScoreAtMaxLevel: 1354.5747
+    powerScore: 432.9564
+    powerScoreAtMaxLevel: 1793.93
     powerScoreBreakdown:
-      offense: 51.7919
-      defense: 51.591908
-      energy: 137.63274
-      mobility: 60.639347
-      capacity: 69.904434
-      firePower: 7.836167
+      offense: 59.172855
+      defense: 95.62195
+      energy: 125.57185
+      mobility: 50.46655
+      capacity: 130.23004
+      firePower: 15.169757
+      bulletSpeed: 12
+      fireRate: 3.3490973
+      sustainedDps: 25.402494
+      rammingPower: 6.654
+      healthCap: 93.22661
+      healthRegen: 2.3953393
+      energyCap: 113.29213
+      energyRegen: 12.279726
+      moveSpeed: 4.05
+      turnSpeed: 40.08008
+      gemCap: 76.54552
+      peopleCap: 53.68452
+    powerScoreBreakdownAtShipLevel:
+      offense: 77.60171
+      defense: 325.23083
+      energy: 241.54199
+      mobility: 57.029358
+      capacity: 345.094
+      firePower: 24.27161
+      bulletSpeed: 12
+      fireRate: 3.3490973
+      sustainedDps: 40.643993
+      rammingPower: 9.981
+      healthCap: 317.08377
+      healthRegen: 8.147065
+      energyCap: 217.56268
+      energyRegen: 23.979315
+      moveSpeed: 4.2
+      turnSpeed: 45.8058
+      gemCap: 220.03227
+      peopleCap: 125.06171
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_01
+    upgradeTreeShipName: Star Force 1
+    prefab: {fileID: 8365838326503892194, guid: 1a09c4983003046438e6f93dfd95985a, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 54d36c3bb0f00cd479f1df1f8c3efcdd, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 54d36c3bb0f00cd479f1df1f8c3efcdd, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 469330fcdc3d6234ca17ef0f8a0a28ca, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 28bb0f260a01ea34c9df919052032aa7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: ce746b7801641914899d079b6bb3894d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4e10b450f6abb8d47af4384a0e86a7fc, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 54d36c3bb0f00cd479f1df1f8c3efcdd, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 54d36c3bb0f00cd479f1df1f8c3efcdd, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 469330fcdc3d6234ca17ef0f8a0a28ca, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 28bb0f260a01ea34c9df919052032aa7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: ce746b7801641914899d079b6bb3894d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4e10b450f6abb8d47af4384a0e86a7fc, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 403.45135
+    powerScoreAtMaxLevel: 1864.7444
+    powerScoreBreakdown:
+      offense: 54.6692
+      defense: 71.01893
+      energy: 143.44455
+      mobility: 54.336273
+      capacity: 103.992935
+      firePower: 7.6930714
       bulletSpeed: 12
       fireRate: 6.6039944
-      sustainedDps: 25.875002
-      rammingPower: 3.3517401
-      healthCap: 49.812878
+      sustainedDps: 25.4025
+      rammingPower: 6.3721366
+      healthCap: 69.2399
       healthRegen: 1.7790313
-      energyCap: 120.350395
-      energyRegen: 17.282345
-      moveSpeed: 5.1178837
-      turnSpeed: 48.777653
-      gemCap: 41.051178
-      peopleCap: 28.853252
+      energyCap: 127.51952
+      energyRegen: 15.925032
+      moveSpeed: 4.1178837
+      turnSpeed: 43.47458
+      gemCap: 61.945736
+      peopleCap: 42.047195
     powerScoreBreakdownAtShipLevel:
-      offense: 63.93006
-      defense: 162.27089
-      energy: 335.97098
-      mobility: 94.72055
-      capacity: 141.62225
-      firePower: 12.537868
+      offense: 73.07175
+      defense: 274.15933
+      energy: 368.76187
+      mobility: 78.56558
+      capacity: 280.7707
+      firePower: 13.847529
       bulletSpeed: 12
       fireRate: 6.6039944
-      sustainedDps: 41.400005
-      rammingPower: 4.7882
-      healthCap: 156.67534
-      healthRegen: 5.595548
-      energyCap: 287.0016
-      energyRegen: 48.96938
-      moveSpeed: 5.471533
-      turnSpeed: 80.5961
-      gemCap: 95.40743
-      peopleCap: 46.21482
-    componentMass: 9.558767
+      sustainedDps: 45.724503
+      rammingPower: 10.620227
+      healthCap: 267.29163
+      healthRegen: 6.8677197
+      energyCap: 323.03906
+      energyRegen: 45.722797
+      moveSpeed: 4.5894165
+      turnSpeed: 64.68688
+      gemCap: 190.79898
+      peopleCap: 89.97172
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_07
-    upgradeTreeShipName: Bastion
-    prefab: {fileID: 1513925704109281903, guid: 6cef86234debb2c479eb2358c05e8611, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: f36c7d711702e074ab3fb224da8416ef, type: 3}
+  - chassisId: StarForce_37
+    upgradeTreeShipName: Star Force 32
+    prefab: {fileID: 7212289841742242665, guid: 5e202c9211fcf174bbbf714ec48c0d35, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 3b2c92ab8abe79741a756790acaefc89, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: f36c7d711702e074ab3fb224da8416ef, type: 3}
+      sprite: {fileID: 21300000, guid: 3b2c92ab8abe79741a756790acaefc89, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 0192c39560a94784082e9e8ad556f61d, type: 3}
+      sprite: {fileID: 21300000, guid: 37f7f6a1b55f0274d94c137da8781aa7, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 7827c59047d958541a93d1d7c9e169c8, type: 3}
+      sprite: {fileID: 21300000, guid: 0e9bca504d35e0f458bf12e02acf9697, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: bfc1ce5eded204042a300315da0498ea, type: 3}
+      sprite: {fileID: 21300000, guid: c9c6764abd281f247a4d1acba14e315c, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 815f0823da0e42241b7d6b8eae728eea, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f36c7d711702e074ab3fb224da8416ef, type: 3}
+      sprite: {fileID: 21300000, guid: 30b846cd9d84822458d28fd12c157360, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3b2c92ab8abe79741a756790acaefc89, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: f36c7d711702e074ab3fb224da8416ef, type: 3}
+      sprite: {fileID: 21300000, guid: 3b2c92ab8abe79741a756790acaefc89, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 0192c39560a94784082e9e8ad556f61d, type: 3}
+      sprite: {fileID: 21300000, guid: 37f7f6a1b55f0274d94c137da8781aa7, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 7827c59047d958541a93d1d7c9e169c8, type: 3}
+      sprite: {fileID: 21300000, guid: 0e9bca504d35e0f458bf12e02acf9697, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: bfc1ce5eded204042a300315da0498ea, type: 3}
+      sprite: {fileID: 21300000, guid: c9c6764abd281f247a4d1acba14e315c, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 815f0823da0e42241b7d6b8eae728eea, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 462.93762
-    powerScoreAtMaxLevel: 1627.4857
+      sprite: {fileID: 21300000, guid: 30b846cd9d84822458d28fd12c157360, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 504.0296
+    powerScoreAtMaxLevel: 2171.4592
     powerScoreBreakdown:
-      offense: 66.75
-      defense: 55.956024
-      energy: 215.63916
-      mobility: 56.476986
-      capacity: 84
-      firePower: 17.25
+      offense: 68.64634
+      defense: 79.417885
+      energy: 206.5258
+      mobility: 56.3475
+      capacity: 116.90289
+      firePower: 12.880946
       bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 51.75
-      rammingPower: 3.5
-      healthCap: 54.026505
-      healthRegen: 1.9295181
-      energyCap: 195.22308
-      energyRegen: 20.41607
-      moveSpeed: 8.987359
-      turnSpeed: 41.536118
-      gemCap: 51
-      peopleCap: 33
+      fireRate: 15.776791
+      sustainedDps: 50.804996
+      rammingPower: 5.9886
+      healthCap: 77.42846
+      healthRegen: 1.9894258
+      energyCap: 190.64032
+      energyRegen: 15.885481
+      moveSpeed: 5.4675
+      turnSpeed: 44
+      gemCap: 69.1105
+      peopleCap: 47.7924
     powerScoreBreakdownAtShipLevel:
-      offense: 84.6
-      defense: 169.25255
-      energy: 452.24854
-      mobility: 78.774536
-      capacity: 176.4
-      firePower: 27.599998
+      offense: 90.9435
+      defense: 297.77414
+      energy: 471.893
+      mobility: 74.5375
+      capacity: 310.19446
+      firePower: 23.185703
       bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 82.799995
-      rammingPower: 5
-      healthCap: 163.41626
-      healthRegen: 5.836295
-      energyCap: 406.4404
-      energyRegen: 45.80812
-      moveSpeed: 9.270755
-      turnSpeed: 62.304184
-      gemCap: 122.4
-      peopleCap: 54
-    componentMass: 16.38861
+      fireRate: 15.776791
+      sustainedDps: 91.449
+      rammingPower: 9.981
+      healthCap: 290.31488
+      healthRegen: 7.4592714
+      energyCap: 434.8016
+      energyRegen: 37.091404
+      moveSpeed: 5.7374997
+      turnSpeed: 60
+      gemCap: 206.83246
+      peopleCap: 103.361984
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_16
-    upgradeTreeShipName: Phalanx
-    prefab: {fileID: 962425790486801610, guid: 21d22a9aefb51c44b974dcc41a54ba94, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c3c48824d6d453c4e86451420078c124, type: 3}
+  - chassisId: StarForce_21
+    upgradeTreeShipName: Star Force 11
+    prefab: {fileID: 3550640062790148241, guid: ae64acab2a1f11447aac3f7d07194f67, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 14a5fed4c5189864ea610e4e7c85d56b, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c3c48824d6d453c4e86451420078c124, type: 3}
+      sprite: {fileID: 21300000, guid: 14a5fed4c5189864ea610e4e7c85d56b, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 883e26c0a75c59c428fa123cf2f29227, type: 3}
+      sprite: {fileID: 21300000, guid: 4d6513c566f6e0744bea47020dd3c9a8, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ea56cad4dabf6024ca76a2e64cba16cd, type: 3}
+      sprite: {fileID: 21300000, guid: fd37da938b17c334e877b586e8e807d9, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 7ac639f7ab380a449b0833868d99af8c, type: 3}
+      sprite: {fileID: 21300000, guid: 4adfb7ff80a81244cad6c74820728a50, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: d34db99de7811e247ab34a4008b95d8a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c3c48824d6d453c4e86451420078c124, type: 3}
+      sprite: {fileID: 21300000, guid: 0df67b4ad9e62fb4f9d8965ff8038b47, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 14a5fed4c5189864ea610e4e7c85d56b, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c3c48824d6d453c4e86451420078c124, type: 3}
+      sprite: {fileID: 21300000, guid: 14a5fed4c5189864ea610e4e7c85d56b, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 883e26c0a75c59c428fa123cf2f29227, type: 3}
+      sprite: {fileID: 21300000, guid: 4d6513c566f6e0744bea47020dd3c9a8, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ea56cad4dabf6024ca76a2e64cba16cd, type: 3}
+      sprite: {fileID: 21300000, guid: fd37da938b17c334e877b586e8e807d9, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 7ac639f7ab380a449b0833868d99af8c, type: 3}
+      sprite: {fileID: 21300000, guid: 4adfb7ff80a81244cad6c74820728a50, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: d34db99de7811e247ab34a4008b95d8a, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 445.6482
-    powerScoreAtMaxLevel: 1795.4282
+      sprite: {fileID: 21300000, guid: 0df67b4ad9e62fb4f9d8965ff8038b47, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 498.63037
+    powerScoreAtMaxLevel: 2305.2283
     powerScoreBreakdown:
-      offense: 52.012054
-      defense: 88.643524
-      energy: 133.14551
-      mobility: 81.86983
-      capacity: 112.948654
-      firePower: 6.3073764
+      offense: 84.03531
+      defense: 73.55304
+      energy: 247.33553
+      mobility: 18.817326
+      capacity: 108.83183
+      firePower: 20.519796
+      bulletSpeed: 12
+      fireRate: 22.861515
+      sustainedDps: 76.2075
+      rammingPower: 6.654
+      healthCap: 71.710526
+      healthRegen: 1.8425109
+      energyCap: 236.39183
+      energyRegen: 10.943689
+      moveSpeed: 2.4173257
+      turnSpeed: 14
+      gemCap: 64.18145
+      peopleCap: 44.65038
+    powerScoreBreakdownAtShipLevel:
+      offense: 112.887146
+      defense: 286.19366
+      energy: 585.1088
+      mobility: 19.021872
+      capacity: 300.2933
+      firePower: 36.935635
+      bulletSpeed: 12
+      fireRate: 22.861515
+      sustainedDps: 137.1735
+      rammingPower: 11.09
+      healthCap: 279.02448
+      healthRegen: 7.169179
+      energyCap: 555.4125
+      energyRegen: 29.696321
+      moveSpeed: 2.6218722
+      turnSpeed: 14
+      gemCap: 200.10284
+      peopleCap: 100.19046
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_28
+    upgradeTreeShipName: Star Force 20
+    prefab: {fileID: 8767561897813782063, guid: 2b30ee5d10ee13a48ad92af355266e0d, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 5d9c8ea9359597149b452f83709325e9, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5d9c8ea9359597149b452f83709325e9, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a1c9a1cf705418443814ea5c754f8c4f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 853aae45e0b13dc468274cf6edec96ab, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 408060e35d85e1a46869e40635ec9428, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 283f77018a6bfc14f9693d1242517c7d, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5d9c8ea9359597149b452f83709325e9, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5d9c8ea9359597149b452f83709325e9, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a1c9a1cf705418443814ea5c754f8c4f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 853aae45e0b13dc468274cf6edec96ab, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 408060e35d85e1a46869e40635ec9428, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 283f77018a6bfc14f9693d1242517c7d, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 527.5023
+    powerScoreAtMaxLevel: 2224.9668
+    powerScoreBreakdown:
+      offense: 69.27165
+      defense: 77.514206
+      energy: 214.47751
+      mobility: 77.87949
+      capacity: 113.317375
+      firePower: 13.074928
+      bulletSpeed: 12
+      fireRate: 15.542723
+      sustainedDps: 50.804996
+      rammingPower: 6.654
+      healthCap: 75.572464
+      healthRegen: 1.9417384
+      energyCap: 196.86185
+      energyRegen: 17.61567
+      moveSpeed: 5.288307
+      turnSpeed: 62.681534
+      gemCap: 68.177025
+      peopleCap: 45.14035
+    powerScoreBreakdownAtShipLevel:
+      offense: 92.167595
+      defense: 292.6184
+      energy: 509.55307
+      mobility: 91.611465
+      capacity: 298.58685
+      firePower: 23.53487
+      bulletSpeed: 12
+      fireRate: 15.542723
+      sustainedDps: 91.449
+      rammingPower: 11.09
+      healthCap: 285.2883
+      healthRegen: 7.33012
+      energyCap: 464.02536
+      energyRegen: 45.52771
+      moveSpeed: 5.6482234
+      turnSpeed: 74.62087
+      gemCap: 204.88512
+      peopleCap: 93.70174
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_24
+    upgradeTreeShipName: Star Force 15
+    prefab: {fileID: 6054296683574211029, guid: 71b4301a571be424a8e8b88a00ee7939, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 02f64e1590be7fc4286660a8b224497a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 02f64e1590be7fc4286660a8b224497a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 874e253b2bd7dad40ba12a0f76c48710, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: f0622346fc4a0da42bbac87d8ad0a940, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 45c673349972cb343a149c1f14625b29, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 66f6397f0af10b74eadf24222a9becdd, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 02f64e1590be7fc4286660a8b224497a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 02f64e1590be7fc4286660a8b224497a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 874e253b2bd7dad40ba12a0f76c48710, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: f0622346fc4a0da42bbac87d8ad0a940, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 45c673349972cb343a149c1f14625b29, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 66f6397f0af10b74eadf24222a9becdd, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 510.24057
+    powerScoreAtMaxLevel: 2264.313
+    powerScoreBreakdown:
+      offense: 85.1655
+      defense: 66.07202
+      energy: 261.21786
+      mobility: 20.531
+      capacity: 107.89038
+      firePower: 25.402498
+      bulletSpeed: 12
+      fireRate: 18
+      sustainedDps: 76.2075
+      rammingPower: 7.7629995
+      healthCap: 64.41691
+      healthRegen: 1.6551108
+      energyCap: 247.1869
+      energyRegen: 14.030948
+      moveSpeed: 4.1309996
+      turnSpeed: 14
+      gemCap: 63.21806
+      peopleCap: 44.672318
+    powerScoreBreakdownAtShipLevel:
+      offense: 122.3595
+      defense: 248.25208
+      energy: 606.65405
+      mobility: 20.735
+      capacity: 295.69962
+      firePower: 45.7245
+      bulletSpeed: 12
+      fireRate: 18
+      sustainedDps: 137.1735
+      rammingPower: 16.635
+      healthCap: 242.03334
+      healthRegen: 6.218739
+      energyCap: 571.4156
+      energyRegen: 35.238445
+      moveSpeed: 4.335
+      turnSpeed: 14
+      gemCap: 194.75418
+      peopleCap: 100.94544
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_36
+    upgradeTreeShipName: Star Force 31
+    prefab: {fileID: 4378558205785241077, guid: b8fd4222fac327f4ab9e2a1fab96223e, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 49dca3a1568673c4698bf3e33773840a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 49dca3a1568673c4698bf3e33773840a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 4805582732413a7468a263534e66c7cb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 9fe19f117e5da774b80e600874605d3c, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f43dd0ca29b92824b884acaf72bf596e, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 0ba79a04547a5bb4d86e381d31665d94, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 49dca3a1568673c4698bf3e33773840a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 49dca3a1568673c4698bf3e33773840a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 4805582732413a7468a263534e66c7cb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 9fe19f117e5da774b80e600874605d3c, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f43dd0ca29b92824b884acaf72bf596e, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 0ba79a04547a5bb4d86e381d31665d94, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 423.21188
+    powerScoreAtMaxLevel: 2130.4497
+    powerScoreBreakdown:
+      offense: 55.1215
+      defense: 63.837826
+      energy: 155.06718
+      mobility: 77.19317
+      capacity: 99.42857
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 62.23868
+      healthRegen: 1.5991437
+      energyCap: 136.78513
+      energyRegen: 18.282053
+      moveSpeed: 5.329999
+      turnSpeed: 62.145824
+      gemCap: 58.071095
+      peopleCap: 41.357475
+    powerScoreBreakdownAtShipLevel:
+      offense: 79.134
+      defense: 284.94608
+      energy: 453.63348
+      mobility: 109.48105
+      capacity: 298.74332
+      firePower: 16.935
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 50.804996
+      rammingPower: 12.198999
+      healthCap: 277.80814
+      healthRegen: 7.137926
+      energyCap: 394.57126
+      energyRegen: 59.06222
+      moveSpeed: 5.9800005
+      turnSpeed: 90.39393
+      gemCap: 201.83112
+      peopleCap: 96.9122
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_35
+    upgradeTreeShipName: Star Force 29
+    prefab: {fileID: 5978063991522540025, guid: cf7cbff7f5bbe0848885399ed4faf737, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: b4caa2d560156dd429c76b3932a78440, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: b4caa2d560156dd429c76b3932a78440, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ac085b3b70e59d14c929fb12f86f62bb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 033e471a87d5ce3418f0d4676f9b43de, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 4176077d7a43f3b4eaa73d226aece6f0, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 62707ce8b188d5d4e9c6f8c3e7cb6367, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b4caa2d560156dd429c76b3932a78440, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: b4caa2d560156dd429c76b3932a78440, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ac085b3b70e59d14c929fb12f86f62bb, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 033e471a87d5ce3418f0d4676f9b43de, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 4176077d7a43f3b4eaa73d226aece6f0, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 62707ce8b188d5d4e9c6f8c3e7cb6367, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 458.1905
+    powerScoreAtMaxLevel: 2458.0127
+    powerScoreBreakdown:
+      offense: 55.0319
+      defense: 84.225525
+      energy: 148.26747
+      mobility: 85.1097
+      capacity: 113.738556
+      firePower: 6.2529984
+      bulletSpeed: 12
+      fireRate: 8.124902
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 82.11567
+      healthRegen: 2.1098573
+      energyCap: 130.91344
+      energyRegen: 17.354038
+      moveSpeed: 5.8404922
+      turnSpeed: 68.71594
+      gemCap: 69.93229
+      peopleCap: 43.80627
+    powerScoreBreakdownAtShipLevel:
+      offense: 76.829895
+      defense: 402.0601
+      energy: 387.3996
+      mobility: 147.2497
+      capacity: 382.13132
+      firePower: 12.505997
+      bulletSpeed: 12
+      fireRate: 8.124902
+      sustainedDps: 50.804996
+      rammingPower: 12.198999
+      healthCap: 391.98843
+      healthRegen: 10.071645
+      energyCap: 339.33408
+      energyRegen: 48.065533
+      moveSpeed: 6.2010164
+      turnSpeed: 123.87618
+      gemCap: 268.29364
+      peopleCap: 113.83767
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_43
+    upgradeTreeShipName: Star Force 40
+    prefab: {fileID: 729361060419847743, guid: eb334845144045c4590466bdb9237451, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1d2d9d2f96f59be49b40b728705e76f3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 20bcba396f8b23d4d8a6eaa3a2c78c56, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 4a3ccbbe5bc54694592753abffba13ea, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9016ad183d612494094ccb624b7dc48b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2d8e7600fca430b49af1945252bb3c68, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 492.64697
+    powerScoreAtMaxLevel: 2597.9597
+    powerScoreBreakdown:
+      offense: 55.1215
+      defense: 95.61681
+      energy: 151.15228
+      mobility: 93.2267
+      capacity: 126.818695
+      firePower: 8.4675
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 25.402498
+      rammingPower: 6.654
+      healthCap: 93.2216
+      healthRegen: 2.3952105
+      energyCap: 132.9011
+      energyRegen: 18.251184
+      moveSpeed: 6.9066987
+      turnSpeed: 74.75
+      gemCap: 78.22751
+      peopleCap: 48.591187
+    powerScoreBreakdownAtShipLevel:
+      offense: 79.134
+      defense: 457.89725
+      energy: 362.74435
+      mobility: 148.0412
+      capacity: 432.8122
+      firePower: 16.935
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 50.804996
+      rammingPower: 12.198999
+      healthCap: 446.42688
+      healthRegen: 11.470371
+      energyCap: 318.08386
+      energyRegen: 44.660503
+      moveSpeed: 7.1211925
+      turnSpeed: 123.5
+      gemCap: 302.76508
+      peopleCap: 130.0471
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_34
+    upgradeTreeShipName: Star Force 27
+    prefab: {fileID: 6752755066303947298, guid: 0190cc580c225ee44ae847e1e6354cba, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 5d64d59c36bf1754f88c4f0db673192c, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5d64d59c36bf1754f88c4f0db673192c, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: f5275914fc816bb43bb2f8d78a4cf30a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7d60094053b6e9f4f8514c052dcd83a7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: fd075971ce30bef409a5591dcf742f9f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: d6c025f006d1e72419fcb5f3371a483a, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5d64d59c36bf1754f88c4f0db673192c, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 5d64d59c36bf1754f88c4f0db673192c, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: f5275914fc816bb43bb2f8d78a4cf30a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7d60094053b6e9f4f8514c052dcd83a7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: fd075971ce30bef409a5591dcf742f9f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: d6c025f006d1e72419fcb5f3371a483a, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 529.7819
+    powerScoreAtMaxLevel: 2857.8694
+    powerScoreBreakdown:
+      offense: 69.589
+      defense: 93.66943
+      energy: 201.0383
+      mobility: 67.94859
+      capacity: 125.35
+      firePower: 16.935
+      bulletSpeed: 12
+      fireRate: 12
+      sustainedDps: 50.804996
+      rammingPower: 6.654
+      healthCap: 91.323006
+      healthRegen: 2.3464286
+      energyCap: 185.90028
+      energyRegen: 15.13802
+      moveSpeed: 4.348594
+      turnSpeed: 55
+      gemCap: 77.35
+      peopleCap: 48
+    powerScoreBreakdownAtShipLevel:
+      offense: 102.069
+      defense: 443.32587
+      energy: 533.40295
+      mobility: 96.217026
+      capacity: 417.1
+      firePower: 33.87
+      bulletSpeed: 12
+      fireRate: 12
+      sustainedDps: 101.60999
+      rammingPower: 12.198999
+      healthCap: 432.22052
+      healthRegen: 11.105358
+      energyCap: 489.43918
+      energyRegen: 43.96376
+      moveSpeed: 4.617026
+      turnSpeed: 80
+      gemCap: 294.1
+      peopleCap: 123
+    lockedInUpgradeTree: 0
+  - chassisId: StarForce_08
+    upgradeTreeShipName: Star Force 3
+    prefab: {fileID: 962425790486801610, guid: d0a4f19c645009348a59d628786d4445, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: ccd0ced02015a094c875d679d4cda6ce, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: ccd0ced02015a094c875d679d4cda6ce, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 96a98e39178969c49949003ab035423b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3dfd542789325f94ebf3ca64c9b3e0f3, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: a419ba1267d533b40a69dcb96e6d9cbc, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 855d5d0a2669dc741aa56882a778c450, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ccd0ced02015a094c875d679d4cda6ce, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: ccd0ced02015a094c875d679d4cda6ce, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 96a98e39178969c49949003ab035423b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3dfd542789325f94ebf3ca64c9b3e0f3, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: a419ba1267d533b40a69dcb96e6d9cbc, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 855d5d0a2669dc741aa56882a778c450, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 528.366
+    powerScoreAtMaxLevel: 3130.829
+    powerScoreBreakdown:
+      offense: 55.050877
+      defense: 122.02239
+      energy: 157.46225
+      mobility: 72.01496
+      capacity: 148.29825
+      firePower: 6.1921983
       bulletSpeed: 12
       fireRate: 8.2046795
-      sustainedDps: 25.875002
-      rammingPower: 3.5
-      healthCap: 85.58685
+      sustainedDps: 25.4025
+      rammingPower: 6.654
+      healthCap: 118.96572
       healthRegen: 3.0566733
-      energyCap: 116.92793
-      energyRegen: 16.217579
-      moveSpeed: 7.312391
-      turnSpeed: 65.723114
-      gemCap: 73.74716
-      peopleCap: 39.201492
+      energyCap: 137.45221
+      energyRegen: 20.010033
+      moveSpeed: 5.8643928
+      turnSpeed: 57.316246
+      gemCap: 95.54757
+      peopleCap: 52.750683
     powerScoreBreakdownAtShipLevel:
-      offense: 63.296482
-      defense: 294.31885
-      energy: 279.96014
-      mobility: 135.55472
-      capacity: 271.03818
-      firePower: 10.091802
+      offense: 76.78808
+      defense: 593.89355
+      energy: 426.7722
+      mobility: 119.45543
+      capacity: 519.5288
+      firePower: 12.384397
       bulletSpeed: 12
       fireRate: 8.2046795
-      sustainedDps: 41.399998
-      rammingPower: 5
-      healthCap: 284.16992
-      healthRegen: 10.148925
-      energyCap: 244.28148
-      energyRegen: 35.678677
-      moveSpeed: 7.52959
-      turnSpeed: 116.16433
-      gemCap: 200.06792
-      peopleCap: 70.97026
-    componentMass: 20.570522
+      sustainedDps: 50.805
+      rammingPower: 12.198999
+      healthCap: 579.0165
+      healthRegen: 14.877092
+      energyCap: 366.4937
+      energyRegen: 60.27847
+      moveSpeed: 6.2263923
+      turnSpeed: 99.35059
+      gemCap: 381.08423
+      peopleCap: 138.44455
     lockedInUpgradeTree: 0
-  - chassisId: StarForce_15
-    upgradeTreeShipName: Broadside
-    prefab: {fileID: 4182920390229914433, guid: 05d56b71a79e6104b8ca1cd4b18d5e2a, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 6b0219e284078714e8b4b8385ebb145e, type: 3}
+  - chassisId: StarForce_38
+    upgradeTreeShipName: Star Force 33
+    prefab: {fileID: 4320710658862102281, guid: 32682ba82ab4af548bfe4890e228a8dd, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: a0048a0ab2f1ab149b723b72cc3b50fa, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 6b0219e284078714e8b4b8385ebb145e, type: 3}
+      sprite: {fileID: 21300000, guid: a0048a0ab2f1ab149b723b72cc3b50fa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1b09f21dd80b2ef41af3e8a85865c582, type: 3}
+      sprite: {fileID: 21300000, guid: cc7389f0ae4e0774ab8221e6a6aa6124, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: d2c97d15b2fc5654a826ccd8afbfdc27, type: 3}
+      sprite: {fileID: 21300000, guid: 0e060d0645662284c929505a69fa1a16, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: d4c19d253f464bc47b3b72815df35d52, type: 3}
+      sprite: {fileID: 21300000, guid: c7e85af5a19aeca49bc10bb7dbe46e63, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: f195966cf60cebb47ab6f9534455f851, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6b0219e284078714e8b4b8385ebb145e, type: 3}
+      sprite: {fileID: 21300000, guid: 7e3f047d90846914f9a0ec12edf41ebc, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a0048a0ab2f1ab149b723b72cc3b50fa, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 6b0219e284078714e8b4b8385ebb145e, type: 3}
+      sprite: {fileID: 21300000, guid: a0048a0ab2f1ab149b723b72cc3b50fa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1b09f21dd80b2ef41af3e8a85865c582, type: 3}
+      sprite: {fileID: 21300000, guid: cc7389f0ae4e0774ab8221e6a6aa6124, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: d2c97d15b2fc5654a826ccd8afbfdc27, type: 3}
+      sprite: {fileID: 21300000, guid: 0e060d0645662284c929505a69fa1a16, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: d4c19d253f464bc47b3b72815df35d52, type: 3}
+      sprite: {fileID: 21300000, guid: c7e85af5a19aeca49bc10bb7dbe46e63, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: f195966cf60cebb47ab6f9534455f851, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 401.60046
-    powerScoreAtMaxLevel: 1537.8616
+      sprite: {fileID: 21300000, guid: 7e3f047d90846914f9a0ec12edf41ebc, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 638.2451
+    powerScoreAtMaxLevel: 3821.2007
     powerScoreBreakdown:
-      offense: 52.125
-      defense: 62.581055
-      energy: 175.87846
-      mobility: 68.32858
-      capacity: 63.866707
-      firePower: 8.625
+      offense: 69.419785
+      defense: 134.98355
+      energy: 218.66142
+      mobility: 75.661026
+      capacity: 162.57266
+      firePower: 15.064155
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 25.875
-      rammingPower: 3.5
-      healthCap: 60.423088
-      healthRegen: 2.1579678
-      energyCap: 150.4102
-      energyRegen: 25.468267
-      moveSpeed: 9.529076
-      turnSpeed: 51.870148
-      gemCap: 35.819748
-      peopleCap: 28.04696
+      fireRate: 13.70163
+      sustainedDps: 50.804996
+      rammingPower: 6.654
+      healthCap: 131.6022
+      healthRegen: 3.3813515
+      energyCap: 199.86916
+      energyRegen: 18.792265
+      moveSpeed: 6.075
+      turnSpeed: 60.176598
+      gemCap: 102.3154
+      peopleCap: 60.25727
     powerScoreBreakdownAtShipLevel:
-      offense: 64.8
-      defense: 208.3407
-      energy: 402.25983
-      mobility: 112.36824
-      capacity: 119.881546
-      firePower: 13.799999
+      offense: 100.02894
+      defense: 681.10583
+      energy: 581.16846
+      mobility: 106.671394
+      capacity: 616.286
+      firePower: 30.12831
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 41.399998
-      rammingPower: 5
-      healthCap: 201.15654
-      healthRegen: 7.184163
-      energyCap: 337.1162
-      energyRegen: 65.14361
-      moveSpeed: 10.007019
-      turnSpeed: 92.9661
-      gemCap: 76.79937
-      peopleCap: 43.08218
-    componentMass: 10.12263
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_19
-    upgradeTreeShipName: Flank
-    prefab: {fileID: 8091371689836674947, guid: 495fd28f29aa755479ebd2d134dc8cdd, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: fe4a603f5de43574fadba8eca725581a, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: fe4a603f5de43574fadba8eca725581a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f5894220aae1dae4b9ca49cc6171089b, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5302139ae6ea5af48ac06dede510912c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 05b2d6d4854988642bf4581d3de4ccdf, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 45c84d9b7da99d6459927df0166d45ad, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: fe4a603f5de43574fadba8eca725581a, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: fe4a603f5de43574fadba8eca725581a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f5894220aae1dae4b9ca49cc6171089b, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5302139ae6ea5af48ac06dede510912c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 05b2d6d4854988642bf4581d3de4ccdf, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 45c84d9b7da99d6459927df0166d45ad, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 429.2786
-    powerScoreAtMaxLevel: 2054.4126
-    powerScoreBreakdown:
-      offense: 52.125
-      defense: 70.99549
-      energy: 179.60089
-      mobility: 68.71129
-      capacity: 79.025276
-      firePower: 8.625
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 25.875
-      rammingPower: 3.5
-      healthCap: 68.54737
-      healthRegen: 2.4481208
-      energyCap: 153.28525
-      energyRegen: 26.31565
-      moveSpeed: 9.911785
-      turnSpeed: 51.870148
-      gemCap: 47.507248
-      peopleCap: 31.518026
-    powerScoreBreakdownAtShipLevel:
-      offense: 69.025
-      defense: 291.2001
-      energy: 487.09192
-      mobility: 127.44848
-      capacity: 195.23976
-      firePower: 15.525
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 46.575
-      rammingPower: 5.5
-      healthCap: 281.15872
-      healthRegen: 10.041382
-      energyCap: 406.4635
-      energyRegen: 80.6284
-      moveSpeed: 10.566694
-      turnSpeed: 106.66475
-      gemCap: 136.8669
-      peopleCap: 58.37286
-    componentMass: 10.810431
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_06
-    upgradeTreeShipName: Volley
-    prefab: {fileID: 2570618785341778727, guid: a6bf04d28a94f1e4cb787ba1af11a9e4, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 65e201415a528af49bb74ffdb092a291, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 65e201415a528af49bb74ffdb092a291, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 690f8fa2f4647c84d9a4c0ff48ce9290, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a27c102f36622b04fb9698b3fb03052b, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: efe72ab29fd0fbc419a3bdb2bbbf33cb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 54b297408c1e94a4e8781b251f7cbcce, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 65e201415a528af49bb74ffdb092a291, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 65e201415a528af49bb74ffdb092a291, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 690f8fa2f4647c84d9a4c0ff48ce9290, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a27c102f36622b04fb9698b3fb03052b, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: efe72ab29fd0fbc419a3bdb2bbbf33cb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 54b297408c1e94a4e8781b251f7cbcce, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 484.91705
-    powerScoreAtMaxLevel: 2205.0684
-    powerScoreBreakdown:
-      offense: 66.55153
-      defense: 52.602036
-      energy: 220.92258
-      mobility: 89.41621
-      capacity: 72.96786
-      firePower: 15.308017
-      bulletSpeed: 12
-      fireRate: 13.743508
-      sustainedDps: 51.75
-      rammingPower: 3.5
-      healthCap: 50.788174
-      healthRegen: 1.8138635
-      energyCap: 199.25282
-      energyRegen: 21.66976
-      moveSpeed: 7.0482006
-      turnSpeed: 72.8
-      gemCap: 43.1876
-      peopleCap: 29.78026
-    powerScoreBreakdownAtShipLevel:
-      offense: 88.79794
-      defense: 199.48677
-      energy: 602.45984
-      mobility: 178.16101
-      capacity: 179.3832
-      firePower: 27.554432
-      bulletSpeed: 12
-      fireRate: 13.743508
-      sustainedDps: 93.15
-      rammingPower: 5.5
-      healthCap: 192.60791
-      healthRegen: 6.878854
-      energyCap: 531.2592
-      energyRegen: 71.20064
-      moveSpeed: 7.601
-      turnSpeed: 156.00002
-      gemCap: 124.35452
-      peopleCap: 55.028675
-    componentMass: 20.25368
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_20
-    upgradeTreeShipName: Vanguard
-    prefab: {fileID: 85410636861698820, guid: 8e09d86ab2a12f343ac4291a87779b04, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 408b9a6e3e016b74bb406a56a1c81d01, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 408b9a6e3e016b74bb406a56a1c81d01, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 0190c1826704a984582de2b2c0e5571c, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 9c862a0ae75f24442ac97a729412110c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8fe82e1d02a51764a880b94b372e90a9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 512830cea482320448f6378d2d732d9f, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 408b9a6e3e016b74bb406a56a1c81d01, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 408b9a6e3e016b74bb406a56a1c81d01, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 0190c1826704a984582de2b2c0e5571c, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 9c862a0ae75f24442ac97a729412110c, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8fe82e1d02a51764a880b94b372e90a9, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 512830cea482320448f6378d2d732d9f, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 503.70547
-    powerScoreAtMaxLevel: 2902.201
-    powerScoreBreakdown:
-      offense: 52.04666
-      defense: 98.49863
-      energy: 224.71776
-      mobility: 82.6299
-      capacity: 67.73549
-      firePower: 8.346332
-      bulletSpeed: 12
-      fireRate: 6.200329
-      sustainedDps: 25.875002
-      rammingPower: 3.5
-      healthCap: 95.10212
-      healthRegen: 3.3965054
-      energyCap: 187.19829
-      energyRegen: 37.519474
-      moveSpeed: 9.309828
-      turnSpeed: 65.568794
-      gemCap: 38.97841
-      peopleCap: 28.757084
-    powerScoreBreakdownAtShipLevel:
-      offense: 68.723724
-      defense: 435.81915
-      energy: 730.9528
-      mobility: 200.03445
-      capacity: 156.42644
-      firePower: 15.0233965
-      bulletSpeed: 12
-      fireRate: 6.200329
-      sustainedDps: 46.575
-      rammingPower: 5.5
-      healthCap: 420.7909
-      healthRegen: 15.028253
-      energyCap: 590.3946
-      energyRegen: 140.55824
-      moveSpeed: 10.549814
-      turnSpeed: 175.158
-      gemCap: 105.32658
-      peopleCap: 51.099865
-    componentMass: 15.426006
-    lockedInUpgradeTree: 0
-  - chassisId: StarForce_17
-    upgradeTreeShipName: Rearguard
-    prefab: {fileID: 7512536714276762012, guid: a91c4984fb77da1428c8c29888a2e10d, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: eb473c7b3378656418d800e78a65422d, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: eb473c7b3378656418d800e78a65422d, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 03b4ce9d82f2a644bb04d1a7ca2fc87e, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 44e1708919f9dc043a36c0eabcbb99e2, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c2a30e677ad26b04ba67aaff3bca275b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 8557b5dbff333e14f8cd5cb85c760ea7, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: eb473c7b3378656418d800e78a65422d, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: eb473c7b3378656418d800e78a65422d, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 03b4ce9d82f2a644bb04d1a7ca2fc87e, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 44e1708919f9dc043a36c0eabcbb99e2, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: c2a30e677ad26b04ba67aaff3bca275b, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 8557b5dbff333e14f8cd5cb85c760ea7, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 606.37164
-    powerScoreAtMaxLevel: 3374.8254
-    powerScoreBreakdown:
-      offense: 66.75
-      defense: 115.8193
-      energy: 249.6144
-      mobility: 79.621475
-      capacity: 105.31776
-      firePower: 17.25
-      bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 51.75
-      rammingPower: 3.5
-      healthCap: 111.82553
-      healthRegen: 3.9937704
-      energyCap: 221.424
-      energyRegen: 28.190397
-      moveSpeed: 6.3013997
-      turnSpeed: 65.568794
-      gemCap: 67.56954
-      peopleCap: 37.748215
-    powerScoreBreakdownAtShipLevel:
-      offense: 90.55
-      defense: 503.05164
-      energy: 754.4464
-      mobility: 196.75163
-      capacity: 289.50037
-      firePower: 31.05
-      bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 93.15
-      rammingPower: 5.5
-      healthCap: 485.70502
-      healthRegen: 17.346611
-      energyCap: 645.168
-      energyRegen: 109.2784
-      moveSpeed: 7.2670007
-      turnSpeed: 175.158
-      gemCap: 213.755
-      peopleCap: 75.74536
-    componentMass: 16.347391
+      fireRate: 13.70163
+      sustainedDps: 101.60999
+      rammingPower: 12.198999
+      healthCap: 664.04407
+      healthRegen: 17.06177
+      energyCap: 527.21484
+      energyRegen: 53.95359
+      moveSpeed: 6.45
+      turnSpeed: 87.5296
+      gemCap: 431.99237
+      peopleCap: 184.29361
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red
@@ -1995,4 +2735,3 @@ MonoBehaviour:
     materials:
     - {fileID: 2100000, guid: 56e63b599d5178b4b9192562a5b460a0, type: 2}
   upgradeCardDeck: {fileID: 0}
-  TotalComponentMass: 10.725639

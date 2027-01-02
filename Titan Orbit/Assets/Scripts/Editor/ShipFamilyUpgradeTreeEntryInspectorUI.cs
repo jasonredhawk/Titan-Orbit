@@ -40,11 +40,13 @@ namespace TitanOrbit.Editor
             return height + BottomPadding;
         }
 
+        /// <param name="warning">Why players will not see this ship, or null when it is fine.</param>
         public static void Draw(
             Rect position,
             SerializedProperty element,
             GUIContent label,
-            ShipFamilyDefinition familyDefinition)
+            ShipFamilyDefinition familyDefinition,
+            string warning = null)
         {
             EditorGUI.BeginProperty(position, label, element);
 
@@ -56,15 +58,13 @@ namespace TitanOrbit.Editor
             SerializedProperty prefabProp = element.FindPropertyRelative("prefab");
             GameObject prefab = prefabProp.objectReferenceValue as GameObject;
             string header = ResolveUpgradeTreeListHeader(element, prefab, label);
-            int minHomePlanetLevel = GetMinHomePlanetLevel(element);
-            bool hasPreview = TryGetStatPreview(familyDefinition, prefab, minHomePlanetLevel, out ShipFamilyUpgradeTreeStatScanner.UpgradeTreeStatPreview preview);
-            bool hasMissingStats = hasPreview && HasMissingStats(preview);
-            if (hasMissingStats)
-                header += "  ΓÇö missing components";
+            bool hasWarning = !string.IsNullOrEmpty(warning);
+            if (hasWarning)
+                header += "  (" + warning + ")";
 
             bool expanded = element.isExpanded;
             Color previousContentColor = GUI.contentColor;
-            if (hasMissingStats)
+            if (hasWarning)
                 GUI.contentColor = MissingStatText;
             expanded = EditorGUI.Foldout(new Rect(position.x, y, width, line), expanded, header, true);
             GUI.contentColor = previousContentColor;
@@ -269,7 +269,7 @@ namespace TitanOrbit.Editor
                 GUI.contentColor = MissingStatText;
                 EditorGUI.LabelField(
                     new Rect(rect.x, y, width, line),
-                    "Red rows: base stat is 0 ΓÇö prefab is likely missing parts (e.g. tail/fin for Turn Speed).",
+                    "Red rows: this stat is 0, so the ship may be missing a part (a tail for Turn Speed).",
                     EditorStyles.miniLabel);
                 GUI.contentColor = previousHelpColor;
                 y += line + gap;

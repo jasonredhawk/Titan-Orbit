@@ -105,8 +105,7 @@ namespace TitanOrbit.Simulation
             _ = categoryUpgradeScale;
             _ = referenceDamage;
             _ = referenceSpeed;
-            float reference = math.max(0.01f, BulletVisualScale.ResolveFixedBulletReferenceDamage());
-            float gunScale = bulletDamage / reference;
+            float gunScale = BulletVisualScale.ComputeGunShotScale(bulletDamage);
             float authored = authoredBulletScale > 0.01f ? authoredBulletScale : 1f;
             float visualScale = missileVisual
                 ? BulletVisualScale.ComputeMissileShotScale(

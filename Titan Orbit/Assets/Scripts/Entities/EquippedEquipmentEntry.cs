@@ -54,6 +54,20 @@ namespace TitanOrbit.Entities
         /// </summary>
         public int bufferIndex;
 
+        /// <summary>
+        /// Gems spent at buy time, copied from the ghost <c>PaidGems</c>.
+        /// Sell-back on the × button returns half of this. 0 when free-gear
+        /// skipped the debit, or when the row predates the stamp.
+        /// </summary>
+        public float paidGems;
+
+        /// <summary>
+        /// True when <see cref="paidGems"/> was written at purchase.
+        /// False on older ghosts — the Orbit Menu then prices sell-back from
+        /// the catalog at <see cref="itemLevel"/>.
+        /// </summary>
+        public bool paidGemsStamped;
+
         public StoreItemType ItemType => (StoreItemType)itemType;
         public bool IsShipComponent => ItemType == StoreItemType.ShipComponent;
         public string ComponentId => componentId ?? string.Empty;

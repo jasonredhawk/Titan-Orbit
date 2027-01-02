@@ -28,7 +28,8 @@ namespace TitanOrbit.ECS
     public struct ShipWeaponMountElement : IBufferElementData
     {
         /// <summary>
-        /// Unscaled hull-root local offset from the chassis prefab bake.
+        /// Hull-root local offset in prefab units, on the grown part
+        /// (<see cref="ShipHullColliderLogic.PlaceAttachments"/>).
         /// Presentation scale is applied in <see cref="ShipWeaponPose.TryResolve"/> — do not
         /// pre-multiply when writing the buffer.
         /// </summary>
@@ -53,9 +54,20 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// [TITAN-ORBIT] Damage and energy cost for bullets from this barrel only
-        /// (catalog family firePower + ship level + Fire Power attributes).
+        /// (catalog family firePower + ship level + Fire Power attributes, plus this
+        /// barrel's share of every purchased weapon's fire power).
         /// </summary>
         public float FirePower;
+
+        /// <summary>
+        /// How much purchased weapons raised <see cref="FirePower"/> (1.25 = 25% more).
+        /// Already inside <see cref="FirePower"/>, so only code that swaps in a different
+        /// base damage reads it: a Titan gun firing a ship-family bullet type.
+        /// Every barrel on a hull has the same value because the split is proportional.
+        /// 0 means unset. Read <see cref="ResolveGearFirePowerMul"/>, not this.
+        /// Not a GhostField — server and client each work it out from the ghosted gear.
+        /// </summary>
+        public float GearFirePowerMul;
 
         /// <summary>
         /// [TITAN-ORBIT] Shots per second for this barrel only (catalog family fireRate +
@@ -80,7 +92,8 @@ namespace TitanOrbit.ECS
         public float EnergyCharge;
 
         /// <summary>
-        /// [TITAN-ORBIT] Unleveled catalog firePower for this barrel (mesh scale included).
+        /// [TITAN-ORBIT] Unleveled catalog firePower for this barrel (mesh scale and planet
+        /// family bonus included, purchased weapons not).
         /// Ship bullet size uses the hull’s peak DPS, not this barrel alone — this is the
         /// level baseline in that sum.
         /// </summary>
@@ -94,7 +107,8 @@ namespace TitanOrbit.ECS
         public float ReferenceFireRate;
 
         /// <summary>
-        /// [TITAN-ORBIT] Catalog <c>firePowerPerExtraLevel</c> for this barrel.
+        /// [TITAN-ORBIT] Catalog <c>firePowerPerExtraLevel</c> for this barrel, with the same
+        /// mesh scale and family bonus as <see cref="ReferenceFirePower"/>.
         /// Weapon-fire SFX piano: base = <see cref="ReferenceFirePower"/> (top C);
         /// max = base + this × 12 (L6 + L6 Fire Power). MEGA unique weapons stay 0.
         /// </summary>
@@ -143,6 +157,12 @@ namespace TitanOrbit.ECS
         /// Regular family barrels leave this 0 (gun).
         /// </summary>
         public byte WeaponKind;
+
+        /// <summary>Gear multiplier with an unset (zero) field read as 1×.</summary>
+        public static float ResolveGearFirePowerMul(in ShipWeaponMountElement mount)
+        {
+            return mount.GearFirePowerMul > 0.0001f ? mount.GearFirePowerMul : 1f;
+        }
 
         /// <summary>
         /// Authored tracer scale for this barrel. MEGA mounts use

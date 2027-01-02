@@ -12,7 +12,7 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Ensures each ship keeps a single covering ellipsoid that fits every chassis box after
-    /// attribute grow and moon-store component grow (X/Y/Z radii independent). Cached until
+    /// ship-level, attribute and moon-store component grow (X/Y/Z radii independent). Cached until
     /// chassis / attributes / equipped extras change. Tier / MEGA size is <c>LocalTransform.Scale</c>.
     /// </summary>
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -130,7 +130,6 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when covering-sphere inputs or the team shield filter differ from the last bake.
-        /// Level-only growth uses <c>LocalTransform.Scale</c> and does not re-walk the prefab.
         /// </summary>
         static bool NeedsHullSync(EntityManager em, Entity entity, in ShipState ship, int branchIndex)
         {
@@ -144,10 +143,8 @@ namespace TitanOrbit.ECS
                     allowFallback: true))
                 return false;
 
-            int attributeSum = 0;
-            if (em.HasComponent<ShipAttributeUpgradeState>(entity))
-                attributeSum = ShipStatApplyLogic.SumAttributeLevels(
-                    em.GetComponentData<ShipAttributeUpgradeState>(entity));
+            int attributeSum = ShipStatApplyLogic.SumAttributeLevels(
+                ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, entity));
 
             if (!em.HasComponent<ShipHullColliderState>(entity))
                 return true;
@@ -161,7 +158,7 @@ namespace TitanOrbit.ECS
             bool isMega = em.HasComponent<MegaShipState>(entity)
                 && em.GetComponentData<MegaShipState>(entity).IsMega;
             return ShipHullColliderLogic.NeedsCoveringRecompute(
-                       applied, chassisKey, branchIndex, attributeSum, isMega, equipmentKey, bankIndex)
+                       applied, chassisKey, ship.ShipLevel, branchIndex, attributeSum, isMega, equipmentKey, bankIndex)
                 || applied.AppliedTeam != (byte)ship.Team;
         }
 
@@ -185,22 +182,19 @@ namespace TitanOrbit.ECS
                     allowFallback: true))
                 return;
 
-            float motorMass = 1f;
+            // Hull only. ShipPhysicsMassSyncSystem adds cargo before the next physics step.
+            float motorMass = ShipMassLogic.DefaultBaseMass;
             if (em.HasComponent<ShipMotorConfig>(entity))
-                motorMass = em.GetComponentData<ShipMotorConfig>(entity).Mass;
-
-            var attrs = default(ShipAttributeUpgradeState);
-            int attributeSum = 0;
-            if (em.HasComponent<ShipAttributeUpgradeState>(entity))
             {
-                attrs = em.GetComponentData<ShipAttributeUpgradeState>(entity);
-                attributeSum = ShipStatApplyLogic.SumAttributeLevels(attrs);
+                var motor = em.GetComponentData<ShipMotorConfig>(entity);
+                motorMass = ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass);
             }
+
+            ShipAttributeUpgradeState attrs = ShipComponentAttributeScaleLogic.ReadGrowthSteps(em, entity);
+            int attributeSum = ShipStatApplyLogic.SumAttributeLevels(attrs);
 
             bool isMega = em.HasComponent<MegaShipState>(entity)
                 && em.GetComponentData<MegaShipState>(entity).IsMega;
-            if (isMega)
-                motorMass = math.max(motorMass, MegaShipCatalog.DefaultHullCollisionMass);
 
             int equipmentKey = ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey(em, entity);
             int bankIndex = 0;
@@ -222,7 +216,7 @@ namespace TitanOrbit.ECS
                 megaRevision = prev.AppliedMegaColliderRevision;
                 oldPivot = new float3(prev.AppliedPivotShiftX, 0f, prev.AppliedPivotShiftZ);
                 recompute = ShipHullColliderLogic.NeedsCoveringRecompute(
-                    prev, chassisKey, branchIndex, attributeSum, isMega, equipmentKey, bankIndex);
+                    prev, chassisKey, ship.ShipLevel, branchIndex, attributeSum, isMega, equipmentKey, bankIndex);
                 if (!recompute)
                 {
                     cachedExtents = ShipHullColliderLogic.GetCachedCoveringExtents(prev);
@@ -237,9 +231,10 @@ namespace TitanOrbit.ECS
                 cachedExtents, cachedCenter, out float3 usedCenter, out float3 usedExtents,
                 out float3 pivotShift, storeFactors);
 
-            // Buffers were not rebaked here. Move them only by how much the center changed
-            // so a fresh catalog bake is not shifted a second time.
-            ShipHullColliderLogic.OffsetAttachmentPlanar(em, entity, oldPivot - pivotShift);
+            // Buffers were not rebaked here, so they still hold the old center's shift.
+            ShipHullColliderLogic.PlaceAttachments(
+                em, entity, chassisPrefab, familyPrefix, attrs, storeFactors, isMega,
+                bufferShift: oldPivot, pivotShift);
 
             var hullState = new ShipHullColliderState
             {

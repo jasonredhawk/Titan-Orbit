@@ -139,7 +139,12 @@ namespace TitanOrbit.Data
                 return default;
             ShipComponentAbilityStats effective = GetEffectiveStatsForDisplay(
                 entry, shipLevel, family, planetOrHullBankIndex);
-            return ShipFamilyPowerScoreBreakdown.FromSummedShipStats(effective);
+            ShipFamilyPowerScoreBreakdown breakdown =
+                ShipFamilyPowerScoreBreakdown.FromSummedShipStats(effective);
+            // The ship's guns share a bought weapon's fire power. No other part feeds them.
+            if (ShipComponentAbilityStats.IsWeaponComponent(entry.componentId))
+                breakdown.gearFirePower = Mathf.Max(0f, effective.firePower);
+            return breakdown;
         }
 
         /// <summary>Level-scaled stats plus optional bullet-bank profile overlay (currently no-op stub).</summary>
@@ -160,6 +165,27 @@ namespace TitanOrbit.Data
                 effective = family.ApplySpecialBonuses(effective);
             return BulletBankProfileUtility.ApplyProfileToComponentStats(
                 effective, entry, family, planetOrHullBankIndex);
+        }
+
+        /// <summary>
+        /// Orbit Menu catalog filter for family parts. Hull parts (Body, Armor, Core, Support, …)
+        /// still build ships, but their few points of health are not worth a gear slot, so no
+        /// planet sells them. The menu list and the server purchase both call this.
+        /// </summary>
+        /// <remarks>
+        /// The authored name mapping decides, not the name alone. SpaceExcalibur_Ammunition reads
+        /// like Hull but is a weapon; SpaceExcalibur_Missile reads like a weapon but is Hull.
+        /// </remarks>
+        /// <param name="componentId">Family part id (<c>AstroEagle_Part_1</c>).</param>
+        public static bool IsSoldInOrbitMenu(string componentId)
+        {
+            if (string.IsNullOrWhiteSpace(componentId))
+                return false;
+            ShipFamilyPartCalcProfileSet profileSet = ShipFamilyPartCalcProfileSet.LoadShared();
+            string partType = profileSet != null
+                ? profileSet.ResolvePartType(componentId)
+                : ShipComponentAbilityStats.ResolvePartTypeForSuggestedStats(componentId);
+            return !string.Equals(partType, ShipFamilyPartTypes.Hull, StringComparison.OrdinalIgnoreCase);
         }
 
         /// <summary>
@@ -325,8 +351,8 @@ namespace TitanOrbit.Data
         /// <see cref="ShipComponentStackAggregation.GearCardRole.Each"/> fills those columns
         /// with PerExtra × ship level (then the moon roll) and labels the header EACH.
         /// <see cref="ShipComponentStackAggregation.GearCardRole.Primary"/> keeps the full
-        /// part numbers, labels the header BEST, and adds OLD when this card would
-        /// replace a different primary. FINAL stays that part's post-bonus total.
+        /// part numbers, labels the header BEST, and adds OLD for the piece this card
+        /// would replace. FINAL is then the change from that piece.
         /// When hull aggregation keeps less than FINAL, a following hull row is the amount
         /// that lands on the ship. Each cards omit that row — the columns are already the gain.
         /// </summary>
@@ -339,12 +365,11 @@ namespace TitanOrbit.Data
             ShipComponentStackAggregation.GearCardRole role = ShipComponentStackAggregation.GearCardRole.Unclassified,
             bool hasDisplacedPrimary = false,
             ShipComponentAbilityStats displacedAdjusted = default,
-            bool oldPrimaryIsThisCard = false,
             bool includeBulletTypeLine = true)
         {
             return BuildAbilityDescription(
                 entry, shipLevel, family, maxLines, richText: true, planetOrHullBankIndex, role,
-                hasDisplacedPrimary, displacedAdjusted, oldPrimaryIsThisCard, includeBulletTypeLine);
+                hasDisplacedPrimary, displacedAdjusted, includeBulletTypeLine);
         }
 
         /// <summary>Plain-text variant (legacy equipment panel / short tooltips).</summary>
@@ -373,7 +398,6 @@ namespace TitanOrbit.Data
             ShipComponentStackAggregation.GearCardRole role = ShipComponentStackAggregation.GearCardRole.Unclassified,
             bool hasDisplacedPrimary = false,
             ShipComponentAbilityStats displacedAdjusted = default,
-            bool oldPrimaryIsThisCard = false,
             bool includeBulletTypeLine = true)
         {
             if (entry == null)
@@ -420,10 +444,10 @@ namespace TitanOrbit.Data
             if (includeBulletTypeLine)
                 TryQueueWeaponBulletType(lines, entry, family, planetOrHullBankIndex);
 
-            // Every primary card keeps OLD, including when that number matches this card.
+            // A primary card is an upgrade, so OLD is the piece it would replace.
             // DLTA is this part's post-bonus total minus OLD. Extras keep a real FINAL.
             bool showOld = role == ShipComponentStackAggregation.GearCardRole.Primary;
-            bool hasOldBaseline = hasDisplacedPrimary || oldPrimaryIsThisCard;
+            bool hasOldBaseline = hasDisplacedPrimary;
 
             // Shown numbers are the marginal gain on EACH cards, the full part otherwise.
             // A row stays when the full part has the stat, even if the extra step is +0.
@@ -434,10 +458,9 @@ namespace TitanOrbit.Data
                 bool showVisible = Mathf.Abs(showOriginal) >= 0.05f || Mathf.Abs(showAdjusted) >= 0.05f;
                 if (!fullVisible && !showVisible)
                     return;
-                float baseline = oldPrimaryIsThisCard ? showAdjusted : oldAdjusted;
                 TryQueueFleet(
                     lines, showOriginal, showAdjusted, label, colorIndex, higherIsBetter,
-                    showEvenIfSmall: fullVisible, showOld: showOld, oldAdjusted: baseline,
+                    showEvenIfSmall: fullVisible, showOld: showOld, oldAdjusted: oldAdjusted,
                     hasOldBaseline: hasOldBaseline, finalIsDelta: showOld);
             }
 
@@ -461,8 +484,8 @@ namespace TitanOrbit.Data
                 TryGetPropulsionCumulativeGain(
                     family, entry, shipLevel, out float cumulativeMove, out float cumulativeAccel);
 
-                TryQueueFleetOrHull(lines, original.moveSpeed, adjusted.moveSpeed, cumulativeMove, "Move", 6, showOld, displacedAdjusted.moveSpeed, hasOldBaseline, oldPrimaryIsThisCard);
-                TryQueueFleetOrHull(lines, original.accelerationCap, adjusted.accelerationCap, cumulativeAccel, "Accel", 6, showOld, displacedAdjusted.accelerationCap, hasOldBaseline, oldPrimaryIsThisCard);
+                TryQueueFleetOrHull(lines, original.moveSpeed, adjusted.moveSpeed, cumulativeMove, "Move", 6, showOld, displacedAdjusted.moveSpeed, hasOldBaseline);
+                TryQueueFleetOrHull(lines, original.accelerationCap, adjusted.accelerationCap, cumulativeAccel, "Accel", 6, showOld, displacedAdjusted.accelerationCap, hasOldBaseline);
             }
             else
             {
@@ -476,7 +499,7 @@ namespace TitanOrbit.Data
             if (!each)
             {
                 float turnAdjusted = GetAddedGearTurnGain(entry, shipLevel, family, applyFamilyFleet: true);
-                TryQueueFleetOrHull(lines, original.turnSpeed, adjusted.turnSpeed, turnAdjusted, "Turn", 7, showOld, displacedAdjusted.turnSpeed, hasOldBaseline, oldPrimaryIsThisCard);
+                TryQueueFleetOrHull(lines, original.turnSpeed, adjusted.turnSpeed, turnAdjusted, "Turn", 7, showOld, displacedAdjusted.turnSpeed, hasOldBaseline);
             }
             else
             {
@@ -504,7 +527,7 @@ namespace TitanOrbit.Data
                 TryQueuePercent(
                     lines, pctOriginal, pctAdjusted, "OD", 6,
                     showOld, displacedAdjusted.extraSpeedPercent * 100f,
-                    hasOldBaseline, oldPrimaryIsThisCard);
+                    hasOldBaseline);
             }
 
             // --- Capacity ---
@@ -795,7 +818,7 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// OLD cell. Null when this card has no old column. A real number when a
-        /// primary exists, including zero and including a match with this card.
+        /// primary exists, including zero.
         /// An em dash when this type has no owned primary yet.
         /// </summary>
         static string FormatOldCell(bool showOld, bool hasBaseline, float oldAdjusted, bool percent = false)
@@ -831,25 +854,23 @@ namespace TitanOrbit.Data
             int colorIndex,
             bool showOld = false,
             float oldAdjustedPercent = 0f,
-            bool hasOldBaseline = false,
-            bool oldPrimaryIsThisCard = false)
+            bool hasOldBaseline = false)
         {
             if (Mathf.Abs(originalPercent) < 0.05f && Mathf.Abs(adjustedPercent) < 0.05f)
                 return;
 
             float shownValue = Mathf.Abs(originalPercent) >= 0.05f ? originalPercent : adjustedPercent;
             float shownFinal = Mathf.Abs(adjustedPercent) >= 0.05f ? adjustedPercent : originalPercent;
-            float baseline = oldPrimaryIsThisCard ? shownFinal : oldAdjustedPercent;
             lines.Add(new GearStatRow
             {
                 Label = label,
-                Old = FormatOldCell(showOld, hasOldBaseline, baseline, percent: true),
+                Old = FormatOldCell(showOld, hasOldBaseline, oldAdjustedPercent, percent: true),
                 Value = FormatSignedStat(shownValue) + "%",
                 Bonus = TryFormatFleetPercent(originalPercent, adjustedPercent, out string percent)
                     ? percent
                     : GearStatEmptyCell,
                 Final = showOld
-                    ? FormatDeltaCell(shownFinal, hasOldBaseline, baseline, percent: true)
+                    ? FormatDeltaCell(shownFinal, hasOldBaseline, oldAdjustedPercent, percent: true)
                     : FormatSignedStat(shownFinal) + "%",
                 ColorIndex = colorIndex,
             });
@@ -869,8 +890,7 @@ namespace TitanOrbit.Data
             int colorIndex,
             bool showOld = false,
             float oldAdjusted = 0f,
-            bool hasOldBaseline = false,
-            bool oldPrimaryIsThisCard = false)
+            bool hasOldBaseline = false)
         {
             bool hasPart = Mathf.Abs(original) >= 0.05f || Mathf.Abs(adjusted) >= 0.05f;
             bool hasHull = Mathf.Abs(hullGain) >= 0.05f;
@@ -887,21 +907,20 @@ namespace TitanOrbit.Data
                 lines.Add(new GearStatRow
                 {
                     Label = label,
-                    Old = FormatOldCell(showOld, hasOldBaseline, oldPrimaryIsThisCard ? hullGain : oldAdjusted),
+                    Old = FormatOldCell(showOld, hasOldBaseline, oldAdjusted),
                     Value = GearStatEmptyCell,
                     Bonus = "hull",
                     Final = showOld
-                        ? FormatDeltaCell(hullGain, hasOldBaseline, oldPrimaryIsThisCard ? hullGain : oldAdjusted)
+                        ? FormatDeltaCell(hullGain, hasOldBaseline, oldAdjusted)
                         : FormatSignedStat(hullGain),
                     ColorIndex = colorIndex,
                 });
                 return;
             }
 
-            float baseline = oldPrimaryIsThisCard ? adjusted : oldAdjusted;
             TryQueueFleet(
                 lines, original, adjusted, label, colorIndex,
-                showOld: showOld, oldAdjusted: baseline, hasOldBaseline: hasOldBaseline,
+                showOld: showOld, oldAdjusted: oldAdjusted, hasOldBaseline: hasOldBaseline,
                 finalIsDelta: showOld);
             if (!hullDiffers)
                 return;
@@ -1212,7 +1231,7 @@ namespace TitanOrbit.Data
                 entry, family, planetOrHullBankIndex);
             int lv = Mathf.Max(1, shipLevel);
 
-            void Line(string label, float before, float after, bool abilityOnly)
+            void Line(string label, float before, float after, bool baseOnly)
             {
                 if (Mathf.Abs(before) < 0.05f && Mathf.Abs(after) < 0.05f)
                     return;
@@ -1220,16 +1239,14 @@ namespace TitanOrbit.Data
                     sb.Append('+').Append(FormatStatValue(before)).Append(' ').Append(label).Append(arrow);
                 else
                     sb.Append('+').Append(FormatStatValue(after)).Append(' ').Append(label);
-                sb.Append("  <color=#7EC8FF>·  Extra Lv ");
-                if (abilityOnly)
-                    sb.Append("(ability only)</color>\n");
-                else if (weapon && (label == "Fire Power" || label == "Fire Rate" || label == "Bullet Range"))
-                    sb.Append("(Base + PerExtra × shipLv)</color>\n");
-                else
-                    sb.Append("(Base + PerExtra × shipLv)</color>\n");
+                sb.Append("  <color=#7EC8FF>·  ")
+                    .Append(baseOnly ? "Base" : "Base + PerExtra × Lv")
+                    .Append("</color>\n");
             }
 
             Line("Fire Power", original.firePower, adjusted.firePower, false);
+            if (weapon)
+                sb.Append("<color=#AAEEDD>Shared by every gun on the ship. Harder-hitting guns get more.</color>\n");
             Line("Fire Rate", original.fireRate, adjusted.fireRate, false);
             Line("Bullet Range", original.bulletRange, adjusted.bulletRange, false);
             Line("Bullet Speed", original.bulletSpeed, adjusted.bulletSpeed, weapon);
@@ -1245,7 +1262,7 @@ namespace TitanOrbit.Data
                     sb.Append('+').Append(FormatStatValue(turnBefore)).Append(" Turn").Append(turnArrow);
                 else
                     sb.Append('+').Append(FormatStatValue(turnGain)).Append(" Turn");
-                sb.Append("  <color=#7EC8FF>·  Extra Lv (PerExtra × shipLv)</color>\n");
+                sb.Append("  <color=#7EC8FF>·  PerExtra × Lv</color>\n");
             }
             Line("Ramming", original.rammingPower, adjusted.rammingPower, false);
             Line("Gem Cap", original.maxGems, adjusted.maxGems, false);
@@ -1264,7 +1281,8 @@ namespace TitanOrbit.Data
                 }
             }
 
-            sb.Append("<color=#5B7A94>Lv ").Append(lv).Append(" purchase preview.</color>");
+            sb.Append("<color=#5B7A94>Stays at Lv ").Append(lv)
+                .Append(". Upgrading your ship does not change it.</color>");
             return sb.ToString().TrimEnd();
         }
     }

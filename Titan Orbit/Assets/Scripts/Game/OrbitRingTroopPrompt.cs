@@ -14,11 +14,12 @@ namespace TitanOrbit.Game
     /// <summary>
     /// World-space prompt parked screen-above the local ship. Title, fleet, then what to do.
     /// An orbit ring talks about troops. A full hold adds "Next: Capture" and a Capture path.
+    /// The ring of a truce partner's planet says that allied planets are not captured.
     /// A defense turret pad the hull is standing on talks about the turret being built and
     /// wins over the ring, because pads sit inside it.
     /// Client presentation only. It does not move troops or gems. The server still waits
     /// <see cref="PeopleTransportConstants.OrbitDwellBeforeTransferSeconds"/> after thrust
-    /// is released, and <see cref="PlanetaryDefenseConfig.depositRequireStillSeconds"/> after
+    /// and the trigger are released, and <see cref="PlanetaryDefenseConfig.depositRequireStillSeconds"/> after
     /// the hull is nearly stopped on a pad. This label counts those same waits locally.
     /// Paired with <see cref="ShipWorldNameplate"/> (that plate sits screen-below the hull).
     /// </summary>
@@ -77,11 +78,23 @@ namespace TitanOrbit.Game
         static readonly int RenderQueueOverlay = (int)RenderQueue.Overlay;
         static readonly Color SubtitleColor = new Color(0.9f, 0.94f, 1f, 1f);
 
+        /// <summary>Color of <see cref="AllyMessage"/>. The same cool blue as the truce banner.</summary>
+        static readonly Color AllyColor = new Color(0.55f, 0.90f, 0.95f, 1f);
+
+        /// <summary>Orbit ring phase while the trigger is down. Shooting restarts the wait.</summary>
+        const int PhaseFiring = 3;
+
         /// <summary>Second line is troops (orbit ring).</summary>
         const int KindTroops = 0;
 
         /// <summary>Second line is gems (defense pad).</summary>
         const int KindGems = 1;
+
+        /// <summary>Second line says why no troops move here (orbit ring of a truce partner).</summary>
+        const int KindAlly = 2;
+
+        /// <summary>The message in an ally's orbit ring.</summary>
+        const string AllyMessage = "We Don't Capture Allied Planets";
 
         static OrbitRingTroopPrompt _instance;
         static PlanetShipFamilyConfig _shipFamilyConfig;
@@ -91,6 +104,12 @@ namespace TitanOrbit.Game
         int _dwellPlanetId;
         bool _latchedUnload;
         bool _hasLatch;
+
+        /// <summary>
+        /// Last seen <see cref="ShipLoadoutState.NextRocketFireTime"/>. It moves when a rocket
+        /// leaves the hull, which is when the server starts the wait over.
+        /// </summary>
+        double _seenRocketTime;
 
         /// <summary>How long the hull has been nearly stopped on the current pad.</summary>
         float _padStillSeconds;
@@ -270,12 +289,31 @@ namespace TitanOrbit.Game
                 return;
             }
 
-            // Thrust is the server's "still flying" bit. Fire does not count — guns are
-            // locked in the ring, and holding shoot must not cancel the wait.
+            // --- Truce partner's planet ---
+            // The server moves no troops here, so say why instead of counting down to nothing.
+            if (TeamTruces.AtPeace(ship.Team, planet.Ownership, PlanetConnectionGraphSide.Client))
+            {
+                ResetDwell();
+                ApplyText(in planet, KindAlly, 0, 0, 0, 0, false);
+                PlaceAboveShip();
+                return;
+            }
+
+            // Thrust is the server's "still flying" bit. Shooting takes the ship out of orbit
+            // the same way, so either one starts the wait over.
             bool thrusting = !EcsGameBridge.TryGetLocalShipInput(out ShipInput input) || input.Thrust;
+            bool firing = !thrusting && input.IsFireDown();
             bool unload = ResolveUnload(in ship, in planet, planetScale);
 
-            if (thrusting || orbit.OrbitPlanetId != _dwellPlanetId)
+            bool rocketFired = false;
+            if (EcsGameBridge.TryGetLocalShipLoadout(out ShipLoadoutState loadout) &&
+                loadout.NextRocketFireTime != _seenRocketTime)
+            {
+                _seenRocketTime = loadout.NextRocketFireTime;
+                rocketFired = true;
+            }
+
+            if (thrusting || firing || rocketFired || orbit.OrbitPlanetId != _dwellPlanetId)
                 ResetDwell();
 
             int phase;
@@ -284,6 +322,10 @@ namespace TitanOrbit.Game
             {
                 // Still driving through the annulus. The verb follows the planet right now.
                 phase = 0;
+            }
+            else if (firing)
+            {
+                phase = PhaseFiring;
             }
             else
             {
@@ -507,7 +549,7 @@ namespace TitanOrbit.Game
             return ColorUtility.ToHtmlStringRGB(tone);
         }
 
-        /// <summary>Clears the local wait. The next time thrust is released, the countdown starts over.</summary>
+        /// <summary>Clears the local wait. Once thrust and the trigger are up, the countdown starts over.</summary>
         void ResetDwell()
         {
             _dwellSeconds = 0f;
@@ -592,7 +634,11 @@ namespace TitanOrbit.Game
             bool gems = kind == KindGems;
             int buildLevel = turretLevel <= 0 ? 1 : turretLevel + 1;
             string subtitle;
-            if (phase == 0)
+            if (kind == KindAlly)
+            {
+                subtitle = AllyMessage;
+            }
+            else if (phase == 0)
             {
                 if (gems)
                     subtitle = turretLevel <= 0
@@ -600,6 +646,10 @@ namespace TitanOrbit.Game
                         : "Stop to Upgrade to Lv " + buildLevel;
                 else
                     subtitle = unload ? "Stop to Unload Troops" : "Stop to Load Troops";
+            }
+            else if (phase == PhaseFiring)
+            {
+                subtitle = unload ? "Stop Firing to Unload Troops" : "Stop Firing to Load Troops";
             }
             else if (phase == 1)
             {
@@ -626,7 +676,7 @@ namespace TitanOrbit.Game
 
             Color team = planet.Ownership.ToColor();
             string hex = ColorUtility.ToHtmlStringRGB(team);
-            string subHex = ColorUtility.ToHtmlStringRGB(SubtitleColor);
+            string subHex = ColorUtility.ToHtmlStringRGB(kind == KindAlly ? AllyColor : SubtitleColor);
             string place = gems ? "Turret Pad" : "Orbit Ring";
             int level = Mathf.Max(1, planet.PlanetLevel);
             string nameWithLevel = string.IsNullOrEmpty(planetName)
@@ -696,9 +746,17 @@ namespace TitanOrbit.Game
             if (s_guidePlanetId != 0)
             {
                 float age = Mathf.Max(0f, Time.time - s_guideStartTime);
-                bool captured = EcsGameBridge.TryGetPlanetStateByPlanetId(
-                                    s_guidePlanetId, out PlanetState locked) &&
-                                locked.Ownership == ship.Team;
+                bool known = EcsGameBridge.TryGetPlanetStateByPlanetId(
+                    s_guidePlanetId, out PlanetState locked);
+                // A truce started with its owner. Drop it and point at another planet.
+                if (known && TeamTruces.AtPeace(
+                        ship.Team, locked.Ownership, PlanetConnectionGraphSide.Client))
+                {
+                    ClearCaptureGuide();
+                    return;
+                }
+
+                bool captured = known && locked.Ownership == ship.Team;
                 bool expired = !ShipCommsCalloutGraphics.TryResolvePathPresentation(
                     age,
                     ShipCommsCalloutGraphics.CalloutChipLifetimeSeconds,

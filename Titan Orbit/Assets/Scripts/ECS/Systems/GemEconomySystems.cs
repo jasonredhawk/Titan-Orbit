@@ -235,7 +235,7 @@ namespace TitanOrbit.ECS
             var ecb = new EntityCommandBuffer(Allocator.Temp);
             bool haveRoles = SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles);
 
-            // --- Home planet levels for territory gem bonus (1 + 0.05 × homeLevel) ---
+            // --- Home planet levels for territory gem bonus (GemBonusSettings percent × homeLevel) ---
             // [TITAN-ORBIT] Same formula as NGO MiningSystem when ship's team is in TerritoryTeamsMask.
             var homeLevels = new NativeArray<int>(6, Allocator.Temp);
             foreach (var planet in SystemAPI.Query<RefRO<PlanetState>>().WithAll<PlanetTag, HomePlanetTag>())
@@ -415,15 +415,19 @@ namespace TitanOrbit.ECS
                 !PlanetConnectionGraphLogic.TeamMaskContains(territoryMask, a.TerritoryTeam))
                 a.TerritoryTeam = TeamId.None;
             int homeLevel = PlanetConnectionGraphLogic.GetHomePlanetLevel(ship.State.Team, homeLevels);
+            // Designer percentages for both extras (Assets/Resources/GemBonusSettings.asset).
+            GemBonusSettings gemBonuses = GemBonusSettings.Load();
             float gemMult = PlanetConnectionGraphLogic.FriendlyTerritoryGemMultiplier(
-                ship.State.Team, territoryMask, homeLevel);
+                ship.State.Team, territoryMask, homeLevel, gemBonuses.TriangleFractionPerHomeLevel);
             float bonusValue = mined * (gemMult - 1f);
 
             int minerNetId = 0;
             if (ghosts.HasComponent(ship.Entity))
                 minerNetId = ghosts[ship.Entity].NetworkId;
             bool isTopMiner = haveRoles && roles.IsMiner(ship.State.Team, minerNetId);
-            float minerBonus = TeamCommandRoleRules.GemBonusValue(mined, isTopMiner);
+            float minerBonus = TeamCommandRoleRules.GemBonusValue(
+                mined, isTopMiner, roles.GetMinerLevel(ship.State.Team),
+                gemBonuses.BestMinerFractionPerShipLevel);
             a.LastInteractTeam = ship.State.Team;
             a.LastInteractNetworkId = minerNetId;
             if (a.RemainingGems <= 0f)
@@ -919,17 +923,14 @@ namespace TitanOrbit.ECS
                     // while the server hit radius collapsed, so the crystal looked solid
                     // and could not be scooped.
                     var ship = shipState.ValueRO;
+                    // Remembers whose gift this was, so the giver scores when it is used.
+                    ShipGiftLogic.OnPickup(
+                        state.EntityManager, shipEntity, shipNetworkId, ship.Team,
+                        gemState, ship.CurrentGems, take);
                     ship.CurrentGems = math.min(ship.GemCapacity, ship.CurrentGems + take);
                     shipState.ValueRW = ship;
                     capacityLeft = ship.GemCapacity - ship.CurrentGems;
 
-                    if (gemState.GiftSourceNetworkId > 0
-                        && gemState.GiftSourceNetworkId != shipNetworkId
-                        && gemState.GiftSourceTeam == shipState.ValueRO.Team)
-                    {
-                        ShipHonorStatsLogic.AddGemsGifted(
-                            state.EntityManager, gemState.GiftSourceNetworkId, take);
-                    }
 
                     gemConsumed[gi] = true;
                     gemState.IsConsumed = true;
@@ -1203,6 +1204,9 @@ namespace TitanOrbit.ECS
 
                         // --- Ship cargo ↓ ---
                         var ship = shipState.ValueRO;
+                        // A teammate's gems are banked first, and that teammate gets their points.
+                        float gifted = ShipGiftLogic.OnUsed(
+                            state.EntityManager, shipEntity, ship.CurrentGems, amount);
                         ship.CurrentGems -= amount;
                         // [TITAN-ORBIT] Depositing the last gems while hull is already 0 is lethal.
                         float h = ship.Health;
@@ -1245,7 +1249,8 @@ namespace TitanOrbit.ECS
                                 shipEntity,
                                 kills: 0,
                                 gemsDeposited: gemsScore,
-                                peopleDelivered: 0);
+                                peopleDelivered: 0,
+                                giftedGems: math.min(gemsScore, (int)math.round(gifted)));
                         }
 
                         // Whole unload, not this beat. 40 beats of 30 gems is a 1200 haul.
@@ -1365,6 +1370,8 @@ namespace TitanOrbit.ECS
             settings.ClampCounts();
             var asteroidSettings = AsteroidSettingsCache.ResolveOrDefault();
             asteroidSettings.ClampValues();
+            // Designer percentages for the yellow and blue extras (GemBonusSettings.asset).
+            GemBonusSettings gemBonuses = GemBonusSettings.Load();
             float spawnTime = PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(
                 state.EntityManager, SystemAPI.Time.ElapsedTime);
             // Respawn queue is server-only — World.Time is fine (not replicated to clients).
@@ -1454,12 +1461,14 @@ namespace TitanOrbit.ECS
                 {
                     int homeLevel = PlanetConnectionGraphCache.GetHomePlanetLevel(dead.LastInteractTeam);
                     float mult = PlanetConnectionGraphLogic.FriendlyTerritoryGemMultiplier(
-                        dead.LastInteractTeam, territoryMask, homeLevel);
+                        dead.LastInteractTeam, territoryMask, homeLevel,
+                        gemBonuses.TriangleFractionPerHomeLevel);
                     bonusExtra = remaining * (mult - 1f);
                 }
 
                 // --- Top-miner command bonus (blue, its own burst) ---
-                // [TITAN-ORBIT] 5% of the red leftover. Not added into yellow — players see
+                // [TITAN-ORBIT] A share of the red leftover that grows with the miner's ship level.
+                // Not added into yellow — players see
                 // two extra colours when a titled miner pops a triangle rock.
                 float minerExtra = 0f;
                 if (dead.LastInteractNetworkId > 0
@@ -1467,7 +1476,9 @@ namespace TitanOrbit.ECS
                     && SystemAPI.TryGetSingleton<ShipCommandRoleSnapshot>(out var roles)
                     && roles.IsMiner(dead.LastInteractTeam, dead.LastInteractNetworkId))
                 {
-                    minerExtra = TeamCommandRoleRules.GemBonusValue(remaining, true);
+                    minerExtra = TeamCommandRoleRules.GemBonusValue(
+                        remaining, true, roles.GetMinerLevel(dead.LastInteractTeam),
+                        gemBonuses.BestMinerFractionPerShipLevel);
                 }
 
                 // Sum of health actually removed, not the first or last hit.
@@ -1624,7 +1635,8 @@ namespace TitanOrbit.ECS
         /// <param name="launchSpeedMul">
         /// Multiplies burst / nudge speed only (not <paramref name="addVelocity"/>).
         /// V-key dumps pass <see cref="GemEconomyConstants.VoluntaryGemExpelBurstSuppress"/>
-        /// so the random asteroid roll does not fight that throw.
+        /// so the random asteroid roll does not fight that throw. Damage spills pass the
+        /// hull-size ratio from <see cref="GemExplosionMath.DamageExpelHullSizeMul"/>.
         /// </param>
         public static void Spawn(
             EntityCommandBuffer ecb,
@@ -1753,6 +1765,10 @@ namespace TitanOrbit.ECS
         /// <see cref="GhostOwner.NetworkId"/> of the spilling ship — blocked from reclaim until
         /// <see cref="GemExplosionSettings.SelfPickupBlockSeconds"/> elapses.
         /// </param>
+        /// <param name="hullRadius">
+        /// Hull radius from <see cref="ResolveSpillHullRadius"/>. Spill distance is
+        /// proportional to it. 0 = the source is not a ship (moon), authored power as is.
+        /// </param>
         public static void SpawnFromDamage(
             EntityCommandBuffer ecb,
             Entity gemPrefab,
@@ -1761,7 +1777,8 @@ namespace TitanOrbit.ECS
             float intensity,
             uint salt,
             float spawnServerTime,
-            int sourceShipNetworkId)
+            int sourceShipNetworkId,
+            float hullRadius)
         {
             if (gemPrefab == Entity.Null || gemValue < GemEconomyConstants.MinGemSpawnValue)
                 return;
@@ -1793,7 +1810,38 @@ namespace TitanOrbit.ECS
                 burstIntensity: math.saturate(intensity),
                 excludePickupNetworkId: excludeId,
                 excludePickupUntilServerTime: blockUntil,
+                launchSpeedMul: GemExplosionMath.DamageExpelHullSizeMul(
+                    hullRadius, settings.DamageExpelReferenceHullRadius),
                 damageExpelPower: true);
+        }
+
+        /// <summary>
+        /// Hull radius that sizes a ship's damage spill. Ladder ships (levels 1 to 6) use the
+        /// world XZ radius of the live covering collider (chassis, hull scale, and attribute
+        /// grow included). 0 when the entity has no transform.
+        /// <para>
+        /// [TITAN-ORBIT] Titans use the authored
+        /// <see cref="GemExplosionSettings.DamageExpelTitanHullRadius"/> (a level-7 step). Their
+        /// real colliders run up to three times a level-6 hull and threw cargo across the screen.
+        /// </para>
+        /// </summary>
+        public static float ResolveSpillHullRadius(EntityManager em, Entity ship)
+        {
+            if (em.HasComponent<MegaShipState>(ship) && em.GetComponentData<MegaShipState>(ship).IsMega)
+            {
+                var settings = GemExplosionSettingsCache.ResolveOrDefault();
+                settings.ClampCounts();
+                return settings.DamageExpelTitanHullRadius;
+            }
+
+            if (!em.HasComponent<LocalTransform>(ship))
+                return 0f;
+
+            var transform = em.GetComponentData<LocalTransform>(ship);
+            var collider = em.HasComponent<PhysicsCollider>(ship)
+                ? em.GetComponentData<PhysicsCollider>(ship)
+                : default;
+            return ShipPhysicsDriveLogic.MeasurePhysicsHullRadiusXZ(collider, transform);
         }
 
         /// <summary>

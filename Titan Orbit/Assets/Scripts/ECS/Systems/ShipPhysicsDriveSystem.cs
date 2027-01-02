@@ -1,6 +1,7 @@
 using TitanOrbit;
 using TitanOrbit.Data;
 using TitanOrbit.Generation;
+using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -75,8 +76,10 @@ namespace TitanOrbit.ECS
             var homeLevels = new NativeArray<int>(6, Allocator.TempJob);
             PlanetConnectionGraphCache.CopyHomeLevels(PlanetConnectionGraphSide.Server, ref homeLevels);
 
-            // --- Subtractive mass tax weights (Burst job cannot read ScriptableObject) ---
+            // --- Mass tax weights (Burst job cannot read ScriptableObject) ---
             ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
+            // Live space-brake asset — same main-thread copy as cargo weights.
+            float brakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
 
             // [NETCODE] Fixed-step dt from PredictedFixedStepSimulationSystemGroup — not frame delta.
             var job = new ShipPhysicsDriveJob
@@ -92,11 +95,14 @@ namespace TitanOrbit.ECS
                 MassPerPerson = mobility.massPerPerson,
                 MassPerComponentSize = mobility.massPerComponentSize,
                 SpeedWeightPerMass = mobility.speedWeightPerMass,
-                AccelWeightPerMass = mobility.accelWeightPerMass,
+                AccelSlowdownPerMass = mobility.accelSlowdownPerMass,
                 TurnWeightPerMass = mobility.turnWeightPerMass,
                 MinSpeed = mobility.minSpeed,
                 MinAccel = mobility.minAccel,
                 MinTurn = mobility.minTurn,
+                BrakeDeceleration = brakeDeceleration,
+                BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
+                HitPushKeep = ShipBulletRecoilLogic.ResolveHitPushKeep(SystemAPI.Time.DeltaTime),
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
                 PointGuns = TitanOrbitDebugFlags.RegularShipGunsPoint ? (byte)1 : (byte)0,
             };

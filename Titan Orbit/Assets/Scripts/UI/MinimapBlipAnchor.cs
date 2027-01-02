@@ -123,6 +123,9 @@ namespace TitanOrbit.UI
         /// <summary>[TITAN-ORBIT] Cumulative troops delivered this match.</summary>
         public int PeopleDelivered;
 
+        /// <summary>[TITAN-ORBIT] Cumulative gems given away that teammates then used.</summary>
+        public int GemsShared;
+
         /// <summary>
         /// [TITAN-ORBIT] Ghosted match score. Gems and troops add points; an enemy kill
         /// moves half of this value to the killer and leaves this ship with the other half.

@@ -11,6 +11,7 @@ using TitanOrbit.ECS;
 using TitanOrbit.Generation;
 using TitanOrbit.Game;
 using TitanOrbit.Input;
+using TitanOrbit.Shared;
 using TitanOrbit.Simulation;
 using Shapes;
 
@@ -285,6 +286,8 @@ namespace TitanOrbit.UI
         static readonly Color RoleDotKiller = new Color(0.35f, 0.55f, 1f, 0.95f);
         static readonly Color RoleDotMiner = new Color(1f, 0.28f, 0.28f, 0.95f);
         static readonly Color RoleDotTransporter = new Color(1f, 0.88f, 0.25f, 0.95f);
+        /// <summary>Mint dot for the player whose gifted gems were used most.</summary>
+        static readonly Color RoleDotQuartermaster = TeamCommanderRules.QuartermasterMint;
         /// <summary>
         /// Troop Cap purple on the hairline under ship icons — same hue as the nameplate
         /// troop bar and the Troop Cap ability, so a full transport does not read as energy yellow.
@@ -357,6 +360,34 @@ namespace TitanOrbit.UI
         private Dictionary<Transform, Image> edgeMarkerImages = new Dictionary<Transform, Image>();
         private Dictionary<Transform, bool> edgeMarkerIsHomePlanet = new Dictionary<Transform, bool>();
 
+        /// <summary>
+        /// Crown per planet disc or rim arrow, keyed by that icon. Only standing capitals ever get one,
+        /// so this holds a handful of entries.
+        /// </summary>
+        readonly Dictionary<Transform, Image> _capitalCrowns = new Dictionary<Transform, Image>();
+
+        /// <summary>Red alarm ring per planet disc, keyed by that disc. Made the first time it is attacked.</summary>
+        readonly Dictionary<Transform, Image> _attackRings = new Dictionary<Transform, Image>();
+
+        /// <summary>Gold ring on the planet our commander picked, one per disc, built on first use.</summary>
+        readonly Dictionary<Transform, Image> _goalRings = new Dictionary<Transform, Image>();
+
+        /// <summary>Order number on each gold ring, so the map and the order list point at each other.</summary>
+        readonly Dictionary<Transform, TMPro.TextMeshProUGUI> _goalNumbers =
+            new Dictionary<Transform, TMPro.TextMeshProUGUI>();
+
+        /// <summary>Order numbers as text, made once. A team never has more than four orders.</summary>
+        static readonly string[] s_orderNumbers = { string.Empty, "1", "2", "3", "4" };
+
+        /// <summary>Alarm red, the same colour as the attack banner's rail.</summary>
+        static readonly Color AttackFlashColor = new Color(0.95f, 0.30f, 0.20f, 1f);
+
+        /// <summary>
+        /// First color of each warning beat. Almost white, because no team wears white,
+        /// so the flash shows on every faction's planet and rim arrow.
+        /// </summary>
+        static readonly Color AttackFlashHotColor = new Color(1f, 0.96f, 0.86f, 1f);
+
         private float lastEntityCacheRefreshTime = -999f;
         /// <summary>
         /// Next Unity frame we may <see cref="RefreshEntityCache"/> while the local ship
@@ -391,8 +422,28 @@ namespace TitanOrbit.UI
         /// <summary>Gem-moon discs created per join-warmup tick.</summary>
         const int JoinWarmupMoonBlipsPerTick = 4;
 
-        /// <summary>Asteroid discs created per join-warmup tick (each stamps a texture).</summary>
-        const int JoinWarmupAsteroidBlipsPerTick = 8;
+        /// <summary>Asteroid discs created per join-warmup tick. They share one sprite, so each is cheap.</summary>
+        const int JoinWarmupAsteroidBlipsPerTick = 32;
+
+        /// <summary>
+        /// Opacity during the join rehearsal. High enough that Unity really draws the radar,
+        /// far too faint to see behind the loading screen.
+        /// </summary>
+        const float JoinRehearsalAlpha = 0.02f;
+
+        /// <summary>True while the hidden radar is being drawn at <see cref="JoinRehearsalAlpha"/>.</summary>
+        bool _joinRehearsing;
+
+        /// <summary>True after every home world had its rehearsal frame this session.</summary>
+        bool _joinRehearsalDone;
+
+        /// <summary>Index into <see cref="cachedHomePlanets"/> of the next home to rehearse.</summary>
+        int _joinRehearsalStep;
+
+        /// <summary>
+        /// Last <see cref="MinimapEcsEntitySync.ShipListGeneration"/> we copied lists for.
+        /// </summary>
+        int _copiedShipListGeneration;
 
         private readonly List<Transform> blipsToRemove = new List<Transform>();
         private readonly List<Transform> edgeMarkersToRemoveList = new List<Transform>();
@@ -791,8 +842,8 @@ namespace TitanOrbit.UI
             // this marker even if a Here was planted before the hull crossed the fill.
             if (!_commsDocked
                 || ShipCommsRpcClient.IsLocalShipJammed()
-                || !ShipCommsClientState.HasPendingWaypoint
-                || minimapRadius < 0.01f)
+                || minimapRadius < 0.01f
+                || !ShipCommsClientState.TryGetMapMarker(out Vector3 marked))
             {
                 HideCommsPingMarker();
                 return;
@@ -802,7 +853,7 @@ namespace TitanOrbit.UI
             if (_commsPingRt == null)
                 return;
 
-            GetToroidalDelta(playerPos, ShipCommsClientState.PendingWaypoint, out float dx, out float dz);
+            GetToroidalDelta(playerPos, marked, out float dx, out float dz);
             float normX = dx / minimapRadius;
             float normZ = dz / minimapRadius;
             _commsPingRt.anchoredPosition = new Vector2(
@@ -1342,23 +1393,43 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// True when hidden join warmup created a blip for every known planet / home / moon
-        /// and enough asteroid discs (capped at <see cref="MaxAsteroidBlips"/>).
+        /// True when hidden join warmup created a blip for every known planet / home / moon /
+        /// asteroid and the radar was drawn once around each home world.
+        /// The caller (<see cref="MinimapJoinWarmup"/>) checks that the map itself is finished.
         /// </summary>
-        public bool IsJoinLoadWarmupComplete
+        public bool IsJoinLoadWarmupComplete =>
+            _joinRehearsalDone && IsOnCurrentPlaySession() && AreJoinWarmupBlipsBuilt();
+
+        /// <summary>True when every body we know about already has its blip.</summary>
+        bool AreJoinWarmupBlipsBuilt()
         {
-            get
-            {
-                CountJoinWarmupTargets(
-                    out int planetTargets, out int planetDone,
-                    out int moonTargets, out int moonDone,
-                    out int asteroidTargets, out int asteroidDone);
-                if (planetTargets <= 0)
-                    return false;
-                return planetDone >= planetTargets &&
-                       moonDone >= moonTargets &&
-                       asteroidDone >= asteroidTargets;
-            }
+            CountJoinWarmupTargets(
+                out int planetTargets, out int planetDone,
+                out int moonTargets, out int moonDone,
+                out int asteroidTargets, out int asteroidDone);
+            return planetTargets > 0 &&
+                   planetDone >= planetTargets &&
+                   moonDone >= moonTargets &&
+                   asteroidDone >= asteroidTargets;
+        }
+
+        /// <summary>
+        /// True once this minimap and its entity sync both dropped the previous match.
+        /// Until then, existing blips belong to a map that is already gone.
+        /// </summary>
+        bool IsOnCurrentPlaySession()
+        {
+            var sync = MinimapEcsEntitySync.Instance;
+            return sync != null && sync.IsOnCurrentPlaySession &&
+                   _playSessionGeneration == ClientTeamFlowState.PlaySessionGeneration;
+        }
+
+        /// <summary>Blip counts for the one Console line written when warmup finishes.</summary>
+        public string DescribeJoinLoadWarmup()
+        {
+            CountJoinWarmupTargets(
+                out _, out int planets, out _, out int moons, out _, out int asteroids);
+            return planets + " planets, " + moons + " moons, " + asteroids + " asteroids";
         }
 
         /// <summary>0–1 construction progress for the loading bar.</summary>
@@ -1393,7 +1464,8 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Join-load step: wake inactive HUD parents, upsert map-body anchors, then
-        /// Instantiates a budgeted batch of blips. Minimap stays alpha-0 until a team ship exists.
+        /// Instantiates a budgeted batch of blips. Once the map is finished and every blip
+        /// exists, rehearses the first visible frame. The player sees none of it.
         /// </summary>
         public void TickJoinLoadWarmup()
         {
@@ -1425,7 +1497,81 @@ namespace TitanOrbit.UI
             if (created >= JoinWarmupMoonBlipsPerTick)
                 return;
 
-            CreateMissingAsteroidBlips(worldToMinimapScale, JoinWarmupAsteroidBlipsPerTick);
+            created += CreateMissingAsteroidBlips(worldToMinimapScale, JoinWarmupAsteroidBlipsPerTick);
+            if (created > 0)
+                return;
+
+            // --- Everything exists: draw it once while nobody can see it ---
+            if (!_joinRehearsalDone && EcsGameBridge.IsMapFullyBuilt() &&
+                IsOnCurrentPlaySession() && AreJoinWarmupBlipsBuilt())
+                TickJoinRehearsal(worldToMinimapScale);
+        }
+
+        /// <summary>
+        /// Draws the radar around one home world per frame, almost fully transparent, behind
+        /// the loading screen.
+        /// <para>
+        /// [UNITY] Building UI objects is only half of the cost. The first <b>visible</b> frame
+        /// also enables every blip in range, lays out the planet numbers, builds the canvas
+        /// mesh, and compiles the disc shader. A canvas at alpha 0 is skipped by the renderer,
+        /// so that all landed on the first frame of play.
+        /// </para>
+        /// <para>
+        /// [TITAN-ORBIT] The team is not picked yet, so we visit every home world. That covers
+        /// each possible start and creates the off-screen planet arrows for all of them.
+        /// </para>
+        /// </summary>
+        /// <param name="worldToMinimapScale">Minimap pixels per world unit.</param>
+        void TickJoinRehearsal(float worldToMinimapScale)
+        {
+            // --- Last home was drawn in the previous frame: finish ---
+            if (_joinRehearsalStep >= cachedHomePlanets.Length)
+            {
+                CancelJoinRehearsal();
+                _joinRehearsalDone = true;
+                return;
+            }
+
+            // --- First step: stamp the ship icons, which need a ship to be created otherwise ---
+            if (_joinRehearsalStep == 0)
+            {
+                GetShipSquareCrossSprite();
+                GetMegaTriangleSprite();
+                GetOrCreateShipRoleDotSprite();
+            }
+
+            // --- Same body passes as UpdateBlips, centered on this home instead of a ship ---
+            MinimapBlipAnchor home = cachedHomePlanets[_joinRehearsalStep];
+            _joinRehearsalStep++;
+            if (home == null)
+                return;
+
+            Vector3 center = home.transform.position;
+            _orbitRingCrossesRadar.Clear();
+            foreach (var planet in cachedPlanets)
+            {
+                if (planet != null)
+                    UpdateCachedPlanetBlip(planet, center, worldToMinimapScale, isHome: false, planetColor);
+            }
+
+            foreach (var other in cachedHomePlanets)
+            {
+                if (other != null)
+                    UpdateCachedPlanetBlip(other, center, worldToMinimapScale, isHome: true, homePlanetColor);
+            }
+
+            UpdateGemMoonBlips(center, worldToMinimapScale);
+            UpdateBlipPositions(center, worldToMinimapScale);
+
+            _joinRehearsing = true;
+            SetMinimapVisible(false);
+        }
+
+        /// <summary>Ends the faint rehearsal draw and hides the radar completely.</summary>
+        public void CancelJoinRehearsal()
+        {
+            _joinRehearsing = false;
+            SetMinimapVisible(false);
         }
 
         /// <summary>
@@ -1497,20 +1643,20 @@ namespace TitanOrbit.UI
             moonTargets = CountLiveAnchors(cachedGemMoons);
             moonDone = CountExistingBlips(cachedGemMoons);
 
-            int liveAsteroids = 0;
-            if (cachedAsteroids != null)
+            // --- Every rock, not the first 80 ---
+            // [TITAN-ORBIT] MaxAsteroidBlips only limits one blip pass during play, so all of
+            // them were created anyway: 80 at a time, every 8 frames, right after spawning.
+            asteroidTargets = 0;
+            asteroidDone = 0;
+            for (int i = 0; i < cachedAsteroids.Length; i++)
             {
-                for (int i = 0; i < cachedAsteroids.Length; i++)
-                {
-                    if (cachedAsteroids[i] != null && !cachedAsteroids[i].IsDestroyed)
-                        liveAsteroids++;
-                }
+                MinimapBlipAnchor rock = cachedAsteroids[i];
+                if (rock == null || rock.IsDestroyed)
+                    continue;
+                asteroidTargets++;
+                if (blips.ContainsKey(rock.transform))
+                    asteroidDone++;
             }
-
-            asteroidTargets = Mathf.Min(liveAsteroids, MaxAsteroidBlips);
-            asteroidDone = CountExistingBlips(cachedAsteroids);
-            if (asteroidDone > asteroidTargets)
-                asteroidDone = asteroidTargets;
         }
 
         static int CountLiveAnchors(MinimapBlipAnchor[] anchors)
@@ -1597,26 +1743,15 @@ namespace TitanOrbit.UI
             return created;
         }
 
-        /// <summary>Creates up to <paramref name="budget"/> missing asteroid discs (capped).</summary>
+        /// <summary>Creates up to <paramref name="budget"/> missing asteroid discs.</summary>
+        /// <returns>How many were created. Zero means every live rock already has one.</returns>
         int CreateMissingAsteroidBlips(float worldToMinimapScale, int budget)
         {
             if (cachedAsteroids == null || budget <= 0)
                 return 0;
 
-            int existing = CountExistingBlips(cachedAsteroids);
-            int live = 0;
-            for (int i = 0; i < cachedAsteroids.Length; i++)
-            {
-                if (cachedAsteroids[i] != null && !cachedAsteroids[i].IsDestroyed)
-                    live++;
-            }
-
-            int target = Mathf.Min(live, MaxAsteroidBlips);
-            if (existing >= target)
-                return 0;
-
             int created = 0;
-            for (int i = 0; i < cachedAsteroids.Length && created < budget && existing + created < target; i++)
+            for (int i = 0; i < cachedAsteroids.Length && created < budget; i++)
             {
                 MinimapBlipAnchor a = cachedAsteroids[i];
                 if (a == null || a.IsDestroyed || blips.ContainsKey(a.transform))
@@ -1640,7 +1775,10 @@ namespace TitanOrbit.UI
                 if (canvasGroup == null)
                     canvasGroup = gameObject.AddComponent<CanvasGroup>();
             }
-            canvasGroup.alpha = visible ? 1f : 0f;
+            // Update hides the minimap every frame while there is no ship, so the rehearsal's
+            // faint alpha has to be applied here or it would be overwritten before drawing.
+            float hiddenAlpha = _joinRehearsing ? JoinRehearsalAlpha : 0f;
+            canvasGroup.alpha = visible ? 1f : hiddenAlpha;
             canvasGroup.interactable = visible;
             canvasGroup.blocksRaycasts = visible;
 
@@ -1732,7 +1870,9 @@ namespace TitanOrbit.UI
             buttonRect.anchorMax = new Vector2(0, 1);
             buttonRect.pivot = new Vector2(0, 1);
             buttonRect.anchoredPosition = new Vector2(8, -8);
-            buttonRect.sizeDelta = new Vector2(52f, 22f);
+            // Touch play needs a larger tap target than the desktop [M] chip.
+            bool touchPlay = TitanOrbitTouchPlay.IsActive;
+            buttonRect.sizeDelta = touchPlay ? new Vector2(72f, 36f) : new Vector2(52f, 22f);
             
             Image buttonImage = buttonObj.AddComponent<Image>();
             buttonImage.sprite = GetOrCreateWhiteUiSprite();
@@ -1790,10 +1930,10 @@ namespace TitanOrbit.UI
             labelRt.offsetMax = new Vector2(-2f, -1f);
 
             expandButtonLabel = labelGo.AddComponent<TextMeshProUGUI>();
-            expandButtonLabel.text = "[M]ap";
+            expandButtonLabel.text = TitanOrbitTouchPlay.IsActive ? "MAP" : "[M]ap";
             expandButtonLabel.alignment = TextAlignmentOptions.Center;
             expandButtonLabel.fontStyle = FontStyles.Bold;
-            expandButtonLabel.fontSize = 11f;
+            expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 16f : 11f;
             expandButtonLabel.characterSpacing = 0.6f;
             expandButtonLabel.color = new Color(0.88f, 0.92f, 0.98f, 1f);
             expandButtonLabel.raycastTarget = false;
@@ -1952,13 +2092,15 @@ namespace TitanOrbit.UI
                         buttonRect.anchorMax = new Vector2(0.5f, 1f);
                         buttonRect.pivot = new Vector2(0.5f, 1f);
                         buttonRect.anchoredPosition = new Vector2(0, -8);
-                        buttonRect.sizeDelta = new Vector2(32f, 24f);
+                        buttonRect.sizeDelta = TitanOrbitTouchPlay.IsActive
+                            ? new Vector2(48f, 36f)
+                            : new Vector2(32f, 24f);
                     }
 
                     if (expandButtonLabel != null)
                     {
                         expandButtonLabel.text = "\u00d7";
-                        expandButtonLabel.fontSize = 12f;
+                        expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 18f : 12f;
                     }
                 }
                 
@@ -2221,13 +2363,15 @@ namespace TitanOrbit.UI
                     buttonRect.anchorMax = new Vector2(0, 1);
                     buttonRect.pivot = new Vector2(0, 1);
                     buttonRect.anchoredPosition = new Vector2(8, -8);
-                    buttonRect.sizeDelta = new Vector2(52f, 22f);
+                    buttonRect.sizeDelta = TitanOrbitTouchPlay.IsActive
+                        ? new Vector2(72f, 36f)
+                        : new Vector2(52f, 22f);
                 }
 
                 if (expandButtonLabel != null)
                 {
-                    expandButtonLabel.text = "[M]ap";
-                    expandButtonLabel.fontSize = 11f;
+                    expandButtonLabel.text = TitanOrbitTouchPlay.IsActive ? "MAP" : "[M]ap";
+                    expandButtonLabel.fontSize = TitanOrbitTouchPlay.IsActive ? 16f : 11f;
                 }
             }
             
@@ -2979,18 +3123,14 @@ namespace TitanOrbit.UI
                             {
                                 Vector3 planetWorld = planet.transform.position;
                                 planetWorld.y = 0f;
-                                ShipCommsClientState.SetPendingWaypoint(
-                                    planetWorld,
-                                    planet.PlanetId,
-                                    planet.IsHomePlanet,
-                                    planet.ShipFamilyConfigIndex);
+                                ShipCommsClientState.SetPendingWaypoint(planetWorld, planet.PlanetId);
                                 UpdateCommsPingMarker(PlayerPosition);
                                 return;
                             }
 
                             if (TryMinimapLocalToWorld(centerRelativePoint, out Vector3 world))
                             {
-                                ShipCommsClientState.SetPendingWaypoint(world);
+                                ShipCommsClientState.SetPendingWaypoint(world, planetId: 0);
                                 UpdateCommsPingMarker(PlayerPosition);
                             }
                         }
@@ -3425,9 +3565,15 @@ namespace TitanOrbit.UI
             // Normal 6s full refresh. Asteroid respawns do not wait on this — a mesh
             // create/park bumps MinimapEcsEntitySync.AsteroidListGeneration and we copy
             // just that list. Copying every blip list every frame was a hitch.
-            RefreshEntityCache(false);
-            bool asteroidAnchorsChanged = false;
+            // The first frame with our own ship also refreshes, so ships near the start show
+            // up together with us and not at the next 6s mark.
             var asteroidSync = MinimapEcsEntitySync.Instance;
+            bool shipsJustAdded = asteroidSync != null &&
+                                  asteroidSync.ShipListGeneration != _copiedShipListGeneration;
+            if (shipsJustAdded)
+                _copiedShipListGeneration = asteroidSync.ShipListGeneration;
+            RefreshEntityCache(shipsJustAdded);
+            bool asteroidAnchorsChanged = false;
             if (asteroidSync != null)
             {
                 // Same-frame draw: the new mesh landed last LateUpdate, so the diamond
@@ -3836,11 +3982,147 @@ namespace TitanOrbit.UI
                 blipRt.gameObject.SetActive(true);
                 UpdatePlanetBlip(blipRt, planet, planetBlipColor, planetBlipSize, worldToMinimapScale);
                 ApplyRespawnSelectPlanetTint(blipRt, planet);
+                UpdateCapitalCrown(blipRt, planet, Mathf.Clamp(planetBlipSize * 0.6f, 11f, 30f), 0.5f, 0f);
+                UpdateAttackRing(blipRt, planet);
+                UpdateGoalRing(blipRt, planet);
             }
             else
             {
                 EnsureBlip(planet.transform, () => CreatePlanetBlip(planet, planetBlipColor, planetBlipSize, worldToMinimapScale));
             }
+        }
+
+        /// <summary>
+        /// Shows the gold crown on a planet disc or a rim arrow while that planet is a team's original
+        /// home. Turns it off the moment the planet is captured.
+        /// </summary>
+        /// <param name="icon">The disc or arrow the crown sits on.</param>
+        /// <param name="planet">Planet the icon stands for.</param>
+        /// <param name="width">Crown width in minimap pixels.</param>
+        /// <param name="lift">Where the crown sits, as a share of the icon's height above its centre.</param>
+        /// <param name="iconAngle">Icon rotation in degrees. The crown turns back by this so it stays upright.</param>
+        void UpdateCapitalCrown(
+            RectTransform icon, MinimapBlipAnchor planet, float width, float lift, float iconAngle)
+        {
+            bool show = TeamElimination.IsStandingCapital(planet.PlanetId, planet.IsHomePlanet, planet.Team);
+            _capitalCrowns.TryGetValue(icon, out Image crown);
+            if (!show)
+            {
+                if (crown != null && crown.gameObject.activeSelf)
+                    crown.gameObject.SetActive(false);
+                return;
+            }
+
+            if (crown == null)
+            {
+                var go = new GameObject("CapitalCrown", typeof(RectTransform));
+                go.transform.SetParent(icon, false);
+                crown = go.AddComponent<Image>();
+                crown.sprite = CapitalCrownSprite.Get();
+                crown.raycastTarget = false;
+                _capitalCrowns[icon] = crown;
+            }
+
+            if (!crown.gameObject.activeSelf)
+                crown.gameObject.SetActive(true);
+            var rt = (RectTransform)crown.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f + lift);
+            rt.sizeDelta = new Vector2(width, width * CapitalCrownSprite.Aspect);
+            rt.anchoredPosition = Vector2.zero;
+            rt.localEulerAngles = new Vector3(0f, 0f, -iconAngle);
+        }
+
+        /// <summary>
+        /// Gold ring on each planet the team has an order for, with the number that order has on the
+        /// order list. It breathes slowly, so it reads as "go here" next to the fast flashing attack
+        /// ring, which means "danger".
+        /// </summary>
+        /// <param name="disc">The planet's disc on the map.</param>
+        /// <param name="planet">Minimap anchor with the planet id.</param>
+        void UpdateGoalRing(RectTransform disc, MinimapBlipAnchor planet)
+        {
+            int number = TeamObjectiveFeed.NumberFor(planet.PlanetId);
+            _goalRings.TryGetValue(disc, out Image ring);
+            if (number == 0)
+            {
+                if (ring != null && ring.gameObject.activeSelf)
+                    ring.gameObject.SetActive(false);
+                return;
+            }
+
+            if (ring == null)
+            {
+                ring = AddPlanetDiscLayer(
+                    disc, "GoalRing", GetPlanetDiscOutlineSprite(), TeamOrderList.GoalColor, filled: false);
+                _goalRings[disc] = ring;
+                _goalNumbers[disc] = AddGoalNumber(ring.rectTransform);
+            }
+
+            // Setting the same text again costs nothing, so this is safe every frame.
+            if (_goalNumbers.TryGetValue(disc, out TMPro.TextMeshProUGUI label) && label != null)
+                label.text = s_orderNumbers[number];
+
+            if (!ring.gameObject.activeSelf)
+                ring.gameObject.SetActive(true);
+            float scale = 1.30f + 0.08f * Mathf.Sin(Time.unscaledTime * 3f);
+            ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        /// <summary>
+        /// Small order number on the ring's upper left edge, where it does not cover the troop count.
+        /// </summary>
+        static TMPro.TextMeshProUGUI AddGoalNumber(RectTransform ring)
+        {
+            var go = new GameObject("Number", typeof(RectTransform));
+            go.transform.SetParent(ring, false);
+            var rt = (RectTransform)go.transform;
+            rt.anchorMin = rt.anchorMax = new Vector2(0.10f, 0.92f);
+            rt.sizeDelta = new Vector2(18f, 18f);
+            rt.anchoredPosition = Vector2.zero;
+            var label = go.AddComponent<TMPro.TextMeshProUGUI>();
+            var font = Resources.Load<TMPro.TMP_FontAsset>("Rajdhani-SemiBold SDF");
+            if (font != null)
+                label.font = font;
+            label.fontSize = 15f;
+            label.alignment = TMPro.TextAlignmentOptions.Center;
+            label.textWrappingMode = TMPro.TextWrappingModes.NoWrap;
+            label.color = TeamOrderList.GoalColor;
+            label.raycastTarget = false;
+            return label;
+        }
+
+        /// <summary>
+        /// Red ring that beats outward from one of our planets while enemies are hitting it.
+        /// [TITAN-ORBIT] The server only tells the owning team, so nobody else's map flashes.
+        /// </summary>
+        void UpdateAttackRing(RectTransform disc, MinimapBlipAnchor planet)
+        {
+            bool attacked = MatchAlertFeed.IsUnderAttack(planet.PlanetId);
+            _attackRings.TryGetValue(disc, out Image ring);
+            if (!attacked)
+            {
+                if (ring != null && ring.gameObject.activeSelf)
+                    ring.gameObject.SetActive(false);
+                return;
+            }
+
+            if (ring == null)
+            {
+                ring = AddPlanetDiscLayer(disc, "AttackRing", GetPlanetDiscOutlineSprite(), AttackFlashColor, filled: false);
+                _attackRings[disc] = ring;
+            }
+
+            if (!ring.gameObject.activeSelf)
+                ring.gameObject.SetActive(true);
+
+            // Grows and fades once every 0.7 seconds. Unscaled time, so a paused Editor still beats.
+            float beat = Mathf.Repeat(Time.unscaledTime / 0.7f, 1f);
+            float scale = Mathf.Lerp(1.05f, 1.75f, beat);
+            ring.rectTransform.localScale = new Vector3(scale, scale, 1f);
+            // Starts white hot and cools to red. Red alone vanished on a red team's planet.
+            Color c = Color.Lerp(AttackFlashHotColor, AttackFlashColor, beat);
+            c.a = 1f - beat * 0.85f;
+            ring.color = c;
         }
 
         private void UpdateBlipPositions(Vector3 playerPos, float worldToMinimapScale)
@@ -3932,6 +4214,11 @@ namespace TitanOrbit.UI
         /// </summary>
         void ClearMinimapForNewMatch()
         {
+            // --- The next loading screen must build and rehearse its own map ---
+            _joinRehearsing = false;
+            _joinRehearsalDone = false;
+            _joinRehearsalStep = 0;
+
             foreach (var kv in blips)
             {
                 if (kv.Value != null)
@@ -3956,6 +4243,10 @@ namespace TitanOrbit.UI
             edgeMarkers.Clear();
             edgeMarkerImages.Clear();
             edgeMarkerIsHomePlanet.Clear();
+            _capitalCrowns.Clear();
+            _attackRings.Clear();
+            _goalRings.Clear();
+            _goalNumbers.Clear();
 
             ClearDeadAsteroidGhosts();
             lastFrameAsteroidInstanceIds.Clear();
@@ -4457,6 +4748,7 @@ namespace TitanOrbit.UI
                     Kills = ship.Kills,
                     GemsDeposited = ship.GemsDeposited,
                     PeopleDelivered = ship.PeopleDelivered,
+                    GemsShared = ship.GemsShared,
                     Score = ship.Score,
                     IsDead = ship.IsDead,
                 });
@@ -4488,11 +4780,13 @@ namespace TitanOrbit.UI
             bool isKiller = ShipTopOfTeamRoles.IsKiller(ship.Team, ship.OwnerNetworkId);
             bool isMiner = ShipTopOfTeamRoles.IsMiner(ship.Team, ship.OwnerNetworkId);
             bool isTransporter = ShipTopOfTeamRoles.IsTransporter(ship.Team, ship.OwnerNetworkId);
+            bool isQuartermaster = ShipTopOfTeamRoles.IsQuartermaster(ship.Team, ship.OwnerNetworkId);
 
             byte mask = 0;
             if (isKiller) mask |= 1;
             if (isMiner) mask |= 2;
             if (isTransporter) mask |= 4;
+            if (isQuartermaster) mask |= 8;
 
             if (!_shipRoleDotMask.TryGetValue(ship.transform, out byte prevMask) || prevMask != mask)
             {
@@ -4506,6 +4800,8 @@ namespace TitanOrbit.UI
                     AddRoleDot(dotsRoot, RoleDotMiner, ref slot);
                 if (isTransporter)
                     AddRoleDot(dotsRoot, RoleDotTransporter, ref slot);
+                if (isQuartermaster)
+                    AddRoleDot(dotsRoot, RoleDotQuartermaster, ref slot);
 
                 _shipRoleDotMask[ship.transform] = mask;
                 dotsRoot.gameObject.SetActive(slot > 0);
@@ -5529,7 +5825,27 @@ namespace TitanOrbit.UI
                     // Hot-reload / already-spawned arrows: bind the name tip without recreating the marker.
                     var planetAnchor = planetTransform.GetComponent<MinimapBlipAnchor>();
                     if (planetAnchor != null)
+                    {
                         MinimapPlanetHoverTip.AttachToEdgeMarker(markerRect.gameObject, planetAnchor);
+
+                        // Off the radar is where a warning matters most, so the arrow flashes too.
+                        UpdateCapitalCrown(
+                            markerRect, planetAnchor, markerSize * 0.62f, 0f, angle * Mathf.Rad2Deg);
+                        // An ordered planet's arrow turns gold and grows, so pilots know which way to fly.
+                        if (img != null && TeamObjectiveFeed.NumberFor(planetAnchor.PlanetId) != 0)
+                        {
+                            img.color = TeamOrderList.GoalColor;
+                            markerRect.sizeDelta *= 1.35f;
+                        }
+
+                        if (img != null && MatchAlertFeed.IsUnderAttack(planetAnchor.PlanetId))
+                        {
+                            float beat = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9f);
+                            // White hot, not red: a red team's arrow has to change color too.
+                            img.color = Color.Lerp(markerColor, AttackFlashHotColor, beat);
+                            markerRect.sizeDelta *= 1f + 0.25f * beat;
+                        }
+                    }
                 }
             }
         }

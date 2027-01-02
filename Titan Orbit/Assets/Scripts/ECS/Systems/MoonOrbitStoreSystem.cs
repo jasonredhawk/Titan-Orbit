@@ -223,7 +223,7 @@ namespace TitanOrbit.ECS
                 ecb.DestroyEntity(entity);
             }
 
-            // --- Remove equipped equipment / component ---
+            // --- Sell equipped equipment / component (half purchase price) ---
             foreach (var (cmd, req, entity) in SystemAPI
                          .Query<RefRO<RemoveEquippedEquipmentCommand>, RefRO<ReceiveRpcCommandRequest>>()
                          .WithEntityAccess())
@@ -489,14 +489,15 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Server-authoritative ship upgrade, owned-card swap, or debug-free hull select.
         /// A ladder card this player has already bought (any earlier level or branch, and
-        /// the same card on another planet's family) swaps for free. The moon does not
-        /// have to be that hull's level — a level-6 ship can take a bought level-4 card
-        /// at a level-4 moon. The ten ability ranks saved for that card come back, capped
-        /// at the destination hull's level. A card they have never owned is still the next
-        /// level along a tree edge, still costs gems, and still starts with a zero bar.
-        /// A first Titan still waits until this planet's gem bank is full. A player who
-        /// already flies a Titan pays the new hull's price on any owned planet, even
-        /// when that bank is not full, and the old bay is released.
+        /// the same card on another planet's family) swaps for free, as long as the planet's
+        /// level is high enough to build it. A level-6 ship on a level-3 moon can take owned
+        /// cards up to level 3. The ten ability ranks saved for that card come back,
+        /// capped at the destination hull's level. A card they have never owned is still
+        /// the next level along a tree edge, still needs a planet at that level, still
+        /// costs gems, and still starts with a zero bar. A first Titan still waits until
+        /// this planet's gem bank is full. A player who already flies a Titan swaps for
+        /// free onto the same Titan tree slot on another owned planet, and that planet also
+        /// has to be level 6 with a full bank. A different Titan branch stays locked.
         /// A Titan purchase parks the bar first so death can put it back.
         /// Also called directly from <see cref="UI.MoonOrbitRpcClient"/> on Local Host.
         /// </summary>
@@ -546,24 +547,34 @@ namespace TitanOrbit.ECS
                 || BetaTesterMatch.Allows(em, networkId, BetaTesterClientFlags.FreeShipTree);
 
             // --- Cards this player already bought ---
-            // [TITAN-ORBIT] The orbit menu paints these chips "Free". That includes the
-            // same level + branch on another family's moon, and every earlier card on
-            // the way up (a level-6 hull going back to its level 4). A mask that is still
-            // empty (hulls bought before the mask existed) fills one straight parent
-            // chain so those cards are free too. A new branch they have never bought
-            // is still ShipLevel + 1 along a tree edge and still costs gems.
+            // [TITAN-ORBIT] The orbit menu paints these chips "Free" on every owned
+            // moon big enough to build them. That includes the same level + branch on
+            // another family's moon, and every other card on the unlocked branch
+            // (a level-6 hull on a level-4 moon taking its level 4, or its level 2).
+            // A mask that is still empty (hulls bought before the mask existed)
+            // fills one straight parent chain so those cards are free too. A new
+            // branch they have never bought is still ShipLevel + 1 along a tree
+            // edge and still costs gems.
             bool sameLadderSlot = targetLevel == ship.ShipLevel
                 && targetBranchIndex == ship.BranchIndex;
-            // --- Paid Titan replacement ---
-            // [TITAN-ORBIT] Already flying a Titan. Another planet's Titan (any of
-            // its three slots) is a purchase, not the free family-card move below.
-            // The moon does not need a full gem bank. The hull's part total is
-            // still charged. A first Titan leaves this false and keeps the bank gate.
+            // --- Same-slot Titan swap ---
+            // [TITAN-ORBIT] Already flying a Titan. Another planet's Titan in that
+            // exact tree slot is a free one-to-one swap. A different Titan branch
+            // stays locked — the player cannot buy across branches. The planet still
+            // needs level 6 and a full gem bank, the same as for a first Titan.
             bool alreadyFlyingTitan = em.HasComponent<MegaShipState>(shipEntity)
                 && em.GetComponentData<MegaShipState>(shipEntity).IsMega;
-            bool paidTitanSwap = !debugFree
-                && MegaShipPlanetLogic.IsPaidTitanSwap(alreadyFlyingTitan, targetLevel);
-            bool sameSlotFamilySwap = !debugFree && sameLadderSlot && !paidTitanSwap;
+            int currentTitanSlot = ship.BranchIndex;
+            if (alreadyFlyingTitan)
+            {
+                MegaShipState flyingMega = em.GetComponentData<MegaShipState>(shipEntity);
+                currentTitanSlot = flyingMega.MegaSlotIndex;
+            }
+
+            bool sameTitanSlotSwap = !debugFree
+                && MegaShipPlanetLogic.IsSameSlotTitanSwap(
+                    alreadyFlyingTitan, currentTitanSlot, targetLevel, targetBranchIndex);
+            bool sameSlotFamilySwap = !debugFree && sameLadderSlot && !alreadyFlyingTitan;
 
             int rememberedLevel = ship.ShipLevel;
             int rememberedBranch = ship.BranchIndex;
@@ -581,14 +592,23 @@ namespace TitanOrbit.ECS
                 ship.OwnedLadderMask, rememberedLevel, rememberedBranch);
             bool reclaimOwned = !sameLadderSlot
                 && OwnedShipLadder.Contains(ownedMask, targetLevel, targetBranchIndex);
-            // Free move: another family's copy of the current card, or any bought card.
-            bool ownedHullMove = sameSlotFamilySwap || reclaimOwned;
+            // Free move: another family's copy of the current card, any bought
+            // card, or the same Titan slot on another planet.
+            bool ownedHullMove = sameSlotFamilySwap || reclaimOwned || sameTitanSlotSwap;
 
             if (!debugFree)
             {
-                // A paid Titan swap is already level 7 buying level 7. It is not
-                // "next level" and it is not a free owned-card move.
-                if (!ownedHullMove && !paidTitanSwap)
+                // A Titan already in flight may only take the same tree slot.
+                // Buying a different Titan branch is not a legal step.
+                if (alreadyFlyingTitan && targetLevel >= 7 && !sameTitanSlotSwap)
+                {
+                    message = "Titan swaps stay on this branch.";
+                    return false;
+                }
+
+                // A same-slot Titan swap is already level 7 taking level 7. It is
+                // not "next level" and it is not a family-card reclaim.
+                if (!ownedHullMove)
                 {
                     int nextLevel = ship.ShipLevel + 1;
                     if (targetLevel != nextLevel)
@@ -605,10 +625,11 @@ namespace TitanOrbit.ECS
                 }
 
                 // Planets cap at 6. L7 Titans use the full planet-gem gate below, not planet level 7.
-                // A new purchase still cannot jump onto a hull this moon is too small to sell.
-                // A card they already own can be equipped here even when the moon is lower
-                // than that hull — the gems were spent when they first unlocked it.
-                if (!ownedHullMove && targetLevel < 7 && targetLevel > storePlanet.PlanetLevel)
+                // The planet has to be big enough to build the hull, bought or not. Without this a
+                // level-6 pilot turned every fresh level-1 capture into a full shipyard, and nobody
+                // needed to level a planet up. Refusing leaves them in the ship they are flying.
+                if (targetLevel < 7
+                    && !OwnedShipLadder.PlanetOffersHullLevel(targetLevel, storePlanet.PlanetLevel))
                 {
                     message = "Planet level too low.";
                     return false;
@@ -657,19 +678,16 @@ namespace TitanOrbit.ECS
                     // --- Titan gem-bank gate ---
                     // [TITAN-ORBIT] The moon combat reservoir stays full after spawn, so it
                     // cannot tell us the planet is loaded. Moon hits pull gems out of
-                    // PlanetState.CurrentGems. A first Titan stays locked until that bank
-                    // is full, and locks again the moment damage drops it under the
-                    // level-6 cap. A player who already flies a Titan skips the bank
-                    // (paidTitanSwap) and still pays the new hull's price.
+                    // PlanetState.CurrentGems. A Titan stays locked until that bank is
+                    // full, and locks again the moment damage drops it under the level-6
+                    // cap. A same-slot swap spends no gems but passes the same gate, so a
+                    // moon raid shuts the whole Titan bay and not only first purchases.
                     // Same size-scaled bar deposits fill. A small moon unlocks below the home 6400.
                     float planetScale = MapGenerationConfigUtility.ResolveReferenceHomePlanetScale();
                     if (em.HasComponent<LocalTransform>(storePlanetEntity))
                         planetScale = math.max(0.25f, em.GetComponentData<LocalTransform>(storePlanetEntity).Scale);
                     float referenceHomeScale = ResolveHomePlanetBodyScale(em);
-                    // First Titan: the level-6 bank must be full. A player who
-                    // already flies one skips this — they are paying to swap.
-                    if (!paidTitanSwap
-                        && !MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
+                    if (!MegaShipPlanetLogic.IsMegaPurchaseUnlocked(
                             storePlanet.PlanetLevel, storePlanet.CurrentGems, planetScale, referenceHomeScale))
                     {
                         message = "Titan locked — level 6 planet must be full of gems.";
@@ -704,13 +722,13 @@ namespace TitanOrbit.ECS
                     return false;
                 }
 
-                // --- Unarmed hulls stay in the catalog, never in a match ---
-                // [TITAN-ORBIT] Match roll already skips firepower-0, but a stale slot or
-                // debug click must not spend gems or spawn an unarmed MEGA.
+                // --- Unarmed and excluded hulls stay in the catalog, never in a match ---
+                // [TITAN-ORBIT] Match roll already skips them, but a stale slot or debug click
+                // must not spend gems or spawn one.
                 var megaCatalog = MegaShipCatalog.Load();
                 if (megaCatalog == null || !megaCatalog.IsEligibleForMatch(megaCatalogIndex))
                 {
-                    message = "That Titan has no weapons.";
+                    message = "That Titan is not available.";
                     return false;
                 }
             }
@@ -731,9 +749,9 @@ namespace TitanOrbit.ECS
             // slot at this level is the free swap, and that path keeps every purchased
             // ability level. Titans compare catalog rows: another planet's L7 branch
             // can be a different hull even when the previous family index still matches.
-            // A paid Titan replacement uses the same catalog check so re-buying the
-            // hull you already fly does not spend gems.
-            if (sameSlotFamilySwap || (paidTitanSwap && buyingMega))
+            // A same-slot Titan swap uses the same catalog check so clicking the
+            // hull you already fly does nothing.
+            if (sameSlotFamilySwap || (sameTitanSlotSwap && buyingMega))
             {
                 if (buyingMega)
                 {
@@ -754,9 +772,9 @@ namespace TitanOrbit.ECS
                 }
             }
 
-            // Owned cards are free, including a lower hull and another family's copy.
-            // Debug-free also skips the debit. A hull they have never owned still spends gems.
-            // A paid Titan replacement is not an owned-card move, so it spends gems too.
+            // Owned cards are free, including a lower hull and another family's
+            // copy. A same-slot Titan swap is free too. Debug-free
+            // also skips the debit. A hull they have never owned still spends gems.
             if (!debugFree && !ownedHullMove)
             {
                 // --- Same number the card shows ---
@@ -790,6 +808,8 @@ namespace TitanOrbit.ECS
                 byte prevFamily = ship.ShipFamilyConfigIndex;
                 int prevLevel = math.max(1, ship.ShipLevel);
                 int prevBranch = math.max(0, ship.BranchIndex);
+                // Read before the Titan stamp below replaces it with this planet's gun.
+                byte prevHullBank = ship.HullBulletBankIndex;
                 if (em.HasComponent<MegaShipState>(shipEntity))
                 {
                     var existingMega = em.GetComponentData<MegaShipState>(shipEntity);
@@ -801,6 +821,7 @@ namespace TitanOrbit.ECS
                         prevFamily = existingMega.PreviousFamilyIndex;
                         prevLevel = math.max(1, existingMega.PreviousLevel);
                         prevBranch = math.max(0, existingMega.PreviousBranch);
+                        prevHullBank = existingMega.PreviousHullBulletBankIndex;
                     }
                     else
                     {
@@ -819,6 +840,7 @@ namespace TitanOrbit.ECS
                         PreviousFamilyIndex = prevFamily,
                         PreviousLevel = prevLevel,
                         PreviousBranch = prevBranch,
+                        PreviousHullBulletBankIndex = prevHullBank,
                     });
                 }
 
@@ -850,11 +872,27 @@ namespace TitanOrbit.ECS
             ship.ShipLevel = targetLevel;
             ship.BranchIndex = targetBranchIndex;
             ship.OwnedLadderMask = ownedMask;
+            // Remember the family and gun already on this hull. A same-family
+            // level-up, branch move, or owned-card recall at another world must
+            // keep that gun. Death respawn parks the ship at a friendly planet;
+            // the next dock buy used to copy that world's roll and swap Fireballs
+            // for Rift even though the family never changed.
+            byte previousFamily = ship.ShipFamilyConfigIndex;
+            byte previousHullBank = ship.HullBulletBankIndex;
             ship.ShipFamilyConfigIndex = storeFamilyIndex;
-            // [TITAN-ORBIT] Planet-rolled gun travels with the hull. Family assets are Laserbolt;
-            // this stamp is why Cosmic Shark can fire Rift this match.
-            ship.HullBulletBankIndex = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
-                storePlanet.BulletBankIndex);
+            // [TITAN-ORBIT] Planet-rolled gun travels with a newly taken family
+            // hull. Family assets are Laserbolt; this stamp is why Cosmic Shark
+            // bought at a Rift world fires Rift. Titans still take the docked
+            // world's gun so the family-fleet B-key row matches that moon.
+            if (buyingMega || previousFamily != storeFamilyIndex)
+            {
+                ship.HullBulletBankIndex = (byte)PlanetShipFamilyAssignment.SanitizeSelectableDamageBank(
+                    storePlanet.BulletBankIndex);
+            }
+            else
+            {
+                ship.HullBulletBankIndex = previousHullBank;
+            }
             em.SetComponentData(shipEntity, ship);
 
             // --- Ability bar ---
@@ -939,8 +977,9 @@ namespace TitanOrbit.ECS
 
             message = debugFree
                 ? "Debug ship selected."
-                : paidTitanSwap ? "Titan purchased."
-                : sameSlotFamilySwap ? "Hull swapped." : "Ship upgraded.";
+                : sameTitanSlotSwap || sameSlotFamilySwap || reclaimOwned ? "Hull swapped."
+                : buyingMega ? "Titan purchased."
+                : "Ship upgraded.";
             return true;
         }
 
@@ -1007,6 +1046,9 @@ namespace TitanOrbit.ECS
             }
 
             ResolveDroneSource(em, shipEntity, out byte sourceFamilyIndex, out byte sourceBulletBank);
+            // Stamp what was actually spent so a later × sell-back returns half of this,
+            // not half of a catalog price the player never paid (free-gear writes 0).
+            float paidGems = debugFree ? 0f : cost;
             if (!TryAddEquipmentItem(
                     em,
                     shipEntity,
@@ -1015,6 +1057,7 @@ namespace TitanOrbit.ECS
                     purchaseLevel,
                     sourceFamilyIndex,
                     sourceBulletBank,
+                    paidGems,
                     out message))
             {
                 if (!debugFree)
@@ -1096,6 +1139,13 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
+            // The menu hides Hull parts. An older client can still ask for one.
+            if (!ShipComponentStoreData.IsSoldInOrbitMenu(entry.componentId))
+            {
+                message = "Hull parts are not sold.";
+                return false;
+            }
+
             if (HasComponentEquipped(em, shipEntity, componentId))
             {
                 message = "Already equipped.";
@@ -1117,7 +1167,10 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
-            if (!TryAddShipComponentItem(em, shipEntity, componentId, ship.ShipLevel, purchaseLevel, out message))
+            // Same stamp as drones: sell-back later returns half of what this buy spent.
+            float paidGems = debugFree ? 0f : cost;
+            if (!TryAddShipComponentItem(
+                    em, shipEntity, componentId, ship.ShipLevel, purchaseLevel, paidGems, out message))
             {
                 if (!debugFree)
                     ContributedGemsLogic.RefundForPlayer(em, networkId, cost);
@@ -1392,7 +1445,14 @@ namespace TitanOrbit.ECS
             return true;
         }
 
-        /// <summary>Removes an equipped store item / component at <paramref name="slotIndex"/> (free discard).</summary>
+        /// <summary>
+        /// Sells an equipped store item / component at <paramref name="slotIndex"/>.
+        /// Removes the row, reapplies hull stats, and credits half the gems spent at
+        /// purchase back to this player's contributed bank. A 200-gem engine returns 100.
+        /// Free-gear buys spent 0 and sell for 0. Older rows with no PaidGems stamp
+        /// fall back to the catalog price at the stamped buy level.
+        /// Local Host calls this directly — do not SendRpc on ServerWorld.
+        /// </summary>
         public static bool TryRemoveEquippedEquipmentForNetworkId(
             EntityManager em,
             int networkId,
@@ -1400,6 +1460,8 @@ namespace TitanOrbit.ECS
             out FixedString128Bytes message)
         {
             message = default;
+
+            // --- Owned hull ---
             if (!TryGetOwnedShip(em, networkId, out var shipEntity))
             {
                 message = "Ship not found.";
@@ -1419,10 +1481,28 @@ namespace TitanOrbit.ECS
                 return false;
             }
 
+            // --- Price the sale before RemoveAt ---
+            // The buffer handle stays valid until RemoveAt; read the row first so we
+            // still know what it cost after the slot is gone.
+            EquippedEquipmentElement row = buf[slotIndex];
+            float paid = GearSellBackLogic.ResolvePaidGems(
+                row.PaidGemsStamped != 0,
+                row.PaidGems,
+                (StoreItemType)row.ItemType,
+                row.ComponentId.ToString(),
+                row.ItemLevel);
+            float refund = GearSellBackLogic.RefundGems(paid);
+
+            // --- Drop the row, then pay ---
+            // Credit after the remove so a failed bank write cannot leave a sold part
+            // still equipped. AddForPlayer ignores amounts ≤ 0 (free-gear sales).
             buf.RemoveAt(slotIndex);
+            if (refund > 0f)
+                ContributedGemsLogic.AddForPlayer(em, networkId, refund);
+
             var ship = em.GetComponentData<ShipState>(shipEntity);
             ReapplyShipStats(em, shipEntity, ship);
-            message = "Equipment removed.";
+            message = GearSellBackLogic.FormatSoldMessage(refund);
             return true;
         }
 
@@ -1713,6 +1793,8 @@ namespace TitanOrbit.ECS
         /// Appends a drone / rocket / mine into the equipment buffer.
         /// Slot count uses <paramref name="shipLevel"/>; drone ItemLevel uses
         /// <paramref name="purchaseLevel"/> (already capped to the docked planet).
+        /// <paramref name="paidGems"/> is stamped so a later sell-back returns half
+        /// of what this buy spent (0 when free-gear skipped the debit).
         /// </summary>
         static bool TryAddEquipmentItem(
             EntityManager em,
@@ -1722,6 +1804,7 @@ namespace TitanOrbit.ECS
             int purchaseLevel,
             byte sourceFamilyConfigIndex,
             byte sourceBulletBankIndex,
+            float paidGems,
             out FixedString128Bytes message)
         {
             message = default;
@@ -1771,6 +1854,10 @@ namespace TitanOrbit.ECS
                 ItemLevel = itemLevel,
                 ComponentId = componentId,
                 SourcePlanetId = ResolvePurchasePlanetId(em, shipEntity),
+                // Sell-back reads this stamp. Free-gear writes 0 with Stamped = 1
+                // so a later catalog fallback cannot pay out gems that were never spent.
+                PaidGems = math.max(0f, paidGems),
+                PaidGemsStamped = 1,
             });
             return true;
         }
@@ -1778,6 +1865,8 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Appends a ship-family extra component. Slot count uses the ship;
         /// ItemLevel stores the planet-capped purchase level for Orbit Menu labels.
+        /// <paramref name="paidGems"/> is stamped so a later sell-back returns half
+        /// of what this buy spent (0 when free-gear skipped the debit).
         /// </summary>
         static bool TryAddShipComponentItem(
             EntityManager em,
@@ -1785,6 +1874,7 @@ namespace TitanOrbit.ECS
             string componentId,
             int shipLevel,
             int purchaseLevel,
+            float paidGems,
             out FixedString128Bytes message)
         {
             message = default;
@@ -1830,6 +1920,10 @@ namespace TitanOrbit.ECS
                 SourcePlanetId = ResolvePurchasePlanetId(em, shipEntity),
                 // This part's fleet roll. The hull's family does not replace it.
                 SourceFamilyConfigIndex = sourceFamily,
+                // Sell-back reads this stamp. Free-gear writes 0 with Stamped = 1
+                // so a later catalog fallback cannot pay out gems that were never spent.
+                PaidGems = math.max(0f, paidGems),
+                PaidGemsStamped = 1,
             });
             return true;
         }

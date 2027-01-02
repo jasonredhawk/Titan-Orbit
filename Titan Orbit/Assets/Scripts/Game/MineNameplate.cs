@@ -103,12 +103,6 @@ namespace TitanOrbit.Game
                 _labelRoot.gameObject.SetActive(false);
         }
 
-        void OnEnable()
-        {
-            if (_labelRoot != null)
-                _labelRoot.gameObject.SetActive(true);
-        }
-
         void LateUpdate()
         {
             ApplyBadge();
@@ -142,6 +136,8 @@ namespace TitanOrbit.Game
                 : Quaternion.Euler(-90f, 0f, 0f);
             _labelRoot.SetPositionAndRotation(pos, rot);
             _labelRoot.localScale = new Vector3(scale, -scale, scale);
+            if (!_labelRoot.gameObject.activeSelf)
+                _labelRoot.gameObject.SetActive(true);
         }
 
         void OnDestroy()
@@ -159,6 +155,9 @@ namespace TitanOrbit.Game
                 return;
 
             var rootGo = new GameObject("MineNameplate");
+            // No parent, so until it is posed this sits at the map center at full size.
+            // Stay hidden until FollowHostNow puts it under the host.
+            rootGo.SetActive(false);
             _labelRoot = rootGo.transform;
             _labelRoot.SetParent(null, false);
 

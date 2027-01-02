@@ -94,8 +94,7 @@ namespace TitanOrbit.ECS
     {
         public int OtherNetworkId;
         public float3 OtherVelocity;
-        public float OtherMovementMass;
-        public float OtherRammingMass;
+        public float OtherMass;
     }
 
     /// <summary>

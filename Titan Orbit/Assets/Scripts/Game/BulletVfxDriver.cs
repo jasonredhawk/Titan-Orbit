@@ -153,7 +153,7 @@ namespace TitanOrbit.Game
             public Vector3[] SplitLocalOffsets;
             /// <summary>
             /// Titan gun / projectile-cannon shrink. Same ratio as the hull:
-            /// <c>LocalTransform.Scale ÷ tier-7</c> (catalog family scale, often 0.2).
+            /// <c>LocalTransform.Scale ÷ TitanHullBaseScale</c> (catalog family scale, often 0.2).
             /// 1 on regular ships, missiles, and snipers. Tracers are not children of the
             /// ship, so this is applied by hand or the shell stays full world size.
             /// </summary>
@@ -1458,7 +1458,7 @@ namespace TitanOrbit.Game
 
             // --- Pooled tracer shell (destroy-probe: spawnMs ~14 ms was Instantiates here) ---
             GameObject projectilePrefab = null;
-            if (!Application.isMobilePlatform && _bank != null)
+            if (_bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             if (!BulletTracerPool.TryRent(projectilePrefab, out GameObject go, out _) || go == null)
@@ -1487,6 +1487,8 @@ namespace TitanOrbit.Game
                 ? go.transform.GetChild(0).gameObject
                 : go;
             float visualScale = BulletVisualFactory.GetBulletVisualScale(_bank, presentedScale, bankIndex);
+            if (projectilePrefab == null && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visualScale = VfxUrpCompat.LiteCombatScale(visualScale);
             if (projectilePrefab == null)
                 BulletVisualFactory.ApplyColorToVisual(visual, BulletVisualFactory.GetTeamBulletColor(team));
             // Root scale is this shell's share of fire power. Bullet type does not change it.
@@ -1654,6 +1656,10 @@ namespace TitanOrbit.Game
             float family = t.HullFamilyScale > 0.01f ? t.HullFamilyScale : 1f;
             int bankIndex = math.max(0, t.BankIndex);
             float visual = BulletVisualFactory.GetBulletVisualScale(_bank, scaleMul * family, bankIndex);
+            bool missingPrefab = _bank == null
+                || _bank.GetProjectileVisualPrefab(bankIndex, (TeamId)t.OwnerTeam) == null;
+            if (missingPrefab && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visual = VfxUrpCompat.LiteCombatScale(visual);
             ApplyShellScale(t.Go, visual);
             if (t.SplitExtras == null)
                 return;
@@ -1716,19 +1722,15 @@ namespace TitanOrbit.Game
             if (s_JoinLoadVfxPrewarmQueued)
                 return true;
 
-            if (Application.isMobilePlatform)
-            {
-                s_JoinLoadVfxPrewarmQueued = true;
-                return true;
-            }
-
             BulletVfxBank bank = BulletVfxBank.LoadDefault();
             if (bank == null)
                 return false;
 
             BulletVisualScale.ActiveUpgradeVisualScaleMultiplier = bank.UpgradeVisualScaleMultiplier;
             EnqueueOneShotVfxPoolPrewarm(bank);
-            BulletTracerPool.PrewarmFromBank(bank, categoryCap: 4, perPrefab: 6);
+            // Phone browsers keep a smaller warm set so join load stays light.
+            int perPrefab = TitanOrbitTouchPlay.UseLiteCombatVfx ? 3 : 6;
+            BulletTracerPool.PrewarmFromBank(bank, categoryCap: 4, perPrefab: perPrefab);
             s_JoinLoadVfxPrewarmQueued = true;
             return true;
         }
@@ -1739,7 +1741,7 @@ namespace TitanOrbit.Game
         /// </summary>
         static void EnqueueOneShotVfxPoolPrewarm(BulletVfxBank bank)
         {
-            if (bank == null || Application.isMobilePlatform)
+            if (bank == null)
                 return;
 
             int catCount = bank.CategoryCount;
@@ -1842,7 +1844,7 @@ namespace TitanOrbit.Game
             var team = (TeamId)t.OwnerTeam;
             int bankIndex = math.max(0, t.BankIndex);
             GameObject projectilePrefab = null;
-            if (!Application.isMobilePlatform && _bank != null)
+            if (_bank != null)
                 projectilePrefab = _bank.GetProjectileVisualPrefab(bankIndex, team);
 
             float bulletSpeed = math.length(t.Velocity);
@@ -1852,6 +1854,8 @@ namespace TitanOrbit.Game
             float family = t.HullFamilyScale > 0.01f ? t.HullFamilyScale : 1f;
             float visualScale = BulletVisualFactory.GetBulletVisualScale(
                 _bank, drawScale * family, bankIndex);
+            if (projectilePrefab == null && TitanOrbitTouchPlay.UseLiteCombatVfx)
+                visualScale = VfxUrpCompat.LiteCombatScale(visualScale);
 
             if (!BulletTracerPool.TryRent(projectilePrefab, out GameObject go, out _) || go == null)
             {
@@ -2038,7 +2042,6 @@ namespace TitanOrbit.Game
             try
             {
                 int w = 0;
-                int localNetworkId = EcsGameBridge.GetLocalNetworkId();
                 for (int i = 0; i < _tracers.Count; i++)
                 {
                     var t = _tracers[i];
@@ -2055,10 +2058,8 @@ namespace TitanOrbit.Game
                         MaxDistance = t.MaxDistance,
                         ScaleMultiplier = t.ScaleMultiplier > 0f ? t.ScaleMultiplier : 1f,
                         OwnerNetworkId = t.OwnerNetworkId,
-                        LocalNetworkId = localNetworkId,
                         OwnerTeam = t.OwnerTeam,
                         DamageFilter = t.DamageFilter,
-                        HealFriendly = BulletBankCombatLogic.HasHealFriendly(t.BankIndex) ? (byte)1 : (byte)0,
                     };
                     w++;
                 }
@@ -2125,6 +2126,8 @@ namespace TitanOrbit.Game
         {
             // [HYBRID] Same obstacle set as server TryResolveBulletHit, including derived
             // planetary-defense pad spheres. Without those, tracers tunnel through guns.
+            // Ships are left out: their impact waits for HitRpc, so it always comes with the
+            // damage and the push. See BulletCosmeticSweepJob.PassesTeam.
             return BulletCosmeticHitQuery.TryHitSegment(
                 from,
                 to,
@@ -2139,7 +2142,8 @@ namespace TitanOrbit.Game
                 t.DamageFilter,
                 t.ScaleMultiplier,
                 t.BankIndex,
-                allowSelfHarm: TitanOrbitDebugFlags.IsHomingSelfHarmArmed(t.Homing, t.Age));
+                allowSelfHarm: TitanOrbitDebugFlags.IsHomingSelfHarmArmed(t.Homing, t.Age),
+                skipShips: true);
         }
 
         /// <summary>
@@ -2734,10 +2738,10 @@ namespace TitanOrbit.Game
         /// Titan gun and sniper shell shrink. 1 for a regular ship, a missile, or a cannon laser.
         /// </summary>
         /// <remarks>
-        /// A Titan hull's <c>LocalTransform.Scale</c> is tier 7 times the catalog family
+        /// A Titan hull's <c>LocalTransform.Scale</c> is the Titan baseline times the catalog family
         /// scale (often 0.2). Tracers are not parented to that hull, so a shell at the
         /// raw fire-power size looks huge next to the shrunken ship. Dividing Scale by
-        /// the tier-7 baseline leaves only the family shrink. Camera zoom and the
+        /// the Titan baseline leaves only the family shrink. Camera zoom and the
         /// cannon mesh's localScale are not part of this number.
         /// </remarks>
         static float ResolveTitanGunFamilyScale(int ownerNetworkId, int mountIndex, int bankIndex, byte homing)
@@ -2774,8 +2778,7 @@ namespace TitanOrbit.Game
                 }
             }
 
-            float tier7 = BodyCollisionMath.GetShipTierScale(7);
-            float family = em.GetComponentData<LocalTransform>(hull).Scale / math.max(0.05f, tier7);
+            float family = em.GetComponentData<LocalTransform>(hull).Scale / BodyCollisionMath.TitanHullBaseScale;
             // Above 1 means the hull scale is not the Titan stamp yet. Do not enlarge the shell.
             if (family > 1f)
                 family = 1f;

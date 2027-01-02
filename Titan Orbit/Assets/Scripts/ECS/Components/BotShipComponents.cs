@@ -1,5 +1,6 @@
 using TitanOrbit;
 using TitanOrbit.Core;
+using TitanOrbit.Simulation;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
@@ -180,7 +181,11 @@ namespace TitanOrbit.ECS
         Upgrade = 3,
         LoadTroops = 4,
         UnloadTroops = 5,
-        /// <summary>Commander capture order: fly to the named planet and unload the troops already aboard.</summary>
+        /// <summary>
+        /// Commander capture order: bring troops to the named planet until it is ours. A ship with troops
+        /// aboard goes at once, and an empty one loads first. While on it, the ship's own task is
+        /// <see cref="LoadTroops"/> or <see cref="UnloadTroops"/>.
+        /// </summary>
         Transport = 6,
         Attack = 7,
         Defend = 8,
@@ -194,6 +199,12 @@ namespace TitanOrbit.ECS
         /// Sit still on a defense pad so cargo funds that turret, then moon-dock the rest.
         /// </summary>
         FundTurret = 13,
+        /// <summary>
+        /// Commander regroup order: come to the named friendly planet, load troops there and wait with
+        /// the others. While on it, the ship's own task is <see cref="LoadTroops"/>, and then
+        /// <see cref="Hold"/>.
+        /// </summary>
+        Regroup = 14,
     }
 
     /// <summary>
@@ -211,6 +222,20 @@ namespace TitanOrbit.ECS
         Commit = 3,
         /// <summary>Left the gun band or sat in a ring. Break the ring, then resume the same target.</summary>
         Reevaluate = 4,
+    }
+
+    /// <summary>
+    /// Where a troop drop on a world with living turrets has got to. Rewritten every tick
+    /// of the unload. Server-only.
+    /// </summary>
+    public enum BotDropPhase : byte
+    {
+        /// <summary>Flying to the drop spot, or not dropping on a defended world.</summary>
+        None = 0,
+        /// <summary><see cref="BotShipBrain.TurretSlot"/> covers the drop spot and has to go first.</summary>
+        ClearingTurret = 1,
+        /// <summary>In the ring at an open spot, launching.</summary>
+        Dropping = 2,
     }
 
     /// <summary>
@@ -302,10 +327,19 @@ namespace TitanOrbit.ECS
         /// <summary>World time when <see cref="EngagePhase"/> must advance. 0 when unused.</summary>
         public float EngageDeadline;
         /// <summary>
-        /// +1 or -1 orbit side for the whole engagement. 0 until the first approach.
-        /// Stays put while that hull is alive, so the nose does not swap sides.
+        /// +1 or -1 weave side for the current fight heading. 0 until the first
+        /// jink. A new weave timer may flip it, so two hulls do not lock into
+        /// the same circle.
         /// </summary>
         public sbyte ApproachSide;
+        /// <summary>World time when the current fight weave or jink ends. 0 when unused.</summary>
+        public float CombatWeaveUntil;
+        /// <summary>Radians the current fight heading is meant to sit off the lead.</summary>
+        public float CombatWeaveBias;
+        /// <summary>Radians the fight heading currently sits off the lead, eased toward <see cref="CombatWeaveBias"/>.</summary>
+        public float CombatWeaveBiasNow;
+        /// <summary>1 while the current weave is a short jink. 0 while the nose is lining up to fire.</summary>
+        public byte CombatWeaveJink;
         /// <summary>
         /// +1 or -1 while this hull is skirting an asteroid. Holds the side when both
         /// tangents score almost the same, so the nose does not flip across the rock.
@@ -347,12 +381,22 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte InvestBaselineLevel;
         /// <summary>
-        /// 1 while this ship must not start a new capture. Home is still below this
-        /// ship's comfort level, a captured world is not settled yet, or the hull is
-        /// two levels behind a moon that can sell the next one. An unload already in
-        /// the ring still finishes. A single heavy haul does not set this.
+        /// 1 while this ship is upgrading and must not start a new capture. 0 once the
+        /// brain has put it on one, or when there is nothing left to upgrade. An unload
+        /// already in the ring still finishes.
         /// </summary>
         public byte FundBeforeCapture;
+        /// <summary>
+        /// World time before this ship may start another capture while it still has
+        /// upgrades to pay for. Pushed forward while a capture runs, so the wait begins
+        /// when the capture ends. Kept across death. Not ghosted.
+        /// </summary>
+        public float CaptureRestUntil;
+        /// <summary>
+        /// World time this ship joined its current capture. A capture that drags on
+        /// hands the ship back to upgrading. Unused when it is not capturing. Not ghosted.
+        /// </summary>
+        public float CaptureStartedAt;
         /// <summary>
         /// 1 after this haul already finished its pad visit. Cleared when the hold is
         /// empty so the next haul can raise a turret again.
@@ -366,6 +410,17 @@ namespace TitanOrbit.ECS
         public byte TurretSlot;
         /// <summary>Turret level on <see cref="TurretSlot"/> when the sit began. A higher level ends the sit.</summary>
         public byte TurretLevelAtSit;
+        /// <summary>Defended world <see cref="DropAngle"/> was picked for. 0 when there is no drop spot.</summary>
+        public int DropPlanetId;
+        /// <summary>
+        /// Radians around <see cref="DropPlanetId"/> where this hull means to unload. Fixed on
+        /// the planet, so flying round to shoot one turret does not move the drop.
+        /// </summary>
+        public float DropAngle;
+        /// <summary>World time <see cref="DropAngle"/> is next compared with other spots.</summary>
+        public float DropPlanNext;
+        /// <summary>Progress of that drop.</summary>
+        public BotDropPhase DropPhase;
         /// <summary>
         /// 1 when bots on this team may buy a titan. Every human on the team already
         /// flies one, or the team has no human. Recomputed each tick from the ship
@@ -391,17 +446,31 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte GoalLevel6Branch;
         /// <summary>
-        /// <see cref="BotTeamOrder.ExpireTime"/> of a commander order this hull has
-        /// already finished. A later sentence has a new time, so it retasks this ship.
-        /// 0 when this hull has not finished the current order.
+        /// <see cref="BotTeamOrder.Id"/> of the team order this hull was given by
+        /// <see cref="BotOrderSplit"/>, or 0. Each AI ship works on one team order at a time.
+        /// </summary>
+        public int AssignedOrderId;
+        /// <summary>
+        /// <see cref="BotTeamOrder.Id"/> of a team order this hull has already finished.
+        /// 0 when it has not finished one.
+        /// </summary>
+        public int FinishedOrderId;
+        /// <summary>
+        /// <see cref="BotTeamOrder.ExpireTime"/> of that finished order. Giving the same order again
+        /// keeps its id but moves this time, so the ship goes back to work.
         /// </summary>
         public float FinishedOrderExpireTime;
-        /// <summary>Task that <see cref="FinishedOrderExpireTime"/> finished. Unused when that time is 0.</summary>
-        public BotTaskKind FinishedOrderTask;
+        /// <summary>
+        /// <see cref="BotTeamOrder.Id"/> of the last errand (an order for a few circled ships) this
+        /// hull finished. Kept apart from <see cref="FinishedOrderId"/>, so finishing a team order
+        /// afterwards does not send the ship back to its old errand.
+        /// </summary>
+        public int FinishedErrandId;
         /// <summary>
         /// 1 while this hull is finishing spheres already in flight before it leaves a
         /// friendly world that can no longer pack a full load. People transport must
-        /// not launch another partial during that wait. 0 otherwise.
+        /// not launch another partial during that wait. 2 while an ordered ship has enough
+        /// of a crew and is about to leave: nothing more is launched to it at all. 0 otherwise.
         /// </summary>
         public byte PausePartialLoad;
         /// <summary>
@@ -422,6 +491,11 @@ namespace TitanOrbit.ECS
         /// </summary>
         public byte AsteroidPushThrough;
         /// <summary>
+        /// 1 while a parked hull is getting out of the way of a friendly moon. Stays set until
+        /// the hull is well clear of the moon's path, so the nose does not flip back and forth.
+        /// </summary>
+        public byte ClearingMoon;
+        /// <summary>
         /// Last <see cref="TheatricalAiFocus"/> mask applied to this hull.
         /// The theatrical panel writes the live value on <see cref="ShipInput.TheatricalFocus"/>
         /// every tick. A difference retasks immediately instead of waiting out the
@@ -436,6 +510,12 @@ namespace TitanOrbit.ECS
         /// Not ghosted.
         /// </summary>
         public byte TheatricalHunt;
+        /// <summary>
+        /// Drift, loop, and throttle memory for <see cref="ShipSteeringLogic"/>. It is what
+        /// stops a hull from circling its goal. Cleared while parked, landed, or docking.
+        /// Not ghosted.
+        /// </summary>
+        public ShipSteeringMemory Steering;
 
         /// <summary>
         /// Fresh task memory that still remembers the level-6 hull this ship is unlocking
@@ -447,9 +527,11 @@ namespace TitanOrbit.ECS
             {
                 GoalLevel6Chosen = GoalLevel6Chosen,
                 GoalLevel6Branch = GoalLevel6Branch,
+                AssignedOrderId = AssignedOrderId,
                 AppliedTheatricalFocus = AppliedTheatricalFocus,
                 InvestPlanetId = InvestPlanetId,
                 InvestBaselineLevel = InvestBaselineLevel,
+                CaptureRestUntil = CaptureRestUntil,
                 WantsHealthRank = WantsHealthRank,
                 WantsEnergyRegen = WantsEnergyRegen,
                 WantsOffenseRank = WantsOffenseRank,
@@ -473,27 +555,38 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
-    /// One team's current commander override. <see cref="Task"/> None means the bots
+    /// One live commander order. <see cref="Task"/> None means no order, and the bots
     /// use their default program. Not ghosted.
+    /// <para>
+    /// [ECS/DOTS] A dynamic buffer is a small list that lives on an entity. Every team's orders
+    /// share the one list next to <see cref="BotTeamOrders"/>.
+    /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] There are two kinds. A team order is for everyone: players see it on screen and
+    /// <see cref="BotOrderSplit"/> shares the AI ships out between them. An errand
+    /// (<see cref="LimitAudience"/> 1) is only for the ships a player circled.
+    /// </para>
     /// </summary>
-    public struct BotTeamOrder
+    [InternalBufferCapacity(8)]
+    public struct BotTeamOrder : IBufferElementData
     {
+        /// <summary>Unique for the whole match and always growing, so a higher id is a newer order. 0 = none.</summary>
+        public int Id;
+        /// <summary>Team that must follow this order.</summary>
+        public TeamId Team;
+        /// <summary>1 to 4: the number players see on the order list and the minimap. 0 on an errand.</summary>
+        public byte Number;
         public BotTaskKind Task;
         /// <summary>
         /// <see cref="BotUpgradeNoun"/> when <see cref="Task"/> is <see cref="BotTaskKind.Upgrade"/>.
         /// 0 on every other order, which is also the ship noun.
         /// </summary>
         public byte UpgradeTarget;
-        /// <summary>First circled bot, or 0 when <see cref="LimitAudience"/> is 0 (every bot).</summary>
+        /// <summary>The one AI ship an errand is for. 0 when the order is for the whole team.</summary>
         public int AudienceNetworkId;
-        /// <summary>Other circled bots. 0 when that slot is empty.</summary>
-        public int AudienceA;
-        public int AudienceB;
-        public int AudienceC;
-        public int AudienceD;
-        /// <summary>1 = only the listed network ids. 0 = every bot on the team.</summary>
+        /// <summary>1 = an errand for <see cref="AudienceNetworkId"/> only. 0 = the whole team.</summary>
         public byte LimitAudience;
-        /// <summary>Ship to follow, escort, or attack. 0 when unused.</summary>
+        /// <summary>Ship to follow, defend, or attack. 0 when unused.</summary>
         public int SubjectNetworkId;
         /// <summary>Player who sent the Comms Matrix sentence. 0 when unused.</summary>
         public int CommanderNetworkId;
@@ -514,50 +607,18 @@ namespace TitanOrbit.ECS
                 return false;
             if (LimitAudience == 0)
                 return true;
-            return networkId == AudienceNetworkId
-                   || networkId == AudienceA
-                   || networkId == AudienceB
-                   || networkId == AudienceC
-                   || networkId == AudienceD;
+            return networkId == AudienceNetworkId;
         }
     }
 
     /// <summary>
-    /// Per-world commander orders, one slot per playable team. Written when a seated
-    /// commander’s Comms Matrix sentence is accepted.
+    /// The one entity that holds every live <see cref="BotTeamOrder"/>, in a buffer beside this
+    /// component. Written when a commander's Comms Matrix sentence is accepted. Server only.
     /// </summary>
     public struct BotTeamOrders : IComponentData
     {
-        public BotTeamOrder A;
-        public BotTeamOrder B;
-        public BotTeamOrder C;
-        public BotTeamOrder D;
-        public BotTeamOrder E;
-
-        public BotTeamOrder Get(TeamId team)
-        {
-            switch (team)
-            {
-                case TeamId.TeamA: return A;
-                case TeamId.TeamB: return B;
-                case TeamId.TeamC: return C;
-                case TeamId.TeamD: return D;
-                case TeamId.TeamE: return E;
-                default: return default;
-            }
-        }
-
-        public void Set(TeamId team, in BotTeamOrder order)
-        {
-            switch (team)
-            {
-                case TeamId.TeamA: A = order; break;
-                case TeamId.TeamB: B = order; break;
-                case TeamId.TeamC: C = order; break;
-                case TeamId.TeamD: D = order; break;
-                case TeamId.TeamE: E = order; break;
-            }
-        }
+        /// <summary>Id of the newest order. The next one gets this plus one.</summary>
+        public int LastId;
     }
 
     /// <summary>

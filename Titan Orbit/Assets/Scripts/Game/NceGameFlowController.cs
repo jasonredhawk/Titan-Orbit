@@ -30,6 +30,30 @@ namespace TitanOrbit.Game
         /// <see cref="GameplayCursorController"/> uses this to restore the OS arrow.
         /// </summary>
         public bool IsMainMenuVisible => mainMenuPanel != null && mainMenuPanel.activeInHierarchy;
+
+        /// <summary>
+        /// True only while the Main Menu or the Join Game browser is on screen and no match is
+        /// running. The starfield uses this to drift with the mouse. The in-game check means a
+        /// leftover menu panel can never turn that drift on during a match.
+        /// </summary>
+        public bool IsMainMenuOrJoinBrowserVisible =>
+            (IsMainMenuVisible || (_joinBrowser != null && _joinBrowser.IsVisible)) &&
+            !EcsGameBridge.IsNetworkInGame();
+
+        /// <summary>
+        /// True while the match HUD is on screen: the map is loaded and the local ship has spawned.
+        /// False on the main menu, join browser, loading screen, team pick, and victory screen.
+        /// The phone stick and buttons live on their own canvas, so they read this to match the HUD.
+        /// </summary>
+        public static bool IsGameplayHudVisible { get; private set; }
+
+        /// <summary>
+        /// [UNITY] Domain Reload off keeps statics across Play Mode. Clear so a second Play
+        /// starts on the menu with no match HUD.
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetGameplayHudVisible() => IsGameplayHudVisible = false;
+
         /// <summary>Optional intermediate lobby (browser / relay) before team select.</summary>
         [SerializeField] GameObject lobbyPanel;
         /// <summary>Five-team picker shown after successful connect.</summary>
@@ -172,6 +196,12 @@ namespace TitanOrbit.Game
         void OnEnable()
         {
             Debug.Log("[NceGameFlow] OnEnable");
+        }
+
+        /// <summary>[UNITY] Nothing updates the flag while this is off, so do not leave it on.</summary>
+        void OnDisable()
+        {
+            IsGameplayHudVisible = false;
         }
 
         void Start()
@@ -421,6 +451,38 @@ namespace TitanOrbit.Game
                 _joinBrowser.ClearLoadingHandoff();
             _statusMessage = "Returned to main menu.";
             PushStatusToUi();
+        }
+
+        /// <summary>
+        /// Leaves a match this player is out of and goes straight to the next one.
+        /// Online, the join screen opens and joins the newest match by itself. In local play there is
+        /// no match list, so this starts a fresh local match, the same as pressing Local play.
+        /// </summary>
+        public async System.Threading.Tasks.Task JoinNextMatchAsync()
+        {
+            TitanOrbitSessionManager session = TitanOrbitSessionManager.Instance;
+            if (session == null)
+                return;
+
+            // --- Remember where we were, because leaving clears both ---
+            bool online = TitanOrbitSessionManager.IsDedicatedOnlineClient;
+            string leftLobbyId = session.CurrentLobbyId;
+
+            NotifyReturningToMainMenu();
+            await session.ReturnToMainMenuAsync();
+
+            if (online)
+            {
+                if (_joinBrowser != null)
+                    _joinBrowser.ShowAndJoinNext(leftLobbyId);
+                return;
+            }
+
+            // --- Local play: the old connection needs a few frames to close ---
+            float deadline = Time.realtimeSinceStartup + 5f;
+            while (EcsGameBridge.IsNetworkInGame() && Time.realtimeSinceStartup < deadline)
+                await System.Threading.Tasks.Task.Yield();
+            TryStartLocalPlay();
         }
 
         async System.Threading.Tasks.Task PrimeGuestSessionAndPrefetchLobbiesAsync()
@@ -1012,14 +1074,16 @@ namespace TitanOrbit.Game
         bool IsInGameFlow() => EcsGameBridge.IsNetworkInGame();
 
         /// <summary>
-        /// Turns the gameplay HUD on for play, or keeps it alive-but-invisible during
-        /// join warmup so <c>MinimapController</c> can Instantiates blips under the loading
-        /// overlay. Restores CanvasGroup alpha when the ship actually appears.
+        /// Turns the gameplay HUD on for play, or keeps it alive-but-invisible from connect
+        /// until the first ship, so its widgets are already built and laid out at spawn.
+        /// Restores CanvasGroup alpha when the ship actually appears.
         /// </summary>
         /// <param name="showGameplayHud">True when the player should see HUD chrome.</param>
-        /// <param name="keepAliveForWarmup">True while hidden minimap / menu / graphics warmup still needs the HUD object.</param>
+        /// <param name="keepAliveForWarmup">True while the player is connected but has no ship yet.</param>
         void ApplyGameplayHudRoot(bool showGameplayHud, bool keepAliveForWarmup)
         {
+            IsGameplayHudVisible = showGameplayHud;
+
             // --- Repair a shared-canvas fade from the first minimap-warmup bug ---
             // Fading Transform.root hid LoadingScreen + Join Team. Undo that every frame
             // until those overlays are visible again.
@@ -1179,6 +1243,70 @@ namespace TitanOrbit.Game
             group.blocksRaycasts = true;
         }
 
+        /// <summary>How long to wait for the server to answer before showing the ordinary team screen.</summary>
+        const float ReconnectAnswerSeconds = 12f;
+
+        /// <summary>How long to wait for the hull after the server said yes.</summary>
+        const float ReconnectShipSeconds = 20f;
+
+        /// <summary>Gap between two requests. The first can arrive before the server knows who we are.</summary>
+        const float ReconnectAskSeconds = 2f;
+
+        /// <summary>True once this reconnect has restarted the menu and graphics warmup.</summary>
+        bool _reconnectWarmupReset;
+
+        /// <summary>Realtime when the current wait began. Negative while there is none.</summary>
+        float _reconnectWaitSince = -1f;
+
+        /// <summary>Realtime of the last request. Negative before the first.</summary>
+        float _reconnectAskedAt = -1f;
+
+        ClientReconnectFlow.Phase _reconnectPhaseSeen;
+
+        /// <summary>
+        /// Last part of an automatic reconnect: once the map is in, ask the server for the ship
+        /// and hold the overlay until it arrives. When the server has no answer in time, the
+        /// ordinary screens take over, including the saved-ship card.
+        /// </summary>
+        /// <returns>True while the loading overlay should stay up.</returns>
+        bool TickReconnectShip(bool mapReady, bool hasShip)
+        {
+            var phase = ClientReconnectFlow.Current;
+            if (phase != _reconnectPhaseSeen)
+            {
+                _reconnectPhaseSeen = phase;
+                _reconnectWaitSince = -1f;
+                _reconnectAskedAt = -1f;
+            }
+
+            if (phase == ClientReconnectFlow.Phase.None)
+                return false;
+            if (phase == ClientReconnectFlow.Phase.Linking || !mapReady)
+                return true;
+
+            float now = Time.realtimeSinceStartup;
+            if (_reconnectWaitSince < 0f)
+                _reconnectWaitSince = now;
+
+            float limit = phase == ClientReconnectFlow.Phase.ShipGranted ? ReconnectShipSeconds : ReconnectAnswerSeconds;
+            if (hasShip || now - _reconnectWaitSince > limit)
+            {
+                Debug.Log("[NceGameFlow] Reconnect finished. ship=" + hasShip + " phase=" + phase + ".");
+                ClientReconnectFlow.End();
+                return false;
+            }
+
+            if (phase == ClientReconnectFlow.Phase.ResumingShip &&
+                (_reconnectAskedAt < 0f || now - _reconnectAskedAt >= ReconnectAskSeconds))
+            {
+                _reconnectAskedAt = now;
+                if (TitanOrbitSessionManager.Instance != null)
+                    TitanOrbitSessionManager.Instance.RequestReconnectShip();
+            }
+
+            return true;
+        }
+
         void RefreshUi()
         {
             if (TitanOrbitPlayModeUtility.IsMppmAdditionalEditorInstance() && IsInGameFlow() && _mppmConnectedSince < 0f)
@@ -1191,7 +1319,10 @@ namespace TitanOrbit.Game
             // before this frame decides the map is already loaded.
             EcsGameBridge.ConsumeSessionLeave();
             if (!connected && !connecting)
+            {
                 EcsGameBridge.IsMapLoadingComplete();
+                ReleaseLoadingLatchesWhenIdle();
+            }
 
             // --- Hidden Orbit Menu warmup while connecting / loading ---
             // [TITAN-ORBIT] Start as soon as Play begins so chrome Instantiates under the
@@ -1204,7 +1335,14 @@ namespace TitanOrbit.Game
                 PresentationJoinWarmupGate.Tick();
             if (TitanOrbitSessionManager.IsDedicatedOnlineClient && connected && _dedicatedConnectedAt < 0f)
                 _dedicatedConnectedAt = Time.time;
-            if (!connected && !connecting)
+            // An automatic reconnect never shows the menu, so it needs the same clean start here.
+            // The leave above already threw away what the last warmup built.
+            bool startReconnect = !connected &&
+                                  ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking &&
+                                  !_reconnectWarmupReset;
+            _reconnectWarmupReset = ClientReconnectFlow.Current == ClientReconnectFlow.Phase.Linking &&
+                                    (_reconnectWarmupReset || startReconnect);
+            if ((!connected && !connecting) || startReconnect)
             {
                 _dedicatedConnectedAt = -1f;
                 _sharedUiCanvasRestoreDone = false;
@@ -1273,7 +1411,11 @@ namespace TitanOrbit.Game
                 _latchedHasShipThisSession = true;
             hasShip = hasShipLive || _latchedHasShipThisSession;
 
-            bool showRejoinChoice = connected && mapReady && hasRejoinableShip &&
+            // --- Automatic reconnect ---
+            // The overlay stays up until the ship is back, so none of the choices below apply.
+            bool reconnecting = TickReconnectShip(mapReady, hasShip);
+
+            bool showRejoinChoice = connected && mapReady && hasRejoinableShip && !reconnecting &&
                                     ClientTeamFlowState.IsRejoinChoicePending &&
                                     !teamConfirmed && !ClientTeamFlowState.HasRequestedTeamPick;
             bool allowTeamPick = ClientTeamFlowState.ChoseStartFreshShip ||
@@ -1283,12 +1425,13 @@ namespace TitanOrbit.Game
             bool showLoading = connected && !mapReady &&
                                !ClientTeamFlowState.TeamChoiceConfirmed &&
                                !ClientTeamFlowState.HasRequestedTeamPick;
+            allowTeamPick &= !reconnecting;
             bool showTeamCountWait = connected && mapReady && allowTeamPick && !hasShip && !teamConfirmed &&
                                      !teamPickInFlight && !knowsTeamCount;
             bool showTeam = connected && mapReady && allowTeamPick && !hasShip && !teamConfirmed &&
                             !teamPickInFlight && knowsTeamCount && !showRejoinChoice;
             // Do not re-enter spawn-wait lobby after we already had a ship (would flash dark overlay).
-            bool showSpawnWait = connected && (teamConfirmed || teamPickInFlight) && !hasShip &&
+            bool showSpawnWait = connected && (teamConfirmed || teamPickInFlight) && !hasShip && !reconnecting &&
                                  !showRejoinChoice && !_latchedHasShipThisSession;
 
             if (TitanOrbitPlayModeUtility.IsMppmAdditionalEditorInstance() && connected && !mapReady && !_loggedWaitingForMap)
@@ -1315,6 +1458,7 @@ namespace TitanOrbit.Game
             bool showLoadingOverlay =
                 _holdLoadingOverlay ||
                 joinHandoff ||
+                reconnecting ||
                 (connecting && !connected) ||
                 (EcsGameBridge.HasClientNetworkId() &&
                  !joinPresentationReady &&
@@ -1354,7 +1498,9 @@ namespace TitanOrbit.Game
             if (statusText != null)
             {
                 if (!connected || showLoading || showRejoinChoice || showTeam || showTeamCountWait || showSpawnWait || connecting)
-                    statusText.text = connecting && !connected
+                    statusText.text = reconnecting
+                        ? "Reconnecting to your match..."
+                        : connecting && !connected
                         ? (TitanOrbitSessionManager.IsDedicatedJoinConnecting
                             ? "Connecting to dedicated server..."
                             : "Connecting...")
@@ -1425,15 +1571,31 @@ namespace TitanOrbit.Game
             // Keep HUD alive (hidden) while join warmup Instantiates minimap blips / TMP meshes
             // and while graphics warmup still draws cold shaders. The HUD used to stay inactive
             // until spawn, then the first visible frame created every disc and compiled HUD fonts.
-            bool keepHudAliveForWarmup =
-                (connecting || connected) &&
-                (!OrbitMenuJoinWarmupGate.IsCompleteOrNotNeeded ||
-                 !PresentationJoinWarmupGate.IsCompleteOrNotNeeded);
+            // [TITAN-ORBIT] Stay alive through Join Team too. Switching the HUD off here and back
+            // on at spawn re-ran OnEnable and a full layout for every widget in the first frame
+            // of play. Alpha 0 keeps it invisible and unclickable until the ship exists.
+            bool keepHudAliveForWarmup = (connecting || connected) && !_latchedHasShipThisSession;
 
             ApplyGameplayHudRoot(showGameplayHud, keepHudAliveForWarmup);
 
             if (shipStatsPanel != null)
                 shipStatsPanel.SetActive(showGameplayHud);
+        }
+
+        /// <summary>
+        /// Nothing is connected or connecting, so there is nothing to load. These latches are
+        /// normally dropped when the map is ready or by the Escape menu. A link that died during
+        /// the load reached neither, and the loading screen covered the menu from then on.
+        /// </summary>
+        void ReleaseLoadingLatchesWhenIdle()
+        {
+            if (EcsGameBridge.HasClientNetworkId())
+                return;
+
+            _holdLoadingOverlay = false;
+            // A join in progress still needs its handoff to know the list has to come back.
+            if (_joinBrowser != null && !_joinBrowser.IsJoinInProgress)
+                _joinBrowser.ClearLoadingHandoff();
         }
 
         /// <summary>

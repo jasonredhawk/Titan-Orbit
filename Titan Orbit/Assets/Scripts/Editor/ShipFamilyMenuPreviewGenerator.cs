@@ -439,6 +439,88 @@ namespace TitanOrbit.Editor
             GenerateComponentPreviewsForFamily(def, PreviewCameraStyle.Theatrical);
         }
 
+        /// <summary>
+        /// Makes 3/4 view pictures for several families in one go: one confirmation, one progress
+        /// bar, one save. Used by the Ship Families screen.
+        /// </summary>
+        /// <param name="families">Families to draw.</param>
+        /// <param name="components">True for part pictures, false for ship pictures.</param>
+        public static void GenerateTheatricalForFamilies(List<ShipFamilyDefinition> families, bool components)
+        {
+            string title = components ? "Make All Part Pictures" : "Make All Ship Pictures";
+            string confirmBody = components
+                ? "Make new shop pictures for every part of {0} families? This replaces the old pictures and takes a while."
+                : "Make new menu pictures for every upgrade tree ship of {0} families? This replaces the old pictures and takes a while.";
+            if (!EditorUtility.DisplayDialog(
+                    title,
+                    string.Format(confirmBody, families.Count),
+                    "Generate All",
+                    "Cancel"))
+            {
+                return;
+            }
+
+            int succeeded = 0;
+            int failed = 0;
+            int done = 0;
+            int skipped = 0;
+            var failures = new StringBuilder();
+
+            try
+            {
+                for (int i = 0; i < families.Count; i++)
+                {
+                    ShipFamilyDefinition def = families[i];
+                    string label = !string.IsNullOrWhiteSpace(def.familyId) ? def.familyId : def.name;
+                    EditorUtility.DisplayProgressBar(
+                        title,
+                        $"{i + 1}/{families.Count}  {label}",
+                        (i + 0.5f) / families.Count);
+
+                    MenuPreviewGenerateResult result = components
+                        ? GenerateTheatricalComponentPreviewsForFamily(
+                            def,
+                            showDialog: false,
+                            saveAssets: false)
+                        : GenerateTheatricalForFamily(
+                            def,
+                            showDialog: false,
+                            saveAssets: false);
+
+                    if (!result.success)
+                    {
+                        failed++;
+                        failures.AppendLine($"{label}: {result.error}");
+                        continue;
+                    }
+
+                    succeeded++;
+                    done += result.done;
+                    skipped += result.skipped;
+                }
+            }
+            finally
+            {
+                EditorUtility.ClearProgressBar();
+            }
+
+            AssetDatabase.SaveAssets();
+            AssetDatabase.Refresh();
+
+            string failBlock = failed == 0
+                ? string.Empty
+                : $"\n\nFailed ({failed}):\n{failures}";
+            EditorUtility.DisplayDialog(
+                title,
+                $"Updated {succeeded} family asset(s).\n" +
+                $"Generated {done} image(s). Skipped {skipped}.{failBlock}",
+                "OK");
+
+            Debug.Log(
+                $"[ShipFamilyMenuPreview] {title}: updated {succeeded} family asset(s), " +
+                $"failed {failed}, generated {done}, skipped {skipped}.");
+        }
+
         /// <summary>Theatrical component thumbs. Catalog batch uses <paramref name="showDialog"/> / <paramref name="saveAssets"/> false.</summary>
         public static MenuPreviewGenerateResult GenerateTheatricalComponentPreviewsForFamily(
             ShipFamilyDefinition def,
@@ -1087,6 +1169,7 @@ namespace TitanOrbit.Editor
             ti.mipmapEnabled = false;
             ti.filterMode = FilterMode.Bilinear;
             ti.maxTextureSize = 512;
+            MenuArtImportSettings.CapWebGlSize(ti, MenuArtImportSettings.MenuPreviewWebGlMaxSize);
             ti.SaveAndReimport();
         }
 

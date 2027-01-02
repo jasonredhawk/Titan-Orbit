@@ -44,6 +44,14 @@ namespace TitanOrbit.ECS
         [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
         public float VelocityZ;
 
+        /// <summary><see cref="ShipKinematics.HitPush"/> X at <see cref="Tick"/>. Already in the velocity.</summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float HitPushX;
+
+        /// <summary><see cref="ShipKinematics.HitPush"/> Z at <see cref="Tick"/>.</summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float HitPushZ;
+
         /// <summary>Aim direction X copied from <see cref="ShipInput.AimPlanarDir"/>.</summary>
         [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
         public float AimX;
@@ -60,6 +68,18 @@ namespace TitanOrbit.ECS
         [GhostField(Quantization = 100, Smoothing = SmoothingAction.Clamp)]
         public float AimDistance;
 
+        /// <summary>
+        /// Flight heading X copied from <see cref="ShipInput.MovePlanarDir"/>. An AI hull in a
+        /// fight flies this way while its guns stay on the aim. Without it the client turned
+        /// the hull toward the guns and flew it off the server path. Zero for a human pilot.
+        /// </summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float MoveX;
+
+        /// <summary>Flight heading Y copied from <see cref="ShipInput.MovePlanarDir"/>.</summary>
+        [GhostField(Quantization = 1000, Smoothing = SmoothingAction.Clamp)]
+        public float MoveY;
+
         /// <summary>Forward thrust held on this tick.</summary>
         [GhostField(Smoothing = SmoothingAction.Clamp)]
         public bool Thrust;
@@ -72,11 +92,18 @@ namespace TitanOrbit.ECS
         [GhostField(Smoothing = SmoothingAction.Clamp)]
         public bool DisableSpaceBrakes;
 
+        /// <summary><see cref="ShipKinematics.ShipHits"/> at <see cref="Tick"/>.</summary>
+        [GhostField(Smoothing = SmoothingAction.Clamp)]
+        public byte ShipHits;
+
         /// <summary>Planar position. Y is always 0.</summary>
         public float3 Position => new float3(PositionX, 0f, PositionZ);
 
         /// <summary>Planar velocity. Y is always 0.</summary>
         public float3 Velocity => new float3(VelocityX, 0f, VelocityZ);
+
+        /// <summary>Part of <see cref="Velocity"/> that came from bullet hits.</summary>
+        public float3 HitPush => new float3(HitPushX, 0f, HitPushZ);
 
         /// <summary>Yaw as a rotation around world up.</summary>
         public quaternion Rotation => quaternion.RotateY(Yaw);
@@ -91,6 +118,7 @@ namespace TitanOrbit.ECS
             return new ShipInput
             {
                 AimPlanarDir = new float2(AimX, AimY),
+                MovePlanarDir = new float2(MoveX, MoveY),
                 AimDistance = AimDistance,
                 Thrust = Thrust,
                 Overdrive = Overdrive,
@@ -108,12 +136,17 @@ namespace TitanOrbit.ECS
             Yaw = YawFromRotation(transform.Rotation);
             VelocityX = kinematics.Velocity.x;
             VelocityZ = kinematics.Velocity.z;
+            HitPushX = kinematics.HitPush.x;
+            HitPushZ = kinematics.HitPush.z;
             AimX = input.AimPlanarDir.x;
             AimY = input.AimPlanarDir.y;
             AimDistance = input.AimDistance;
+            MoveX = input.MovePlanarDir.x;
+            MoveY = input.MovePlanarDir.y;
             Thrust = input.Thrust;
             Overdrive = input.Overdrive;
             DisableSpaceBrakes = input.DisableSpaceBrakes;
+            ShipHits = kinematics.ShipHits;
         }
 
         /// <summary>Yaw of a hull whose forward is local +Z, matching the motor's aim turn.</summary>

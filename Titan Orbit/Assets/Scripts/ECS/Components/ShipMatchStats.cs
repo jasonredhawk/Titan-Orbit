@@ -33,6 +33,13 @@ namespace TitanOrbit.ECS
         [GhostField] public int PeopleDelivered;
 
         /// <summary>
+        /// [TITAN-ORBIT] Gems this player gave away that a teammate then banked or spent, minus the
+        /// gifts this player used. The team's highest number above 0 holds the Quartermaster command
+        /// seat. Below 0 for someone who got more than they gave, so clamp it before showing it.
+        /// </summary>
+        [GhostField] public int GemsShared;
+
+        /// <summary>
         /// [TITAN-ORBIT] Authoritative match score. Each deposited gem adds 2, each delivered troop adds 5.
         /// An enemy kill pays the killer half of this value and leaves the victim with that same half
         /// (integer division; a leftover odd point is dropped). Counters above are not cut on death —

@@ -18,11 +18,14 @@ namespace TitanOrbit.Game
     /// <para>
     /// Ram / wall hits play on contact enter. Asteroid grind plays on the same 4 Hz
     /// metronome as server <c>ShipRammingCollisionDamageSystem</c> while the local hull
-    /// is in contact and thrusting or moving (nose alignment is not required).
+    /// is in contact with Thrust held (nose alignment is not required).
     /// Pitch uses the bullet fire-power piano compressed through
     /// <see cref="ShipComponentRammingSuggestions.CollisionSfxPianoAmount"/> so L6 slams
     /// stay audible instead of dropping to a sub-bass rumble.
     /// </para>
+    /// Hits on another ship come from <see cref="ShipShipBumpCue"/> instead, on the tick the hulls
+    /// really bounce. The physics pair is a sphere around the hull: it touched early on flank
+    /// hits, and stayed touching between two quick hits so the second one was silent.
     /// Local predicted contacts own the local hull. Nearby remotes arrive via Sequence-0
     /// <see cref="NotifyRemoteRamPulse"/>. Presentation only — no RPC or ghost fields.
     /// </summary>
@@ -119,6 +122,9 @@ namespace TitanOrbit.Game
         float _nextLocalGrindAt;
         bool _playedLocalAsteroidSfx;
         float _localGrindHeardUntil;
+
+        /// <summary>Last <see cref="ShipShipBumpCue.Serial"/> that was played or skipped.</summary>
+        int _bumpSerial;
 
         /// <summary>Last rock the hull was overlapping. Re-checked by distance every pulse.</summary>
         Entity _grindAsteroid;
@@ -230,6 +236,8 @@ namespace TitanOrbit.Game
                 return;
             }
 
+            TickShipBump(em, localShip, audio);
+
             DynamicBuffer<ShipPhysicsContactElement> pairs = default;
             bool hasPairs = !_queueQuery.IsEmptyIgnoreFilter;
             if (hasPairs)
@@ -246,7 +254,6 @@ namespace TitanOrbit.Game
                 {
                     ShipPhysicsContactElement pair = pairs[i];
                     if (pair.Kind != ShipPhysicsContactKind.Asteroid &&
-                        pair.Kind != ShipPhysicsContactKind.Ship &&
                         pair.Kind != ShipPhysicsContactKind.Planet &&
                         pair.Kind != ShipPhysicsContactKind.Moon &&
                         pair.Kind != ShipPhysicsContactKind.Shield)
@@ -316,6 +323,26 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
+        /// Crash sound for the local ship's newest bounce off another ship. Loudness follows how
+        /// fast the hulls were closing: by now the ship's own speed is what the bounce left it with.
+        /// </summary>
+        void TickShipBump(EntityManager em, Entity localShip, AudioManager audio)
+        {
+            if (_bumpSerial == ShipShipBumpCue.Serial)
+                return;
+            _bumpSerial = ShipShipBumpCue.Serial;
+            float closing = ShipShipBumpCue.ClosingSpeed;
+            if (audio == null || closing < ImpactMinClosingSpeed)
+                return;
+            if (!TryResolveRamPower(em, localShip, out float ramRating, out float baseCruise))
+                return;
+            PlayForKind(
+                audio, ShipPhysicsContactKind.Ship,
+                ShipComponentRammingSuggestions.ComputeImpactDamage(ramRating, closing, baseCruise),
+                grind: false);
+        }
+
+        /// <summary>
         /// One-tick gap while the hull is still on the same rock. InContact is not
         /// used — that flag stays set after fly-away and was keeping the scrape
         /// (and the spark) on during normal flight.
@@ -337,14 +364,7 @@ namespace TitanOrbit.Game
             }
             bool thrust = em.HasComponent<ShipInput>(localShip) &&
                           em.GetComponentData<ShipInput>(localShip).Thrust;
-            float speed = 0f;
-            if (em.HasComponent<ShipKinematics>(localShip))
-            {
-                float3 v = em.GetComponentData<ShipKinematics>(localShip).Velocity;
-                speed = math.length(new float2(v.x, v.z));
-            }
-
-            if (!ShipComponentRammingSuggestions.ShouldGrindFromMotion(thrust, speed))
+            if (!ShipComponentRammingSuggestions.ShouldGrindAsteroid(thrust))
                 return;
             if (audio == null)
                 return;
@@ -432,7 +452,7 @@ namespace TitanOrbit.Game
             _nextSfx[key] = now + math.max(0.05f, cooldown);
 
         /// <summary>
-        /// Same grind gate as the server: in contact, thrusting or moving.
+        /// Same asteroid grind gate as the server: in contact with Thrust held.
         /// Titans grind asteroids with the same ram chip as other ships.
         /// </summary>
         static bool TryIsLocalGrind(
@@ -445,14 +465,7 @@ namespace TitanOrbit.Game
 
             bool thrust = em.HasComponent<ShipInput>(ship) &&
                           em.GetComponentData<ShipInput>(ship).Thrust;
-            float speed = 0f;
-            if (em.HasComponent<ShipKinematics>(ship))
-            {
-                float3 v = em.GetComponentData<ShipKinematics>(ship).Velocity;
-                speed = math.length(new float2(v.x, v.z));
-            }
-
-            return ShipComponentRammingSuggestions.ShouldGrindFromMotion(thrust, speed);
+            return ShipComponentRammingSuggestions.ShouldGrindAsteroid(thrust);
         }
 
         /// <summary>
@@ -597,6 +610,7 @@ namespace TitanOrbit.Game
             _liveLast.Clear();
             _liveNow.Clear();
             _grindAsteroid = Entity.Null;
+            _bumpSerial = ShipShipBumpCue.Serial;
         }
 
         void PruneSchedule(float now)

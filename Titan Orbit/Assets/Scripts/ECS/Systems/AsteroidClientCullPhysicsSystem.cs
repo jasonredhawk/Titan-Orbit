@@ -66,15 +66,18 @@ namespace TitanOrbit.ECS
             // a full BuildPhysicsWorld (profiler: 104ms) plus PhysicsWorldHistory copy.
 
             // --- Keep scale squashed if a collider is restored this tick before strip ---
-            foreach (var transform in SystemAPI
-                         .Query<RefRW<LocalTransform>>()
-                         .WithAll<AsteroidClientCulledTag, AsteroidTag>())
+            // Read-only walk: asking for RefRW marks every culled rock as moved on every tick,
+            // and the ship tick then regathers all rocks for nothing.
+            foreach (var (transform, entity) in SystemAPI
+                         .Query<RefRO<LocalTransform>>()
+                         .WithAll<AsteroidClientCulledTag, AsteroidTag>()
+                         .WithEntityAccess())
             {
                 if (transform.ValueRO.Scale <= 0.011f)
                     continue;
-                var lt = transform.ValueRW;
+                LocalTransform lt = transform.ValueRO;
                 lt.Scale = 0.01f;
-                transform.ValueRW = lt;
+                em.SetComponentData(entity, lt);
             }
         }
 

@@ -26,6 +26,11 @@ namespace TitanOrbit.Game
     /// so all clients match when that ghost word has arrived; if it is still 0 we still
     /// explode with a local fallback seed so a late Packed cannot vanish the hull.
     /// <para>
+    /// [TITAN-ORBIT] <b>A team that is out leaves its wreckage behind.</b> Those ships never respawn, so
+    /// their pieces keep drifting for the rest of the match, also after the pilots have left. They are
+    /// what is left of that team. Pieces off screen only drift, so a map full of them stays cheap.
+    /// </para>
+    /// <para>
     /// Hooked from <see cref="EcsWorldVisualizer"/> (no extra ship entity queries).
     /// The visualizer hides the live proxy only after <see cref="TryBegin"/> has a wreck.
     /// </para>
@@ -37,6 +42,16 @@ namespace TitanOrbit.Game
         const string DebrisRootName = "ShipDeathDebris";
         const int ExplosionPrewarmCount = 8;
         const float MinChunkRadius = 0.35f;
+
+        /// <summary>
+        /// Most ships that break up in one frame. A whole team explodes at once when its capital falls,
+        /// and copying every hull in the same frame would freeze the picture. The rest follow on the
+        /// next frames, too fast to notice.
+        /// </summary>
+        const int MaxNewWrecksPerFrame = 4;
+
+        /// <summary>Off-screen remnants move their meshes once per this many frames.</summary>
+        const int OffScreenPoseFrames = 15;
 
         struct Piece
         {
@@ -60,6 +75,9 @@ namespace TitanOrbit.Game
             public float3 Velocity;
             public float3 SpinDegPerSec;
             public float Radius;
+
+            /// <summary>Set each frame for remnants only. No flashes play on a piece nobody sees.</summary>
+            public bool OffScreen;
         }
 
         struct VisualBody
@@ -69,7 +87,8 @@ namespace TitanOrbit.Game
             public float Radius;
         }
 
-        struct Wreck
+        /// <summary>One broken-up ship. A class, so <see cref="TeamOut"/> can be set while looping.</summary>
+        sealed class Wreck
         {
             public Entity Ship;
             public uint Packed;
@@ -79,6 +98,9 @@ namespace TitanOrbit.Game
             public List<SeamFire> SeamFires;
             public float StartTime;
             public byte Team;
+
+            /// <summary>The ship's team lost its capital. This wreck stays for the rest of the match.</summary>
+            public bool TeamOut;
         }
 
         static ShipDeathDebrisDriver s_instance;
@@ -95,11 +117,24 @@ namespace TitanOrbit.Game
         static readonly List<int> s_seamBScratch = new List<int>(8);
 
         readonly Dictionary<Entity, Wreck> _wrecks = new Dictionary<Entity, Wreck>(16);
+
+        /// <summary>
+        /// Wrecks of eliminated ships whose ghost is gone, because the pilot left the match. Nothing
+        /// owns them any more. Only the end of the session clears them.
+        /// </summary>
+        readonly List<Wreck> _remnants = new List<Wreck>(16);
+
         readonly List<Entity> _endScratch = new List<Entity>(8);
         readonly GameObject[] _explosionByTeam = new GameObject[6];
         ShipDeathDebrisSettings _settings;
         float _mapW;
         float _mapH;
+        int _beginFrame = -1;
+        int _beginsThisFrame;
+        int _seenLeaveGeneration;
+
+        /// <summary>True once <see cref="CollectVisualBodies"/> ran this frame. It walks every rock.</summary>
+        bool _bodiesReady;
 
         /// <summary>
         /// Map-plane breakup. Full 3D is <see cref="ShipDeathDebrisSettings.ExplosionSpace"/>
@@ -134,6 +169,7 @@ namespace TitanOrbit.Game
 
             s_instance = this;
             _settings = ShipDeathDebrisSettings.LoadOrDefault();
+            _seenLeaveGeneration = ClientMapHydrateCache.LeaveGeneration;
             ResolveExplosionPrefabs();
             EnqueueExplosionPrewarm();
         }
@@ -148,7 +184,8 @@ namespace TitanOrbit.Game
         /// <summary>
         /// Snapshot the live proxy and start debris. Returns true when this death already has
         /// a wreck (new or existing). Does not require <see cref="ShipDeathVfxState.Packed"/>
-        /// — a 0 word still explodes with a fallback seed.
+        /// — a 0 word still explodes with a fallback seed. Returns false when
+        /// <see cref="MaxNewWrecksPerFrame"/> is used up; the caller keeps the hull and asks again.
         /// </summary>
         /// <param name="ship">Dying ship ghost.</param>
         /// <param name="proxy">Hybrid hull GameObject. Force-activated for the snapshot if hidden.</param>
@@ -167,6 +204,9 @@ namespace TitanOrbit.Game
             if (s_instance._wrecks.ContainsKey(ship))
                 return true;
 
+            if (!s_instance.HasWreckBudget())
+                return false;
+
             uint packed = 0;
             if (em.HasComponent<ShipDeathVfxState>(ship))
                 packed = em.GetComponentData<ShipDeathVfxState>(ship).Packed;
@@ -175,7 +215,10 @@ namespace TitanOrbit.Game
             // this breakup. The presenter no-ops if it also sees IsDead.
             PeopleTransportEscortPresenter.ExplodeParkedEscorts(ship, em);
 
-            return s_instance.Begin(ship, proxy, em, packed);
+            if (!s_instance.Begin(ship, proxy, em, packed))
+                return false;
+            s_instance._beginsThisFrame++;
+            return true;
         }
 
         /// <summary>True when ship wreckage is allowed to leave the map plane.</summary>
@@ -237,12 +280,35 @@ namespace TitanOrbit.Game
             return s_instance != null && ship != Entity.Null && s_instance._wrecks.ContainsKey(ship);
         }
 
-        /// <summary>Destroys debris for this ship (respawn or proxy teardown).</summary>
+        /// <summary>Destroys debris for this ship, because it is alive again.</summary>
         public static void End(Entity ship)
         {
             if (s_instance == null || ship == Entity.Null)
                 return;
             s_instance.DestroyWreck(ship);
+        }
+
+        /// <summary>
+        /// The ship itself is gone (its pilot left, or it is no longer sent to this client). Ordinary
+        /// debris goes with it. Wreckage of a team that is out stays.
+        /// </summary>
+        public static void EndWithShip(Entity ship)
+        {
+            if (s_instance == null || ship == Entity.Null)
+                return;
+            s_instance.ReleaseWreck(ship);
+        }
+
+        /// <summary>False when this frame already broke up <see cref="MaxNewWrecksPerFrame"/> ships.</summary>
+        bool HasWreckBudget()
+        {
+            if (_beginFrame != Time.frameCount)
+            {
+                _beginFrame = Time.frameCount;
+                _beginsThisFrame = 0;
+            }
+
+            return _beginsThisFrame < MaxNewWrecksPerFrame;
         }
 
         /// <summary>
@@ -306,8 +372,13 @@ namespace TitanOrbit.Game
             }
 
             byte team = 0;
+            bool teamOut = false;
             if (em.HasComponent<ShipState>(ship))
-                team = (byte)em.GetComponentData<ShipState>(ship).Team;
+            {
+                ShipState shipState = em.GetComponentData<ShipState>(ship);
+                team = (byte)shipState.Team;
+                teamOut = shipState.IsEliminated;
+            }
 
             var wreck = new Wreck
             {
@@ -319,6 +390,7 @@ namespace TitanOrbit.Game
                 SeamFires = new List<SeamFire>(8),
                 StartTime = Time.time,
                 Team = team,
+                TeamOut = teamOut,
             };
 
             CompactPartScratch();
@@ -484,7 +556,16 @@ namespace TitanOrbit.Game
         {
             // [TITAN-ORBIT] Map size from ToroidalMapEcs (MapStateSingleton / session meta).
             RefreshMapSize();
-            if (_wrecks.Count == 0)
+
+            // Remnants have no ship that could end them, so leaving the match has to.
+            int leaveGeneration = ClientMapHydrateCache.LeaveGeneration;
+            if (leaveGeneration != _seenLeaveGeneration)
+            {
+                _seenLeaveGeneration = leaveGeneration;
+                EndAll();
+            }
+
+            if (_wrecks.Count == 0 && _remnants.Count == 0)
                 return;
 
             // --- Drop wrecks whose ship is alive again ---
@@ -504,56 +585,80 @@ namespace TitanOrbit.Game
                 reference = new float3(p.x, p.y, p.z);
             }
 
-            // Visualizer proxies only — no extra asteroid EntityQuery (mapW/mapH from ToroidalMapEcs).
-            CollectVisualBodies();
-
-            _endScratch.Clear();
+            _bodiesReady = false;
             foreach (var kv in _wrecks)
+                StepWreck(kv.Value, dt, reference, hasRef);
+            for (int i = 0; i < _remnants.Count; i++)
+                StepWreck(_remnants[i], dt, reference, hasRef);
+        }
+
+        /// <summary>Moves the pieces of one wreck, bounces them off bodies, and relights the torn edges.</summary>
+        void StepWreck(Wreck wreck, float dt, float3 reference, bool hasRef)
+        {
+            for (int i = 0; i < wreck.Chunks.Count; i++)
             {
-                var wreck = kv.Value;
-                if (wreck.Pieces == null || wreck.Chunks == null)
+                Chunk chunk = wreck.Chunks[i];
+                if (chunk.Root == null)
+                    continue;
+
+                ShipDeathDebrisMath.IntegrateDrag(
+                    ref chunk.Velocity,
+                    ref chunk.SpinDegPerSec,
+                    dt,
+                    _settings.LinearDrag,
+                    _settings.AngularDrag);
+
+                chunk.LogicalPos += chunk.Velocity * dt;
+                if (PlanarExplosion)
+                    chunk.LogicalPos.y = 0f;
+                chunk.Rotation = math.mul(
+                    chunk.Rotation,
+                    quaternion.Euler(math.radians(chunk.SpinDegPerSec * dt)));
+
+                // --- Remnants nobody is looking at ---
+                // They stay for the whole match, so up to four fleets of them add up. Off screen they
+                // only drift: no bounces, and the mesh follows a few times per second.
+                bool offScreen = wreck.TeamOut && hasRef &&
+                                 CameraGroundView.IsWreckageOutside(
+                                     ToDisplay(chunk.LogicalPos, reference, hasRef));
+                chunk.OffScreen = offScreen;
+                if (offScreen && (Time.frameCount + i) % OffScreenPoseFrames != 0)
                 {
-                    _endScratch.Add(kv.Key);
+                    wreck.Chunks[i] = chunk;
                     continue;
                 }
 
-                for (int i = 0; i < wreck.Chunks.Count; i++)
+                if (!offScreen)
                 {
-                    Chunk chunk = wreck.Chunks[i];
-                    if (chunk.Root == null)
-                        continue;
-
-                    ShipDeathDebrisMath.IntegrateDrag(
-                        ref chunk.Velocity,
-                        ref chunk.SpinDegPerSec,
-                        dt,
-                        _settings.LinearDrag,
-                        _settings.AngularDrag);
-
-                    chunk.LogicalPos += chunk.Velocity * dt;
-                    if (PlanarExplosion)
-                        chunk.LogicalPos.y = 0f;
-                    chunk.Rotation = math.mul(
-                        chunk.Rotation,
-                        quaternion.Euler(math.radians(chunk.SpinDegPerSec * dt)));
+                    // Visualizer proxies only — no extra asteroid EntityQuery (mapW/mapH from ToroidalMapEcs).
+                    if (!_bodiesReady)
+                    {
+                        CollectVisualBodies();
+                        _bodiesReady = true;
+                    }
 
                     ResolveChunkAgainstBodies(ref chunk, wreck.Ship);
-
-                    float3 display = chunk.LogicalPos;
-                    if (hasRef && ToroidalMapEcs.IsValidMapSize(_mapW, _mapH))
-                        display = ToroidalMapEcs.GetDisplayPosition(chunk.LogicalPos, reference, _mapW, _mapH);
-
-                    chunk.Root.transform.SetPositionAndRotation(
-                        new Vector3(display.x, display.y, display.z),
-                        chunk.Rotation);
-                    wreck.Chunks[i] = chunk;
                 }
 
-                TickSeamFires(wreck, reference, hasRef);
+                float3 display = ToDisplay(chunk.LogicalPos, reference, hasRef);
+                chunk.Root.transform.SetPositionAndRotation(
+                    new Vector3(display.x, display.y, display.z),
+                    chunk.Rotation);
+                wreck.Chunks[i] = chunk;
             }
 
-            for (int i = 0; i < _endScratch.Count; i++)
-                DestroyWreck(_endScratch[i]);
+            TickSeamFires(wreck, reference, hasRef);
+        }
+
+        /// <summary>
+        /// Where a map point is drawn: on the copy of the map closest to the local ship. The map size
+        /// comes from <see cref="ToroidalMapEcs"/>; without it the point is drawn where it is.
+        /// </summary>
+        float3 ToDisplay(float3 logical, float3 reference, bool hasRef)
+        {
+            return hasRef && ToroidalMapEcs.IsValidMapSize(_mapW, _mapH)
+                ? ToroidalMapEcs.GetDisplayPosition(logical, reference, _mapW, _mapH)
+                : logical;
         }
 
         /// <summary>
@@ -652,15 +757,13 @@ namespace TitanOrbit.Game
                     continue;
 
                 Chunk chunk = wreck.Chunks[fire.ChunkIndex];
-                if (chunk.Root == null)
+                if (chunk.Root == null || chunk.OffScreen)
                     continue;
 
                 float3 logical = chunk.LogicalPos + math.mul(chunk.Rotation, fire.LocalOffset);
                 if (PlanarExplosion)
                     logical.y = 0f;
-                float3 display = logical;
-                if (hasRef && ToroidalMapEcs.IsValidMapSize(_mapW, _mapH))
-                    display = ToroidalMapEcs.GetDisplayPosition(logical, reference, _mapW, _mapH);
+                float3 display = ToDisplay(logical, reference, hasRef);
 
                 float displayY = PlanarExplosion ? 0f : display.y;
                 PlaySeamBurst(
@@ -752,7 +855,8 @@ namespace TitanOrbit.Game
 
         /// <summary>
         /// Ends any wreck whose ghost is gone or <see cref="ShipState.IsDead"/> is false
-        /// so a later death is not skipped as "already playing".
+        /// so a later death is not skipped as "already playing". Also notes which ships are out of the
+        /// match, for a pilot who was already dead when the capital fell.
         /// </summary>
         void EndWrecksIfShipAlive()
         {
@@ -771,12 +875,33 @@ namespace TitanOrbit.Game
                     continue;
                 }
 
-                if (!em.GetComponentData<ShipState>(ship).IsDead)
+                ShipState state = em.GetComponentData<ShipState>(ship);
+                kv.Value.TeamOut = state.IsDead && state.IsEliminated;
+                if (!state.IsDead)
                     _endScratch.Add(ship);
             }
 
             for (int i = 0; i < _endScratch.Count; i++)
-                DestroyWreck(_endScratch[i]);
+                ReleaseWreck(_endScratch[i]);
+        }
+
+        /// <summary>
+        /// Lets go of a wreck whose ship is gone or alive again. Wreckage of a team that is out moves to
+        /// <see cref="_remnants"/> and keeps drifting. Everything else is destroyed.
+        /// </summary>
+        void ReleaseWreck(Entity ship)
+        {
+            if (!_wrecks.TryGetValue(ship, out var wreck))
+                return;
+            if (!wreck.TeamOut)
+            {
+                DestroyWreck(ship);
+                return;
+            }
+
+            _wrecks.Remove(ship);
+            wreck.Ship = Entity.Null;
+            _remnants.Add(wreck);
         }
 
         void DestroyWreck(Entity ship)
@@ -784,14 +909,15 @@ namespace TitanOrbit.Game
             if (!_wrecks.TryGetValue(ship, out var wreck))
                 return;
             _wrecks.Remove(ship);
+            DestroyPieces(wreck);
+        }
 
-            if (wreck.Chunks != null)
+        static void DestroyPieces(Wreck wreck)
+        {
+            for (int i = 0; i < wreck.Chunks.Count; i++)
             {
-                for (int i = 0; i < wreck.Chunks.Count; i++)
-                {
-                    if (wreck.Chunks[i].Root != null)
-                        Destroy(wreck.Chunks[i].Root);
-                }
+                if (wreck.Chunks[i].Root != null)
+                    Destroy(wreck.Chunks[i].Root);
             }
         }
 
@@ -865,6 +991,10 @@ namespace TitanOrbit.Game
                 _endScratch.Add(key);
             for (int i = 0; i < _endScratch.Count; i++)
                 DestroyWreck(_endScratch[i]);
+
+            for (int i = 0; i < _remnants.Count; i++)
+                DestroyPieces(_remnants[i]);
+            _remnants.Clear();
         }
 
         void RefreshMapSize()

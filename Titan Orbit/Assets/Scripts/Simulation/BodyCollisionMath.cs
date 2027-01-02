@@ -7,22 +7,29 @@ namespace TitanOrbit.Simulation
     /// logical hit tests (bullets, orbit-ring disk fallback) with ECS visual scale — not bullet forgiveness
     /// radii in <see cref="BulletCollision"/>. Used by mining, orbit math, and legacy minimap.
     /// <para>
-    /// [TITAN-ORBIT] Whole-hull tier growth: ship <c>LocalTransform.Scale</c> is
-    /// <see cref="GetShipTierScale"/> ( +10% per ship level above 1 ). Visual proxies multiply that
-    /// by <see cref="ShipPresentationScale"/>. Combat firePower does <b>not</b> use this — only size.
+    /// [TITAN-ORBIT] A regular ship's <c>LocalTransform.Scale</c> is always
+    /// <see cref="ShipHullScale"/>, and visual proxies multiply that by
+    /// <see cref="ShipPresentationScale"/>. A ship gets bigger part by part, from the PerExtra stats
+    /// its levels and ability upgrades add and from purchased GEAR
+    /// (<c>ShipComponentAttributeScaleLogic</c>).
     /// </para>
     /// </summary>
     public static class BodyCollisionMath
     {
         // --- Presentation scale constants ---
-        /// <summary>Matches <c>EcsWorldVisualizer</c> ship visual uniform scale factor (level-1 hull).</summary>
+        /// <summary>Matches <c>EcsWorldVisualizer</c> ship visual uniform scale factor.</summary>
         public const float ShipPresentationScale = 0.155f;
 
         /// <summary>
-        /// Extra uniform hull size per ship level above 1 (0.10 = +10% at level 2, +50% at level 6).
-        /// Applied to the whole ship via <c>LocalTransform.Scale</c>, not per-component meshes.
+        /// <c>LocalTransform.Scale</c> of every regular ship: the size its prefab was authored at.
         /// </summary>
-        public const float ShipTierScalePerLevel = 0.10f;
+        public const float ShipHullScale = 1f;
+
+        /// <summary>
+        /// Baseline that the Titan catalog's per-family hull scales multiply. Titans do not level,
+        /// so this is a fixed size.
+        /// </summary>
+        public const float TitanHullBaseScale = 1.6f;
 
         /// <summary>Approximate AstroEagle chassis half-width in unscaled model space.</summary>
         public const float ShipHullHalfExtentLocal = 0.85f;
@@ -45,26 +52,9 @@ namespace TitanOrbit.Simulation
         public const float AsteroidVisualDisplacementLocal = 0.32f;
 
         /// <summary>
-        /// Uniform ECS scale for a ship at <paramref name="shipLevel"/> (level 1 → 1.0, level 6 → 1.5).
-        /// Written to <c>LocalTransform.Scale</c> by <c>ShipStatApplyLogic</c>.
-        /// </summary>
-        public static float GetShipTierScale(int shipLevel)
-        {
-            int levelsAfterFirst = math.max(0, shipLevel - 1);
-            return 1f + ShipTierScalePerLevel * levelsAfterFirst;
-        }
-
-        /// <summary>
-        /// World presentation multiplier for hybrid proxies / hull collider bake at a ship level.
-        /// Level 1 = <see cref="ShipPresentationScale"/>; higher tiers grow the whole hull.
-        /// </summary>
-        public static float GetShipPresentationScaleForLevel(int shipLevel) =>
-            ShipPresentationScale * GetShipTierScale(shipLevel);
-
-        /// <summary>
         /// Effective ship hull sphere radius in world units from entity LocalTransform.Scale.
         /// Matches visual proxy scale in <see cref="EcsWorldVisualizer"/> for gameplay overlap tests.
-        /// When tier scale is stored on <c>LocalTransform.Scale</c>, pass that value here.
+        /// Titans carry their catalog size on that scale, so pass the live value, not 1.
         /// </summary>
         public static float GetShipHullRadiusWorld(float transformScale)
         {

@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: CosmicShark_Body
     displayName: Body
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -114,14 +114,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 5fe066876873ad846ad5bc6832a7a300, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5fe066876873ad846ad5bc6832a7a300, type: 3}
@@ -178,17 +178,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 18
-      energyCapPerExtraLevel: 6
-      energyRegen: 6
-      energyRegenPerExtraLevel: 2
-      moveSpeed: 5
+      energyCapPerExtraLevel: 4
+      energyRegen: 5
+      energyRegenPerExtraLevel: 1
+      moveSpeed: 4
       moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -255,17 +255,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 24
-      energyCapPerExtraLevel: 7
-      energyRegen: 7
-      energyRegenPerExtraLevel: 2.5
-      moveSpeed: 6
+      energyCapPerExtraLevel: 5
+      energyRegen: 6
+      energyRegenPerExtraLevel: 1.5
+      moveSpeed: 5
       moveSpeedPerExtraLevel: 0.035
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -313,9 +313,9 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 1d11d6957c731f64a890222257af7e94, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
-  - componentId: CosmicShark_Hull
-    displayName: Hull
-    statCategories: 01000000
+  - componentId: CosmicShark_Cockpit
+    displayName: Cockpit
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -325,16 +325,16 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 0
-      rammingPowerPerExtraLevel: 0
-      healthCap: 3.15
-      healthCapPerExtraLevel: 3.15
-      healthRegen: 0.11250001
-      healthRegenPerExtraLevel: 0.1125
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      rammingPower: 5
+      rammingPowerPerExtraLevel: 1
+      healthCap: 6.3
+      healthCapPerExtraLevel: 6.3
+      healthRegen: 0.22500002
+      healthRegenPerExtraLevel: 0.225
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -345,14 +345,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 20
+      maxGemsPerExtraLevel: 10
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 20
+      maxPeoplePerExtraLevel: 4
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 48e71fa068d652a40b759f751bcbe75d, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 48e71fa068d652a40b759f751bcbe75d, type: 3}
@@ -392,7 +392,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: CosmicShark_Knob
     displayName: Knob
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -422,14 +422,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 11c6b97a7fde6624bbf4d525f7d0e856, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 11c6b97a7fde6624bbf4d525f7d0e856, type: 3}
@@ -498,7 +498,7 @@ MonoBehaviour:
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 50
-      turnSpeedPerExtraLevel: 5
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -623,7 +623,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: CosmicShark_Wing1
     displayName: Wing 1
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -639,10 +639,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -700,7 +700,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: CosmicShark_Wing2
     displayName: Wing 2
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -716,10 +716,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 8.1
       healthRegen: 0.28928575
       healthRegenPerExtraLevel: 0.28928572
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 4
+      energyCapPerExtraLevel: 1.5
+      energyRegen: 1.5
+      energyRegenPerExtraLevel: 0.55
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -775,1606 +775,1816 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: 7909fa3108c001046a4182be63b14e35, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
+  shipList:
+  - prefabGuid: d6367eb33ef079c44ac9019f6c36a2d6
+    prefabName: CosmicShark1
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 552c2df1a35dd7c47a14de8cb0f9cdee
+    prefabName: CosmicShark2
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: cca8f263f4924554b988f60bb0f0b4ae
+    prefabName: CosmicShark3
+    leaveOut: 0
+    chassisId: CosmicShark_22
+    shipName: Cosmic Shark 3
+  - prefabGuid: 1bddf6110a6a2b8428083b00649c2701
+    prefabName: CosmicShark4
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 240ecaa083caa42408d84db30f8199eb
+    prefabName: CosmicShark5
+    leaveOut: 0
+    chassisId: CosmicShark_24
+    shipName: Cosmic Shark 5
+  - prefabGuid: c796666e9ba71c84aa0518fb2604b880
+    prefabName: CosmicShark6
+    leaveOut: 0
+    chassisId: CosmicShark_25
+    shipName: Cosmic Shark 6
+  - prefabGuid: 8a872f8c23bf57b46ba8b718ad746e9f
+    prefabName: CosmicShark7
+    leaveOut: 0
+    chassisId: CosmicShark_26
+    shipName: Cosmic Shark 7
+  - prefabGuid: 9ecf6e34c7ba06e47bb1861ad7a5604f
+    prefabName: CosmicShark8
+    leaveOut: 0
+    chassisId: CosmicShark_27
+    shipName: Cosmic Shark 8
+  - prefabGuid: 2b670eee7c6456f42ac1abf8f3017d10
+    prefabName: CosmicShark9
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 7c668879558349e43acfd90c5058dbab
+    prefabName: CosmicShark10
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 8e4dd3bfe5f1de8428e5fe7170175bc9
+    prefabName: CosmicShark11
+    leaveOut: 0
+    chassisId: CosmicShark_30
+    shipName: Cosmic Shark 11
+  - prefabGuid: 12e2b34ab273d2e47a219c310ebfe40e
+    prefabName: CosmicShark12
+    leaveOut: 0
+    chassisId: CosmicShark_31
+    shipName: Cosmic Shark 12
+  - prefabGuid: 32c3eae4e446f4448a802a13a7ec0e5e
+    prefabName: CosmicShark13
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 51284c08e5b33eb4dadcc3c60bf5f0ce
+    prefabName: CosmicShark14
+    leaveOut: 0
+    chassisId: CosmicShark_32
+    shipName: Cosmic Shark 14
+  - prefabGuid: 7314e2a5656155042a0d4d3419adfab1
+    prefabName: CosmicShark15
+    leaveOut: 0
+    chassisId: CosmicShark_33
+    shipName: Cosmic Shark 15
+  - prefabGuid: 8898263562454c9478e574ccef4a0bfc
+    prefabName: CosmicShark16
+    leaveOut: 0
+    chassisId: CosmicShark_34
+    shipName: Cosmic Shark 16
+  - prefabGuid: a844d68646d2a0c48a83e1a267095d93
+    prefabName: CosmicShark17
+    leaveOut: 0
+    chassisId: CosmicShark_35
+    shipName: Cosmic Shark 17
+  - prefabGuid: 544f4575b315abe4e84bb776a4b6a4ce
+    prefabName: CosmicShark18
+    leaveOut: 0
+    chassisId: CosmicShark_36
+    shipName: Cosmic Shark 18
+  - prefabGuid: c6d5fc37eac2967489520f05640b7bca
+    prefabName: CosmicShark19
+    leaveOut: 0
+    chassisId: CosmicShark_37
+    shipName: Cosmic Shark 19
+  - prefabGuid: 7bbb10981c151994ba793713e576171b
+    prefabName: CosmicShark20
+    leaveOut: 0
+    chassisId: CosmicShark_38
+    shipName: Cosmic Shark 20
+  - prefabGuid: 56c3be8d6818d5443bc35008c4437737
+    prefabName: CosmicShark21
+    leaveOut: 0
+    chassisId: CosmicShark_39
+    shipName: Cosmic Shark 21
+  - prefabGuid: 936115b139ddcc049a504f571d84a6bf
+    prefabName: CosmicShark22
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: a07f0880a4f775443a532012b4556471
+    prefabName: CosmicShark23
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 478ffaa8bdee4254b96ae1821fcc4481
+    prefabName: CosmicShark24
+    leaveOut: 0
+    chassisId: CosmicShark_40
+    shipName: Cosmic Shark 24
+  - prefabGuid: 1badad27d5bb0e945b19b09f243acd5c
+    prefabName: CosmicShark25
+    leaveOut: 0
+    chassisId: CosmicShark_41
+    shipName: Cosmic Shark 25
+  - prefabGuid: 299f0694a4aa74f4c95b72153a37d6b3
+    prefabName: CosmicShark26
+    leaveOut: 0
+    chassisId: CosmicShark_42
+    shipName: Cosmic Shark 26
+  - prefabGuid: 6c72579d4762a7b49bd4f9ec4d2c1711
+    prefabName: CosmicShark27
+    leaveOut: 0
+    chassisId: CosmicShark_43
+    shipName: Cosmic Shark 27
+  - prefabGuid: bc392426204b4ad4c843b416423bee00
+    prefabName: CosmicShark28
+    leaveOut: 0
+    chassisId: CosmicShark_44
+    shipName: Cosmic Shark 28
+  - prefabGuid: cc30a5dd4a1130048b688a6d0a004c41
+    prefabName: CosmicShark29
+    leaveOut: 0
+    chassisId: CosmicShark_45
+    shipName: Cosmic Shark 29
+  - prefabGuid: 51aa1fe0dc0bd7947811da6a798485e7
+    prefabName: CosmicShark30
+    leaveOut: 0
+    chassisId: 
+    shipName: 
   upgradeTree:
-  - chassisId: CosmicShark_01
-    upgradeTreeShipName: Fin
-    prefab: {fileID: 8939703252465728748, guid: 5760bc85eded69246bb370773ff9dcfa, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 26f74b4b24a743b4cbb3d022ba132d79, type: 3}
+  - chassisId: CosmicShark_31
+    upgradeTreeShipName: Cosmic Shark 12
+    prefab: {fileID: 8939703252465728748, guid: 12e2b34ab273d2e47a219c310ebfe40e, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 074391cc7cbb930498f436f559ee1eca, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 26f74b4b24a743b4cbb3d022ba132d79, type: 3}
+      sprite: {fileID: 21300000, guid: 074391cc7cbb930498f436f559ee1eca, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 0811745f151ce8c42b3f68441262d395, type: 3}
+      sprite: {fileID: 21300000, guid: e6f0ef6150ff63b4fa71eb91fc7dc814, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 81ffe2c13a8bca04d93edea32bda4276, type: 3}
+      sprite: {fileID: 21300000, guid: faae6fdca25d6f847817025d4d157f0f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 611e4dc39702fb449ac246000b9ebdd9, type: 3}
+      sprite: {fileID: 21300000, guid: 38786fc26fa6293429d69bd3d1125d70, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 7bb9160aaad332c42a056a89b99476a9, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 26f74b4b24a743b4cbb3d022ba132d79, type: 3}
+      sprite: {fileID: 21300000, guid: 9a56a32aa9d45df47b9cb388a10b8d91, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 074391cc7cbb930498f436f559ee1eca, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 26f74b4b24a743b4cbb3d022ba132d79, type: 3}
+      sprite: {fileID: 21300000, guid: 074391cc7cbb930498f436f559ee1eca, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 0811745f151ce8c42b3f68441262d395, type: 3}
+      sprite: {fileID: 21300000, guid: e6f0ef6150ff63b4fa71eb91fc7dc814, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 81ffe2c13a8bca04d93edea32bda4276, type: 3}
+      sprite: {fileID: 21300000, guid: faae6fdca25d6f847817025d4d157f0f, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 611e4dc39702fb449ac246000b9ebdd9, type: 3}
+      sprite: {fileID: 21300000, guid: 38786fc26fa6293429d69bd3d1125d70, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 7bb9160aaad332c42a056a89b99476a9, type: 3}
+      sprite: {fileID: 21300000, guid: 9a56a32aa9d45df47b9cb388a10b8d91, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 197.45155
-    powerScoreAtMaxLevel: 279.1143
+    powerScore: 283.87573
+    powerScoreAtMaxLevel: 386.75275
     powerScoreBreakdown:
-      offense: 49.131172
-      defense: 36.47037
-      energy: 77.31072
-      mobility: 22.096136
-      capacity: 39.611263
+      offense: 57.74785
+      defense: 44.03012
+      energy: 98.225464
+      mobility: 21.228657
+      capacity: 93.59399
       firePower: 5.2347126
-      bulletSpeed: 12
-      fireRate: 8.59646
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 35.031574
-      healthRegen: 1.4387968
-      energyCap: 71.48304
-      energyRegen: 5.82768
-      moveSpeed: 3.2961361
+      bulletSpeed: 17.22
+      fireRate: 5.4931383
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 42.42407
+      healthRegen: 1.606054
+      energyCap: 88.56805
+      energyRegen: 9.657421
+      moveSpeed: 2.4286568
       turnSpeed: 14
-      gemCap: 31.990002
-      peopleCap: 7.621263
+      gemCap: 66.15189
+      peopleCap: 27.442091
     powerScoreBreakdownAtShipLevel:
-      offense: 49.131172
-      defense: 36.47037
-      energy: 77.31072
-      mobility: 22.096136
-      capacity: 39.611263
+      offense: 57.74785
+      defense: 44.03012
+      energy: 98.225464
+      mobility: 21.228657
+      capacity: 93.59399
       firePower: 5.2347126
-      bulletSpeed: 12
-      fireRate: 8.59646
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 35.031574
-      healthRegen: 1.4387968
-      energyCap: 71.48304
-      energyRegen: 5.82768
-      moveSpeed: 3.2961361
+      bulletSpeed: 17.22
+      fireRate: 5.4931383
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 42.42407
+      healthRegen: 1.606054
+      energyCap: 88.56805
+      energyRegen: 9.657421
+      moveSpeed: 2.4286568
       turnSpeed: 14
-      gemCap: 31.990002
-      peopleCap: 7.621263
-    componentMass: 6.673217
+      gemCap: 66.15189
+      peopleCap: 27.442091
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_03
-    upgradeTreeShipName: Breach
-    prefab: {fileID: 8127381702121887465, guid: 70c972c17dfe8be4ea1f86fca85962b7, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 1463f4f1c254dc1449327dcf2e3fc410, type: 3}
+  - chassisId: CosmicShark_37
+    upgradeTreeShipName: Cosmic Shark 19
+    prefab: {fileID: 8127381702121887465, guid: c6d5fc37eac2967489520f05640b7bca, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 0f5f7e655c71819489ce7730251c7be6, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1463f4f1c254dc1449327dcf2e3fc410, type: 3}
+      sprite: {fileID: 21300000, guid: 0f5f7e655c71819489ce7730251c7be6, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 7d834041f5a32514ea50ac990e50fb3d, type: 3}
+      sprite: {fileID: 21300000, guid: 2ea848ab6fc6c7947bb64dcd23071d05, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2a623041550e80743a2420c583c8d36f, type: 3}
+      sprite: {fileID: 21300000, guid: b8aeafa574b40b147aff1ca6a1724d7e, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 73458de873faefa4a975e629915c1283, type: 3}
+      sprite: {fileID: 21300000, guid: d6a466f23e5bb96459bb99d4e984085a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 39a7de2609b12c942b76a25ff4fbab16, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1463f4f1c254dc1449327dcf2e3fc410, type: 3}
+      sprite: {fileID: 21300000, guid: bf9bf0e5e57098d4399e1be87ca52dc8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0f5f7e655c71819489ce7730251c7be6, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1463f4f1c254dc1449327dcf2e3fc410, type: 3}
+      sprite: {fileID: 21300000, guid: 0f5f7e655c71819489ce7730251c7be6, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 7d834041f5a32514ea50ac990e50fb3d, type: 3}
+      sprite: {fileID: 21300000, guid: 2ea848ab6fc6c7947bb64dcd23071d05, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2a623041550e80743a2420c583c8d36f, type: 3}
+      sprite: {fileID: 21300000, guid: b8aeafa574b40b147aff1ca6a1724d7e, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 73458de873faefa4a975e629915c1283, type: 3}
+      sprite: {fileID: 21300000, guid: d6a466f23e5bb96459bb99d4e984085a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 39a7de2609b12c942b76a25ff4fbab16, type: 3}
+      sprite: {fileID: 21300000, guid: bf9bf0e5e57098d4399e1be87ca52dc8, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 203.2937
-    powerScoreAtMaxLevel: 456.64523
+    powerScore: 313.42828
+    powerScoreAtMaxLevel: 668.9047
     powerScoreBreakdown:
-      offense: 48.8
-      defense: 45.95182
-      energy: 60.47549
-      mobility: 34.2569
-      capacity: 45.785355
+      offense: 58.354
+      defense: 54.8755
+      energy: 85.77551
+      mobility: 31.542286
+      capacity: 113.78931
       firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 44.13897
-      healthRegen: 1.8128504
-      energyCap: 58.856617
-      energyRegen: 1.618872
-      moveSpeed: 1.1388766
-      turnSpeed: 28.966202
-      gemCap: 34.920315
-      peopleCap: 10.86504
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 52.873848
+      healthRegen: 2.0016527
+      energyCap: 78.718
+      energyRegen: 7.057514
+      moveSpeed: 0.8381154
+      turnSpeed: 26.55235
+      gemCap: 79.53212
+      peopleCap: 34.257187
     powerScoreBreakdownAtShipLevel:
-      offense: 52.3
-      defense: 80.19159
-      energy: 80.09436
-      mobility: 39.379925
-      capacity: 68.07071
+      offense: 63.154
+      defense: 92.27881
+      energy: 112.86035
+      mobility: 34.251007
+      capacity: 161.54208
       firePower: 9
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 27
-      rammingPower: 1.3
-      healthCap: 77.02794
-      healthRegen: 3.1636477
-      energyCap: 78.07077
-      energyRegen: 2.02359
-      moveSpeed: 1.1445426
-      turnSpeed: 33.7939
-      gemCap: 53.84063
-      peopleCap: 14.230079
-    componentMass: 9.979266
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 17.253
+      rammingPower: 9.099999
+      healthCap: 88.91283
+      healthRegen: 3.3659852
+      energyCap: 103.25712
+      energyRegen: 9.603232
+      moveSpeed: 0.8433211
+      turnSpeed: 28.966202
+      gemCap: 118.42637
+      peopleCap: 43.11571
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_08
-    upgradeTreeShipName: Tide
-    prefab: {fileID: 6191370362722568651, guid: 8e39aefaaac759d448aaea88720955fc, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 1a25f7f3d3577b74b8b01e3363f6a47b, type: 3}
+  - chassisId: CosmicShark_26
+    upgradeTreeShipName: Cosmic Shark 7
+    prefab: {fileID: 6191370362722568651, guid: 8a872f8c23bf57b46ba8b718ad746e9f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c22a6573ee775734d8f39322f9de5095, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1a25f7f3d3577b74b8b01e3363f6a47b, type: 3}
+      sprite: {fileID: 21300000, guid: c22a6573ee775734d8f39322f9de5095, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 982e5f9bd4927c945b07f2a9ac925f6e, type: 3}
+      sprite: {fileID: 21300000, guid: 1f44555f3b4303a48bfed3a05dc3957b, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 35a2a49feaa0d8a46a125ff8fa5bfd63, type: 3}
+      sprite: {fileID: 21300000, guid: 55ad5933cd7b32348a30d84a3abd3ece, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 5504b7e22ade284498154cb4464d019e, type: 3}
+      sprite: {fileID: 21300000, guid: ad1a0791751376841aeeaa89f9a6f8be, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: d73cbca247ec28b4eb853da6ded7466f, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1a25f7f3d3577b74b8b01e3363f6a47b, type: 3}
+      sprite: {fileID: 21300000, guid: 575acf32bd970914e87105510e203595, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c22a6573ee775734d8f39322f9de5095, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1a25f7f3d3577b74b8b01e3363f6a47b, type: 3}
+      sprite: {fileID: 21300000, guid: c22a6573ee775734d8f39322f9de5095, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 982e5f9bd4927c945b07f2a9ac925f6e, type: 3}
+      sprite: {fileID: 21300000, guid: 1f44555f3b4303a48bfed3a05dc3957b, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 35a2a49feaa0d8a46a125ff8fa5bfd63, type: 3}
+      sprite: {fileID: 21300000, guid: 55ad5933cd7b32348a30d84a3abd3ece, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 5504b7e22ade284498154cb4464d019e, type: 3}
+      sprite: {fileID: 21300000, guid: ad1a0791751376841aeeaa89f9a6f8be, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: d73cbca247ec28b4eb853da6ded7466f, type: 3}
+      sprite: {fileID: 21300000, guid: 575acf32bd970914e87105510e203595, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 201.13876
-    powerScoreAtMaxLevel: 474.34933
+    powerScore: 289.08173
+    powerScoreAtMaxLevel: 627.5811
     powerScoreBreakdown:
-      offense: 48.738617
-      defense: 36.554653
-      energy: 86.63501
-      mobility: 22.12877
-      capacity: 30.65206
+      offense: 58.172344
+      defense: 45.3668
+      energy: 102.01293
+      mobility: 21.25864
+      capacity: 93.64586
       firePower: 7.1054506
-      bulletSpeed: 12
-      fireRate: 6.333166
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 35.11253
-      healthRegen: 1.4421219
-      energyCap: 78.47626
-      energyRegen: 8.158752
-      moveSpeed: 3.3287714
+      bulletSpeed: 17.22
+      fireRate: 4.046893
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 43.711987
+      healthRegen: 1.6548109
+      energyCap: 91.65408
+      energyRegen: 10.358848
+      moveSpeed: 2.4586403
       turnSpeed: 14
-      gemCap: 25.367222
-      peopleCap: 5.2848377
+      gemCap: 66.04829
+      peopleCap: 27.597569
     powerScoreBreakdownAtShipLevel:
-      offense: 52.159706
-      defense: 65.208336
-      energy: 123.283585
-      mobility: 22.19404
-      capacity: 49.677475
+      offense: 62.893433
+      defense: 77.20126
+      energy: 139.21759
+      mobility: 21.318607
+      capacity: 133.54773
       firePower: 8.526541
-      bulletSpeed: 12
-      fireRate: 6.333166
-      sustainedDps: 27
-      rammingPower: 1.3
-      healthCap: 62.635796
-      healthRegen: 2.5725417
-      energyCap: 110.46269
-      energyRegen: 12.820896
-      moveSpeed: 3.3940406
+      bulletSpeed: 17.22
+      fireRate: 4.046893
+      sustainedDps: 17.253
+      rammingPower: 9.099999
+      healthCap: 74.385254
+      healthRegen: 2.816013
+      energyCap: 124.11838
+      energyRegen: 15.09921
+      moveSpeed: 2.5186067
       turnSpeed: 14
-      gemCap: 42.2787
-      peopleCap: 7.3987727
-    componentMass: 10.1388035
+      gemCap: 99.26093
+      peopleCap: 34.2868
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_02
-    upgradeTreeShipName: Orbitjaw
-    prefab: {fileID: 4126335546369428372, guid: 876345f8fde18eb4980d9e6efc388ce6, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 04b127a9bd20cb44681662a99ddf69d0, type: 3}
+  - chassisId: CosmicShark_42
+    upgradeTreeShipName: Cosmic Shark 26
+    prefab: {fileID: 4860193462992412553, guid: 299f0694a4aa74f4c95b72153a37d6b3, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 7b3a086e7d1ac2b40af33a84623a0117, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 04b127a9bd20cb44681662a99ddf69d0, type: 3}
+      sprite: {fileID: 21300000, guid: 7b3a086e7d1ac2b40af33a84623a0117, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1605ae68711918d408c0639d416e8028, type: 3}
+      sprite: {fileID: 21300000, guid: d11ccbd0249bf94428885fdf9b1d3da0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: f0671a8a727c9b6479d6bf229c82d7f7, type: 3}
+      sprite: {fileID: 21300000, guid: c0ea78ae240aba745847650429587cb1, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 4ac9cc7e143256a4da4b540472f2da7e, type: 3}
+      sprite: {fileID: 21300000, guid: 80e02c525adfe0c428d9c4a005d657d1, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 2c2be9d1841a4cd418f469f26c6eadf7, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 04b127a9bd20cb44681662a99ddf69d0, type: 3}
+      sprite: {fileID: 21300000, guid: e2209fc214e9fd34f840001efa7808ec, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7b3a086e7d1ac2b40af33a84623a0117, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 04b127a9bd20cb44681662a99ddf69d0, type: 3}
+      sprite: {fileID: 21300000, guid: 7b3a086e7d1ac2b40af33a84623a0117, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1605ae68711918d408c0639d416e8028, type: 3}
+      sprite: {fileID: 21300000, guid: d11ccbd0249bf94428885fdf9b1d3da0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: f0671a8a727c9b6479d6bf229c82d7f7, type: 3}
+      sprite: {fileID: 21300000, guid: c0ea78ae240aba745847650429587cb1, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 4ac9cc7e143256a4da4b540472f2da7e, type: 3}
+      sprite: {fileID: 21300000, guid: 80e02c525adfe0c428d9c4a005d657d1, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 2c2be9d1841a4cd418f469f26c6eadf7, type: 3}
+      sprite: {fileID: 21300000, guid: e2209fc214e9fd34f840001efa7808ec, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 261.4737
-    powerScoreAtMaxLevel: 874.0318
+    powerScore: 321.65564
+    powerScoreAtMaxLevel: 1016.2603
     powerScoreBreakdown:
-      offense: 50.272675
-      defense: 57.35449
-      energy: 86
-      mobility: 24.428001
-      capacity: 68.741196
+      offense: 52.687
+      defense: 62.553078
+      energy: 95.73514
+      mobility: 23.000336
+      capacity: 120.75835
+      firePower: 3.75
+      bulletSpeed: 17.22
+      fireRate: 1.917
+      sustainedDps: 7.18875
+      rammingPower: 7.7999997
+      healthCap: 60.271378
+      healthRegen: 2.2817018
+      energyCap: 80.29715
+      energyRegen: 15.43799
+      moveSpeed: 4.2003345
+      turnSpeed: 14
+      gemCap: 86.57738
+      peopleCap: 34.180965
+    powerScoreBreakdownAtShipLevel:
+      offense: 60.787
+      defense: 152.71484
+      energy: 169.2054
+      mobility: 23.169003
+      capacity: 230.202
+      firePower: 5.25
+      bulletSpeed: 17.22
+      fireRate: 1.917
+      sustainedDps: 10.06425
+      rammingPower: 10.4
+      healthCap: 147.14438
+      healthRegen: 5.5704656
+      energyCap: 139.89143
+      energyRegen: 29.31397
+      moveSpeed: 4.369003
+      turnSpeed: 14
+      gemCap: 178.45642
+      peopleCap: 51.745575
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_33
+    upgradeTreeShipName: Cosmic Shark 15
+    prefab: {fileID: 4126335546369428372, guid: 7314e2a5656155042a0d4d3419adfab1, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 22b99772fca903d4ba939de21143e7d2, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 22b99772fca903d4ba939de21143e7d2, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 432046ccea3e3e647af9c8c3abf4fc3a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6eebb546123b2604ba3d21f81cf490c9, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 71a75939154da5a46b7c131b1e057017, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ea373c2f529de5445a453d75a9172705, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 22b99772fca903d4ba939de21143e7d2, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 22b99772fca903d4ba939de21143e7d2, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 432046ccea3e3e647af9c8c3abf4fc3a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6eebb546123b2604ba3d21f81cf490c9, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 71a75939154da5a46b7c131b1e057017, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ea373c2f529de5445a453d75a9172705, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 343.61658
+    powerScoreAtMaxLevel: 1078.6888
+    powerScoreBreakdown:
+      offense: 60.48987
+      defense: 63.715908
+      energy: 113.42026
+      mobility: 22.941725
+      capacity: 116.74119
       firePower: 10.809775
-      bulletSpeed: 12
-      fireRate: 4.162899
-      sustainedDps: 22.500002
-      rammingPower: 1.3
-      healthCap: 55.09179
-      healthRegen: 2.2626982
-      energyCap: 78
-      energyRegen: 8
-      moveSpeed: 5.6280003
+      bulletSpeed: 17.22
+      fireRate: 2.6600924
+      sustainedDps: 14.3775015
+      rammingPower: 7.7999997
+      healthCap: 61.391792
+      healthRegen: 2.3241174
+      energyCap: 99.876465
+      energyRegen: 13.543791
+      moveSpeed: 4.141725
       turnSpeed: 14
-      gemCap: 55.32551
-      peopleCap: 13.4156885
+      gemCap: 85.3255
+      peopleCap: 31.415686
     powerScoreBreakdownAtShipLevel:
-      offense: 58.596584
-      defense: 148.63933
-      energy: 138
-      mobility: 24.484001
-      capacity: 159.2236
+      offense: 71.41378
+      defense: 161.25742
+      energy: 185.90074
+      mobility: 22.993176
+      capacity: 233.2236
       firePower: 15.133686
-      bulletSpeed: 12
-      fireRate: 4.162899
-      sustainedDps: 31.500004
-      rammingPower: 1.3
-      healthCap: 142.77534
-      healthRegen: 5.863988
-      energyCap: 126
-      energyRegen: 12
-      moveSpeed: 5.684
+      bulletSpeed: 17.22
+      fireRate: 2.6600924
+      sustainedDps: 20.128502
+      rammingPower: 10.4
+      healthCap: 155.37535
+      healthRegen: 5.8820667
+      energyCap: 162.26936
+      energyRegen: 23.631376
+      moveSpeed: 4.193175
       turnSpeed: 14
-      gemCap: 133.97653
-      peopleCap: 25.247066
-    componentMass: 10.526135
+      gemCap: 183.97653
+      peopleCap: 49.247063
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_05
-    upgradeTreeShipName: Gillflash
-    prefab: {fileID: 2962000161116380558, guid: c52adf8e5ff812e4ea913c537c916ffc, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 4682a3bacdf0743429806e29b4b21d86, type: 3}
+  - chassisId: CosmicShark_35
+    upgradeTreeShipName: Cosmic Shark 17
+    prefab: {fileID: 7044036826161720626, guid: a844d68646d2a0c48a83e1a267095d93, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 0e1caae07d7a61e4591ca303bcc5e0c9, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 4682a3bacdf0743429806e29b4b21d86, type: 3}
+      sprite: {fileID: 21300000, guid: 0e1caae07d7a61e4591ca303bcc5e0c9, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: f82db07d4f33f544ab320893542991e4, type: 3}
+      sprite: {fileID: 21300000, guid: 7c7c969412bb97f4e85a871f068c0e20, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ae8660e34733f42498b8b909b8503496, type: 3}
+      sprite: {fileID: 21300000, guid: 0010ce28f3a07cd4881d0ff4854e5a02, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: a2b07c77c75e4aa4fb99539b2706c369, type: 3}
+      sprite: {fileID: 21300000, guid: 8f1169e075a074447992215b2c2d33b8, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: f2656b18d3f37a64bbde09a8538053aa, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4682a3bacdf0743429806e29b4b21d86, type: 3}
+      sprite: {fileID: 21300000, guid: 4e19bfb77af6931469566f931cd718a9, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0e1caae07d7a61e4591ca303bcc5e0c9, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 4682a3bacdf0743429806e29b4b21d86, type: 3}
+      sprite: {fileID: 21300000, guid: 0e1caae07d7a61e4591ca303bcc5e0c9, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: f82db07d4f33f544ab320893542991e4, type: 3}
+      sprite: {fileID: 21300000, guid: 7c7c969412bb97f4e85a871f068c0e20, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ae8660e34733f42498b8b909b8503496, type: 3}
+      sprite: {fileID: 21300000, guid: 0010ce28f3a07cd4881d0ff4854e5a02, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: a2b07c77c75e4aa4fb99539b2706c369, type: 3}
+      sprite: {fileID: 21300000, guid: 8f1169e075a074447992215b2c2d33b8, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: f2656b18d3f37a64bbde09a8538053aa, type: 3}
+      sprite: {fileID: 21300000, guid: 4e19bfb77af6931469566f931cd718a9, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 297.01486
-    powerScoreAtMaxLevel: 834.1432
+    powerScore: 376.20404
+    powerScoreAtMaxLevel: 988.6723
     powerScoreBreakdown:
-      offense: 48.792274
-      defense: 39.350754
-      energy: 118.575096
-      mobility: 64.0192
-      capacity: 47.494823
-      firePower: 6.0317383
-      bulletSpeed: 12
-      fireRate: 7.460535
-      sustainedDps: 22.499998
-      rammingPower: 1.3
-      healthCap: 37.798325
-      healthRegen: 1.552431
-      energyCap: 103.07707
-      energyRegen: 15.498024
-      moveSpeed: 8.780148
-      turnSpeed: 48.31404
-      gemCap: 36.439842
-      peopleCap: 11.05498
-    powerScoreBreakdownAtShipLevel:
-      offense: 55.204967
-      defense: 94.62816
-      energy: 203.65218
-      mobility: 81.29267
-      capacity: 95.484474
-      firePower: 8.444434
-      bulletSpeed: 12
-      fireRate: 7.460535
-      sustainedDps: 31.499998
-      rammingPower: 1.3
-      healthCap: 90.89497
-      healthRegen: 3.7331862
-      energyCap: 175.23914
-      energyRegen: 28.413044
-      moveSpeed: 8.982655
-      turnSpeed: 64.418724
-      gemCap: 77.319534
-      peopleCap: 18.16494
-    componentMass: 10.23275
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_07
-    upgradeTreeShipName: Riptide
-    prefab: {fileID: 6827438406329532865, guid: 4910f2c6a6aa2c749b8eca296aa784b9, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 4d95ec90a2ba9a641ada011176bf2a7a, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 4d95ec90a2ba9a641ada011176bf2a7a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: e9239a39cc69dfc49ba04b4f415809e9, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 41abf0fa549829f4b9bd513d9fb3dded, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 97a7bdb80b35de84a91f8ca6787847a0, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 129df5f5461a6b24f948927c89fdbf80, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4d95ec90a2ba9a641ada011176bf2a7a, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 4d95ec90a2ba9a641ada011176bf2a7a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: e9239a39cc69dfc49ba04b4f415809e9, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 41abf0fa549829f4b9bd513d9fb3dded, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 97a7bdb80b35de84a91f8ca6787847a0, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 129df5f5461a6b24f948927c89fdbf80, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 295.12534
-    powerScoreAtMaxLevel: 889.9182
-    powerScoreBreakdown:
-      offense: 48.738678
-      defense: 47.821102
-      energy: 99.1906
-      mobility: 76.71652
-      capacity: 46.355488
-      firePower: 7.106006
-      bulletSpeed: 12
-      fireRate: 6.332671
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 45.934505
-      healthRegen: 1.8865956
-      energyCap: 88.34486
-      energyRegen: 10.845744
-      moveSpeed: 6.1444755
-      turnSpeed: 61.724823
-      gemCap: 37.1162
-      peopleCap: 9.239288
-    powerScoreBreakdownAtShipLevel:
-      offense: 55.581078
-      defense: 124.781136
-      energy: 169.53546
-      mobility: 98.66768
-      capacity: 105.80664
-      firePower: 9.948408
-      bulletSpeed: 12
-      fireRate: 6.332671
-      sustainedDps: 31.499998
-      rammingPower: 1.3
-      healthCap: 119.85838
-      healthRegen: 4.922755
-      energyCap: 149.6516
-      energyRegen: 19.883865
-      moveSpeed: 6.286193
-      turnSpeed: 82.29977
-      gemCap: 88.70361
-      peopleCap: 17.103027
-    componentMass: 12.852068
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_06
-    upgradeTreeShipName: Nebulafin
-    prefab: {fileID: 7044036826161720626, guid: 8cb7abab960298542b0a2cb0c790a400, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: f949dc67d4ca8664e903e40b90946476, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: f949dc67d4ca8664e903e40b90946476, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 6809b9688d30c084b91ad7faec2f2c5d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 18200bbb8c0e0e148979db04ee57aebd, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: ce0a6717765bf3648921ffb797cbb2b4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 712fb227634e6a74982cdfdd4f12d8f8, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f949dc67d4ca8664e903e40b90946476, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: f949dc67d4ca8664e903e40b90946476, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 6809b9688d30c084b91ad7faec2f2c5d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 18200bbb8c0e0e148979db04ee57aebd, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: ce0a6717765bf3648921ffb797cbb2b4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 712fb227634e6a74982cdfdd4f12d8f8, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 291.76144
-    powerScoreAtMaxLevel: 1015.5671
-    powerScoreBreakdown:
-      offense: 49.04573
-      defense: 41.049572
-      energy: 106.53958
-      mobility: 75.40134
-      capacity: 42.87094
+      offense: 57.744778
+      defense: 50.730583
+      energy: 123.84809
+      mobility: 68.81973
+      capacity: 109.808136
       firePower: 5.3774443
-      bulletSpeed: 12
-      fireRate: 8.368288
-      sustainedDps: 22.500002
-      rammingPower: 1.3
-      healthCap: 39.430122
-      healthRegen: 1.6194514
-      energyCap: 94.029686
-      energyRegen: 12.509896
-      moveSpeed: 6.8013387
-      turnSpeed: 60
-      gemCap: 32.77417
-      peopleCap: 10.096771
-    powerScoreBreakdownAtShipLevel:
-      offense: 58.272198
-      defense: 129.06213
-      energy: 225.15833
-      mobility: 107.44535
-      capacity: 100.98377
-      firePower: 8.60391
-      bulletSpeed: 12
-      fireRate: 8.368288
-      sustainedDps: 36
-      rammingPower: 1.3
-      healthCap: 123.97049
-      healthRegen: 5.091645
-      energyCap: 196.11874
-      energyRegen: 29.039585
-      moveSpeed: 7.045354
-      turnSpeed: 90
-      gemCap: 83.09669
-      peopleCap: 17.887087
-    componentMass: 11.497492
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_06B
-    upgradeTreeShipName: Twinfin
-    prefab: {fileID: 7044036826161720626, guid: 8cb7abab960298542b0a2cb0c790a400, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 7341a656b90e3024d92d560c9bb6fa18, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 7341a656b90e3024d92d560c9bb6fa18, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 46e665138097b9a4b8c3abd0b4bd57bd, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4622959fafe274a41abb2bd06b826beb, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8fc11dc66fd827b4e8b22267b157bf8a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: d10fdd8d69d8eef4dae90f1d7556cbec, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7341a656b90e3024d92d560c9bb6fa18, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 7341a656b90e3024d92d560c9bb6fa18, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 46e665138097b9a4b8c3abd0b4bd57bd, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 4622959fafe274a41abb2bd06b826beb, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 8fc11dc66fd827b4e8b22267b157bf8a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: d10fdd8d69d8eef4dae90f1d7556cbec, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 291.76144
-    powerScoreAtMaxLevel: 1015.5671
-    powerScoreBreakdown:
-      offense: 49.04573
-      defense: 41.049572
-      energy: 106.53958
-      mobility: 75.40134
-      capacity: 42.87094
-      firePower: 5.3774443
-      bulletSpeed: 12
-      fireRate: 8.368288
-      sustainedDps: 22.500002
-      rammingPower: 1.3
-      healthCap: 39.430122
-      healthRegen: 1.6194514
-      energyCap: 94.029686
-      energyRegen: 12.509896
-      moveSpeed: 6.8013387
-      turnSpeed: 60
-      gemCap: 32.77417
-      peopleCap: 10.096771
-    powerScoreBreakdownAtShipLevel:
-      offense: 58.272198
-      defense: 129.06213
-      energy: 225.15833
-      mobility: 107.44535
-      capacity: 100.98377
-      firePower: 8.60391
-      bulletSpeed: 12
-      fireRate: 8.368288
-      sustainedDps: 36
-      rammingPower: 1.3
-      healthCap: 123.97049
-      healthRegen: 5.091645
-      energyCap: 196.11874
-      energyRegen: 29.039585
-      moveSpeed: 7.045354
-      turnSpeed: 90
-      gemCap: 83.09669
-      peopleCap: 17.887087
-    componentMass: 11.497492
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_14
-    upgradeTreeShipName: Crestfin
-    prefab: {fileID: 7692812396446286679, guid: 3df48395fe1c42c4e9d6780802a15b9e, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: cff496ed1fd4d5349b180c76e8668691, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: cff496ed1fd4d5349b180c76e8668691, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 68d09d0582a6b354580456b1b74734b3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 196f0dc59b8a7fc498eefb913e4615cb, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 12c6bb0cbc8f1324b95eca6bb6160fd7, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: aaa8a3d9602d75d42a798b69bc35a685, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: cff496ed1fd4d5349b180c76e8668691, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: cff496ed1fd4d5349b180c76e8668691, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 68d09d0582a6b354580456b1b74734b3, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 196f0dc59b8a7fc498eefb913e4615cb, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 12c6bb0cbc8f1324b95eca6bb6160fd7, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: aaa8a3d9602d75d42a798b69bc35a685, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 298.25027
-    powerScoreAtMaxLevel: 1220.7738
-    powerScoreBreakdown:
-      offense: 49.151554
-      defense: 51.924313
-      energy: 97.242836
-      mobility: 74.72448
-      capacity: 49.8172
-      firePower: 5.203453
-      bulletSpeed: 12
-      fireRate: 8.648103
-      sustainedDps: 22.499998
-      rammingPower: 1.3
-      healthCap: 49.87584
-      healthRegen: 2.0484717
-      energyCap: 86.78283
-      energyRegen: 10.460004
-      moveSpeed: 4.797069
-      turnSpeed: 61.161003
-      gemCap: 41.40427
-      peopleCap: 8.412929
-    powerScoreBreakdownAtShipLevel:
-      offense: 58.27363
-      defense: 177.85785
-      energy: 215.7402
-      mobility: 107.3906
-      capacity: 154.197
-      firePower: 8.325525
-      bulletSpeed: 12
-      fireRate: 8.648103
-      sustainedDps: 36
-      rammingPower: 1.3
-      healthCap: 170.84116
-      healthRegen: 7.016691
-      energyCap: 188.6298
-      energyRegen: 27.110405
-      moveSpeed: 5.04785
-      turnSpeed: 91.74151
-      gemCap: 132.8376
-      peopleCap: 21.35941
-    componentMass: 12.598206
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_09
-    upgradeTreeShipName: Heliofin
-    prefab: {fileID: 4973863194807664528, guid: 53353cc725457a245a2790b48438ae1e, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: d115b3f94f00fbd4ea2164ea71e355f7, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: d115b3f94f00fbd4ea2164ea71e355f7, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d94f3b40783ab904087f34c8e582d691, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 698e391ab9cf9834b8d8f09a062dafb1, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: d3119ee4303ee7d44bf7060ba5d7b087, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f5f3c06fba2d2ca4e92aef0a2a40c3ff, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: d115b3f94f00fbd4ea2164ea71e355f7, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: d115b3f94f00fbd4ea2164ea71e355f7, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: d94f3b40783ab904087f34c8e582d691, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 698e391ab9cf9834b8d8f09a062dafb1, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: d3119ee4303ee7d44bf7060ba5d7b087, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f5f3c06fba2d2ca4e92aef0a2a40c3ff, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 352.9017
-    powerScoreAtMaxLevel: 1442.8433
-    powerScoreBreakdown:
-      offense: 62.865948
-      defense: 54.98476
-      energy: 151.00708
-      mobility: 57.938766
-      capacity: 55.717686
-      firePower: 10.625381
-      bulletSpeed: 12
-      fireRate: 16.940567
-      sustainedDps: 44.999996
-      rammingPower: 1.3
-      healthCap: 52.81555
-      healthRegen: 2.1692102
-      energyCap: 140.72905
-      energyRegen: 10.278025
-      moveSpeed: 5.166499
-      turnSpeed: 46.1565
-      gemCap: 45.981308
-      peopleCap: 9.736377
-    powerScoreBreakdownAtShipLevel:
-      offense: 75.24118
-      defense: 188.68788
-      energy: 317.53506
-      mobility: 82.620094
-      capacity: 163.72583
-      firePower: 17.00061
-      bulletSpeed: 12
-      fireRate: 16.940567
-      sustainedDps: 71.99999
-      rammingPower: 1.3
-      healthCap: 181.24393
-      healthRegen: 7.4439473
-      energyCap: 292.3408
-      energyRegen: 25.194263
-      moveSpeed: 5.3848767
-      turnSpeed: 69.23476
-      gemCap: 140.91075
-      peopleCap: 22.815073
-    componentMass: 13.981721
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_10
-    upgradeTreeShipName: Pulsefin
-    prefab: {fileID: 1803513627421462803, guid: 04d98f6db36f1c445b93e627b9579c84, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 506e6479b4be31c4fa7228c6c9102e25, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 506e6479b4be31c4fa7228c6c9102e25, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 7f497af7d970f5c44a54ae77fe5c7973, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: da73475b00207d346be1d0e61c786c43, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 3b4501e6f98c68945a4c748303fbe9fa, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 0c5ba5fc14e09584eb0fb426a3598419, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 506e6479b4be31c4fa7228c6c9102e25, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 506e6479b4be31c4fa7228c6c9102e25, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 7f497af7d970f5c44a54ae77fe5c7973, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: da73475b00207d346be1d0e61c786c43, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 3b4501e6f98c68945a4c748303fbe9fa, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 0c5ba5fc14e09584eb0fb426a3598419, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 298.85834
-    powerScoreAtMaxLevel: 1495.8682
-    powerScoreBreakdown:
-      offense: 42.119797
-      defense: 50.3912
-      energy: 103.028
-      mobility: 71.44216
-      capacity: 59.046967
-      firePower: 2.795567
-      bulletSpeed: 12
-      fireRate: 4.0242286
-      sustainedDps: 11.250001
-      rammingPower: 1.3
-      healthCap: 48.403214
-      healthRegen: 1.987989
-      energyCap: 83.770996
-      energyRegen: 19.257
-      moveSpeed: 8.142159
+      bulletSpeed: 17.22
+      fireRate: 5.347336
+      sustainedDps: 14.3775015
+      rammingPower: 7.7999997
+      healthCap: 48.880123
+      healthRegen: 1.8504616
+      energyCap: 109.061966
+      energyRegen: 14.786128
+      moveSpeed: 5.21973
       turnSpeed: 55
-      gemCap: 46.250076
-      peopleCap: 12.796889
+      gemCap: 76.123924
+      peopleCap: 33.68421
     powerScoreBreakdownAtShipLevel:
-      offense: 52.35625
-      defense: 205.10776
-      energy: 306.2728
-      mobility: 93.275116
-      capacity: 201.23485
-      firePower: 5.0320206
-      bulletSpeed: 12
-      fireRate: 4.0242286
-      sustainedDps: 20.25
-      rammingPower: 1.3
-      healthCap: 197.01602
-      healthRegen: 8.091729
-      energyCap: 244.20459
-      energyRegen: 62.0682
-      moveSpeed: 8.775117
-      turnSpeed: 75
-      gemCap: 167.2504
-      peopleCap: 33.98445
-    componentMass: 12.507719
+      offense: 66.49576
+      defense: 115.76297
+      energy: 203.0643
+      mobility: 80.16919
+      capacity: 192.9244
+      firePower: 7.5284214
+      bulletSpeed: 17.22
+      fireRate: 5.347336
+      sustainedDps: 20.1285
+      rammingPower: 10.4
+      healthCap: 111.54037
+      healthRegen: 4.222599
+      energyCap: 177.70592
+      energyRegen: 25.358385
+      moveSpeed: 5.3691897
+      turnSpeed: 65
+      gemCap: 144.37177
+      peopleCap: 48.552628
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_04
-    upgradeTreeShipName: Cosmaw
-    prefab: {fileID: 4248129671686592391, guid: 00601cc56292fb64b8923144a32fffed, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 8a688f5788142e54fbd6d89b86794da3, type: 3}
+  - chassisId: CosmicShark_39
+    upgradeTreeShipName: Cosmic Shark 21
+    prefab: {fileID: 4517496674770727958, guid: 56c3be8d6818d5443bc35008c4437737, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 653e8701fc0d10d4fac6ce2ba31e74aa, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 8a688f5788142e54fbd6d89b86794da3, type: 3}
+      sprite: {fileID: 21300000, guid: 653e8701fc0d10d4fac6ce2ba31e74aa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 3768f9a024072e94da3a86adf9f4366b, type: 3}
+      sprite: {fileID: 21300000, guid: 1b4ea2ddd2ab28b4eb002d63dc6ce6dd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: d0a87766ec6b4974b90a47cd9a458dba, type: 3}
+      sprite: {fileID: 21300000, guid: ab5b866b9e877f84ab032c59f94c5eef, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: c268471a54900b045900700c0a3d4bed, type: 3}
+      sprite: {fileID: 21300000, guid: a051f0c60d2e8ed4d9b9fe2c3c4e1818, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: c2f5f718a8f4c8f4eb74d3728a4408ff, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 8a688f5788142e54fbd6d89b86794da3, type: 3}
+      sprite: {fileID: 21300000, guid: 06d0fc7f02a2b4144a898f592883510b, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 653e8701fc0d10d4fac6ce2ba31e74aa, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 8a688f5788142e54fbd6d89b86794da3, type: 3}
+      sprite: {fileID: 21300000, guid: 653e8701fc0d10d4fac6ce2ba31e74aa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 3768f9a024072e94da3a86adf9f4366b, type: 3}
+      sprite: {fileID: 21300000, guid: 1b4ea2ddd2ab28b4eb002d63dc6ce6dd, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: d0a87766ec6b4974b90a47cd9a458dba, type: 3}
+      sprite: {fileID: 21300000, guid: ab5b866b9e877f84ab032c59f94c5eef, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: c268471a54900b045900700c0a3d4bed, type: 3}
+      sprite: {fileID: 21300000, guid: a051f0c60d2e8ed4d9b9fe2c3c4e1818, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: c2f5f718a8f4c8f4eb74d3728a4408ff, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 317.18423
-    powerScoreAtMaxLevel: 1357.557
+      sprite: {fileID: 21300000, guid: 06d0fc7f02a2b4144a898f592883510b, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 353.85516
+    powerScoreAtMaxLevel: 1196.4144
     powerScoreBreakdown:
-      offense: 48.8
-      defense: 48.270267
-      energy: 108.684395
-      mobility: 88.32649
-      capacity: 46.603073
-      firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 46.36595
-      healthRegen: 1.9043157
-      energyCap: 95.85719
-      energyRegen: 12.827204
-      moveSpeed: 9.126489
+      offense: 57.750042
+      defense: 45.207844
+      energy: 123.02014
+      mobility: 68.825195
+      capacity: 93.80448
+      firePower: 5.196343
+      bulletSpeed: 17.22
+      fireRate: 5.533699
+      sustainedDps: 14.377499
+      rammingPower: 7.7999997
+      healthCap: 43.55883
+      healthRegen: 1.6490127
+      energyCap: 108.41832
+      energyRegen: 14.601824
+      moveSpeed: 5.225198
+      turnSpeed: 55
+      gemCap: 66.27685
+      peopleCap: 27.527634
+    powerScoreBreakdownAtShipLevel:
+      offense: 70.767845
+      defense: 139.0103
+      energy: 247.4426
+      mobility: 85.86579
+      capacity: 210.34929
+      firePower: 8.314149
+      bulletSpeed: 17.22
+      fireRate: 5.533699
+      sustainedDps: 23.004
+      rammingPower: 11.7
+      healthCap: 133.93973
+      healthRegen: 5.070575
+      energyCap: 215.1539
+      energyRegen: 32.28869
+      moveSpeed: 5.4657917
       turnSpeed: 70
-      gemCap: 36.09162
-      peopleCap: 10.511453
-    powerScoreBreakdownAtShipLevel:
-      offense: 62.8
-      defense: 194.50313
-      energy: 231.99323
-      mobility: 173.33821
-      capacity: 139.01537
-      firePower: 13.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 40.5
-      rammingPower: 1.3
-      healthCap: 186.82976
-      healthRegen: 7.6733646
-      energyCap: 205.6637
-      energyRegen: 26.329525
-      moveSpeed: 9.338204
-      turnSpeed: 150
-      gemCap: 116.4581
-      peopleCap: 22.557262
-    componentMass: 14.911454
+      gemCap: 164.35388
+      peopleCap: 45.995403
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_12
-    upgradeTreeShipName: Current
-    prefab: {fileID: 7068115759950371645, guid: 1459d8c1d03411844aacbd5442209d57, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ca398e69663428047990e5c970383315, type: 3}
+  - chassisId: CosmicShark_34
+    upgradeTreeShipName: Cosmic Shark 16
+    prefab: {fileID: 2962000161116380558, guid: 8898263562454c9478e574ccef4a0bfc, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 150c5b34a8758bc49a009b023f5993cb, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ca398e69663428047990e5c970383315, type: 3}
+      sprite: {fileID: 21300000, guid: 150c5b34a8758bc49a009b023f5993cb, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: a80f7bfe0dee5f34a86b12c3df3afade, type: 3}
+      sprite: {fileID: 21300000, guid: 31fcda5a8db658948ae051394569fd7f, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 1e769a953a01cd2448b72968188e9672, type: 3}
+      sprite: {fileID: 21300000, guid: 9f96ad1986717fa4ab58e17e74d9972a, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 812be9f4254d98740bc449fc8dfcf053, type: 3}
+      sprite: {fileID: 21300000, guid: 240f043657236134a8089f2326cc150d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 2bff9a7980f5b9b4b9ea88e8c5cbaa79, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ca398e69663428047990e5c970383315, type: 3}
+      sprite: {fileID: 21300000, guid: 65aa938e002633b4ab4342a24de14117, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 150c5b34a8758bc49a009b023f5993cb, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ca398e69663428047990e5c970383315, type: 3}
+      sprite: {fileID: 21300000, guid: 150c5b34a8758bc49a009b023f5993cb, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: a80f7bfe0dee5f34a86b12c3df3afade, type: 3}
+      sprite: {fileID: 21300000, guid: 31fcda5a8db658948ae051394569fd7f, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 1e769a953a01cd2448b72968188e9672, type: 3}
+      sprite: {fileID: 21300000, guid: 9f96ad1986717fa4ab58e17e74d9972a, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: 812be9f4254d98740bc449fc8dfcf053, type: 3}
+      sprite: {fileID: 21300000, guid: 240f043657236134a8089f2326cc150d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 2bff9a7980f5b9b4b9ea88e8c5cbaa79, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 310.92142
-    powerScoreAtMaxLevel: 1627.0751
+      sprite: {fileID: 21300000, guid: 65aa938e002633b4ab4342a24de14117, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 373.81
+    powerScoreAtMaxLevel: 1227.9347
     powerScoreBreakdown:
-      offense: 48.8
-      defense: 56.76806
-      energy: 140.8633
-      mobility: 27.590063
-      capacity: 56
+      offense: 57.81902
+      defense: 48.400272
+      energy: 136.42105
+      mobility: 57.95069
+      capacity: 106.365486
+      firePower: 6.0317383
+      bulletSpeed: 17.22
+      fireRate: 4.767282
+      sustainedDps: 14.377499
+      rammingPower: 7.7999997
+      healthCap: 46.63481
+      healthRegen: 1.7654606
+      energyCap: 118.82755
+      energyRegen: 17.593504
+      moveSpeed: 6.7378054
+      turnSpeed: 44.287872
+      gemCap: 73.68695
+      peopleCap: 32.678535
+    powerScoreBreakdownAtShipLevel:
+      offense: 71.338066
+      defense: 140.86813
+      energy: 266.51917
+      mobility: 71.757706
+      capacity: 226.40884
+      firePower: 9.650782
+      bulletSpeed: 17.22
+      fireRate: 4.767282
+      sustainedDps: 23.003998
+      rammingPower: 11.7
+      healthCap: 135.7298
+      healthRegen: 5.1383414
+      energyCap: 229.89218
+      energyRegen: 36.626987
+      moveSpeed: 7.0168858
+      turnSpeed: 56.366386
+      gemCap: 172.25359
+      peopleCap: 54.15526
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_27
+    upgradeTreeShipName: Cosmic Shark 8
+    prefab: {fileID: 6827438406329532865, guid: 9ecf6e34c7ba06e47bb1861ad7a5604f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1f5605373d18ed2488de619e5ff6eb55, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1f5605373d18ed2488de619e5ff6eb55, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 0fbeea19d6471bb41a1aa54815956d1a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 583f96bd33adf8044a4c8b71074c9965, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: e67628b6bc6cb024a876c17953017a1a, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: f5bcdac3f8b3eaa41847c5a45af78beb, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1f5605373d18ed2488de619e5ff6eb55, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1f5605373d18ed2488de619e5ff6eb55, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 0fbeea19d6471bb41a1aa54815956d1a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 583f96bd33adf8044a4c8b71074c9965, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: e67628b6bc6cb024a876c17953017a1a, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: f5bcdac3f8b3eaa41847c5a45af78beb, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 367.51126
+    powerScoreAtMaxLevel: 1333.4609
+    powerScoreBreakdown:
+      offense: 56.472122
+      defense: 55.343033
+      energy: 116.019875
+      mobility: 70.14353
+      capacity: 103.254555
+      firePower: 7.106006
+      bulletSpeed: 17.22
+      fireRate: 4.046577
+      sustainedDps: 14.3775
+      rammingPower: 6.099538
+      healthCap: 53.324326
+      healthRegen: 2.0187066
+      energyCap: 102.49375
+      energyRegen: 13.526124
+      moveSpeed: 4.7152147
+      turnSpeed: 56.581093
+      gemCap: 74.21497
+      peopleCap: 29.039583
+    powerScoreBreakdownAtShipLevel:
+      offense: 69.78549
+      defense: 178.09625
+      energy: 232.85815
+      mobility: 87.62179
+      capacity: 250.9285
+      firePower: 11.36961
+      bulletSpeed: 17.22
+      fireRate: 4.046577
+      sustainedDps: 23.004
+      rammingPower: 9.149306
+      healthCap: 171.59998
+      healthRegen: 6.496284
+      energyCap: 202.89868
+      energyRegen: 29.959476
+      moveSpeed: 4.910519
+      turnSpeed: 72.0123
+      gemCap: 197.45547
+      peopleCap: 53.473022
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_40
+    upgradeTreeShipName: Cosmic Shark 24
+    prefab: {fileID: 7085759757007678658, guid: 478ffaa8bdee4254b96ae1821fcc4481, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 753ad3a4161374c4f8e1cc2064e554f9, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 753ad3a4161374c4f8e1cc2064e554f9, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: fc77a3423673e334c933f2ef084a51c8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 913d4f1af6f19b440ad5aec888fbdea1, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 23cbec3118b2c35448428ca0bed9ff0d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e54f8f0b569cecc45b72fb54b8125222, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 753ad3a4161374c4f8e1cc2064e554f9, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 753ad3a4161374c4f8e1cc2064e554f9, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: fc77a3423673e334c933f2ef084a51c8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 913d4f1af6f19b440ad5aec888fbdea1, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 23cbec3118b2c35448428ca0bed9ff0d, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e54f8f0b569cecc45b72fb54b8125222, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 401.36157
+    powerScoreAtMaxLevel: 1718.2612
+    powerScoreBreakdown:
+      offense: 60.17776
+      defense: 74.7832
+      energy: 132.21065
+      mobility: 24.01703
+      capacity: 143.55319
+      firePower: 6.503598
+      bulletSpeed: 17.22
+      fireRate: 4.421398
+      sustainedDps: 14.377498
+      rammingPower: 10.032765
+      healthCap: 72.05539
+      healthRegen: 2.7278109
+      energyCap: 114.45149
+      energyRegen: 17.759153
+      moveSpeed: 5.21703
+      turnSpeed: 14
+      gemCap: 104.31021
+      peopleCap: 39.242973
+    powerScoreBreakdownAtShipLevel:
+      offense: 80.678215
+      defense: 247.89342
+      energy: 276.1226
+      mobility: 24.23312
+      capacity: 379.61404
+      firePower: 10.405757
+      bulletSpeed: 17.22
+      fireRate: 4.421398
+      sustainedDps: 23.003998
+      rammingPower: 20.631062
+      healthCap: 238.8512
+      healthRegen: 9.042225
+      energyCap: 233.58597
+      energyRegen: 42.53662
+      moveSpeed: 5.43312
+      turnSpeed: 14
+      gemCap: 297.4878
+      peopleCap: 82.12625
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_36
+    upgradeTreeShipName: Cosmic Shark 18
+    prefab: {fileID: 1803513627421462803, guid: 544f4575b315abe4e84bb776a4b6a4ce, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6f01455d13108354e95f8413fa16f41d, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6f01455d13108354e95f8413fa16f41d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e328e2726884b22489bb2fd40acf8a0c, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8e5568d3b12f02140ba48836b7823288, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 29188af055f3d1d4b933f71865f4da25, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c48542441da109c4fac72e831d436e1a, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6f01455d13108354e95f8413fa16f41d, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6f01455d13108354e95f8413fa16f41d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e328e2726884b22489bb2fd40acf8a0c, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8e5568d3b12f02140ba48836b7823288, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 29188af055f3d1d4b933f71865f4da25, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c48542441da109c4fac72e831d436e1a, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 379.731
+    powerScoreAtMaxLevel: 1696.9431
+    powerScoreBreakdown:
+      offense: 52.387047
+      defense: 60.043365
+      energy: 116.21832
+      mobility: 66.81356
+      capacity: 120.54697
+      firePower: 2.795567
+      bulletSpeed: 17.22
+      fireRate: 2.571482
+      sustainedDps: 7.1887507
+      rammingPower: 7.7999997
+      healthCap: 57.85321
+      healthRegen: 2.190157
+      energyCap: 96.571236
+      energyRegen: 19.64709
+      moveSpeed: 6.0135636
+      turnSpeed: 52.5
+      gemCap: 85.25008
+      peopleCap: 35.29689
+    powerScoreBreakdownAtShipLevel:
+      offense: 67.8235
+      defense: 227.35924
+      energy: 305.62073
+      mobility: 78.59509
+      capacity: 329.73486
+      firePower: 5.0320206
+      bulletSpeed: 17.22
+      fireRate: 2.571482
+      sustainedDps: 12.93975
+      rammingPower: 13
+      healthCap: 219.06602
+      healthRegen: 8.293214
+      energyCap: 249.89928
+      energyRegen: 55.721466
+      moveSpeed: 6.5950933
+      turnSpeed: 62.5
+      gemCap: 258.2504
+      peopleCap: 71.48445
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_25
+    upgradeTreeShipName: Cosmic Shark 6
+    prefab: {fileID: 7692812396446286679, guid: c796666e9ba71c84aa0518fb2604b880, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: acfc96881a39d6e47a7be66c14069d5e, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: acfc96881a39d6e47a7be66c14069d5e, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6e94ba6b28a05f649bbfff9223f1ee50, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: e87fbb1131fa71d4cb3c78addc0d1b36, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 6b1710d6e4ca2034d87644c68208a1d7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4e4f90530aaa81e44b1799e2edcbe8e5, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: acfc96881a39d6e47a7be66c14069d5e, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: acfc96881a39d6e47a7be66c14069d5e, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6e94ba6b28a05f649bbfff9223f1ee50, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: e87fbb1131fa71d4cb3c78addc0d1b36, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 6b1710d6e4ca2034d87644c68208a1d7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4e4f90530aaa81e44b1799e2edcbe8e5, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 397.8235
+    powerScoreAtMaxLevel: 1791.2605
+    powerScoreBreakdown:
+      offense: 59.402824
+      defense: 63.02086
+      energy: 119.80438
+      mobility: 68.51622
+      capacity: 123.650955
+      firePower: 5.203453
+      bulletSpeed: 17.22
+      fireRate: 5.526138
+      sustainedDps: 14.377499
+      rammingPower: 9.453234
+      healthCap: 60.722095
+      healthRegen: 2.298765
+      energyCap: 105.50195
+      energyRegen: 14.302432
+      moveSpeed: 3.685556
+      turnSpeed: 56.06425
+      gemCap: 88.45604
+      peopleCap: 35.194912
+    powerScoreBreakdownAtShipLevel:
+      offense: 77.867744
+      defense: 246.26256
+      energy: 295.40298
+      mobility: 91.65687
+      capacity: 348.7309
+      firePower: 9.366216
+      bulletSpeed: 17.22
+      fireRate: 5.526138
+      sustainedDps: 25.879498
+      rammingPower: 15.755389
+      healthCap: 237.27982
+      healthRegen: 8.982736
+      energyCap: 254.06244
+      energyRegen: 41.340534
+      moveSpeed: 3.9927633
+      turnSpeed: 76.451256
+      gemCap: 277.1535
+      peopleCap: 71.57739
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_32
+    upgradeTreeShipName: Cosmic Shark 14
+    prefab: {fileID: 7068115759950371645, guid: 51284c08e5b33eb4dadcc3c60bf5f0ce, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 9c37ee0c6d8167848bfa8edd3588f823, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9c37ee0c6d8167848bfa8edd3588f823, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: b3021940b689f554ba9f9072db1f3a6b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3422b90b0b7369148a3282a075256f92, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9b98a45ac1ba3ff459af47c3d1ade569, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 91c77a4a672aec9468fdbf7a77d47ee9, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9c37ee0c6d8167848bfa8edd3588f823, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9c37ee0c6d8167848bfa8edd3588f823, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: b3021940b689f554ba9f9072db1f3a6b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3422b90b0b7369148a3282a075256f92, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9b98a45ac1ba3ff459af47c3d1ade569, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 91c77a4a672aec9468fdbf7a77d47ee9, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 401.78604
+    powerScoreAtMaxLevel: 1907.0005
+    powerScoreBreakdown:
+      offense: 58.354
+      defense: 66.40054
+      energy: 152.64235
+      mobility: 25.558159
+      capacity: 130.3875
       firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 1.3
-      healthCap: 54.528496
-      healthRegen: 2.2395632
-      energyCap: 119.69783
-      energyRegen: 21.165462
-      moveSpeed: 8.790063
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 63.9785
+      healthRegen: 2.422043
+      energyCap: 131.43803
+      energyRegen: 21.204311
+      moveSpeed: 6.7581587
       turnSpeed: 14
-      gemCap: 44
-      peopleCap: 12
+      gemCap: 92.36464
+      peopleCap: 38.022854
     powerScoreBreakdownAtShipLevel:
-      offense: 62.8
-      defense: 230.1028
-      energy: 401.52515
-      mobility: 28.328457
-      capacity: 186
+      offense: 77.554
+      defense: 252.27711
+      energy: 392.31342
+      mobility: 26.236559
+      capacity: 358.45474
       firePower: 13.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 40.5
-      rammingPower: 1.3
-      healthCap: 221.025
-      healthRegen: 9.077811
-      energyCap: 331.55392
-      energyRegen: 69.971214
-      moveSpeed: 9.528458
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 25.8795
+      rammingPower: 13
+      healthCap: 243.075
+      healthRegen: 9.202124
+      energyCap: 331.02563
+      energyRegen: 61.287766
+      moveSpeed: 7.4365587
       turnSpeed: 14
-      gemCap: 156
-      peopleCap: 30
-    componentMass: 15.351725
+      gemCap: 281.21844
+      peopleCap: 77.2363
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_17
-    upgradeTreeShipName: Voidfin
-    prefab: {fileID: 8201846083371079771, guid: cf406224ed1e1594c8e461e1fce4e5ff, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: e61d39a432c8f52409e54df7bda9e05a, type: 3}
+  - chassisId: CosmicShark_22
+    upgradeTreeShipName: Cosmic Shark 3
+    prefab: {fileID: 4973863194807664528, guid: cca8f263f4924554b988f60bb0f0b4ae, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: f67b75f676140854bba7ed2d7c9c39df, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e61d39a432c8f52409e54df7bda9e05a, type: 3}
+      sprite: {fileID: 21300000, guid: f67b75f676140854bba7ed2d7c9c39df, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 94858ab393a2375449c7d4bb01c37036, type: 3}
+      sprite: {fileID: 21300000, guid: c48b9bbc328f96a499db2e568d880c19, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2fd8e659f8ad78041b49f8009cc6abb0, type: 3}
+      sprite: {fileID: 21300000, guid: c93c332391e5ab94592d95fe860bf49a, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: e16e4b16e9b0823428ba6aafb0285725, type: 3}
+      sprite: {fileID: 21300000, guid: f63016629988e6f4f9eba4049939abe8, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 6ab8f244eaa4e184c924005a00d5deef, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: e61d39a432c8f52409e54df7bda9e05a, type: 3}
+      sprite: {fileID: 21300000, guid: 93b4059d7a54c194e881720763c7c480, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f67b75f676140854bba7ed2d7c9c39df, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e61d39a432c8f52409e54df7bda9e05a, type: 3}
+      sprite: {fileID: 21300000, guid: f67b75f676140854bba7ed2d7c9c39df, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 94858ab393a2375449c7d4bb01c37036, type: 3}
+      sprite: {fileID: 21300000, guid: c48b9bbc328f96a499db2e568d880c19, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2fd8e659f8ad78041b49f8009cc6abb0, type: 3}
+      sprite: {fileID: 21300000, guid: c93c332391e5ab94592d95fe860bf49a, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: e16e4b16e9b0823428ba6aafb0285725, type: 3}
+      sprite: {fileID: 21300000, guid: f63016629988e6f4f9eba4049939abe8, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 6ab8f244eaa4e184c924005a00d5deef, type: 3}
+      sprite: {fileID: 21300000, guid: 93b4059d7a54c194e881720763c7c480, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 298.82352
-    powerScoreAtMaxLevel: 1365.9268
+    powerScore: 433.8994
+    powerScoreAtMaxLevel: 1981.0363
     powerScoreBreakdown:
-      offense: 53.49725
-      defense: 45.736
-      energy: 101.424095
-      mobility: 74.28198
-      capacity: 51.481445
-      firePower: 15.245572
-      bulletSpeed: 12
-      fireRate: 2.9516768
-      sustainedDps: 22.500002
-      rammingPower: 1.3
-      healthCap: 43.931664
-      healthRegen: 1.804336
-      energyCap: 89.56807
-      energyRegen: 11.856024
-      moveSpeed: 5.681985
-      turnSpeed: 60
-      gemCap: 39.983505
-      peopleCap: 11.497938
+      offense: 66.807785
+      defense: 62.474728
+      energy: 169.43845
+      mobility: 52.89264
+      capacity: 109.734375
+      firePower: 10.625381
+      bulletSpeed: 17.22
+      fireRate: 10.825023
+      sustainedDps: 28.754997
+      rammingPower: 6.137383
+      healthCap: 60.195885
+      healthRegen: 2.278844
+      energyCap: 156.11696
+      energyRegen: 13.321493
+      moveSpeed: 3.9667475
+      turnSpeed: 42.310127
+      gemCap: 81.20047
+      peopleCap: 28.533903
     powerScoreBreakdownAtShipLevel:
-      offense: 73.69371
-      defense: 181.83179
-      energy: 267.12048
-      mobility: 117.00992
-      capacity: 163.40721
-      firePower: 27.44203
-      bulletSpeed: 12
-      fireRate: 2.9516768
-      sustainedDps: 40.500004
-      rammingPower: 1.3
-      healthCap: 174.65833
-      healthRegen: 7.173466
-      energyCap: 231.84036
-      energyRegen: 35.28012
-      moveSpeed: 6.009922
-      turnSpeed: 100
-      gemCap: 135.91753
-      peopleCap: 27.489689
-    componentMass: 13.971352
+      offense: 87.39968
+      defense: 250.48474
+      energy: 407.2812
+      mobility: 70.39192
+      capacity: 329.65207
+      firePower: 19.125687
+      bulletSpeed: 17.22
+      fireRate: 10.825023
+      sustainedDps: 51.758995
+      rammingPower: 10.2289715
+      healthCap: 241.34799
+      healthRegen: 9.1367445
+      energyCap: 369.9397
+      energyRegen: 37.341507
+      moveSpeed: 4.234261
+      turnSpeed: 57.695633
+      gemCap: 267.2396
+      peopleCap: 62.412476
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_16
-    upgradeTreeShipName: Driftfin
-    prefab: {fileID: 4827229434723998829, guid: 472e64f6ffd0d764db400a50e67744ed, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 2cef14fa53244dd4d9389daeafeebca2, type: 3}
+  - chassisId: CosmicShark_44
+    upgradeTreeShipName: Cosmic Shark 28
+    prefab: {fileID: 130601026174492589, guid: bc392426204b4ad4c843b416423bee00, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 5df322dd348713346adcc3a5afc4d5d4, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 2cef14fa53244dd4d9389daeafeebca2, type: 3}
+      sprite: {fileID: 21300000, guid: 5df322dd348713346adcc3a5afc4d5d4, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 3fa8f4be10b95a1488ee4e11663eb220, type: 3}
+      sprite: {fileID: 21300000, guid: 667f2d87115862841a4732f022307f9c, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: f3053e59473e90149b143d0b9478f792, type: 3}
+      sprite: {fileID: 21300000, guid: 7aae8aa9905d1ed47bf8cd19ff2f10d0, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: faec6d2334f756a42bdfc4462aa48ba6, type: 3}
+      sprite: {fileID: 21300000, guid: 21178904562366042a739bb015a6362f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 949119c2b75b4ac4d9002c0cd26b28e3, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2cef14fa53244dd4d9389daeafeebca2, type: 3}
+      sprite: {fileID: 21300000, guid: 387b89cf3ec4dfe40a80be2e82e1adfa, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5df322dd348713346adcc3a5afc4d5d4, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 2cef14fa53244dd4d9389daeafeebca2, type: 3}
+      sprite: {fileID: 21300000, guid: 5df322dd348713346adcc3a5afc4d5d4, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 3fa8f4be10b95a1488ee4e11663eb220, type: 3}
+      sprite: {fileID: 21300000, guid: 667f2d87115862841a4732f022307f9c, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: f3053e59473e90149b143d0b9478f792, type: 3}
+      sprite: {fileID: 21300000, guid: 7aae8aa9905d1ed47bf8cd19ff2f10d0, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: faec6d2334f756a42bdfc4462aa48ba6, type: 3}
+      sprite: {fileID: 21300000, guid: 21178904562366042a739bb015a6362f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 949119c2b75b4ac4d9002c0cd26b28e3, type: 3}
+      sprite: {fileID: 21300000, guid: 387b89cf3ec4dfe40a80be2e82e1adfa, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 360.29785
-    powerScoreAtMaxLevel: 1798.0444
+    powerScore: 496.71713
+    powerScoreAtMaxLevel: 2628.7603
     powerScoreBreakdown:
-      offense: 83.813965
-      defense: 63.17043
-      energy: 194.35988
-      mobility: 24.200663
-      capacity: 40.43016
-      firePower: 37.799553
-      bulletSpeed: 12
-      fireRate: 10.714411
-      sustainedDps: 67.49999
-      rammingPower: 1.3
-      healthCap: 60.678284
-      healthRegen: 2.492144
-      energyCap: 186.76929
-      energyRegen: 7.5905857
-      moveSpeed: 5.400662
+      offense: 68.478645
+      defense: 91.51208
+      energy: 187.85818
+      mobility: 24.01703
+      capacity: 152.15485
+      firePower: 10.415718
+      bulletSpeed: 17.22
+      fireRate: 11.042926
+      sustainedDps: 28.755
+      rammingPower: 7.7999997
+      healthCap: 88.17406
+      healthRegen: 3.3380172
+      energyCap: 170.12354
+      energyRegen: 17.734642
+      moveSpeed: 5.21703
       turnSpeed: 14
-      gemCap: 34.569057
-      peopleCap: 5.861101
+      gemCap: 113.32867
+      peopleCap: 38.82617
     powerScoreBreakdownAtShipLevel:
-      offense: 122.053604
-      defense: 287.8311
-      energy: 440.72223
-      mobility: 24.325947
-      capacity: 168.27148
-      firePower: 68.03919
-      bulletSpeed: 12
-      fireRate: 10.714411
-      sustainedDps: 121.499985
-      rammingPower: 1.3
-      healthCap: 276.47583
-      healthRegen: 11.355255
-      energyCap: 425.14154
-      energyRegen: 15.580676
-      moveSpeed: 5.5259466
+      offense: 90.011215
+      defense: 390.54126
+      energy: 456.89102
+      mobility: 24.305151
+      capacity: 505.18655
+      firePower: 18.748293
+      bulletSpeed: 17.22
+      fireRate: 11.042926
+      sustainedDps: 51.759007
+      rammingPower: 13
+      healthCap: 376.29578
+      healthRegen: 14.2454815
+      energyCap: 406.2178
+      energyRegen: 50.673225
+      moveSpeed: 5.505151
       turnSpeed: 14
-      gemCap: 148.2058
-      peopleCap: 20.065697
-    componentMass: 21.803186
+      gemCap: 409.3586
+      peopleCap: 95.82794
     lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_13
-    upgradeTreeShipName: Quasarfin
-    prefab: {fileID: 3846000040908533939, guid: a8a9f43784a2cb4478a4ec9abc0fe84e, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: b8d26711349929349a503df80510262e, type: 3}
+  - chassisId: CosmicShark_30
+    upgradeTreeShipName: Cosmic Shark 11
+    prefab: {fileID: 4248129671686592391, guid: 8e4dd3bfe5f1de8428e5fe7170175bc9, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 27cf19ad966305a40b22efc811858daa, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: b8d26711349929349a503df80510262e, type: 3}
+      sprite: {fileID: 21300000, guid: 27cf19ad966305a40b22efc811858daa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: dbdf57bd501ee1748af0904b22acc90c, type: 3}
+      sprite: {fileID: 21300000, guid: 5fdca083205028f4997e18d3b9452dca, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 6d8674d97a6914d4caf8fb177e3ce057, type: 3}
+      sprite: {fileID: 21300000, guid: a882b0a7f5782a847aaea0e840dbe730, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: dca8c5eb55467bb4da9866a343be7f8d, type: 3}
+      sprite: {fileID: 21300000, guid: b0bbe7111df52e04caefac1ef40b6083, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 923962aff9e1bd14eb31450bc367939e, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b8d26711349929349a503df80510262e, type: 3}
+      sprite: {fileID: 21300000, guid: fd1c3fe80e51e0f4289b0f2407a5cc04, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 27cf19ad966305a40b22efc811858daa, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: b8d26711349929349a503df80510262e, type: 3}
+      sprite: {fileID: 21300000, guid: 27cf19ad966305a40b22efc811858daa, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: dbdf57bd501ee1748af0904b22acc90c, type: 3}
+      sprite: {fileID: 21300000, guid: 5fdca083205028f4997e18d3b9452dca, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 6d8674d97a6914d4caf8fb177e3ce057, type: 3}
+      sprite: {fileID: 21300000, guid: a882b0a7f5782a847aaea0e840dbe730, type: 3}
     - variantName: Yellow
       team: 4
-      sprite: {fileID: 21300000, guid: dca8c5eb55467bb4da9866a343be7f8d, type: 3}
+      sprite: {fileID: 21300000, guid: b0bbe7111df52e04caefac1ef40b6083, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 923962aff9e1bd14eb31450bc367939e, type: 3}
+      sprite: {fileID: 21300000, guid: fd1c3fe80e51e0f4289b0f2407a5cc04, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 419.792
-    powerScoreAtMaxLevel: 2622.0703
+    powerScore: 404.15555
+    powerScoreAtMaxLevel: 1921.8687
     powerScoreBreakdown:
-      offense: 62.94223
-      defense: 71.86523
-      energy: 159.31738
-      mobility: 76.424576
-      capacity: 78.26827
+      offense: 58.354
+      defense: 57.928986
+      energy: 129.9831
+      mobility: 76.19557
+      capacity: 117.6504
+      firePower: 7.5
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 55.815952
+      healthRegen: 2.113032
+      energyCap: 113.79871
+      energyRegen: 16.184374
+      moveSpeed: 6.9955726
+      turnSpeed: 60
+      gemCap: 82.72948
+      peopleCap: 34.92092
+    powerScoreBreakdownAtShipLevel:
+      offense: 82.354
+      defense: 256.50195
+      energy: 305.74347
+      mobility: 132.43872
+      capacity: 364.65237
+      firePower: 15
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 28.755
+      rammingPower: 14.299999
+      healthCap: 247.14572
+      healthRegen: 9.356229
+      energyCap: 266.6442
+      energyRegen: 39.09929
+      moveSpeed: 7.2387156
+      turnSpeed: 110
+      gemCap: 286.37686
+      peopleCap: 78.275505
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_45
+    upgradeTreeShipName: Cosmic Shark 29
+    prefab: {fileID: 7257230175915382894, guid: cc30a5dd4a1130048b688a6d0a004c41, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 963c1d36a3e48544e89a99d14773ed7a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 963c1d36a3e48544e89a99d14773ed7a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e07f71c5c6379964595066eab896b384, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8be53531c6eb9984aa550a41209d7088, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f8b76cb8a574d854995841c9179aad9b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 81a95fadcf393a24c8f7bf2f5736634e, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 963c1d36a3e48544e89a99d14773ed7a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 963c1d36a3e48544e89a99d14773ed7a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e07f71c5c6379964595066eab896b384, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8be53531c6eb9984aa550a41209d7088, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f8b76cb8a574d854995841c9179aad9b, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 81a95fadcf393a24c8f7bf2f5736634e, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 415.55237
+    powerScoreAtMaxLevel: 2193.8552
+    powerScoreBreakdown:
+      offense: 58.354
+      defense: 64.812706
+      energy: 133.48024
+      mobility: 69.05874
+      capacity: 125.2032
+      firePower: 7.5
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 62.448578
+      healthRegen: 2.3641245
+      energyCap: 115.92932
+      energyRegen: 17.550917
+      moveSpeed: 5.4587355
+      turnSpeed: 55
+      gemCap: 89.33198
+      peopleCap: 35.871227
+    powerScoreBreakdownAtShipLevel:
+      offense: 82.354
+      defense: 297.8043
+      energy: 380.21133
+      mobility: 97.59842
+      capacity: 409.96924
+      firePower: 15
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 28.755
+      rammingPower: 14.299999
+      healthCap: 286.9415
+      healthRegen: 10.862783
+      energyCap: 324.90582
+      energyRegen: 55.30551
+      moveSpeed: 5.9984155
+      turnSpeed: 80
+      gemCap: 325.99188
+      peopleCap: 83.97737
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_41
+    upgradeTreeShipName: Cosmic Shark 25
+    prefab: {fileID: 4863855441465098729, guid: 1badad27d5bb0e945b19b09f243acd5c, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: a89019ceaf321564f878e995316e46c6, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a89019ceaf321564f878e995316e46c6, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d6f72795358c3144db644db2f81fa404, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c530493e7094d7a4eac029d8336be6d1, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f652008640d156b4fa6905dda2cae852, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 65835b17db38e6d419db32c71872847b, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a89019ceaf321564f878e995316e46c6, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: a89019ceaf321564f878e995316e46c6, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d6f72795358c3144db644db2f81fa404, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c530493e7094d7a4eac029d8336be6d1, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: f652008640d156b4fa6905dda2cae852, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 65835b17db38e6d419db32c71872847b, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 407.28836
+    powerScoreAtMaxLevel: 2239.3628
+    powerScoreBreakdown:
+      offense: 57.749
+      defense: 62.31652
+      energy: 143.6291
+      mobility: 55.733566
+      capacity: 120.83043
+      firePower: 5.213263
+      bulletSpeed: 17.22
+      fireRate: 5.5157394
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 60.04345
+      healthRegen: 2.2730732
+      energyCap: 124.13092
+      energyRegen: 19.498188
+      moveSpeed: 5.3063946
+      turnSpeed: 43.608402
+      gemCap: 86.42002
+      peopleCap: 34.410404
+    powerScoreBreakdownAtShipLevel:
+      offense: 79.462265
+      defense: 286.2128
+      energy: 440.57455
+      mobility: 78.74118
+      capacity: 393.82962
+      firePower: 10.426526
+      bulletSpeed: 17.22
+      fireRate: 5.5157394
+      sustainedDps: 28.755
+      rammingPower: 14.299999
+      healthCap: 275.77283
+      healthRegen: 10.439971
+      energyCap: 371.08542
+      energyRegen: 69.489136
+      moveSpeed: 6.113371
+      turnSpeed: 63.4304
+      gemCap: 314.7337
+      peopleCap: 79.09592
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_38
+    upgradeTreeShipName: Cosmic Shark 20
+    prefab: {fileID: 8201846083371079771, guid: 7bbb10981c151994ba793713e576171b, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 631a0bf7d1eaea24a9fb05e2f15a6bcc, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 631a0bf7d1eaea24a9fb05e2f15a6bcc, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 61e9b236e65c6194cbab6b3c1018093e, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c130cb559744d754cbea102a176de6a7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 7ebd56d8a8355b141ac98039d99c18d4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ceb1848df3b0c29408be78df5eaab93f, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 631a0bf7d1eaea24a9fb05e2f15a6bcc, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 631a0bf7d1eaea24a9fb05e2f15a6bcc, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 61e9b236e65c6194cbab6b3c1018093e, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c130cb559744d754cbea102a176de6a7, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 7ebd56d8a8355b141ac98039d99c18d4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ceb1848df3b0c29408be78df5eaab93f, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 376.1149
+    powerScoreAtMaxLevel: 1859.9175
+    powerScoreBreakdown:
+      offense: 64.151695
+      defense: 54.278603
+      energy: 119.27637
+      mobility: 67.79132
+      capacity: 111.77112
+      firePower: 15.245572
+      bulletSpeed: 17.22
+      fireRate: 1.8861215
+      sustainedDps: 14.3775015
+      rammingPower: 7.7999997
+      healthCap: 52.29872
+      healthRegen: 1.97988
+      energyCap: 105.08306
+      energyRegen: 14.193305
+      moveSpeed: 4.1913238
+      turnSpeed: 55
+      gemCap: 78.63407
+      peopleCap: 33.137047
+    powerScoreBreakdownAtShipLevel:
+      offense: 95.89726
+      defense: 240.21936
+      energy: 329.75818
+      mobility: 96.16794
+      capacity: 346.13654
+      firePower: 30.491144
+      bulletSpeed: 17.22
+      fireRate: 1.8861215
+      sustainedDps: 28.755003
+      rammingPower: 14.299999
+      healthCap: 231.45706
+      healthRegen: 8.762302
+      energyCap: 287.09836
+      energyRegen: 42.659824
+      moveSpeed: 4.567939
+      turnSpeed: 80
+      gemCap: 272.11816
+      peopleCap: 74.01839
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_43
+    upgradeTreeShipName: Cosmic Shark 27
+    prefab: {fileID: 3357662190425046705, guid: 6c72579d4762a7b49bd4f9ec4d2c1711, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: f316f4ddf1cd0604f844b17eb99cc43f, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: f316f4ddf1cd0604f844b17eb99cc43f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ab40af3b60d09f646a014fc144671680, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ec26cd4c2b3d0aa4bacdf11a216eeb76, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9e4bd754ac7277545a524a9a065d3efe, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4769ca73683d1fb46bd074d80a2b25ea, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: f316f4ddf1cd0604f844b17eb99cc43f, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: f316f4ddf1cd0604f844b17eb99cc43f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ab40af3b60d09f646a014fc144671680, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ec26cd4c2b3d0aa4bacdf11a216eeb76, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: 9e4bd754ac7277545a524a9a065d3efe, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4769ca73683d1fb46bd074d80a2b25ea, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 441.48163
+    powerScoreAtMaxLevel: 2224.59
+    powerScoreBreakdown:
+      offense: 58.354
+      defense: 64.34429
+      energy: 135.47498
+      mobility: 94.696495
+      capacity: 127.46084
+      firePower: 7.5
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 14.3775
+      rammingPower: 7.7999997
+      healthCap: 61.997253
+      healthRegen: 2.3470387
+      energyCap: 117.972664
+      energyRegen: 17.502306
+      moveSpeed: 5.2684803
+      turnSpeed: 77.33555
+      gemCap: 90.12045
+      peopleCap: 37.340385
+    powerScoreBreakdownAtShipLevel:
+      offense: 82.354
+      defense: 288.35556
+      energy: 391.6498
+      mobility: 134.68472
+      capacity: 403.71753
+      firePower: 15
+      bulletSpeed: 17.22
+      fireRate: 3.834
+      sustainedDps: 28.755
+      rammingPower: 14.299999
+      healthCap: 277.83743
+      healthRegen: 10.51813
+      energyCap: 334.13596
+      energyRegen: 57.513844
+      moveSpeed: 5.8858805
+      turnSpeed: 112.488075
+      gemCap: 318.53964
+      peopleCap: 85.17789
+    lockedInUpgradeTree: 0
+  - chassisId: CosmicShark_24
+    upgradeTreeShipName: Cosmic Shark 5
+    prefab: {fileID: 3846000040908533939, guid: 240ecaa083caa42408d84db30f8199eb, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 3cc8a65f579193d46953378e326e1b8f, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 3cc8a65f579193d46953378e326e1b8f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a3007096c85844e498644a62ff3095e8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b50ac6b9a86fd47469164882dcde7ec6, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: a9fbf7cbe37b9aa479bace373521e1a7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c48b3fbf94325744ab5a871e4510e880, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3cc8a65f579193d46953378e326e1b8f, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 3cc8a65f579193d46953378e326e1b8f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a3007096c85844e498644a62ff3095e8, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b50ac6b9a86fd47469164882dcde7ec6, type: 3}
+    - variantName: Yellow
+      team: 4
+      sprite: {fileID: 21300000, guid: a9fbf7cbe37b9aa479bace373521e1a7, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c48b3fbf94325744ab5a871e4510e880, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 445.27887
+    powerScoreAtMaxLevel: 2694.454
+    powerScoreBreakdown:
+      offense: 61.974243
+      defense: 71.64334
+      energy: 169.05447
+      mobility: 69.929214
+      capacity: 97.528046
       firePower: 10.500989
-      bulletSpeed: 12
-      fireRate: 17.141243
-      sustainedDps: 45
+      bulletSpeed: 17.22
+      fireRate: 10.953255
+      sustainedDps: 28.755
       rammingPower: 1.3
       healthCap: 69.03006
-      healthRegen: 2.8351636
-      energyCap: 146.91388
-      energyRegen: 12.403507
-      moveSpeed: 5.820628
-      turnSpeed: 61.752728
-      gemCap: 63.682655
-      peopleCap: 14.585617
+      healthRegen: 2.613281
+      energyCap: 155.2337
+      energyRegen: 13.820778
+      moveSpeed: 4.471324
+      turnSpeed: 56.606663
+      gemCap: 77.23789
+      peopleCap: 20.29015
     powerScoreBreakdownAtShipLevel:
-      offense: 83.44322
-      defense: 376.42676
-      energy: 463.89395
-      mobility: 131.45952
-      capacity: 364.02206
+      offense: 82.475235
+      defense: 375.26453
+      energy: 497.061
+      mobility: 99.1943
+      capacity: 429.4066
       firePower: 21.001978
-      bulletSpeed: 12
-      fireRate: 17.141243
-      sustainedDps: 90
+      bulletSpeed: 17.22
+      fireRate: 10.953255
+      sustainedDps: 57.51
       rammingPower: 1.3
       healthCap: 361.5763
-      healthRegen: 14.850452
-      energyCap: 419.2817
-      energyRegen: 44.612247
-      moveSpeed: 6.307321
-      turnSpeed: 113.21333
-      gemCap: 310.20654
-      peopleCap: 53.81553
-    componentMass: 16.25998
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_11
-    upgradeTreeShipName: Maw
-    prefab: {fileID: 4291439152663336169, guid: 4bf0bfbece78b1f46904895ee14b64ef, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c963dd59615ef5040bbc68527b170575, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c963dd59615ef5040bbc68527b170575, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 4dd8de54fed19a048843e6d19d2feef2, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 366d8c72f3468d849a2a2347ed88f033, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 0586ce01d65542d4f856dd9f91fad288, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 60181bb70b8b8d44faa80b2b986071bb, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c963dd59615ef5040bbc68527b170575, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c963dd59615ef5040bbc68527b170575, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 4dd8de54fed19a048843e6d19d2feef2, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 366d8c72f3468d849a2a2347ed88f033, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 0586ce01d65542d4f856dd9f91fad288, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 60181bb70b8b8d44faa80b2b986071bb, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 467.7352
-    powerScoreAtMaxLevel: 2484.3984
-    powerScoreBreakdown:
-      offense: 90.73469
-      defense: 43.859215
-      energy: 262.19904
-      mobility: 70.85152
-      capacity: 44.530983
-      firePower: 20.77104
-      bulletSpeed: 12
-      fireRate: 34.663647
-      sustainedDps: 89.99999
-      rammingPower: 1.3
-      healthCap: 42.12892
-      healthRegen: 1.730295
-      energyCap: 250.99997
-      energyRegen: 11.199052
-      moveSpeed: 4.807416
-      turnSpeed: 57.76452
-      gemCap: 36.55523
-      peopleCap: 7.975753
-    powerScoreBreakdownAtShipLevel:
-      offense: 121.50573
-      defense: 210.13367
-      energy: 744.47565
-      mobility: 122.34655
-      capacity: 173.51128
-      firePower: 41.54208
-      bulletSpeed: 12
-      fireRate: 34.663647
-      sustainedDps: 179.99998
-      rammingPower: 1.3
-      healthCap: 201.84366
-      healthRegen: 8.290008
-      energyCap: 701.8307
-      energyRegen: 42.64496
-      moveSpeed: 5.2771173
-      turnSpeed: 105.90163
-      gemCap: 151.20438
-      peopleCap: 22.306896
-    componentMass: 14.088717
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_18
-    upgradeTreeShipName: Glowgill
-    prefab: {fileID: 976768739071175037, guid: 4fcb88c1580ffc4469ee5fca67620759, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ecef19e7a708cef43b2f7f22c29ade1e, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ecef19e7a708cef43b2f7f22c29ade1e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3f7b0443885269a40826fb6419c4f526, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c7d0fefe6ba27f14da7381d8103a1d0e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 010c6106c37adff478847d28483c2e26, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 3e06c2803e0c1c541b859b2266ba528a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ecef19e7a708cef43b2f7f22c29ade1e, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ecef19e7a708cef43b2f7f22c29ade1e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3f7b0443885269a40826fb6419c4f526, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: c7d0fefe6ba27f14da7381d8103a1d0e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 010c6106c37adff478847d28483c2e26, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 3e06c2803e0c1c541b859b2266ba528a, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 461.11356
-    powerScoreAtMaxLevel: 2624.451
-    powerScoreBreakdown:
-      offense: 76.35522
-      defense: 58.85357
-      energy: 225.39497
-      mobility: 75.57345
-      capacity: 56.29551
-      firePower: 16.725729
-      bulletSpeed: 12
-      fireRate: 24.329487
-      sustainedDps: 67.5
-      rammingPower: 1.3
-      healthCap: 56.53173
-      healthRegen: 2.3218389
-      energyCap: 210.05591
-      energyRegen: 15.339072
-      moveSpeed: 6.9734464
-      turnSpeed: 60
-      gemCap: 44.598457
-      peopleCap: 11.69705
-    powerScoreBreakdownAtShipLevel:
-      offense: 103.08095
-      defense: 300.38544
-      energy: 654.37067
-      mobility: 129.1905
-      capacity: 236.50415
-      firePower: 33.451458
-      bulletSpeed: 12
-      fireRate: 24.329487
-      sustainedDps: 135
-      rammingPower: 1.3
-      healthCap: 288.5349
-      healthRegen: 11.85054
-      energyCap: 598.0135
-      energyRegen: 56.357185
-      moveSpeed: 7.5905123
-      turnSpeed: 110
-      gemCap: 198.64171
-      peopleCap: 37.86244
-    componentMass: 18.053732
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_20
-    upgradeTreeShipName: Apexfin
-    prefab: {fileID: 2423951057801621472, guid: cd680702b77a3104eb4fe66792739532, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 0694404b0f5b61646b577fdd7979834b, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 0694404b0f5b61646b577fdd7979834b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5e2f4feec9c63e741b2b02d5bd0338fb, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 191752a541a2d5e47a82bdc4e1454d55, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 1dcc7351a34523d498f378b8a3cd932a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 081bc75c77d312444ac18469acf972cc, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0694404b0f5b61646b577fdd7979834b, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 0694404b0f5b61646b577fdd7979834b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5e2f4feec9c63e741b2b02d5bd0338fb, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 191752a541a2d5e47a82bdc4e1454d55, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 1dcc7351a34523d498f378b8a3cd932a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 081bc75c77d312444ac18469acf972cc, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 455.79767
-    powerScoreAtMaxLevel: 2989.509
-    powerScoreBreakdown:
-      offense: 62.59407
-      defense: 80.5304
-      energy: 178.24817
-      mobility: 76.5058
-      capacity: 80.08843
-      firePower: 11.406931
-      bulletSpeed: 12
-      fireRate: 15.887138
-      sustainedDps: 45
-      rammingPower: 1.3
-      healthCap: 77.353386
-      healthRegen: 3.177014
-      energyCap: 161.11551
-      energyRegen: 17.132664
-      moveSpeed: 5.933753
-      turnSpeed: 61.724823
-      gemCap: 65.511406
-      peopleCap: 14.577024
-    powerScoreBreakdownAtShipLevel:
-      offense: 84.001
-      defense: 430.3563
-      energy: 576.38184
-      mobility: 131.84396
-      capacity: 380.32397
-      firePower: 22.813862
-      bulletSpeed: 12
-      fireRate: 15.887138
-      sustainedDps: 90
-      rammingPower: 1.3
-      healthCap: 413.37827
-      healthRegen: 16.978031
-      energyCap: 503.6423
-      energyRegen: 72.739525
-      moveSpeed: 6.748317
-      turnSpeed: 113.16218
-      gemCap: 324.84265
-      peopleCap: 55.481323
-    componentMass: 21.213142
-    lockedInUpgradeTree: 0
-  - chassisId: CosmicShark_19
-    upgradeTreeShipName: Ionfin
-    prefab: {fileID: 1071969896123045279, guid: 062b5f68b11a06f4188cff1a634ac457, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ad8fb22379636a04488054124baf248c, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ad8fb22379636a04488054124baf248c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: c2236cee793acbe4b9d391afc1e601a6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: afa2440d01a08fb48b526ee32ed2e67e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 12bcd5ac33119f64dbe608223d3a2feb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f183d6c37a9d2374ba74d6f2f51a7748, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ad8fb22379636a04488054124baf248c, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ad8fb22379636a04488054124baf248c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: c2236cee793acbe4b9d391afc1e601a6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: afa2440d01a08fb48b526ee32ed2e67e, type: 3}
-    - variantName: Yellow
-      team: 4
-      sprite: {fileID: 21300000, guid: 12bcd5ac33119f64dbe608223d3a2feb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: f183d6c37a9d2374ba74d6f2f51a7748, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 511.40204
-    powerScoreAtMaxLevel: 3246.0664
-    powerScoreBreakdown:
-      offense: 76.45608
-      defense: 83.49261
-      energy: 224.21747
-      mobility: 75.44116
-      capacity: 83.651085
-      firePower: 16.593771
-      bulletSpeed: 12
-      fireRate: 24.562305
-      sustainedDps: 67.5
-      rammingPower: 1.3
-      healthCap: 80.19873
-      healthRegen: 3.2938766
-      energyCap: 209.1631
-      energyRegen: 15.054368
-      moveSpeed: 6.841161
-      turnSpeed: 60
-      gemCap: 68.730934
-      peopleCap: 14.920149
-    powerScoreBreakdownAtShipLevel:
-      offense: 103.04985
-      defense: 448.86414
-      energy: 650.3049
-      mobility: 129.04697
-      capacity: 402.43362
-      firePower: 33.187542
-      bulletSpeed: 12
-      fireRate: 24.562305
-      sustainedDps: 135
-      rammingPower: 1.3
-      healthCap: 431.15594
-      healthRegen: 17.708189
-      energyCap: 594.97864
-      energyRegen: 55.32621
-      moveSpeed: 7.446967
-      turnSpeed: 110
-      gemCap: 344.6594
-      peopleCap: 57.774223
-    componentMass: 20.670462
+      healthRegen: 13.688242
+      energyCap: 446.42636
+      energyRegen: 50.63464
+      moveSpeed: 4.918473
+      turnSpeed: 82.33697
+      gemCap: 360.66156
+      peopleCap: 68.745026
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red
@@ -2398,4 +2608,3 @@ MonoBehaviour:
     materials:
     - {fileID: 2100000, guid: d5233a65442c5bd498f0818d59e0c59f, type: 2}
   upgradeCardDeck: {fileID: 0}
-  TotalComponentMass: 6.673217

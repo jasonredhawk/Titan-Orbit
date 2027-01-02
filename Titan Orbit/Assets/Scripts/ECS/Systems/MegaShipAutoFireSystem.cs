@@ -27,20 +27,34 @@ namespace TitanOrbit.ECS
     /// friendly ship. Cannon lasers also acquire asteroids (lowest priority) so a
     /// destroyed rock does not leave the beam stuck. Projectile guns track the
     /// cursor in front of the nose while thrusting and while gliding, and park
-    /// forward when that point is behind. Asteroid locks for those guns still
-    /// require <see cref="TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids"/>, and
-    /// only on a hull that is not already tracking the cursor. That flag is
+    /// forward when that point is behind. While a player holds Shift every gun and
+    /// laser is on the mouse instead, or picks targets if
+    /// <see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>
+    /// is on. Projectile asteroid locks still require
+    /// <see cref="TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids"/>. That flag is
     /// published on the dedicated server (WebGL does not aim locally).
     /// Gun, cannon, missile, and sniper mounts on every Titan hull share this order.
     /// <para>
-    /// Each gun searches from its own muzzle when Fire is pressed. A projectile
-    /// enemy lock sticks — a closer ship will not steal it. Cannon locks
-    /// retarget when another ship, pad, or moon is closer by
-    /// <see cref="CannonLaserMath.CombatRetargetHysteresis"/>, and the barrel
-    /// slews onto it. An asteroid lock does not stick against an enemy. If the
-    /// target dies or leaves range, the barrel grabs the next closest enemy,
-    /// then a rock. Releasing Fire clears locks so
-    /// the next press re-acquires (to switch off a still-valid target).
+    /// Each gun searches from its own muzzle when Fire is pressed, or as soon as a
+    /// player holds Shift so the client can show the targets before the first shot
+    /// (<c>MegaShipTargetReticles</c>). A projectile
+    /// enemy lock sticks — a closer ship will not steal it. A gun's asteroid lock
+    /// does not stick against an enemy. If a gun's target dies or leaves range, it
+    /// grabs the next closest enemy, then a rock. Releasing Fire (and Shift) clears
+    /// locks so the next press re-acquires (to switch off a still-valid target).
+    /// </para>
+    /// <para>
+    /// A player's cannon laser stays on its target while Fire is held, ship, pad, moon
+    /// or rock. Nothing closer replaces it. Out of range the beam is off and comes back
+    /// when the same target does. When that target dies the barrel picks the next
+    /// closest one, still on the same press. Letting go of Fire and pressing again
+    /// switches off a living target
+    /// (<see cref="MegaShipAutoAimSlotElement.LaserPress"/>). Holding Shift to aim by
+    /// mouse drops that rule: the lasers burn what is near the mouse line. AI titans never let go
+    /// on purpose, so their lasers also retarget when another ship, pad, or moon is
+    /// closer by <see cref="CannonLaserMath.CombatRetargetHysteresis"/>.
+    /// </para>
+    /// <para>
     /// If a gun finds nothing, it fires along hull forward until someone enters range.
     /// Aim points are lead intercepts from <see cref="MegaShipLeadAim"/> — target velocity
     /// minus this hull's velocity — so inherited <c>shipVel</c> on the bullet does not
@@ -51,15 +65,17 @@ namespace TitanOrbit.ECS
     /// </para>
     /// <para>
     /// [TITAN-ORBIT] MEGAs have no overdrive. <see cref="ShipInput.Overdrive"/> (Shift)
-    /// locks hull heading and points every gun and cannon at the mouse
-    /// world point (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>).
-    /// Cannons in that cone use the same hysteresis as free aim.
-    /// With Shift up, projectile guns use the regular-ship point rule: they track
-    /// that point while it is in front of the nose, thrusting or gliding, and
-    /// park forward when the cursor is behind.
-    /// Cannon lasers are the exception — they keep auto-aim while Fire is held,
-    /// stopped or moving, and aim at the cursor only while Shift is held.
-    /// Fire is still required to shoot.
+    /// locks hull heading and, with the GameManager checkbox on, hands every gun
+    /// to the auto-aim above (<see cref="MegaShipWeaponAim.IsShiftAutoAim"/>).
+    /// With the checkbox off it puts every barrel, lasers included, on the mouse world
+    /// point (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>)
+    /// through a full circle (<see cref="MegaShipWeaponAim.IsPointAim"/>).
+    /// With Shift up projectile guns use the regular-ship point rule: they track that
+    /// point while it is in front of the nose, thrusting or gliding, and park forward
+    /// when it is behind, and cannon lasers auto-aim. Fire is always required to shoot.
+    /// An AI titan sets the same bit with a flight heading in
+    /// <see cref="ShipInput.MovePlanarDir"/>, and is on the point its brain chose
+    /// whatever the checkbox says.
     /// </para>
     /// Map size comes from <see cref="MapStateSingleton"/>. Distances use
     /// <see cref="ToroidalMapEcs.ToroidalDistance"/>.
@@ -103,7 +119,7 @@ namespace TitanOrbit.ECS
                 ComponentType.ReadOnly<LocalTransform>());
         }
 
-        /// <summary>Refresh sticky auto-aim while the owner holds Fire. Does not spawn bullets.</summary>
+        /// <summary>Refresh sticky auto-aim while the owner holds Fire or Shift. Does not spawn bullets.</summary>
         protected override void OnUpdate()
         {
             if (TitanOrbitDebugFlags.DisableMegaShipAutoFire)
@@ -141,16 +157,16 @@ namespace TitanOrbit.ECS
                 if (!EntityManager.GetComponentData<MegaShipState>(megas[i]).IsMega)
                     continue;
 
-                // Shift = heading lock + mouse-aim all MEGA guns (no overdrive on MEGAs).
-                // With Shift up, projectile guns track the cursor in front of the
-                // nose while moving and while stopped. Cannon lasers stay on
-                // auto-aim and are not part of that.
-                bool ownerShift = IsOwnerShiftHeld(megas[i]);
-                bool wantsFire = OwnerWantsFire(megas[i]);
+                // Player Shift = heading lock with every barrel on the mouse, or on
+                // auto-aim when the GameManager checkbox is on. With Shift up, projectile
+                // guns track the cursor in front of the nose while moving and while
+                // stopped, and cannon lasers auto-aim while Fire is held.
+                bool pointAim = IsPointAim(megas[i]);
+                bool wantsLocks = OwnerWantsLocks(megas[i]);
                 bool idleMouseAim = IsIdleMouseAim(megas[i]);
-                if (!wantsFire && !ownerShift && !idleMouseAim)
+                if (!wantsLocks && !pointAim && !idleMouseAim)
                 {
-                    ClearAimSlots(megas[i]);
+                    ClearAimSlots(megas[i], IsLaserPressHeld(megas[i]));
                     continue;
                 }
 
@@ -172,7 +188,6 @@ namespace TitanOrbit.ECS
             bool planetsLoaded = false;
 
             bool debugAsteroids = TitanOrbitDebugFlags.MegaShipsAutoFireAsteroids;
-            bool projectileAutoAim = TitanOrbitDebugFlags.MegaShipProjectileAutoAim;
             NativeArray<Entity> asteroidEntities = default;
             NativeArray<AsteroidState> asteroidStates = default;
             NativeArray<LocalTransform> asteroidXfs = default;
@@ -229,16 +244,20 @@ namespace TitanOrbit.ECS
                     out _, out _, out _,
                     out _, out float familyBulletSpeed, out float familyBulletRange);
 
-                bool ownerShift = IsOwnerShiftHeld(mega);
-                bool ownerWantsFire = OwnerWantsFire(mega);
+                bool pointAim = IsPointAim(mega);
+                bool ownerWantsLocks = OwnerWantsLocks(mega);
+                // A player's lasers keep a living target while Fire is held.
+                bool laserPressHeld = IsLaserPressHeld(mega);
                 bool idleProjectiles = false;
+                // [TITAN-ORBIT] Player Shift hands the projectile guns to auto-aim
+                // when the GameManager checkbox allows it.
+                bool autoProjectiles = IsShiftAutoAim(mega);
 
-                // --- Shift: every Titan barrel looks at the mouse ---
-                // [TITAN-ORBIT] Owner Shift is the MEGA "strafe / lock heading" mode.
-                // Projectile auto-locks clear so releasing Shift re-acquires.
+                // --- Shift or AI titan: every barrel looks at one aim point ---
+                // Projectile auto-locks clear so leaving this mode re-acquires.
                 // Cannon lasers keep a sticky cone lock — wiping it every tick
                 // re-focused the beam and restarted the hum.
-                if (ownerShift)
+                if (pointAim)
                 {
                     ClearProjectileAimSlots(mega);
                     AimUnoccupiedMountsAtMouse(mega, xf, mounts, gunners, in arm, mapW, mapH, dt);
@@ -270,17 +289,17 @@ namespace TitanOrbit.ECS
                         ParkMountsHullForward(xf, mounts, gunners, dt, skipCannons: true);
                     }
 
-                    if (!ownerWantsFire)
+                    if (!ownerWantsLocks)
                     {
-                        ClearCannonAimSlots(mega);
+                        ClearCannonAimSlots(mega, laserPressHeld);
                         continue;
                     }
                 }
 
-                if (!ownerWantsFire)
+                if (!ownerWantsLocks)
                 {
                     // Next Fire press must search again — do not keep a lock across a release.
-                    ClearAutoAimTargetSlots(mega);
+                    ClearAutoAimTargetSlots(mega, laserPressHeld);
                     continue;
                 }
 
@@ -319,7 +338,7 @@ namespace TitanOrbit.ECS
                     }
                 }
 
-                if (!heal && ((debugAsteroids && projectileAutoAim) || cannonsWantAsteroids) && !asteroidsLoaded)
+                if (!heal && ((debugAsteroids && autoProjectiles) || cannonsWantAsteroids) && !asteroidsLoaded)
                 {
                     asteroidEntities = _asteroidQuery.ToEntityArray(Allocator.Temp);
                     asteroidStates = _asteroidQuery.ToComponentDataArray<AsteroidState>(Allocator.Temp);
@@ -327,9 +346,9 @@ namespace TitanOrbit.ECS
                     asteroidsLoaded = true;
                 }
 
-                if (ownerShift)
+                if (pointAim)
                 {
-                    // Shift still aims the barrels at the mouse. Cannon locks inside
+                    // The barrels are already on the aim point. Cannon locks inside
                     // the cone retarget with the same hysteresis as free aim.
                     for (int m = 0; m < mountCount; m++)
                     {
@@ -349,8 +368,8 @@ namespace TitanOrbit.ECS
                         var mount = mounts[m];
                         float3 muzzle = ResolveMuzzle(xf, mount);
                         float3 barrelFwd = MegaShipWeaponAim.GetBarrelForward(in xf, in mount);
-                        // Cone follows the cursor. The barrel slews, so its forward
-                        // lags the point the player is actually aiming at.
+                        // Cone follows the aim point. The barrel slews, so its forward
+                        // lags the point that is actually being aimed at.
                         float3 coneFwd = barrelFwd;
                         if (EntityManager.HasComponent<ShipInput>(mega)
                             && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
@@ -409,6 +428,15 @@ namespace TitanOrbit.ECS
 
                     if (isCannon)
                     {
+                        // This press holds a living target. Do not search again.
+                        if (laserPressHeld
+                            && TryHoldLaserPress(
+                                mega, ship.Team, heal, muzzle, mapW, mapH, moonElapsed, ref slot))
+                        {
+                            aims[m] = slot;
+                            continue;
+                        }
+
                         if (!TryUpdateCannonAim(
                                 mega, ship.Team, heal, muzzle, barrelFwd, acquireRange,
                                 mapW, mapH, moonElapsed, coneLock: false, in slot,
@@ -424,16 +452,19 @@ namespace TitanOrbit.ECS
                         }
                         else
                         {
+                            // Fire commits the target. A Shift preview stays free to change.
+                            if (laserPressHeld)
+                                cannonAim.LaserPress = MegaShipAutoAimSlotElement.LaserPressLocked;
                             aims[m] = cannonAim;
                         }
 
                         continue;
                     }
 
-                    // Projectile auto-aim is optional. Off parks the barrel on the
-                    // nose (Target = this hull) so the slew below snaps it forward.
-                    // Lasers already continued above. Shift mouse-aim never reaches here.
-                    if (!projectileAutoAim)
+                    // Projectile guns search only while the player holds Shift. Otherwise
+                    // the barrel parks on the nose (Target = this hull) so the slew below
+                    // snaps it forward. Lasers already continued above.
+                    if (!autoProjectiles)
                     {
                         aims[m] = new MegaShipAutoAimSlotElement
                         {
@@ -714,8 +745,8 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Drop projectile auto-locks only. Cannon laser slots stay so Shift
-        /// mouse-aim does not wipe a live cone lock every tick.
+        /// Drop projectile auto-locks only. Cannon laser slots stay so aiming the
+        /// guns at a point does not wipe a live laser lock every tick.
         /// </summary>
         void ClearProjectileAimSlots(Entity mega)
         {
@@ -760,31 +791,34 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Drop sticky target entities only. Gunner yaw is left alone (Shift mouse-aim
-        /// still writes those slots). Next Fire press searches again.
+        /// Drop sticky target entities only. Gunner yaw is left alone (point aim still
+        /// writes those slots). Next Fire press searches again.
+        /// <paramref name="keepLaserPress"/> leaves the laser targets of a Fire press
+        /// that is still down.
         /// </summary>
-        void ClearAutoAimTargetSlots(Entity mega)
+        void ClearAutoAimTargetSlots(Entity mega, bool keepLaserPress)
         {
             if (!EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega))
                 return;
 
             var aims = EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega);
             for (int i = 0; i < aims.Length; i++)
+            {
+                if (keepLaserPress && aims[i].LaserPress != MegaShipAutoAimSlotElement.LaserPressFree)
+                    continue;
                 aims[i] = default;
+            }
         }
 
         /// <summary>
         /// Drop all sticky locks and clear ghosted aim so clients park barrels on the hull.
         /// Next Fire press runs a fresh per-muzzle search.
+        /// <paramref name="keepLaserPress"/> leaves the laser targets of a Fire press
+        /// that is still down.
         /// </summary>
-        void ClearAimSlots(Entity mega)
+        void ClearAimSlots(Entity mega, bool keepLaserPress)
         {
-            if (EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega))
-            {
-                var aims = EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega);
-                for (int i = 0; i < aims.Length; i++)
-                    aims[i] = default;
-            }
+            ClearAutoAimTargetSlots(mega, keepLaserPress);
 
             if (!EntityManager.HasBuffer<MegaShipGunnerSlotElement>(mega))
                 return;
@@ -837,7 +871,8 @@ namespace TitanOrbit.ECS
             {
                 var other = EntityManager.GetComponentData<ShipState>(target);
                 if (other.IsDead || other.Team == TeamId.None
-                    || (heal ? other.Team != ownerTeam : other.Team == ownerTeam))
+                    || (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
+                    || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
                 {
                     aim = default;
                     return false;
@@ -990,7 +1025,8 @@ namespace TitanOrbit.ECS
                             if (other.Team != ownerTeam)
                                 continue;
                         }
-                        else if (other.Team == ownerTeam)
+                        else if (other.Team == ownerTeam
+                                 || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, ships[i], other.Team))
                             continue;
 
                         // Acquire on current position (who is closest now). Lead is applied after.
@@ -1131,10 +1167,88 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// True while a player's Fire press is still down on this titan, so its lasers
+        /// may not leave a living target. False for AI titans.
+        /// </summary>
+        bool IsLaserPressHeld(Entity mega)
+        {
+            return EntityManager.HasComponent<ShipInput>(mega)
+                && !EntityManager.HasComponent<BotShipBrain>(mega)
+                && EntityManager.GetComponentData<ShipInput>(mega).IsFireDown();
+        }
+
+        /// <summary>
+        /// Keeps the target this Fire press already chose. Range is not checked: the
+        /// burn stops outside acquire range and resumes on the same target.
+        /// False when this press holds no target: none found yet, or the last one is
+        /// dead, captured or gone. The slot is then empty and the caller searches.
+        /// Map size from <see cref="MapStateSingleton"/>.
+        /// </summary>
+        bool TryHoldLaserPress(
+            Entity self,
+            TeamId ownerTeam,
+            bool heal,
+            float3 from,
+            float mapW,
+            float mapH,
+            double moonElapsed,
+            ref MegaShipAutoAimSlotElement slot)
+        {
+            if (slot.LaserPress == MegaShipAutoAimSlotElement.LaserPressFree)
+                return false;
+
+            if (slot.LaserPress == MegaShipAutoAimSlotElement.LaserPressLocked
+                && TryGetLaserSubjectAim(
+                    self, ownerTeam, heal, from, mapW, mapH, moonElapsed, in slot, out float3 aim))
+            {
+                WriteHitscanAim(aim, from, mapW, mapH, ref slot);
+                return true;
+            }
+
+            // Target gone. Search again this tick, with no new Fire press needed.
+            slot = default;
+            return false;
+        }
+
+        /// <summary>
+        /// Current point of a laser target that can still be burned, at any distance:
+        /// a living ship, the same pad or moon, or an unmined rock.
+        /// </summary>
+        bool TryGetLaserSubjectAim(
+            Entity self,
+            TeamId ownerTeam,
+            bool heal,
+            float3 from,
+            float mapW,
+            float mapH,
+            double moonElapsed,
+            in MegaShipAutoAimSlotElement slot,
+            out float3 aim)
+        {
+            if (TryMeasureCannonCombat(
+                    self, ownerTeam, heal, from, default, float.MaxValue, mapW, mapH, moonElapsed,
+                    coneLock: false, in slot, out _, out aim, out _))
+                return true;
+
+            Entity target = slot.Target;
+            if (heal
+                || !IsAsteroidLock(target)
+                || !EntityManager.HasComponent<AsteroidState>(target)
+                || !EntityManager.HasComponent<LocalTransform>(target)
+                || !EntityManager.GetComponentData<AsteroidState>(target).IsAliveForCombat)
+                return false;
+
+            aim = EntityManager.GetComponentData<LocalTransform>(target).Position;
+            return true;
+        }
+
+        /// <summary>
         /// Cannon lock for this tick. Enemy ships, pads, and the moon compete by
         /// distance. The current combat subject is kept until another is closer
         /// by <see cref="CannonLaserMath.CombatRetargetHysteresis"/>, or it leaves
         /// acquire range. Asteroids are used only when no combat subject is in range.
+        /// A player holding Fire only gets here while the press holds no living
+        /// target (<see cref="TryHoldLaserPress"/>).
         /// </summary>
         bool TryUpdateCannonAim(
             Entity self,
@@ -1175,7 +1289,8 @@ namespace TitanOrbit.ECS
                     if (ships[i] == self)
                         continue;
                     var other = shipStates[i];
-                    if (other.IsDead || other.Team == TeamId.None || other.Team == ownerTeam)
+                    if (other.IsDead || other.Team == TeamId.None || other.Team == ownerTeam
+                        || TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, ships[i], other.Team))
                         continue;
                     float3 pos = MegaShipCombatAim.GetAimPoint(EntityManager, ships[i], shipXfs[i]);
                     if (!PassesRangeAndCone(from, barrelFwd, pos, acquireRange, mapW, mapH, coneLock))
@@ -1316,7 +1431,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// True when <paramref name="current"/> is still a living combat subject
-        /// inside acquire range (and the cone, when Shift is aiming).
+        /// inside acquire range (and the cone, during point aim).
         /// </summary>
         bool TryMeasureCannonCombat(
             Entity self,
@@ -1349,6 +1464,8 @@ namespace TitanOrbit.ECS
                     return false;
                 if (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
                     return false;
+                if (TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
+                    return false;
                 float3 pos = MegaShipCombatAim.GetAimPoint(
                     EntityManager, target, EntityManager.GetComponentData<LocalTransform>(target));
                 if (!PassesRangeAndCone(from, barrelFwd, pos, acquireRange, mapW, mapH, coneLock))
@@ -1376,16 +1493,16 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Owner Fire, ignoring the press while the hull is in a planet orbit ring
-        /// or fully landed on a gem moon (weapons stay locked — same gate as Phase B).
+        /// Owner Fire, or a player's Shift, ignoring both while the hull is
+        /// fully landed on a gem moon (weapons stay locked — same gate as
+        /// Phase B). Shift alone only aims. Phase B still waits for Fire.
         /// </summary>
-        bool OwnerWantsFire(Entity mega)
+        bool OwnerWantsLocks(Entity mega)
         {
-            if (!EntityManager.HasComponent<ShipInput>(mega)
-                || !EntityManager.GetComponentData<ShipInput>(mega).Fire.IsSet)
+            if (!EntityManager.HasComponent<ShipInput>(mega))
                 return false;
-            if (EntityManager.HasComponent<ShipOrbitState>(mega)
-                && EntityManager.GetComponentData<ShipOrbitState>(mega).InOrbitRing)
+            var input = EntityManager.GetComponentData<ShipInput>(mega);
+            if (!input.IsFireDown() && !MegaShipWeaponAim.IsShiftAutoAim(in input))
                 return false;
             if (ShipMoonDockState.IsFullyLandedOnMoon(EntityManager, mega))
                 return false;
@@ -1393,17 +1510,25 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True while the MEGA owner holds Shift. Reuses <see cref="ShipInput.Overdrive"/>
-        /// as the heading-lock / mouse-aim flag — MEGAs never apply overdrive burst.
+        /// True while a player holds Shift on this MEGA and the GameManager checkbox
+        /// lets that auto-target. Reuses <see cref="ShipInput.Overdrive"/>
+        /// as the heading-lock / auto-aim flag — MEGAs never apply overdrive burst.
         /// </summary>
-        bool IsOwnerShiftHeld(Entity mega)
+        bool IsShiftAutoAim(Entity mega)
         {
             return EntityManager.HasComponent<ShipInput>(mega)
-                && EntityManager.GetComponentData<ShipInput>(mega).Overdrive;
+                && MegaShipWeaponAim.IsShiftAutoAim(EntityManager.GetComponentData<ShipInput>(mega));
+        }
+
+        /// <summary>True while Shift or an AI brain holds every barrel on one aim point.</summary>
+        bool IsPointAim(Entity mega)
+        {
+            return EntityManager.HasComponent<ShipInput>(mega)
+                && MegaShipWeaponAim.IsPointAim(EntityManager.GetComponentData<ShipInput>(mega));
         }
 
         /// <summary>
-        /// True when Shift is up. Projectile guns may track the cursor while the
+        /// True while Shift is up. Projectile guns may track the cursor while the
         /// hull is thrusting or gliding. The cursor may still be behind the nose —
         /// callers park in that case. Cannon lasers are not part of this.
         /// </summary>
@@ -1411,14 +1536,16 @@ namespace TitanOrbit.ECS
         {
             if (!EntityManager.HasComponent<ShipInput>(mega))
                 return false;
-            return !EntityManager.GetComponentData<ShipInput>(mega).Overdrive;
+            return MegaShipWeaponAim.IsCursorAim(EntityManager.GetComponentData<ShipInput>(mega));
         }
 
         /// <summary>
         /// Drops cannon locks and ghosted aim when Fire is up while the hull is
         /// stopped. Projectile mouse-aim written earlier this tick is left alone.
+        /// <paramref name="keepLaserPress"/> hides the beams but leaves the targets of
+        /// a Fire press that is still down (weapons are locked while landed).
         /// </summary>
-        void ClearCannonAimSlots(Entity mega)
+        void ClearCannonAimSlots(Entity mega, bool keepLaserPress)
         {
             var mounts = EntityManager.HasBuffer<ShipWeaponMountElement>(mega)
                 ? EntityManager.GetBuffer<ShipWeaponMountElement>(mega)
@@ -1436,6 +1563,8 @@ namespace TitanOrbit.ECS
                 {
                     if (!mounts.IsCreated || i >= mounts.Length
                         || !ShipWeaponKind.IsCannonLaser(mounts[i], gunners, i))
+                        continue;
+                    if (keepLaserPress && aims[i].LaserPress != MegaShipAutoAimSlotElement.LaserPressFree)
                         continue;
                     aims[i] = default;
                 }

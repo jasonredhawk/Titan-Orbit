@@ -51,6 +51,15 @@ namespace TitanOrbit.Data
                 "ShipFamilyDefinition.planetaryDefense instead. Leave empty to use the family " +
                 "definition's recipe, then Resources/PlanetaryDefenseConfig.")]
             public PlanetaryDefenseConfig defenseConfig;
+
+            /// <summary>
+            /// True when the designer took the whole family out of the game. The row stays, because
+            /// planets and ships remember a family by its place in this list. Neutral planets just
+            /// never get it (<see cref="PlanetShipFamilyAssignment.DrawNeutralFamilyConfigIndex"/>).
+            /// </summary>
+            [Tooltip("Ticked = no planet gets this family. The Ship Families screen has a switch for it. "
+                + "Does nothing on the first row, because every team starts with that family.")]
+            public bool leaveOut;
         }
 
         [Tooltip("Ordered list: index 0 = home planet family, index 1 = planet 1, etc.")]
@@ -291,14 +300,56 @@ namespace TitanOrbit.Data
         /// <summary>Number of captured-planet families (excludes home entry at index 0).</summary>
         public int GetNonHomeFamilyCount() => families == null ? 0 : Mathf.Max(0, families.Count - 1);
 
+        /// <summary>
+        /// True when players can meet this family in a match. The home family (index 0) always is,
+        /// because every team starts with it.
+        /// </summary>
+        /// <param name="configIndex">Index into <see cref="families"/>.</param>
+        public bool IsFamilyInGame(int configIndex)
+        {
+            if (families == null || configIndex < 0 || configIndex >= families.Count)
+                return false;
+            return configIndex == 0 || families[configIndex] == null || !families[configIndex].leaveOut;
+        }
+
+        /// <summary>How many families neutral planets can get: all but home and the excluded ones.</summary>
+        public int GetNeutralFamilyCount()
+        {
+            int count = 0;
+            for (int i = 1; families != null && i < families.Count; i++)
+            {
+                if (IsFamilyInGame(i))
+                    count++;
+            }
+
+            return count;
+        }
+
+        /// <summary>
+        /// Config index of the n-th family neutral planets can get. Excluded families are stepped
+        /// over, so the others keep their own index.
+        /// </summary>
+        /// <param name="ordinal">0 up to <see cref="GetNeutralFamilyCount"/>.</param>
+        /// <returns>The config index, or the home family when there is no such family.</returns>
+        public int GetNeutralFamilyConfigIndex(int ordinal)
+        {
+            for (int i = 1; families != null && i < families.Count; i++)
+            {
+                if (IsFamilyInGame(i) && ordinal-- == 0)
+                    return i;
+            }
+
+            return GetHomeFamilyConfigIndex();
+        }
+
         /// <summary>Wraps a procedural ordinal into a non-home config index (1-based slot).</summary>
         public int GetNonHomeFamilyConfigIndex(int ordinal)
         {
             // --- Compute value ---
-            int nonHomeCount = GetNonHomeFamilyCount();
+            int nonHomeCount = GetNeutralFamilyCount();
             if (nonHomeCount <= 0)
                 return GetHomeFamilyConfigIndex();
-            return 1 + (Mathf.Abs(ordinal) % nonHomeCount);
+            return GetNeutralFamilyConfigIndex(Mathf.Abs(ordinal) % nonHomeCount);
         }
 
         /// <summary>Chassis ID at the ladder slot for this planet's resolved ship family.</summary>

@@ -29,8 +29,9 @@ namespace TitanOrbit.ECS
     /// cursor barrel, then steps. Empty mount buffer = unarmed.
     /// </para>
     /// <para>
-    /// [TITAN-ORBIT] Ships cannot fire while <see cref="ShipOrbitState.InOrbitRing"/> is true —
-    /// orbit rings are movement / people-transport / tractor zones only. The same lock applies
+    /// [TITAN-ORBIT] Ships may fire from a planet's orbit ring. The trigger takes them out of
+    /// orbit (<see cref="ShipPhysicsDriveLogic"/>) and restarts the troop wait
+    /// (<see cref="PeopleTransportDispatchSystem"/>). Guns are locked only
     /// while <see cref="ShipMoonDockState.IsFullyLanded"/>: a muzzle inside the moon body
     /// would spawn a bolt that dies on the first segment and only show the impact flash.
     /// </para>
@@ -45,6 +46,9 @@ namespace TitanOrbit.ECS
     /// </para>
     /// Broadcasts <see cref="BulletSpawnRpc"/> / <see cref="BulletHitRpc"/> via
     /// <see cref="BulletNetNotify"/>. Damage is server-only. Not Burst-compiled — managed notify.
+    /// Each spawned projectile also shoves the firing hull opposite that bolt's
+    /// muzzle via <see cref="ShipBulletRecoilApply"/> (damage / movement mass), and any
+    /// bullet that hits a ship pushes that hull along the bullet's travel.
     /// </summary>
     // [ECS/DOTS] ShipPhysicsDriveSystem lives in PredictedFixedStepSimulationSystemGroup — cannot
     // UpdateAfter that sibling type from SimulationSystemGroup (Unity warns and ignores the attribute).
@@ -85,6 +89,16 @@ namespace TitanOrbit.ECS
         static byte s_TroopSeatId;
         static float s_TroopHealthAfter = -1f;
         static uint s_TroopSequence;
+
+        /// <summary>Hull the last resolved hit pushed (0 = none), for the hit packet.</summary>
+        static int s_ShipPushNetworkId;
+        /// <summary>Velocity that push added.</summary>
+        static float3 s_ShipPush;
+        /// <summary>
+        /// First tick that flies with a push made this tick. Bullets run after the flight
+        /// step, so that is the next one.
+        /// </summary>
+        static uint s_ShipPushTick;
 
         /// <summary>Throttles expensive shield-sphere rebuilds.</summary>
         static int s_DroneHitRebuildCounter;
@@ -207,6 +221,13 @@ namespace TitanOrbit.ECS
             double moonElapsed = SystemAPI.TryGetSingleton<NetworkTime>(out var networkTime)
                 ? PlanetGemMoonOrbitClock.GetElapsedSeconds(networkTime, hz, includeTickFraction: false)
                 : serverElapsed;
+            s_ShipPushTick = 0;
+            if (networkTime.ServerTick.IsValid)
+            {
+                NetworkTick pushTick = networkTime.ServerTick;
+                pushTick.Increment();
+                s_ShipPushTick = pushTick.TickIndexForValidTick;
+            }
 
             // [TITAN-ORBIT] Map size for toroidal unwrap during swept collision tests.
             // Missing size = skip this tick (do not invent 1000×1000).
@@ -357,7 +378,7 @@ namespace TitanOrbit.ECS
                     continue;
 
                 // --- Per-barrel ready delay (each barrel counts down its own shot) ---
-                // [TITAN-ORBIT] The delay keeps ticking in orbit, while shocked, and while
+                // [TITAN-ORBIT] The delay keeps ticking while landed, while shocked, and while
                 // Fire is up, so a square can be full before the next legal shot.
                 // It does not spend hull energy. A shot spends energy only when it fires.
                 ShipWeaponFireLogic.TickMountCooldowns(mounts, dt);
@@ -367,17 +388,17 @@ namespace TitanOrbit.ECS
                 bool ownerShocked = SystemAPI.HasComponent<ShipElectricShockState>(entity) &&
                                     SystemAPI.GetComponentRO<ShipElectricShockState>(entity).ValueRO
                                         .IsActive(serverElapsed);
-                bool ownerInOrbit = SystemAPI.HasComponent<ShipOrbitState>(entity) &&
-                                    SystemAPI.GetComponentRO<ShipOrbitState>(entity).ValueRO.InOrbitRing;
                 // Fully landed hulls sit on the moon body. A shot from there dies at the
                 // muzzle and only the impact flash shows. Takeoff clears IsFullyLanded.
                 bool ownerLandedOnMoon = SystemAPI.HasComponent<ShipMoonDockState>(entity) &&
                                          SystemAPI.GetComponentRO<ShipMoonDockState>(entity).ValueRO.IsFullyLanded;
-                bool ownerMayFire = input.ValueRO.Fire.IsSet && !ownerShocked && !ownerInOrbit && !ownerLandedOnMoon;
+                // Held, not "pressed this tick": a client under 60 FPS skips commands.
+                bool fireDown = input.ValueRO.IsFireDown();
+                bool ownerMayFire = fireDown && !ownerShocked && !ownerLandedOnMoon;
 
-                // The square fills on its own timer even when Fire is up, in orbit, or shocked.
+                // The square fills on its own timer even when Fire is up, landed, or shocked.
                 // Only the shot is blocked.
-                if (!isMega && !input.ValueRO.Fire.IsSet)
+                if (!isMega && !fireDown)
                 {
                     if (weaponState.ValueRO.LastFiredMountIndex >= 0)
                         weaponState.ValueRW.LastFiredMountIndex = -1;
@@ -493,34 +514,22 @@ namespace TitanOrbit.ECS
                     planned.Damage = TeamCommandRoleRules.ScaleFirePower(planned.Damage, topKiller);
                     int mountIdx = planned.MountIndex;
                     var mount = mounts[mountIdx];
-                    var fireMount = mount;
                     float interceptDistance = 0f;
-                    bool aimedAtCursor = false;
                     float3 mousePoint = default;
-                    if (pointGuns
+                    // Shared aim: Point-mode cursor yaw lives in ShipBulletFireAim so
+                    // server bullets and client recoil prediction use the same ray.
+                    ShipBulletFireAim.ResolveRegular(
+                        in transform.ValueRO, in input.ValueRO, in mount, pointGuns, mapW, mapH,
+                        out var fireMount, out float3 fireOrigin, out float3 fireForward);
+
+                    bool aimedAtCursor = pointGuns
                         && MegaShipWeaponAim.TryGetOwnerMouseAimPoint(
                             in transform.ValueRO, in input.ValueRO, out mousePoint)
                         && MegaShipWeaponAim.IsInFrontOfHull(
                             in transform.ValueRO, mousePoint, mapW, mapH)
                         && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
-                            in transform.ValueRO, in fireMount, in input.ValueRO, mapW, mapH,
-                            out float3 toCursor))
-                    {
-                        MegaShipWeaponAim.RotateMountTowardWorldDir(
-                            in transform.ValueRO, ref fireMount, toCursor, 0f);
-                        fireMount.DirectionAngleDeg = 0f;
-                        aimedAtCursor = true;
-                    }
-
-                    ResolveFirePose(transform.ValueRO, in fireMount, out float3 fireOrigin, out float3 fireForward);
-                    if (aimedAtCursor && !ShotLeavesForward(in transform.ValueRO, fireForward))
-                    {
-                        fireMount = mount;
-                        aimedAtCursor = false;
-                        ResolveFirePose(
-                            transform.ValueRO, in fireMount, out fireOrigin, out fireForward);
-                    }
-
+                            in transform.ValueRO, in mount, in input.ValueRO, mapW, mapH, out _)
+                        && ShipBulletFireAim.ShotLeavesForward(in transform.ValueRO, fireForward);
                     if (aimedAtCursor)
                     {
                         float3 toMouse = ToroidalMapEcs.ShortestOffsetXZ(
@@ -532,7 +541,7 @@ namespace TitanOrbit.ECS
                     }
 
                     float fireRateMul = SpawnAndCollideShipBullet(
-                        ref state, ref ecb, bulletEntity, mountIdx,
+                        ref state, ref ecb, bulletEntity, entity, mountIdx,
                         fireOrigin, fireForward, planned.Damage,
                         weaponCfg.ValueRO, in fireMount, bankIndex, firePowerExtras,
                         categoryUpgradeScale, shipVel,
@@ -566,18 +575,21 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// MEGA Phase B: same <see cref="ResolveFirePose"/> + <see cref="SpawnAndCollideShipBullet"/>
         /// as regular hulls (barrel origin + barrel forward). Only the MEGA owner may fire.
-        /// Owner Shift aims each muzzle at the mouse point here — not only in
-        /// <see cref="MegaShipAutoFireSystem"/> — so tracers and damage stay on the
-        /// same ray when auto-aim is isolated. With Shift up, projectile shots do
-        /// the same while thrusting and while gliding when the cursor is in front
-        /// of the nose; a shot that would leave backward falls back to the mount.
+        /// With Shift up, each projectile muzzle is aimed at the mouse point here —
+        /// not only in <see cref="MegaShipAutoFireSystem"/> — so tracers and damage
+        /// stay on the same ray when auto-aim is isolated. That holds while thrusting
+        /// and while gliding when the cursor is in front of the nose; a shot that
+        /// would leave backward falls back to the mount. While a player holds Shift,
+        /// shots go to the mouse point, behind the nose included, or leave along the
+        /// barrel auto-aim already turned when the GameManager checkbox is on. An AI
+        /// titan's shots go to the point its brain chose, behind the nose included.
         /// Cannon lasers are not retargeted here. The mouse yaw
         /// is applied to a spawn copy only (mount pose stays independent). A full pool walks gun,
         /// laser, missile, sniper and fires every ready projectile on its own
         /// rate. A short pool still burns lasers, but only the cursor
         /// projectile may shoot, then the cursor steps.
         /// Lead intercept distance from <see cref="MegaShipAutoAimSlotElement"/> (or
-        /// muzzle→mouse while Shift is held) grows <c>MaxDistance</c> so shots are
+        /// muzzle→aim point when a point is steering) grows <c>MaxDistance</c> so shots are
         /// not culled early.
         /// </summary>
         void FireMegaReadyMountsAlongBarrel(
@@ -736,11 +748,11 @@ namespace TitanOrbit.ECS
                 return;
 
             int megaOwnerNet = ghostOwner.NetworkId;
-            bool shiftMouseAim = input.Overdrive;
-            bool idleMouseAim = !shiftMouseAim
-                && MegaShipWeaponAim.TryGetIdleMouseAimPoint(
-                    in transform, in input, mapW, mapH, out _);
-            bool mouseAimShots = shiftMouseAim || idleMouseAim;
+            // Shift auto-targeting leaves both false: auto-aim already turned the mounts.
+            bool pointAim = MegaShipWeaponAim.IsPointAim(in input);
+            bool idleMouseAim = MegaShipWeaponAim.TryGetIdleMouseAimPoint(
+                in transform, in input, mapW, mapH, out _);
+            bool mouseAimShots = pointAim || idleMouseAim;
 
             var aims = state.EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega)
                 ? state.EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega)
@@ -763,7 +775,7 @@ namespace TitanOrbit.ECS
                     ? vfxBankForScale.GetCategoryUpgradeVisualScaleMultiplier(mountBank)
                     : 1f;
 
-                // [TITAN-ORBIT] Presentation overlays Shift mouse-aim on a local copy.
+                // [TITAN-ORBIT] Presentation overlays mouse-aim on a local copy.
                 // AutoFire may be isolated (DisableMegaShipAutoFire) and then bake
                 // LocalRotation stays hull-forward — tracers hit the cursor, sim does not.
                 // Aim on a spawn copy only — do not persist that yaw onto the mount or a
@@ -786,29 +798,19 @@ namespace TitanOrbit.ECS
                     if (titanFamilyBulletRange > 0.5f)
                         fireMount.BulletRange = titanFamilyBulletRange;
                 }
-                var noseMount = fireMount;
-                bool aimedAtCursor = false;
-                if (mouseAimShots
+                // Shared aim: mouse yaw lives in ShipBulletFireAim so recoil kicks
+                // opposite the same barrel ray the bolt actually leaves on.
+                ShipBulletFireAim.ResolveMega(
+                    in transform, in input, in fireMount, mouseAimShots, idleMouseAim,
+                    mapW, mapH, out fireMount, out float3 fireOrigin, out float3 fireForward);
+                bool aimedAtCursor = mouseAimShots
                     && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
-                        in transform, in fireMount, in input, mapW, mapH, out float3 toCursor))
-                {
-                    MegaShipWeaponAim.RotateMountTowardWorldDir(
-                        in transform, ref fireMount, toCursor, 0f);
-                    aimedAtCursor = true;
-                }
-
-                ResolveFirePose(transform, in fireMount, out float3 fireOrigin, out float3 fireForward);
-                // Idle point-aim matches regular ships: a barrel that would shoot
-                // behind the nose stays on the mount. Shift may still fire backward.
-                if (aimedAtCursor && idleMouseAim && !ShotLeavesForward(in transform, fireForward))
-                {
-                    fireMount = noseMount;
-                    aimedAtCursor = false;
-                    ResolveFirePose(transform, in fireMount, out fireOrigin, out fireForward);
-                }
+                        in transform, in mount, in input, mapW, mapH, out _)
+                    && (!idleMouseAim
+                        || ShipBulletFireAim.ShotLeavesForward(in transform, fireForward));
 
                 float interceptDistance = 0f;
-                if ((shiftMouseAim || aimedAtCursor)
+                if ((pointAim || aimedAtCursor)
                     && MegaShipWeaponAim.TryGetOwnerMouseAimPoint(
                         in transform, in input, out float3 mousePoint))
                 {
@@ -827,7 +829,7 @@ namespace TitanOrbit.ECS
                 }
 
                 float fireRateMul = SpawnAndCollideShipBullet(
-                    ref state, ref ecb, bulletEntity, m,
+                    ref state, ref ecb, bulletEntity, mega, m,
                     fireOrigin, fireForward, planned.Damage,
                     weaponCfg, in fireMount, mountBank, firePowerExtras: 0,
                     categoryUpgradeScale, shipVel,
@@ -850,15 +852,8 @@ namespace TitanOrbit.ECS
         /// True when a shot direction is not behind the hull nose.
         /// Straight off the beam still counts as forward.
         /// </summary>
-        static bool ShotLeavesForward(in LocalTransform hull, float3 fireForward)
-        {
-            float3 hullFwd = math.mul(hull.Rotation, new float3(0f, 0f, 1f));
-            hullFwd.y = 0f;
-            fireForward.y = 0f;
-            if (math.lengthsq(hullFwd) < 0.0001f || math.lengthsq(fireForward) < 0.0001f)
-                return true;
-            return math.dot(math.normalize(hullFwd), math.normalize(fireForward)) >= 0f;
-        }
+        static bool ShotLeavesForward(in LocalTransform hull, float3 fireForward) =>
+            ShipBulletFireAim.ShotLeavesForward(in hull, fireForward);
 
         /// <summary>
         /// Writes the server ready timers into the ghost buffer the arsenal HUD reads.
@@ -895,35 +890,22 @@ namespace TitanOrbit.ECS
             out float3 fireOrigin,
             out float3 fireForward)
         {
-            if (ShipWeaponPose.TryResolve(transform, mount, out fireOrigin, out fireForward))
-                return;
-
-            float3 localFwd = math.mul(mount.LocalRotation, new float3(0f, 0f, 1f));
-            localFwd.y = 0f;
-            if (math.lengthsq(localFwd) < 0.0001f)
-                localFwd = new float3(0f, 0f, 1f);
-            else
-                localFwd = math.normalize(localFwd);
-            fireForward = math.rotate(transform.Rotation, localFwd);
-            fireForward.y = 0f;
-            if (math.lengthsq(fireForward) < 0.0001f)
-                fireForward = new float3(0f, 0f, 1f);
-            else
-                fireForward = math.normalize(fireForward);
-            float ecsScale = math.max(0.25f, transform.Scale);
-            float3 presentationLocal = mount.LocalPosition
-                * (BodyCollisionMath.ShipPresentationScale * ecsScale);
-            fireOrigin = transform.Position + math.rotate(transform.Rotation, presentationLocal);
+            ShipBulletFireAim.ResolveFirePose(
+                in transform, in mount, out fireOrigin, out fireForward);
         }
 
         /// <summary>
         /// One ship/MEGA shot: modifiers, spawn RPC, same-frame <see cref="TryResolveBulletHit"/>.
         /// Misses stay in the live buffer for Phase A next tick — never advance twice this tick.
+        /// After the live damage is known, shoves <paramref name="shipEntity"/> opposite
+        /// <paramref name="fireForward"/> via <see cref="ShipBulletRecoilApply"/>.
         /// </summary>
+        /// <param name="shipEntity">Hull that fired — receives the recoil kick.</param>
         float SpawnAndCollideShipBullet(
             ref SystemState state,
             ref EntityCommandBuffer ecb,
             Entity bulletEntity,
+            Entity shipEntity,
             int mountIdx,
             float3 fireOrigin,
             float3 fireForward,
@@ -992,6 +974,11 @@ namespace TitanOrbit.ECS
                 categoryUpgradeScale,
                 missileVisual,
                 sniperVisual);
+
+            // --- Recoil: shove the hull opposite this bolt, scaled by live damage / mass ---
+            // [TITAN-ORBIT] plan.Damage already includes killer bonus + bullet-bank type mul.
+            ShipBulletRecoilApply.ApplyShot(
+                state.EntityManager, shipEntity, fireForward, plan.Damage);
 
             byte homing = 0;
             float turnSpeedDeg = 0f;
@@ -1134,7 +1121,8 @@ namespace TitanOrbit.ECS
                     ref ecb, hitReport, spawnHitPoint, spawnAsteroidHealthAfter,
                     spawnPdPlanetId, spawnPdSlotIndex, spawnPdHealthAfter,
                     mountIdx, spawnAsteroidLayoutSlot,
-                    s_TroopShipNetworkId, s_TroopSeatId, s_TroopHealthAfter, s_TroopSequence);
+                    s_TroopShipNetworkId, s_TroopSeatId, s_TroopHealthAfter, s_TroopSequence,
+                    s_ShipPushNetworkId, s_ShipPush, s_ShipPushTick);
             }
             else
             {
@@ -1302,7 +1290,10 @@ namespace TitanOrbit.ECS
                             troopShipNetworkId: s_TroopShipNetworkId,
                             troopSeatId: s_TroopSeatId,
                             troopHealthAfter: s_TroopHealthAfter,
-                            troopSequence: s_TroopSequence);
+                            troopSequence: s_TroopSequence,
+                            shipPushNetworkId: s_ShipPushNetworkId,
+                            shipPush: s_ShipPush,
+                            shipPushTick: s_ShipPushTick);
                         bullets = state.EntityManager.GetBuffer<BulletElement>(bulletEntity);
                         bullets.RemoveAtSwapBack(i);
                     }
@@ -1450,6 +1441,8 @@ namespace TitanOrbit.ECS
             s_TroopSeatId = 0;
             s_TroopHealthAfter = -1f;
             s_TroopSequence = 0;
+            s_ShipPushNetworkId = 0;
+            s_ShipPush = float3.zero;
 
             // --- Planets + gem-moon shields ---
             foreach (var (planetState, planetTransform, moonState, planetEntity) in SystemAPI
@@ -1614,6 +1607,16 @@ namespace TitanOrbit.ECS
             // --- No intersection ---
             if (bestKind == BulletHitKind.None || bestEntity == Entity.Null)
                 return false;
+
+            // A troop seat can win the scan and then lose to something nearer. Its ids would
+            // still fill the hit packet, and a ship hit has no other slot for its push.
+            if (bestKind != BulletHitKind.Transport)
+            {
+                s_TroopShipNetworkId = 0;
+                s_TroopSeatId = 0;
+                s_TroopHealthAfter = -1f;
+                s_TroopSequence = 0;
+            }
 
             // --- Pass 2: apply damage (or planet block) only to the nearest winner ---
             hitPoint = bestHit;
@@ -1819,15 +1822,26 @@ namespace TitanOrbit.ECS
                             intensity: 0.5f,
                             salt: (uint)(bestEntity.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                             gemSpawnServerTime,
-                            sourceNetworkId);
+                            sourceNetworkId,
+                            ShipGemExpulsion.ResolveSpillHullRadius(state.EntityManager, bestEntity));
                     }
 
                     if (!moonImmune && !ship.IsDead)
                     {
+                        // --- Impact: push the hit hull along the bullet's travel ---
+                        // [TITAN-ORBIT] b.Damage is the number the shooter's recoil used, so
+                        // ImpactImpulseMultiplier is exactly "times the recoil". The vs-ship
+                        // bonus in hitDamage changes HP only.
+                        s_ShipPush = ShipBulletRecoilApply.ApplyImpact(
+                            state.EntityManager, bestEntity, b.Velocity, b.Damage);
+                        if (state.EntityManager.HasComponent<GhostOwner>(bestEntity))
+                            s_ShipPushNetworkId =
+                                state.EntityManager.GetComponentData<GhostOwner>(bestEntity).NetworkId;
+
                         float3 shipPosForFx = state.EntityManager.HasComponent<LocalTransform>(bestEntity)
                             ? state.EntityManager.GetComponentData<LocalTransform>(bestEntity).Position
                             : hitPoint;
-                        BulletBankHitEffects.ApplyShipOnHit(
+                        s_ShipPush += BulletBankHitEffects.ApplyShipOnHit(
                             state.EntityManager, ecb, bestEntity, in b, hitPoint, shipPosForFx,
                             profile, serverElapsed, mapW, mapH);
                     }
@@ -2091,6 +2105,9 @@ namespace TitanOrbit.ECS
 
             bool selfHarm = TitanOrbitDebugFlags.IsHomingSelfHarmArmed(b.Homing, b.Age);
             if (shipState.Team == (TeamId)b.OwnerTeam && !healFriendly && !selfHarm)
+                return;
+            // Truce partners: the shot flies on, like it does past a teammate.
+            if (TeamTruces.ShipsAtPeace(b.OwnerNetworkId, (TeamId)b.OwnerTeam, em, shipEntity, shipState.Team))
                 return;
             if (!selfHarm &&
                 b.OwnerNetworkId > 0 &&

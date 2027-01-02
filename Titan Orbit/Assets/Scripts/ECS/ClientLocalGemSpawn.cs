@@ -17,12 +17,12 @@ namespace TitanOrbit.ECS
     public struct ClientSeedHydratedGem : IComponentData { }
 
     /// <summary>
-    /// Client-only suck-in after the server commits a tractor lock.
-    /// Start pose is fixed; the wing target is read live. Cargo is already credited.
+    /// Client-only suck-in after the server commits a tractor lock or a hull scoop.
+    /// Start pose is fixed; the wing or hull-center target is read live. Cargo is already credited.
     /// </summary>
     public struct GemCapturePresentation : IComponentData
     {
-        /// <summary>Gem position when the committed lock arrived.</summary>
+        /// <summary>Gem position when the capture presentation started.</summary>
         public float3 StartPosition;
 
         /// <summary>Collector ship <c>GhostOwner.NetworkId</c>.</summary>
@@ -31,10 +31,16 @@ namespace TitanOrbit.ECS
         /// <summary>Wing index on that ship. Hull center when the ship has no wings.</summary>
         public byte WingIndex;
 
-        /// <summary>Suck-in length in seconds (the beam extend duration).</summary>
+        /// <summary>
+        /// 1 = close-range hull scoop: skip the tractor deploy hold and pull to ship center.
+        /// 0 = tractor suck-in toward <see cref="WingIndex"/>.
+        /// </summary>
+        public byte ToHullCenter;
+
+        /// <summary>Suck-in length in seconds (beam extend duration, or hull scoop length).</summary>
         public float Duration;
 
-        /// <summary>Seconds elapsed since the lock was applied on this client.</summary>
+        /// <summary>Seconds elapsed since the capture started on this client.</summary>
         public float Elapsed;
     }
 
@@ -351,9 +357,12 @@ namespace TitanOrbit.ECS
             em.SetComponentData(e, LocalTransform.FromPositionRotationScale(lt.Position, lt.Rotation, scale));
         }
 
+        /// <summary>Hull-scoop suck-in length. Short so cargo still feels instant.</summary>
+        public const float HullScoopSuckSeconds = 0.22f;
+
         /// <summary>
         /// Hides and destroys a scooped or expired local gem.
-        /// A committed tractor suck-in keeps the entity until <see cref="FinishCapture"/>.
+        /// A committed tractor or hull-scoop suck-in keeps the entity until <see cref="FinishCapture"/>.
         /// The spawn id is still recorded so catch-up cannot resurrect the crystal.
         /// </summary>
         public static void Consume(EntityManager em, int spawnId)
@@ -366,6 +375,47 @@ namespace TitanOrbit.ECS
             if (em.Exists(e) && em.HasComponent<GemCapturePresentation>(e))
                 return;
             DestroyLocal(em, e, spawnId);
+        }
+
+        /// <summary>
+        /// Starts a short pull toward the collector's hull center after a close-range scoop.
+        /// Tractor suck-ins already own <see cref="GemCapturePresentation"/> and are left alone.
+        /// Thin clients skip it and let <see cref="Consume"/> destroy the crystal immediately.
+        /// </summary>
+        public static void TryBeginHullScoopPresentation(
+            EntityManager em,
+            int spawnId,
+            int collectorNetworkId)
+        {
+            if (spawnId == 0 || collectorNetworkId == 0)
+                return;
+            if (em.WorldUnmanaged.IsThinClient())
+                return;
+            if (!TryGet(spawnId, out Entity gem) || !em.Exists(gem))
+                return;
+            if (em.HasComponent<GemCapturePresentation>(gem))
+                return;
+
+            float3 start = float3.zero;
+            if (em.HasComponent<LocalTransform>(gem))
+                start = em.GetComponentData<LocalTransform>(gem).Position;
+
+            em.AddComponentData(gem, new GemCapturePresentation
+            {
+                StartPosition = start,
+                ShipNetworkId = collectorNetworkId,
+                WingIndex = 0,
+                ToHullCenter = 1,
+                Duration = HullScoopSuckSeconds,
+                Elapsed = 0f,
+            });
+
+            if (em.HasComponent<GemKinematics>(gem))
+            {
+                var kin = em.GetComponentData<GemKinematics>(gem);
+                kin.Velocity = float3.zero;
+                em.SetComponentData(gem, kin);
+            }
         }
 
         /// <summary>Destroys a gem after its committed suck-in finishes or the collector leaves view.</summary>
@@ -411,6 +461,11 @@ namespace TitanOrbit.ECS
                     CullScratch.Add(kv.Key);
                     continue;
                 }
+
+                // Keep a capturing crystal until the suck-in finishes, even if it crosses
+                // the padded view edge while sliding into the hull.
+                if (em.HasComponent<GemCapturePresentation>(e))
+                    continue;
 
                 float3 pos = em.GetComponentData<LocalTransform>(e).Position;
                 if (ViewInterestMath.PointInView(center.x, center.z, halfW, halfH, pos, mapW, mapH, 0f))
@@ -496,6 +551,7 @@ namespace TitanOrbit.ECS
                 StartPosition = start,
                 ShipNetworkId = rpc.TractorShipId,
                 WingIndex = rpc.TractorWingIndex,
+                ToHullCenter = 0,
                 Duration = duration,
                 Elapsed = 0f,
             });

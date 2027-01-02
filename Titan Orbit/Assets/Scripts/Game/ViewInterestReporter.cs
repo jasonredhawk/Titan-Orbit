@@ -214,7 +214,8 @@ namespace TitanOrbit.Game
     /// camera drops beside the hull. Those rays never close on y=0. The old fallback then
     /// built a small top-down box around the camera, which does not contain the hull the
     /// lens is looking at, so planets and rocks in view were turned off. An open horizon
-    /// covers the whole map instead.
+    /// covers the whole map instead. Bullets and asteroids are many, so they also test the
+    /// real camera view then.
     /// </para>
     /// </summary>
     public static class CameraGroundView
@@ -241,6 +242,12 @@ namespace TitanOrbit.Game
         static float3 _center;
         static float _halfW;
         static float _halfH;
+
+        /// <summary>
+        /// True when the rectangle is the whole map because the camera sees the horizon, instead of
+        /// the ground the camera really frames.
+        /// </summary>
+        static bool _openHorizon;
         static Camera _camera;
 
         public static void UseCamera(Camera camera)
@@ -274,6 +281,45 @@ namespace TitanOrbit.Game
 
         public static bool IsOutside(Vector3 point, float margin) =>
             IsOutside(new float3(point.x, 0f, point.z), margin);
+
+        /// <summary>
+        /// <see cref="IsOutside(Vector3, float)"/> for asteroids.
+        /// <para>
+        /// While the idle or death camera tilts up to the horizon, the rectangle covers the whole map,
+        /// so every rock on the map used to stay on, most of them behind the camera. Then
+        /// only rocks inside the camera's real view count. The top-down camera is not affected.
+        /// </para>
+        /// False when the camera is missing, so callers keep drawing.
+        /// </summary>
+        /// <param name="worldPos">Where the rock is drawn.</param>
+        /// <param name="diameter">World size of the rock. A bigger rock stays on longer at the edge.</param>
+        public static bool IsAsteroidOutside(Vector3 worldPos, float diameter)
+        {
+            if (IsOutside(worldPos, BodyMargin))
+                return true;
+            if (!_openHorizon || !TryFrustum(out Plane[] planes))
+                return false;
+
+            // The planes can be one frame old, like the rectangle. The pad covers that turn.
+            var bounds = new Bounds(worldPos, Vector3.one * (BodyMargin * 2f + Mathf.Max(0f, diameter)));
+            return !GeometryUtility.TestPlanesAABB(planes, bounds);
+        }
+
+        /// <summary>
+        /// True when a drifting piece of wreckage is outside what the camera really sees. Pieces float
+        /// above and below the map, so the ground rectangle does not fit them.
+        /// False when the camera is missing, so callers keep drawing.
+        /// </summary>
+        /// <param name="worldPos">Where the piece is drawn, height included.</param>
+        public static bool IsWreckageOutside(float3 worldPos)
+        {
+            if (!TryFrustum(out Plane[] planes))
+                return false;
+
+            // The planes can be one frame old. The pad covers that turn, and the size of a Titan piece.
+            var bounds = new Bounds(worldPos, Vector3.one * PlanetMargin);
+            return !GeometryUtility.TestPlanesAABB(planes, bounds);
+        }
 
         /// <summary>
         /// True when a bullet at <paramref name="worldPos"/> is outside the gameplay camera
@@ -340,6 +386,7 @@ namespace TitanOrbit.Game
             center = float3.zero;
             halfW = 0f;
             halfH = 0f;
+            _openHorizon = false;
 
             if (_camera == null)
             {
@@ -395,6 +442,7 @@ namespace TitanOrbit.Game
 
                 halfW = mapW * 0.5f;
                 halfH = mapH * 0.5f;
+                _openHorizon = true;
                 return true;
             }
 

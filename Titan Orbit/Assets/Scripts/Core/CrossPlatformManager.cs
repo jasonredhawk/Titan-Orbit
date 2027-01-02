@@ -1,3 +1,4 @@
+using TitanOrbit.Shared;
 using UnityEngine;
 
 namespace TitanOrbit.Core
@@ -34,6 +35,7 @@ namespace TitanOrbit.Core
 
         /// <summary>
         /// Sets <see cref="Application.targetFrameRate"/> and VSync for this platform.
+        /// Native phones also lock to landscape so the combat HUD stays readable.
         /// </summary>
         private void ConfigurePlatform()
         {
@@ -46,6 +48,8 @@ namespace TitanOrbit.Core
             return;
 #endif
             // --- Mobile ---
+            // [UNITY] Native Android / iOS. WebGL phones keep the WebGL 60 FPS path below;
+            // TitanOrbitTouchPlay still enables the touch HUD for those browsers.
             if (Application.isMobilePlatform)
             {
                 Application.targetFrameRate = mobileTargetFrameRate;
@@ -54,6 +58,9 @@ namespace TitanOrbit.Core
                 {
                     QualitySettings.SetQualityLevel(1); // Low quality on mobile
                 }
+
+                // Landscape cockpit: portrait crushes the 1920×1080 HUD.
+                TitanOrbitTouchPlay.ApplyNativeLandscapeLock();
             }
             else
             {

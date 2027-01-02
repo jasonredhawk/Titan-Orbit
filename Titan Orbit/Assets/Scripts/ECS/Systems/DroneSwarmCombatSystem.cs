@@ -332,6 +332,10 @@ namespace TitanOrbit.ECS
                     {
                         float3 fighterTarget = default;
                         bool fighterIsPad = false;
+                        // [TITAN-ORBIT] Fighters measure from the rear idle slot, so
+                        // FighterEngageRange has to cover escort lag plus a fight
+                        // in front of the hull. Shields measure from shipHome and keep
+                        // the shorter ShieldEngageRange.
                         float hullRange = isShield
                             ? DroneSwarmLogic.ShieldEngageRange
                             : DroneSwarmLogic.FighterEngageRange;
@@ -416,6 +420,8 @@ namespace TitanOrbit.ECS
                         continue;
                     aimDir = math.normalize(aimDir);
 
+                    // Size comes from damage before the bullet-type multiplier, same as a ship gun.
+                    float visualScale = BulletVisualScale.ComputeGunShotScale(damage);
                     float fireRateForMods = fireRate;
                     float shotMax = maxDist;
                     float shotLife = lifetime;
@@ -435,9 +441,9 @@ namespace TitanOrbit.ECS
                         OwnerTeam = ownerTeam,
                         Sequence = sequence,
                         BankIndex = math.max(0, bankIndex),
-                        // Mini tracer (0.58) is visual only. StrengthScale is 1 so burn,
-                        // pull, and blast match the scale-1 gun this shot copied.
-                        ScaleMultiplier = DroneSwarmLogic.DroneBulletVisualScale,
+                        // Same size as a ship bullet of this damage. StrengthScale is 1 so
+                        // burn, pull, and blast match the scale-1 gun this shot copied.
+                        ScaleMultiplier = visualScale,
                         DamageFilter = damageFilter,
                         FirePowerExtraLevels = firePowerExtras,
                         StrengthScale = DroneSwarmLogic.DroneFirePowerScale,
@@ -559,6 +565,8 @@ namespace TitanOrbit.ECS
                     continue;
                 var ghost = EntityManager.GetComponentData<GhostOwner>(e);
                 if (ownerNetworkId > 0 && ghost.NetworkId == ownerNetworkId)
+                    continue;
+                if (TeamTruces.ShipsAtPeace(ownerNetworkId, ownerTeam, ghost.NetworkId, shipState.Team))
                     continue;
 
                 var xf = EntityManager.GetComponentData<LocalTransform>(e);

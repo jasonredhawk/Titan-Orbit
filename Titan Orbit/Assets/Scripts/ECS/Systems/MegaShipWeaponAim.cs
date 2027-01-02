@@ -189,11 +189,69 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Titan projectile guns aim at the cursor when Shift is up, the cursor
-        /// sample is usable, and that point sits in front of the nose, while
-        /// thrusting and while gliding. Cannon lasers do not use this — they
-        /// auto-aim until Shift is held. A point behind the nose stays forward.
-        /// Shift heading-lock returns false here so it can still aim behind the hull.
+        /// Squared <see cref="ShipInput.MovePlanarDir"/> length above which the hull
+        /// has its own flight heading. Same cutoff as <see cref="ShipPhysicsDriveLogic"/>.
+        /// </summary>
+        const float FlightHeadingMinSq = 0.01f;
+
+        /// <summary>
+        /// A player is holding Shift on a titan and the GameManager checkbox
+        /// (<see cref="TitanOrbitDebugFlags.MegaShipProjectileAutoAim"/>) is on: every
+        /// gun picks its own target. With the checkbox off Shift is
+        /// <see cref="IsPointAim"/> instead. Players never write
+        /// <see cref="ShipInput.MovePlanarDir"/>, so an AI titan is never auto-aimed
+        /// by this. Callers check that the hull is a MEGA.
+        /// </summary>
+        public static bool IsShiftAutoAim(in ShipInput input) =>
+            TitanOrbitDebugFlags.MegaShipProjectileAutoAim
+            && input.Overdrive && math.lengthsq(input.MovePlanarDir) <= FlightHeadingMinSq;
+
+        /// <summary>
+        /// Shift is up. Projectile guns follow the player's cursor while it is in
+        /// front of the nose, and lasers auto-aim.
+        /// </summary>
+        public static bool IsCursorAim(in ShipInput input) => !input.Overdrive;
+
+        /// <summary>
+        /// Every gun, lasers included, is on one aim point
+        /// (<see cref="ShipInput.AimPlanarDir"/> × <see cref="ShipInput.AimDistance"/>)
+        /// through a full circle, behind the nose too. That point is a player's mouse
+        /// while Shift is held (unless <see cref="IsShiftAutoAim"/>), or the one an AI
+        /// titan's brain chose while the hull flies <see cref="ShipInput.MovePlanarDir"/>.
+        /// </summary>
+        public static bool IsPointAim(in ShipInput input) =>
+            input.Overdrive && !IsShiftAutoAim(in input);
+
+        /// <summary>
+        /// Points a client copy of a mount along the heading the server last ghosted
+        /// for it: world yaw while tracking a lock, hull-local yaw while parked.
+        /// The client has no <see cref="MegaShipAutoFireSystem"/>, so its own
+        /// <see cref="ShipWeaponMountElement.LocalRotation"/> never follows an auto-lock.
+        /// </summary>
+        public static void ApplyGhostedHeading(
+            in LocalTransform hull,
+            in MegaShipGunnerSlotElement slot,
+            ref ShipWeaponMountElement mount)
+        {
+            if (!math.isfinite(slot.CurrentYawDeg))
+                return;
+            if (IsTrackingAim(in slot))
+            {
+                RotateMountTowardWorldDir(
+                    in hull, ref mount, WorldDirFromYawDeg(slot.CurrentYawDeg), 0f);
+                return;
+            }
+
+            mount.LocalRotation = quaternion.AxisAngle(
+                math.up(), math.radians(slot.CurrentYawDeg));
+        }
+
+        /// <summary>
+        /// Titan projectile guns aim at the cursor under <see cref="IsCursorAim"/>
+        /// when the cursor sample is usable and that point sits in front of the nose,
+        /// while thrusting and while gliding. Cannon lasers do not use this — they
+        /// auto-aim while Shift is up. A point behind the nose stays forward.
+        /// Returns false while Shift is held.
         /// </summary>
         public static bool TryGetIdleMouseAimPoint(
             in LocalTransform hull,
@@ -203,7 +261,7 @@ namespace TitanOrbit.ECS
             out float3 aimPoint)
         {
             aimPoint = default;
-            if (input.Overdrive)
+            if (!IsCursorAim(in input))
                 return false;
             if (!TryGetOwnerMouseAimPoint(in hull, in input, out aimPoint))
                 return false;
@@ -238,7 +296,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Owner Shift mouse point in the same unbounded space as the hull
+        /// Owner aim point (cursor, or an AI ship's target) in the same unbounded space as the hull
         /// (<c>hull + AimPlanarDir × AimDistance</c>).
         /// </summary>
         public static bool TryGetOwnerMouseAimPoint(
@@ -331,7 +389,7 @@ namespace TitanOrbit.ECS
             slot.AimWorldZ = tracking ? aimPoint.z : 0f;
             slot.TargetGhostId = tracking ? targetGhostId : 0;
             // Combat owns CannonLaserRampSeconds. Parking / one-tick hide
-            // used to zero it here and restart the 50%→300% lock ramp
+            // used to zero it here and restart the 50%→500% lock ramp
             // even when the next tick locked the same entity.
             if (mount.WeaponKind != 0)
                 slot.WeaponKind = mount.WeaponKind;

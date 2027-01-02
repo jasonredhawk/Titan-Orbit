@@ -1,29 +1,27 @@
 namespace TitanOrbit.Core
 {
     /// <summary>
-    /// Hold-S comms audience. The compose panel stores this as a byte on the RPC
-    /// (<c>ShipCommsCommand.TeamOnly</c> kept that field name for wire compatibility).
+    /// What a comms sentence is for. The card has one button for each.
     /// <para>
-    /// The compose card only offers All and Team. Commander is not a third tab —
-    /// it is a send-time upgrade: teammates plus gold command chrome. Earning a
-    /// category title (top killer, top miner, or top troop mover) unlocks the
-    /// COMMANDER keyword row on its own, and the Team pill relabels to
-    /// Team Commander. The server re-checks those titles so a client cannot
-    /// spoof command words or gold chrome.
+    /// [TITAN-ORBIT] All and Team are only talk. Commander is the one that gives orders, so a commander
+    /// can also just say something to the team. The server checks the command seat, so a changed client
+    /// cannot fake a gold message.
     /// </para>
     /// </summary>
     public enum ShipCommsChannel : byte
     {
-        /// <summary>Every connected client hears the sentence.</summary>
+        /// <summary>Every connected client hears the sentence. Never an order.</summary>
         All = 0,
 
-        /// <summary>Only connections whose living or dead hull shares the speaker's team.</summary>
+        /// <summary>
+        /// Only connections whose living or dead hull shares the speaker's team. Never an order, not
+        /// even from a commander.
+        /// </summary>
         Team = 1,
 
         /// <summary>
-        /// Team delivery with gold command chrome. Not a compose-tab choice —
-        /// applied when a seated commander sends command-deck words on Team
-        /// (Everyone, Escort, Form Up, …). Earned category titles only.
+        /// The same readers as Team, shown in gold. Order words really become orders here. Only for
+        /// players who hold a command seat.
         /// </summary>
         Commander = 2,
     }
@@ -41,10 +39,13 @@ namespace TitanOrbit.Core
     {
         /// <summary>
         /// How many command seats a team can fill — one per earned category
-        /// (killer / miner / troops). A team can have 0–3 commanders; one player
-        /// can hold more than one title.
+        /// (killer / miner / troops / gems given). A team can have 0–4 commanders; one
+        /// player can hold more than one title.
         /// </summary>
-        public const int Slots = 3;
+        public const int Slots = 4;
+
+        /// <summary>How many places at the top of the score list get the thicker path stroke.</summary>
+        public const int TopScoreRanks = 3;
 
         /// <summary>
         /// True when this player holds at least one earned category title.
@@ -55,9 +56,11 @@ namespace TitanOrbit.Core
         /// <param name="isKiller">True when this NetworkId is the team's living top killer.</param>
         /// <param name="isMiner">True when this NetworkId is the team's living top miner.</param>
         /// <param name="isTransporter">True when this NetworkId is the team's living top troop mover.</param>
-        public static bool HoldsCommandSeat(bool isKiller, bool isMiner, bool isTransporter)
+        /// <param name="isQuartermaster">True when this NetworkId gave the most gems that teammates used.</param>
+        public static bool HoldsCommandSeat(
+            bool isKiller, bool isMiner, bool isTransporter, bool isQuartermaster)
         {
-            return isKiller || isMiner || isTransporter;
+            return isKiller || isMiner || isTransporter || isQuartermaster;
         }
 
         /// <summary>Deposited-gem points. Each whole gem deposited adds this much match score.</summary>
@@ -72,6 +75,12 @@ namespace TitanOrbit.Core
         /// brass, not team amber.
         /// </summary>
         public static readonly UnityEngine.Color Gold = new UnityEngine.Color(0.95f, 0.78f, 0.32f, 1f);
+
+        /// <summary>
+        /// Mint green of the Quartermaster badge, minimap dot, and gift messages. Shared so the
+        /// three stay the same color. The other titles are blue, red, and yellow.
+        /// </summary>
+        public static readonly UnityEngine.Color QuartermasterMint = new UnityEngine.Color(0.35f, 0.95f, 0.65f, 1f);
 
         /// <summary>
         /// Match-score points for a gem deposit. Whole gems only; fractional leftovers score 0.
@@ -111,7 +120,7 @@ namespace TitanOrbit.Core
         /// <param name="rank">1 = highest combined score on that team.</param>
         public static bool IsCommanderRank(int rank)
         {
-            return rank >= 1 && rank <= Slots;
+            return rank >= 1 && rank <= TopScoreRanks;
         }
 
         /// <summary>
@@ -129,50 +138,15 @@ namespace TitanOrbit.Core
         }
 
         /// <summary>
-        /// Compose-card choice: All or Team. Older PlayerPrefs / RPCs that stored
-        /// Commander collapse to Team — the gold channel is applied at send time
-        /// by <see cref="ResolveDeliveryChannel"/>, not by a third pill.
+        /// Channel a sentence really goes out on. Commander needs a command seat. Without one it is a
+        /// normal Team message. The card and the server both use this, so they agree.
         /// </summary>
-        /// <param name="raw">Byte from PlayerPrefs or a remembered compose toggle.</param>
-        public static ShipCommsChannel SanitizeComposeChoice(byte raw)
-        {
-            ShipCommsChannel channel = Sanitize(raw);
-            return channel == ShipCommsChannel.Commander
-                ? ShipCommsChannel.Team
-                : channel;
-        }
-
-        /// <summary>
-        /// Channel the server should actually deliver. Commander words and gold
-        /// chrome require an earned seat. A seated commander on Team who used
-        /// command-deck words is upgraded to Commander so teammates see brass
-        /// frames. All stays All even with those words — the whole match hears
-        /// them, without command chrome. A Commander request from a non-commander
-        /// collapses to Team so a spoofed byte cannot paint gold.
-        /// </summary>
-        /// <param name="requested">Audience byte from the compose card / RPC.</param>
-        /// <param name="isCommander">True when the speaker holds a living category title.</param>
-        /// <param name="usesCommanderWords">True when the sentence includes Everyone / Escort / Form Up / …</param>
-        public static ShipCommsChannel ResolveDeliveryChannel(
-            ShipCommsChannel requested,
-            bool isCommander,
-            bool usesCommanderWords)
+        /// <param name="requested">What the player picked on the card.</param>
+        /// <param name="isCommander">True when the player holds a command seat right now.</param>
+        public static ShipCommsChannel ResolveChannel(ShipCommsChannel requested, bool isCommander)
         {
             ShipCommsChannel channel = Sanitize((byte)requested);
-
-            // --- No seat ---
-            // Gold chrome and command-deck words are title-gated. A leftover
-            // Commander request from an older client becomes ordinary Team.
-            if (!isCommander)
-                return channel == ShipCommsChannel.Commander ? ShipCommsChannel.Team : channel;
-
-            // --- Team Commander ---
-            // [TITAN-ORBIT] The compose card has no CMDR tab. Team + command
-            // words is how a seated commander paints gold world chips.
-            if (channel == ShipCommsChannel.Team && usesCommanderWords)
-                return ShipCommsChannel.Commander;
-
-            return channel;
+            return channel == ShipCommsChannel.Commander && !isCommander ? ShipCommsChannel.Team : channel;
         }
 
         /// <summary>

@@ -15,7 +15,7 @@ namespace TitanOrbit.ECS
     {
         // --- Type members ---
         /// <summary>
-        /// [UNITY] Hull-root local offset in <b>unscaled prefab space</b> (not immediate-parent
+        /// [UNITY] Hull-root local offset in <b>prefab space</b>, on the grown wing (not immediate-parent
         /// <c>localPosition</c>, and not yet multiplied by <see cref="BodyCollisionMath.ShipPresentationScale"/>).
         /// <see cref="ShipWingTractorBeamPose.GetWorldPosition"/> applies presentation scale so beams
         /// line up with the hybrid ship mesh.

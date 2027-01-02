@@ -8,8 +8,12 @@ using UnityEngine.UI;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Personal game-over overlay when the local player dies and their team owns no planets.
-    /// They cannot respawn and they do not spectate — Continue disconnects back to Main Menu.
+    /// Personal game-over overlay when the local player's team loses its capital. Their ship explodes
+    /// with the rest of the fleet, and this card opens a moment later so they can see it happen.
+    /// They cannot respawn and they do not spectate. "Join next match" goes straight to a new game,
+    /// and "Main menu" disconnects back to the menu.
+    /// When that capital decided the match, the card stays away and
+    /// <see cref="MatchEndScreenController"/> shows the final standings.
     /// <para>
     /// Client presentation only. Server sets ghosted <see cref="ShipState.IsEliminated"/>.
     /// We also treat "dead + planet cache ready + zero friendly worlds" as eliminated so
@@ -37,9 +41,19 @@ namespace TitanOrbit.Game
         [SerializeField] TextMeshProUGUI titleText;
         [SerializeField] TextMeshProUGUI subtitleText;
         [SerializeField] Button continueButton;
+        [SerializeField] Button nextMatchButton;
+
+        /// <summary>
+        /// Seconds between the explosion and this card. The card covers the whole screen, so without a
+        /// wait the pilot would never see their own ship and fleet go down.
+        /// </summary>
+        const float WatchExplosionSeconds = 3.5f;
 
         /// <summary>True after we have shown this death so we do not rebuild every frame.</summary>
         bool _shownThisLife;
+
+        /// <summary>When we first saw that the local ship is out. -1 while it is not.</summary>
+        float _outSince = -1f;
 
         /// <summary>True while ReturnToMainMenuAsync is in flight (double-click guard).</summary>
         bool _leaving;
@@ -62,36 +76,50 @@ namespace TitanOrbit.Game
         {
             if (!EcsGameBridge.IsNetworkInGame() || !EcsGameBridge.HasLocalPlayerShip())
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
             if (!EcsGameBridge.TryGetLocalShipState(out var ship))
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
             if (!ship.IsDead && !ship.IsEliminated)
             {
-                if (_shownThisLife)
-                    Hide();
-                _shownThisLife = false;
+                ResetLife();
                 return;
             }
 
             if (!IsLocalPlayerEliminated(ship))
                 return;
 
-            if (_shownThisLife)
+            if (_shownThisLife || _leaving)
+                return;
+
+            // --- That capital decided the match ---
+            // The match-end card has the final standings and its own way out. This card would cover it.
+            if (EcsGameBridge.TryGetMatchState(out var match) && match.WinningTeam != TeamId.None)
+                return;
+
+            // --- Let the pilot watch the explosion first ---
+            if (_outSince < 0f)
+                _outSince = Time.unscaledTime;
+            if (Time.unscaledTime - _outSince < WatchExplosionSeconds)
                 return;
 
             _shownThisLife = true;
             Show();
+        }
+
+        /// <summary>The local ship is flying, or there is none. Closes the card and forgets the last death.</summary>
+        void ResetLife()
+        {
+            if (_shownThisLife)
+                Hide();
+            _shownThisLife = false;
+            _outSince = -1f;
         }
 
         /// <summary>
@@ -118,10 +146,16 @@ namespace TitanOrbit.Game
             IsShowing = true;
 
             if (titleText != null)
-                titleText.text = "NO WORLDS REMAINING";
+                titleText.text = "YOUR CAPITAL HAS FALLEN";
 
             if (subtitleText != null)
-                subtitleText.text = "YOUR TEAM HOLDS NO PLANETS\nTHIS LIFE IS OVER";
+                subtitleText.text = "YOUR TEAM IS OUT OF THIS MATCH\nJUMP INTO THE NEXT ONE";
+
+            if (nextMatchButton != null)
+            {
+                nextMatchButton.onClick.RemoveAllListeners();
+                nextMatchButton.onClick.AddListener(OnNextMatchClicked);
+            }
 
             if (continueButton != null)
             {
@@ -139,7 +173,32 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Continue: leave gameplay the same way the Escape menu does — disconnect and
+        /// Join next match: leave this one and go straight into a new game. The game flow controller
+        /// does the waiting, because the next match may still be opening.
+        /// </summary>
+        async void OnNextMatchClicked()
+        {
+            if (_leaving || _flow == null)
+                return;
+
+            _leaving = true;
+            Hide();
+            try
+            {
+                await _flow.JoinNextMatchAsync();
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogError("[PlayerEliminated] Join next match failed: " + ex.Message);
+            }
+            finally
+            {
+                _leaving = false;
+            }
+        }
+
+        /// <summary>
+        /// Main menu: leave gameplay the same way the Escape menu does — disconnect and
         /// return to Main Menu. We do not spectate the wreck.
         /// </summary>
         async void OnContinueClicked()
@@ -154,20 +213,19 @@ namespace TitanOrbit.Game
                 _flow.NotifyReturningToMainMenu();
 
             var session = TitanOrbitSessionManager.Instance;
-            if (session != null)
+            try
             {
-                try
-                {
+                if (session != null)
                     await session.ReturnToMainMenuAsync();
-                }
-                catch (System.Exception ex)
-                {
-                    Debug.LogError("[PlayerEliminated] Leave failed: " + ex.Message);
-                    _leaving = false;
-                }
             }
-            else
+            catch (System.Exception ex)
             {
+                Debug.LogError("[PlayerEliminated] Leave failed: " + ex.Message);
+            }
+            finally
+            {
+                // This component outlives the match. Left set, Continue did nothing the next
+                // time the player was eliminated.
                 _leaving = false;
             }
         }
@@ -185,7 +243,7 @@ namespace TitanOrbit.Game
         /// </summary>
         void EnsureUi()
         {
-            if (overlayRoot != null && titleText != null && continueButton != null)
+            if (overlayRoot != null && titleText != null && continueButton != null && nextMatchButton != null)
                 return;
 
             Transform existing = transform.Find("PlayerEliminatedOverlay");
@@ -223,26 +281,41 @@ namespace TitanOrbit.Game
             subtitleText = CreateLabel(panel.transform, "Subtitle", new Vector2(0f, 8f), 22f, FontStyles.Normal);
             subtitleText.color = new Color(0.88f, 0.92f, 0.98f, 1f);
 
-            var buttonGo = new GameObject("ContinueButton");
-            buttonGo.transform.SetParent(panel.transform, false);
-            var buttonRt = buttonGo.AddComponent<RectTransform>();
-            buttonRt.anchorMin = buttonRt.anchorMax = new Vector2(0.5f, 0.5f);
-            buttonRt.pivot = new Vector2(0.5f, 0.5f);
-            buttonRt.anchoredPosition = new Vector2(0f, -90f);
-            buttonRt.sizeDelta = new Vector2(260f, 48f);
+            // The next match comes first and brighter. Losing should lead to another game, not a menu.
+            nextMatchButton = CreateButton(
+                panel.transform, "NextMatchButton", "JOIN NEXT MATCH", new Vector2(0f, -90f),
+                new Vector2(320f, 56f), new Color(0.14f, 0.34f, 0.52f, 0.98f), new Color(0.88f, 0.92f, 0.98f, 1f));
+            continueButton = CreateButton(
+                panel.transform, "ContinueButton", "MAIN MENU", new Vector2(0f, -158f),
+                new Vector2(260f, 48f), new Color(0.10f, 0.14f, 0.20f, 0.95f), new Color(0.62f, 0.78f, 0.95f, 0.92f));
+        }
 
-            var buttonImage = buttonGo.AddComponent<Image>();
-            buttonImage.color = new Color(0.10f, 0.14f, 0.20f, 0.95f);
-            continueButton = buttonGo.AddComponent<Button>();
+        /// <summary>Creates one flat button with a centred label that fills it.</summary>
+        static Button CreateButton(
+            Transform parent, string name, string text, Vector2 position, Vector2 size, Color fill, Color textColor)
+        {
+            var go = new GameObject(name);
+            go.transform.SetParent(parent, false);
+            var rt = go.AddComponent<RectTransform>();
+            rt.anchorMin = rt.anchorMax = new Vector2(0.5f, 0.5f);
+            rt.pivot = new Vector2(0.5f, 0.5f);
+            rt.anchoredPosition = position;
+            rt.sizeDelta = size;
 
-            var buttonLabel = CreateLabel(buttonGo.transform, "Label", Vector2.zero, 22f, FontStyles.Bold);
-            buttonLabel.text = "MAIN MENU";
-            buttonLabel.color = new Color(0.62f, 0.78f, 0.95f, 0.92f);
-            var labelRt = buttonLabel.rectTransform;
+            var image = go.AddComponent<Image>();
+            image.color = fill;
+            var button = go.AddComponent<Button>();
+
+            TextMeshProUGUI label = CreateLabel(go.transform, "Label", Vector2.zero, 22f, FontStyles.Bold);
+            label.text = text;
+            label.color = textColor;
+            label.raycastTarget = false;
+            RectTransform labelRt = label.rectTransform;
             labelRt.anchorMin = Vector2.zero;
             labelRt.anchorMax = Vector2.one;
             labelRt.offsetMin = Vector2.zero;
             labelRt.offsetMax = Vector2.zero;
+            return button;
         }
 
         /// <summary>Creates a centred TMP label with the HUD Rajdhani face when available.</summary>

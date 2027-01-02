@@ -297,6 +297,7 @@ namespace TitanOrbit.UI
         static readonly Color BadgeKiller = new Color(0.35f, 0.55f, 1f, 1f);
         static readonly Color BadgeMiner = new Color(0.95f, 0.35f, 0.35f, 1f);
         static readonly Color BadgeTransporter = new Color(0.95f, 0.85f, 0.25f, 1f);
+        static readonly Color BadgeQuartermaster = TeamCommanderRules.QuartermasterMint;
         static readonly Color CommanderGold = TeamCommanderRules.Gold;
         static readonly Color CommanderWashA = new Color(0.20f, 0.15f, 0.04f, 0.72f);
         static readonly Color CommanderWashB = new Color(0.12f, 0.10f, 0.03f, 0.58f);
@@ -425,12 +426,14 @@ namespace TitanOrbit.UI
             public int Kills;
             public int Gems;
             public int People;
+            /// <summary>Gems given away that teammates then used.</summary>
+            public int Shared;
             public int Score;
             /// <summary>True when this hull is the local player's ship (minimap anchor flag).</summary>
             public bool IsLocalPlayer;
             /// <summary>Dead hulls stay on the list but cannot hold a command seat.</summary>
             public bool IsDead;
-            /// <summary>True when this owner holds a living killer / miner / troop title.</summary>
+            /// <summary>True when this owner holds a living killer / miner / troop / Quartermaster title.</summary>
             public bool IsCommander;
             /// <summary>1-based place by combined score. Gold chrome uses <see cref="IsCommander"/>, not this.</summary>
             public int ScoreRank;
@@ -529,7 +532,8 @@ namespace TitanOrbit.UI
                     commander,
                     i == 0,
                     i == 1,
-                    i == 2);
+                    i == 2,
+                    i == 3);
                 ApplyPlayerBadge(w, demoBadgeIds[i]);
             }
 
@@ -707,6 +711,9 @@ namespace TitanOrbit.UI
                 for (int i = 0; i < _gemPlanetByTeam.Length; i++)
                     _gemPlanetByTeam[i] = 0;
                 _acknowledgedLandedPlanetId = 0;
+                // Nor the bot jobs a commander turned off. The team bar opens with every job on.
+                _armedBotFocus = (byte)TheatricalAiFocusRules.Classic;
+                _armedBotFocusSet = false;
             }
 
             // Still on the team-pick screen, or the ack has not arrived yet.
@@ -1576,6 +1583,7 @@ namespace TitanOrbit.UI
                     Kills = kills,
                     Gems = gems,
                     People = people,
+                    Shared = Mathf.Max(0, a.GemsShared),
                     Score = Mathf.Max(0, a.Score),
                     IsLocalPlayer = a.IsLocalPlayer,
                     IsDead = a.IsDead,
@@ -1584,8 +1592,8 @@ namespace TitanOrbit.UI
 
             // --- Earned category titles (same rules as nameplates / server snapshot) ---
             // Zero scores never win. Dead hulls stay on the list but cannot sit Command Deck.
-            int bestKills = 0, bestGems = 0, bestPeople = 0;
-            int bestKillerId = 0, bestMinerId = 0, bestTransporterId = 0;
+            int bestKills = 0, bestGems = 0, bestPeople = 0, bestShared = 0;
+            int bestKillerId = 0, bestMinerId = 0, bestTransporterId = 0, bestQuartermasterId = 0;
             for (int i = 0; i < _sorted.Count; i++)
             {
                 RowData r = _sorted[i];
@@ -1609,6 +1617,12 @@ namespace TitanOrbit.UI
                     bestPeople = r.People;
                     bestTransporterId = r.OwnerNetworkId;
                 }
+
+                if (TeamCommandRoleRules.IsBetterTop(r.Shared, r.OwnerNetworkId, bestShared, bestQuartermasterId))
+                {
+                    bestShared = r.Shared;
+                    bestQuartermasterId = r.OwnerNetworkId;
+                }
             }
 
             int commanderCount = 0;
@@ -1618,7 +1632,8 @@ namespace TitanOrbit.UI
                 r.IsCommander = TeamCommanderRules.HoldsCommandSeat(
                     r.OwnerNetworkId == bestKillerId,
                     r.OwnerNetworkId == bestMinerId,
-                    r.OwnerNetworkId == bestTransporterId);
+                    r.OwnerNetworkId == bestTransporterId,
+                    r.OwnerNetworkId == bestQuartermasterId);
                 _sorted[i] = r;
                 if (r.IsCommander)
                     commanderCount++;
@@ -1672,7 +1687,8 @@ namespace TitanOrbit.UI
                     r.IsCommander,
                     r.OwnerNetworkId == bestKillerId,
                     r.OwnerNetworkId == bestMinerId,
-                    r.OwnerNetworkId == bestTransporterId);
+                    r.OwnerNetworkId == bestTransporterId,
+                    r.OwnerNetworkId == bestQuartermasterId);
                 ApplyPlayerBadge(w, r.BadgeId);
                 PaintMuteButton(w);
                 bool own = r.IsLocalPlayer;
@@ -2117,7 +2133,8 @@ namespace TitanOrbit.UI
             bool commander,
             bool isKiller,
             bool isMiner,
-            bool isTransporter)
+            bool isTransporter,
+            bool isQuartermaster)
         {
             if (w == null)
                 return;
@@ -2174,7 +2191,7 @@ namespace TitanOrbit.UI
                 w.CommanderGlow.color = new Color(CommanderGold.r, CommanderGold.g, CommanderGold.b, 0.18f);
             }
 
-            PopulateBadges(w.BadgeContainer, isKiller, isMiner, isTransporter);
+            PopulateBadges(w.BadgeContainer, isKiller, isMiner, isTransporter, isQuartermaster);
         }
 
         /// <summary>
@@ -2392,14 +2409,15 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Rebuilds K / G / T role icons for team leaders. Collapses width to 0 when none apply
+        /// Rebuilds K / G / T / Q role icons for team leaders. Collapses width to 0 when none apply
         /// so an empty badge slot cannot leave a blank square beside the name.
         /// </summary>
         static void PopulateBadges(
             RectTransform parent,
             bool isKiller,
             bool isMiner,
-            bool isTransporter)
+            bool isTransporter,
+            bool isQuartermaster)
         {
             if (parent == null)
                 return;
@@ -2411,6 +2429,7 @@ namespace TitanOrbit.UI
             if (isKiller) { CreateBadge(parent, "K", BadgeKiller); count++; }
             if (isMiner) { CreateBadge(parent, "G", BadgeMiner); count++; }
             if (isTransporter) { CreateBadge(parent, "T", BadgeTransporter); count++; }
+            if (isQuartermaster) { CreateBadge(parent, "Q", BadgeQuartermaster); count++; }
 
             var layout = parent.GetComponent<LayoutElement>();
             if (layout != null)

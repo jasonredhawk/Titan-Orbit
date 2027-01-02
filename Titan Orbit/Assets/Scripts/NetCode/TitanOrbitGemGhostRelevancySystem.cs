@@ -17,6 +17,8 @@ namespace TitanOrbit.NetCode
     /// the hull overlaps that connection's camera rectangle on the torus. A ship already on screen
     /// uses a wider margin than a ship coming into view, so hulls do not pop at the edge.
     /// AI ships have no owning connection, so they stay relevant to every in-game player.
+    /// Ships of a team that is out are relevant to everyone too: the whole fleet explodes at once, and
+    /// every player should find that wreckage later, not only the ones who were watching.
     /// </para>
     /// Map width and height come from <see cref="MapStateSingleton"/>. When the map size is not
     /// ready yet, every ship stays relevant so join is not a blank world.
@@ -32,6 +34,9 @@ namespace TitanOrbit.NetCode
             public int GhostId;
             public int OwnerNetworkId;
             public float3 Position;
+
+            /// <summary>1 when every connection gets this ship, wherever its camera is.</summary>
+            public byte ForEveryone;
         }
 
         NativeList<ShipRow> _ships;
@@ -80,8 +85,8 @@ namespace TitanOrbit.NetCode
 
             // --- One pass over ships into a reused list (no managed array copy) ---
             _ships.Clear();
-            foreach (var (ghost, owner, transform) in SystemAPI
-                         .Query<RefRO<GhostInstance>, RefRO<GhostOwner>, RefRO<LocalTransform>>()
+            foreach (var (ghost, owner, transform, ship) in SystemAPI
+                         .Query<RefRO<GhostInstance>, RefRO<GhostOwner>, RefRO<LocalTransform>, RefRO<ShipState>>()
                          .WithAll<ShipTag>())
             {
                 int ghostId = ghost.ValueRO.ghostId;
@@ -93,6 +98,11 @@ namespace TitanOrbit.NetCode
                     GhostId = ghostId,
                     OwnerNetworkId = owner.ValueRO.NetworkId,
                     Position = transform.ValueRO.Position,
+                    // Bots have no connection. Culling them with the camera despawns the ghost
+                    // the moment they leave view, then respawns a new hull when they return.
+                    ForEveryone = BotShipIds.IsBot(owner.ValueRO.NetworkId) || ship.ValueRO.IsEliminated
+                        ? (byte)1
+                        : (byte)0,
                 });
             }
 
@@ -113,10 +123,8 @@ namespace TitanOrbit.NetCode
                     ShipRow ship = _ships[i];
                     var key = new RelevantGhostForConnection(connectionId, ship.GhostId);
                     bool was = _relevantPrev.ContainsKey(key);
-                    // Bots have no connection. Culling them with the camera despawns the ghost
-                    // the moment they leave view, then respawns a new hull when they return.
                     bool owner = ship.OwnerNetworkId == connectionId;
-                    bool inside = owner || BotShipIds.IsBot(ship.OwnerNetworkId);
+                    bool inside = owner || ship.ForEveryone != 0;
                     if (!inside)
                     {
                         // Map size not rolled yet: everyone still sees every ship so join is not blank.

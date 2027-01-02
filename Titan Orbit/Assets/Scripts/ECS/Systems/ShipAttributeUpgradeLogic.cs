@@ -224,6 +224,8 @@ namespace TitanOrbit.ECS
                 return false;
 
             // --- Deduct gems and bump attribute level ---
+            // An ability bought with a teammate's gems pays that teammate.
+            ShipGiftLogic.OnUsed(em, shipEntity, ship.CurrentGems, cost);
             ship.CurrentGems -= cost;
             // [TITAN-ORBIT] Spending the last gems while hull is already 0 is lethal (dual-resource death).
             float h = ship.Health;

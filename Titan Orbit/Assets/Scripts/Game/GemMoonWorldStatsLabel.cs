@@ -18,7 +18,13 @@ namespace TitanOrbit.Game
     /// Client presentation only. During idle theatrical camera,
     /// <see cref="TitanOrbit.UI.TheatricalWorldSpaceLabelRotation"/> billboards this stack
     /// toward the lens so gem/shield counts stay readable.
+    /// <para>
+    /// [TITAN-ORBIT] Runs after <see cref="CameraFollowEcs"/> (67001), same as
+    /// <see cref="PlanetWorldStatsLabel"/>. Any earlier and the billboard uses last frame's
+    /// camera, which shakes the text when the orbit passes close to the moon.
+    /// </para>
     /// </summary>
+    [DefaultExecutionOrder(67002)]
     public class GemMoonWorldStatsLabel : MonoBehaviour
     {
         const string GemsColorHex = "#FF3333";

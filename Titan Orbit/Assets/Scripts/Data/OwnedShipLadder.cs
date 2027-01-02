@@ -5,9 +5,12 @@ namespace TitanOrbit.Data
     /// Levels 1–6 are 21 ladder slots (1 + 2 + 3 + 4 + 5 + 6). Each slot is one bit
     /// in a <see cref="uint"/> so the ship ghost can carry the set without a list.
     /// Level 7 Titans stay unique planet bays and are not bits here.
-    /// The orbit menus paint a set bit as Free. The server accepts a swap onto that
-    /// card without spending gems, on any owned moon, even when that moon is a
-    /// lower level than the hull. A card with no bit is still a paid next-step buy.
+    /// A set bit makes that card a free swap on every owned moon whose planet is big enough
+    /// to build it. A level-6 pilot on a level-3 moon can take any card up to level 3 that they
+    /// have already bought, and has to level the planet up for the rest. They always keep the
+    /// ship they are flying. A card with no bit is a paid next-step buy, and that buy needs the
+    /// same planet level.
+    /// This helper is store/UI only. It does not change ghost layout or join.
     /// </summary>
     public static class OwnedShipLadder
     {
@@ -32,6 +35,28 @@ namespace TitanOrbit.Data
             if (branch < 0 || branch >= level)
                 return -1;
             return (level - 1) * level / 2 + branch;
+        }
+
+        /// <summary>
+        /// True when this docked planet is big enough to build that family hull.
+        /// Planets build ships up to their own level: a level-3 moon builds L1–L3.
+        /// The same test covers a new purchase and a free swap onto a card the player
+        /// already bought, so a freshly captured small planet is not a full shipyard.
+        /// Titans (level 7) are not gated here — they need a level-6 planet with a full
+        /// gem bank instead.
+        /// </summary>
+        /// <param name="hullLevel">Upgrade-tree level of the card.</param>
+        /// <param name="planetLevel">Docked store planet level.</param>
+        public static bool PlanetOffersHullLevel(int hullLevel, int planetLevel)
+        {
+            // Titans sit above the planet cap. Callers apply the Titan bay rules.
+            if (hullLevel > MaxRegularLevel)
+                return hullLevel == 7;
+            if (hullLevel < 1)
+                return false;
+            // [TITAN-ORBIT] Planet level caps purchases and free swaps alike.
+            int cap = planetLevel < 1 ? 1 : planetLevel;
+            return hullLevel <= cap;
         }
 
         /// <summary>True when this mask already contains that L1–L6 card.</summary>

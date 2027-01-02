@@ -18,8 +18,9 @@ namespace TitanOrbit.ECS
     /// Fully-landed ships also ignore other friendly moon dock zones whose spheres briefly overlap
     /// when planet orbit rings cross — stealing the dock used to reset LandingProgress and replay
     /// the client grow/shrink land cinematic. Ships stowed in a planetary defense turret never
-    /// accumulate dock state (pad parks under home-moon paths). MEGA hulls start landing when any
-    /// part of the collider box is inside the moon orbit shell (pivot-only tests missed long ships).
+    /// accumulate dock state (pad parks under home-moon paths). Every hull starts landing when any
+    /// part of its collider box is inside the moon orbit shell. Pivot-only tests locked out Titans
+    /// and ships grown by levels and gear: the nose hit the moon rock first.
     /// A new thrust press while fully landed starts a forced takeoff — <see cref="ShipPhysicsDriveLogic"/>
     /// drives the hull out of the moon orbit zone away from the planet; this system does not
     /// rewrite dock state during that window. Entering the friendly moon orbit zone starts the
@@ -140,16 +141,18 @@ namespace TitanOrbit.ECS
 
                 if (shipState.ValueRO.Team != TeamId.None)
                 {
-                    // Tight MEGA collider box (half-extents). Regular ships leave this false
-                    // and keep the pivot + 0.8 pad. mapW/mapH from MapStateSingleton.
-                    bool megaHull = MegaShipCombatAim.TryGetOverlapBoxWorld(
-                        state.EntityManager,
-                        shipEntity,
+                    // Live covering box, so a ship grown by levels and gear is tested at its
+                    // real size. No collider yet: zero size, and the padded zone decides.
+                    PhysicsCollider hullCollider =
+                        state.EntityManager.HasComponent<PhysicsCollider>(shipEntity)
+                            ? state.EntityManager.GetComponentData<PhysicsCollider>(shipEntity)
+                            : default;
+                    ShipPhysicsDriveLogic.TryGetHullOrbitBox(
+                        hullCollider,
                         shipTransform.ValueRO,
                         out float3 hullCenter,
                         out float2 hullHalfExtents,
                         out float hullYaw);
-                    float3 zoneRef = megaHull ? hullCenter : shipTransform.ValueRO.Position;
 
                     foreach (var (planetState, planetTransform) in SystemAPI
                                  .Query<RefRO<PlanetState>, RefRO<LocalTransform>>()
@@ -172,10 +175,10 @@ namespace TitanOrbit.ECS
 
                         float planetSize = math.max(0.25f, planetTransform.ValueRO.Scale);
                         // [TITAN-ORBIT] Near-tile moon — same unwrap as motor attach / combat.
-                        // MEGA: unwrap next to the collider center so a long hull across a seam
+                        // Unwrap next to the collider center so a long hull across a seam
                         // still sees the moon copy nearest the part that can enter the zone.
                         float3 moonPos = PlanetOrbitMath.GetMoonWorldPositionNear(
-                            zoneRef,
+                            hullCenter,
                             planetTransform.ValueRO.Position,
                             planetSize,
                             planetState.ValueRO.PlanetLevel,
@@ -184,17 +187,22 @@ namespace TitanOrbit.ECS
                             mapW,
                             mapH);
 
-                        bool inThisMoon = IsInMoonOrbitDockZone(
-                            megaHull,
-                            shipTransform.ValueRO,
+                        float paddedZone = PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(
+                            planetSize,
+                            planetState.ValueRO.IsHomePlanet,
+                            ShipRadiusEstimate,
+                            MoonDockZoneMultiplier);
+                        float shellRadius = PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld(
+                            planetSize, planetState.ValueRO.IsHomePlanet);
+                        bool inThisMoon = ShipPhysicsDriveLogic.IsHullInMoonDockZone(
                             hullCenter,
                             hullHalfExtents,
                             hullYaw,
                             moonPos,
+                            paddedZone,
+                            shellRadius,
                             mapW,
-                            mapH,
-                            planetSize,
-                            planetState.ValueRO.IsHomePlanet);
+                            mapH);
 
                         // Latch path: still resolve orbital velocity for the docked planet even if
                         // the hull briefly sits outside the zone (attach runs next drive tick).
@@ -207,12 +215,9 @@ namespace TitanOrbit.ECS
                         // cinematic so a ship that left the moon is not dragged back.
                         if (isLatchedPlanet && !inThisMoon && !fullyLandedLatch)
                         {
-                            float away = ToroidalMapEcs.ToroidalDistance(zoneRef, moonPos, mapW, mapH);
-                            float zone = PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(
-                                planetSize,
-                                planetState.ValueRO.IsHomePlanet,
-                                ShipRadiusEstimate,
-                                MoonDockZoneMultiplier);
+                            // A long hull starts landing with its center this far out already.
+                            float away = ToroidalMapEcs.ToroidalDistance(hullCenter, moonPos, mapW, mapH);
+                            float zone = math.max(paddedZone, shellRadius + math.length(hullHalfExtents));
                             if (away > zone + 6f)
                             {
                                 landingLatch = false;
@@ -303,55 +308,6 @@ namespace TitanOrbit.ECS
                     ThrustCut = thrustCut,
                 };
             }
-        }
-
-        /// <summary>
-        /// True when any part of the ship is inside this moon's orbit / dock shell.
-        /// MEGA hulls use the tight yaw-aligned collider box against the drawn orbit
-        /// zone (mapW/mapH from <see cref="ToroidalMapEcs"/>). Regular ships keep the
-        /// legacy pivot + 0.8 radius pad.
-        /// </summary>
-        /// <param name="megaHull">True when <see cref="MegaShipCombatAim.TryGetHitBoxWorld"/> succeeded.</param>
-        /// <param name="shipXf">Ship transform (pivot used for regular ships).</param>
-        /// <param name="hullCenter">MEGA collider center already unwrapped with the moon.</param>
-        /// <param name="hullHalfExtents">MEGA XZ half-extents in world units.</param>
-        /// <param name="hullYaw">MEGA yaw around Y (radians).</param>
-        /// <param name="moonPos">Moon center already placed on the near tile.</param>
-        /// <param name="mapW">Toroidal map width from <c>MapStateSingleton</c>.</param>
-        /// <param name="mapH">Toroidal map height from <c>MapStateSingleton</c>.</param>
-        /// <param name="planetSize">Planet uniform scale (moon radius input).</param>
-        /// <param name="isHomePlanet">Homeworlds use a larger moon / dock shell.</param>
-        static bool IsInMoonOrbitDockZone(
-            bool megaHull,
-            in LocalTransform shipXf,
-            float3 hullCenter,
-            float2 hullHalfExtents,
-            float hullYaw,
-            float3 moonPos,
-            float mapW,
-            float mapH,
-            float planetSize,
-            bool isHomePlanet)
-        {
-            if (megaHull)
-            {
-                // Drawn moon orbit shell — no 0.8 pad and no 1.05 rim expand. The tight
-                // hull box must actually reach that disc (any part inside starts landing).
-                float zoneRadius = PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld(
-                    planetSize, isHomePlanet);
-                float3 moonNear = hullCenter + ToroidalMapEcs.ShortestOffsetXZ(hullCenter, moonPos, mapW, mapH);
-                float hullDist = BulletCollision.DistanceToOrientedBoxXZ(
-                    moonNear, hullCenter, hullHalfExtents, hullYaw);
-                return hullDist <= zoneRadius;
-            }
-
-            float paddedZone = PlanetGemMoonMath.GetMoonDockZoneRadiusWorld(
-                planetSize,
-                isHomePlanet,
-                ShipRadiusEstimate,
-                MoonDockZoneMultiplier);
-            float dist = ToroidalMapEcs.ToroidalDistance(shipXf.Position, moonPos, mapW, mapH);
-            return dist <= paddedZone;
         }
     }
 }

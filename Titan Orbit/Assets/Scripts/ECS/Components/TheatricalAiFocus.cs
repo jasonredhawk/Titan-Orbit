@@ -1,4 +1,4 @@
-using UnityEngine;
+using TitanOrbit.Core;
 
 namespace TitanOrbit.ECS
 {
@@ -12,7 +12,7 @@ namespace TitanOrbit.ECS
     [System.Flags]
     public enum TheatricalAiFocus : byte
     {
-        /// <summary>No bits. The hull stops. A fresh save still starts at <see cref="All"/>.</summary>
+        /// <summary>No bits. The hull stops. A new game still starts at <see cref="All"/>.</summary>
         None = 0,
         /// <summary>Fight a ship in gun range. Alone, also hunt across the torus.</summary>
         Attack = 1 << 0,
@@ -155,7 +155,7 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// True when a comms sentence is still one of the jobs left on.
         /// An idle mask refuses every sentence, so a cleared ship stays stopped.
-        /// Hold, Follow, Advance, and a comms Defend stay allowed while any job
+        /// Hold, Follow, Advance, Regroup, and a comms Defend stay allowed while any job
         /// bit is still on. Mine and collect require the Mine bit. Upgrade does
         /// not keep a rock order alive.
         /// </summary>
@@ -193,18 +193,17 @@ namespace TitanOrbit.ECS
     /// flips bits. <see cref="Game.ShipInputBridge"/> copies <see cref="Current"/> onto
     /// <see cref="ShipInput.TheatricalFocus"/> while idle autopilot is on.
     /// The server never reads this static — it reads the command byte.
-    /// Remembered in PlayerPrefs so the next session opens on the same set.
-    /// A mask of zero is idle. A missing key still starts at <see cref="TheatricalAiFocus.All"/>.
+    /// Lasts for one game. Every join starts at <see cref="TheatricalAiFocus.All"/>, so a
+    /// job turned off in the last match is on again. Nothing is saved to the device.
+    /// A mask of zero is idle.
     /// </summary>
     public static class TheatricalAiFocusState
     {
         /// <summary>
-        /// PlayerPrefs key. One byte. A new key so an older exclusive pick
-        /// (0–5) is not read as a bit mask.
+        /// <see cref="ClientTeamFlowState.PlaySessionGeneration"/> this mask belongs to.
+        /// That number bumps on every leave and join.
         /// </summary>
-        const string PrefKey = "TitanOrbit.TheatricalAiMask";
-
-        static bool _loaded;
+        static int _seenGeneration = int.MinValue;
         static TheatricalAiFocus _current = TheatricalAiFocus.All;
 
         /// <summary>
@@ -215,19 +214,13 @@ namespace TitanOrbit.ECS
         {
             get
             {
-                EnsureLoaded();
+                SyncMatch();
                 return _current;
             }
             set
             {
-                TheatricalAiFocus next = Sanitize(value);
-                EnsureLoaded();
-                if (_current == next)
-                    return;
-
-                _current = next;
-                PlayerPrefs.SetInt(PrefKey, (int)next);
-                PlayerPrefs.Save();
+                SyncMatch();
+                _current = Sanitize(value);
             }
         }
 
@@ -252,15 +245,19 @@ namespace TitanOrbit.ECS
         public static TheatricalAiFocus Sanitize(TheatricalAiFocus mask) =>
             (TheatricalAiFocus)((byte)mask & (byte)TheatricalAiFocus.All);
 
-        /// <summary>Reads the saved mask once. A missing key starts with every job on.</summary>
-        static void EnsureLoaded()
+        /// <summary>
+        /// Turns every job back on when the player has left or joined a game since the
+        /// last look. Runs on each read and write, so neither the panel nor the input
+        /// bridge can see the previous match's mask.
+        /// </summary>
+        static void SyncMatch()
         {
-            if (_loaded)
+            int generation = ClientTeamFlowState.PlaySessionGeneration;
+            if (generation == _seenGeneration)
                 return;
 
-            _loaded = true;
-            int saved = PlayerPrefs.GetInt(PrefKey, (int)TheatricalAiFocus.All);
-            _current = Sanitize((TheatricalAiFocus)saved);
+            _seenGeneration = generation;
+            _current = TheatricalAiFocus.All;
         }
     }
 }

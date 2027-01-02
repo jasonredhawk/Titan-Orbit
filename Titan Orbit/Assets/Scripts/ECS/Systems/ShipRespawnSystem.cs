@@ -52,8 +52,8 @@ namespace TitanOrbit.ECS
             var ecb = new EntityCommandBuffer(Allocator.Temp);
 
             // --- Elimination: dead + zero friendly planets = out of the match ---
-            // Alive ships keep flying even if the last planet just flipped. Elimination is
-            // a death-time rule so a last-stand dogfight is still possible.
+            // EliminatedTeamShipSystem already destroys the whole fleet when a capital falls. This
+            // is the net under it, so a dead ship with nowhere to go never waits for a respawn.
             MarkEliminatedShips(ref state, em);
 
             // AI-flown player hulls. Bots are revived in BotShipSpawnSystem (runs after this).
@@ -233,6 +233,11 @@ namespace TitanOrbit.ECS
                 return false;
 
             var shipState = em.GetComponentData<ShipState>(ship);
+
+            // --- Hull gun stays with the ship ---
+            // [TITAN-ORBIT] HullBulletBankIndex is the planet roll copied when this
+            // family was first taken. Respawning at a different friendly world only
+            // moves the pose. Do not copy that planet's BulletBankIndex here.
 
             // --- Death penalty: strip the whole loadout unless the player kept it ---
             // [TITAN-ORBIT] Cards + equipment share one pool. Watching a rewarded ad

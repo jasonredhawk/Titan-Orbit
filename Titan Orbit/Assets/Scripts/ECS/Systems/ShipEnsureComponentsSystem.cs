@@ -283,6 +283,12 @@ namespace TitanOrbit.ECS
                              .WithNone<ShipHonorStats>()
                              .WithEntityAccess())
                     ecb.AddComponent(entity, new ShipHonorStats());
+
+                // Server-only list of whose gems are in this hold. See ShipGiftLogic.
+                foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()
+                             .WithNone<ShipGiftCredit>()
+                             .WithEntityAccess())
+                    ecb.AddBuffer<ShipGiftCredit>(entity);
             }
 
             foreach (var (_, entity) in SystemAPI.Query<RefRO<ShipTag>>()

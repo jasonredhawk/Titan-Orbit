@@ -6,6 +6,7 @@ using TitanOrbit.Entities;
 using TitanOrbit.Generation;
 using TitanOrbit.Diagnostics;
 using TitanOrbit.NetCode;
+using TitanOrbit.Shared;
 using TitanOrbit.Simulation;
 using Unity.Collections;
 using Unity.Entities;
@@ -102,7 +103,7 @@ namespace TitanOrbit.Game
             public int SourcePlanetId;
             public int TargetPlanetId;
             public int TargetShipNetworkId;
-            /// <summary>Seeded escort seat. 255 = unknown (fly the ship-center fallback).</summary>
+            /// <summary>Seeded escort seat, fixed at spawn. 255 = unknown (fly the ship-center fallback).</summary>
             public byte SeatId;
             /// <summary>Planet owner latched at spawn (255 = unknown). Capture flips this and recalls.</summary>
             public byte TargetOwnerAtSpawn;
@@ -144,6 +145,8 @@ namespace TitanOrbit.Game
         {
             public bool Ok;
             public LocalTransform Transform;
+            /// <summary>Where the own hull is drawn. <see cref="Transform"/> is a step ahead of it.</summary>
+            public float3 Drawn;
             public float3 Velocity;
             public float3 Heading;
             public float3 Origin;
@@ -563,8 +566,11 @@ namespace TitanOrbit.Game
                     f.TargetOwnerAtSpawn != 255 &&
                     EcsGameBridge.TryGetPlanetPoseByPlanetId(
                         f.TargetPlanetId, out _, out _, out var livePlanet) &&
-                    PeopleTransportMath.ShouldRecallUnloadHop(
-                        f.TargetOwnerAtSpawn, livePlanet.Ownership))) &&
+                    // A truce with the owner turns the sphere around too, the same as on the server.
+                    (PeopleTransportMath.ShouldRecallUnloadHop(
+                         f.TargetOwnerAtSpawn, livePlanet.Ownership) ||
+                     TeamTruces.AtPeace(
+                         (TeamId)f.Team, livePlanet.Ownership, PlanetConnectionGraphSide.Client)))) &&
                   !_garrisonKeep.Contains(f.Sequence)));
 
             bool isLoad = f.IsLoad != 0;
@@ -588,19 +594,26 @@ namespace TitanOrbit.Game
 
             bool hasSlot = false;
             float3 slot = float3.zero;
+            float3 hullVelocity = float3.zero;
             if (f.TargetShipNetworkId > 0 &&
                 TryCachedShipFrame(f.TargetShipNetworkId, out var frame))
             {
-                float3 planar = frame.Transform.Position;
+                hullVelocity = frame.Velocity;
+                hullVelocity.y = 0f;
+                // The drawn hull, like the camera and the parked orbs. A sphere flying home
+                // copies every move of its slot, so the sim pose would shake it all the way.
+                float3 planar = frame.Drawn;
                 planar.y = 0f;
-                bool ownerPredicted = f.TargetShipNetworkId == EcsGameBridge.GetLocalNetworkId();
+                // Own ship in idle theatrical is flown by the server, so it joins the remote path.
+                bool ownerPredicted = f.TargetShipNetworkId == EcsGameBridge.GetLocalNetworkId() &&
+                                      !EcsGameBridge.IsServerFlownLocalShip(f.TargetShipNetworkId);
                 // Remote packs publish a trail stepped from the drawn hull. Until that
                 // exists, fall back to the predicted lag (own ship) or the hull itself.
                 float3 slotCenter;
                 float3 faceHeading;
                 if (ownerPredicted ||
                     !PeopleTransportEscortPresenter.TryGetVisualFormation(
-                        f.TargetShipNetworkId, out slotCenter, out faceHeading))
+                        f.TargetShipNetworkId, mapW, mapH, out slotCenter, out faceHeading))
                 {
                     PeopleTransportMath.ResolveVisualFormation(
                         ownerPredicted,
@@ -707,7 +720,10 @@ namespace TitanOrbit.Game
                 intent.HasHome = true;
             }
 
-            float speedScale = PeopleTransportMath.LoadUnloadSpeedMultiplier;
+            // Same split as the server: space drops drift at their own speed.
+            float speedScale = f.TargetPlanetId < 0
+                ? PeopleTransportMath.SpaceDropSpeedMultiplier
+                : PeopleTransportMath.LoadUnloadSpeedMultiplier;
             if (isLoad && loadEligible &&
                 TryCachedShipFrame(f.TargetShipNetworkId, out var boostFrame))
             {
@@ -737,7 +753,7 @@ namespace TitanOrbit.Game
                 mapW,
                 mapH,
                 out float3 pos,
-                out float3 worldVel,
+                out _,
                 speedScale);
             f.FormationOffset = offset;
             f.FormationVelocity = offsetVel;
@@ -745,7 +761,9 @@ namespace TitanOrbit.Game
             f.FormationReady = ready;
             f.FormationAnchor = anchor;
             f.LogicalPos = pos;
-            f.Velocity = worldVel;
+            // Facing and thrust only. The hull moves in whole ticks, so distance over frame
+            // time flickers between zero and double speed on a sphere that rides along with it.
+            f.Velocity = offsetVel + hullVelocity * (intent.HoldWorld ? intent.SeatCarry : 1f);
         }
 
         /// <summary>
@@ -950,6 +968,9 @@ namespace TitanOrbit.Game
                 out frame.CenterSeeded,
                 out frame.ExtentX,
                 out frame.ExtentZ);
+            frame.Drawn = ShipDisplayPose.HasLocalPose && networkId == EcsGameBridge.GetLocalNetworkId()
+                ? (float3)ShipDisplayPose.LocalPosition
+                : frame.Transform.Position;
             _shipFrames[networkId] = frame;
             return frame.Ok;
         }
@@ -970,8 +991,7 @@ namespace TitanOrbit.Game
                     // An Active pose must not become a spawn: its XZ is the ship, and
                     // TryEnqueue would consume the sequence so the planet/seat launch
                     // is dropped. Late join already sends SpawnRpc.
-                    if (pose.Status == PeopleTransportPoseStatus.Active &&
-                        !IsSeatRetargetPose(in pose))
+                    if (pose.Status == PeopleTransportPoseStatus.Active)
                         continue;
 
                     _pendingPoses[pose.Sequence] = pose;
@@ -995,7 +1015,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Snaps / ends one flight from an authoritative pose update.
+        /// Ends one flight from an authoritative pose update.
         /// On Consumed / Returned: shows the arrive +N float (ship or planet) and plays
         /// the people transfer SFX (load vs unload + N-based pitch) before destroying
         /// the cosmetic sphere.
@@ -1048,36 +1068,10 @@ namespace TitanOrbit.Game
                 return;
             }
 
-            // In-flight load switched seats. Rebase from the current spot — do not snap
-            // XZ, and do not clear formation speed (StepTroopDrone keeps it).
-            // Any other Active packet is ignored. Streaming the ship position here used
-            // to lerp the sphere onto the hull, so the planet→seat and seat→planet
-            // flights never played while the server still delivered on its own clock.
-            if (pose.Status == PeopleTransportPoseStatus.Active)
-            {
-                if (IsSeatRetargetPose(in pose) && pose.Position.y >= 0.5f)
-                {
-                    byte seat = (byte)math.clamp((int)math.round(pose.Position.y) - 1, 0, 15);
-                    if (f.SeatId != seat)
-                    {
-                        f.SeatId = seat;
-                        f.FormationReady = 0;
-                    }
-                }
-
-                _flights[index] = f;
-                return;
-            }
-        }
-
-        /// <summary>
-        /// Active pose that only changes the escort seat. Velocity Y is the sentinel;
-        /// position Y is <c>seatId + 1</c>.
-        /// </summary>
-        static bool IsSeatRetargetPose(in PeopleTransportVfxBridge.PoseUpdate pose)
-        {
-            return pose.Status == PeopleTransportPoseStatus.Active &&
-                   pose.Velocity.y <= PeopleTransportPoseStatus.SeatRetargetVelocityY + 0.01f;
+            // An Active packet is ignored. The seat came with the spawn and never changes.
+            // Streaming the ship position here used to lerp the sphere onto the hull, so
+            // the planet→seat and seat→planet flights never played while the server still
+            // delivered on its own clock.
         }
 
         /// <summary>Budgeted Instantiates from the VFX bridge; shows leave (−N) at spawn.</summary>

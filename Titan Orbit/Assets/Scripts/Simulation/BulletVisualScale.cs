@@ -18,7 +18,7 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// Fallback ship-bullet tracer reference when <see cref="BulletVfxBank"/> is missing.
         /// The live value is <see cref="BulletVfxBank.BulletReferenceFirePower"/> on
-        /// Resources/BulletVfxBank (default 4). Guns and snipers divide by it.
+        /// Resources/BulletVfxBank (default 4). Guns, snipers, and drones divide by it.
         /// Snipers then multiply by the catalog Weapon Sniper bank scale.
         /// Missiles use the store-rocket fire-power curve (<see cref="ComputeMissileShotScale"/>).
         /// Lasers, turrets, and ramming do not use it.
@@ -36,6 +36,15 @@ namespace TitanOrbit.Simulation
                 return FixedBulletReferenceDamage;
             return bank.BulletReferenceFirePower;
         }
+
+        /// <summary>
+        /// Gun tracer scale before the bank global multiply: fire power ÷ the Bullet VFX
+        /// Bank reference. Ship guns and fighter / mining drones both call this, so equal
+        /// damage always draws an equal bullet.
+        /// </summary>
+        /// <param name="firePower">Shot damage before the bullet-type multiplier.</param>
+        public static float ComputeGunShotScale(float firePower) =>
+            firePower / math.max(0.01f, ResolveFixedBulletReferenceDamage());
 
         /// <summary>
         /// Rocket mesh scale before the bank global multiply.

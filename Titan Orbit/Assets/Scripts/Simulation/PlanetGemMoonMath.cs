@@ -15,7 +15,7 @@ namespace TitanOrbit.Simulation
         const float GemMoonReferencePlanetSize = 20f;
         const float GemMoonInversePlanetSizeCap = 10f;
         const float GemMoonDockOrbitZoneRadiusOverBody = 1.95f * 1.2f;
-        public const float BaseMaxShieldPoints = 250f;
+        public const float BaseMaxShieldPoints = 500f;
         public const float ShieldBarrierRadiusOverDock = 1.06f;
         public const float MatrixShieldOrbitZoneEdgeExpandMultiplier = 1.35f;
         public const float MatrixShieldRadiusReference = 5.5f;
@@ -215,9 +215,8 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Gameplay moon orbit / dock shell (legacy GetMoonDockSnapRadiusWorld × ship radius).
-        /// Regular ships begin landing when the pivot is inside this padded radius.
-        /// MEGA hulls overlap <see cref="GetMoonVisualShellOuterRadiusWorld"/> with a tight
-        /// collider box so landing starts only when a part is inside the drawn orbit zone.
+        /// A ship begins landing when its center is inside this padded radius, or when any
+        /// part of its collider box is inside <see cref="GetMoonVisualShellOuterRadiusWorld"/>.
         /// </summary>
         public static float GetMoonDockZoneRadiusWorld(
             float planetSize,

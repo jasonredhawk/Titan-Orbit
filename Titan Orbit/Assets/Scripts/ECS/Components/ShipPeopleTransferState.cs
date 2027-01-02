@@ -33,11 +33,17 @@ namespace TitanOrbit.ECS
         public float LoadAccumulator;
 
         /// <summary>
-        /// <see cref="Unity.Core.TimeData.ElapsedTime"/> of the last unload hop, or 0 if none
-        /// this dwell. Cadence is wall-clock <see cref="PeopleTransportConstants.UnloadDispatchIntervalSeconds"/>
-        /// — not scaled by transfer-speed cards or SimulationSystemGroup DeltaTime.
+        /// <see cref="Unity.Core.TimeData.ElapsedTime"/> when the next unload transport may launch.
+        /// 0 means right away. Set after each launch from
+        /// <see cref="TitanOrbit.Simulation.PeopleTransportMath.GetUnloadIntervalSeconds"/>, so a big
+        /// transport is followed by a longer wait.
+        /// <para>
+        /// [TITAN-ORBIT] Deliberately <b>not</b> cleared when the orbit dwell resets. Otherwise a pilot
+        /// could tap thrust, wait out the short dwell, and launch the next big transport early.
+        /// Not scaled by transfer-speed cards.
+        /// </para>
         /// </summary>
-        public float UnloadAccumulator;
+        public float NextUnloadTime;
 
         /// <summary>
         /// Last load combine cap (<c>shipLevel × planetLevel</c>). Partial inbound

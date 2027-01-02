@@ -252,6 +252,8 @@ namespace TitanOrbit.ECS
 
             if (state.IsDestroyed)
                 CullPhysics(em, asteroid);
+            else
+                AsteroidDamageBridge.Enqueue(asteroid);
         }
 
         /// <summary>

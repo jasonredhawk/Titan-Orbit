@@ -23,6 +23,7 @@ namespace TitanOrbit.Data
     /// (0.25 = 4 Hz; each pulse spawns one gem worth that pulse's ship damage).
     /// <see cref="BounceRestitution"/> is the base coefficient for ship↔asteroid rebound
     /// (rocks stay put). It is scaled down as ram damage approaches the rock's health.
+    /// <see cref="PlanetMassPerSize"/> and <see cref="MoonMassPerSize"/> weigh planets and moons.
     /// <see cref="CollisionMassPerSize"/> is the rock's rebound mass per designer Size
     /// (mass = Size × this). A heavier ship or a lighter rock changes speed less.
     /// <see cref="RespawnDelaySeconds"/> is how long a destroyed rock stays gone before the
@@ -103,13 +104,12 @@ namespace TitanOrbit.Data
 
         [Header("Contact friction (ram / grind)")]
         [Tooltip(
-            "How sticky ship↔asteroid contact feels. 0 = ice (slides off easily), " +
-            "1.5 = default grippy grind, 3+ = very sticky. " +
-            "Applied to the asteroid PhysX material (Maximum combine so the ship's low hull " +
-            "friction 0.05 does not cancel it) and to tangential slide after contacts / " +
-            "cross-seam resolves. Raise this if the hull slips off while ramming.")]
+            "How much a ship drags when it scrapes along an asteroid, planet, moon, or moon shield. " +
+            "The slide loses this fraction of the speed the surface pushes back with, so a hard hit " +
+            "or stronger thrust into the surface drags more. 0 = ice, 0.15 = default light scrape, " +
+            "0.5 = grippy, 1 or more = nearly stops the slide.")]
         [Min(0f)]
-        public float Friction = 1.5f;
+        public float Friction = 0.15f;
 
         /// <summary>
         /// Seconds between grind damage pulses while a ship thrusts into this rock (0.25 = 4 Hz).
@@ -128,16 +128,31 @@ namespace TitanOrbit.Data
         [Tooltip(
             "Rock rebound mass per designer Size. Live bounce uses Size × this as the static " +
             "mass: a heavier ship or a lighter rock loses less speed. The rock does not move. " +
-            "The asset value is left as tuned — raise it if pebbles feel like paper, lower it " +
-            "if giants still feel like walls.")]
+            "Raise it if pebbles feel like paper, lower it if giants still feel like walls. " +
+            "3.5 goes with the ship masses from the StatMassRates asset. If you make every " +
+            "ship heavier there, raise this too or rocks bounce ships more softly.")]
         [Min(0.01f)]
-        public float CollisionMassPerSize = 1f;
+        public float CollisionMassPerSize = 3.5f;
+
+        [Tooltip(
+            "Planet mass per unit of planet size (sizes run 9 to 15, home planets 27). Ships cannot " +
+            "move a planet. This only sets how much a heavy ship softens its own bounce. " +
+            "Lower it to make heavy ships thud more, raise it to make every ship bounce alike.")]
+        [Min(0.01f)]
+        public float PlanetMassPerSize = 200f;
+
+        [Tooltip(
+            "Moon mass per unit of its planet's size, also used for the moon's shield. " +
+            "Lower than a planet, so heavy ships bounce off moons more softly.")]
+        [Min(0.01f)]
+        public float MoonMassPerSize = 50f;
 
         [Tooltip(
             "Base bounce coefficient for asteroids, planets, moons, and moon shields " +
-            "(0 = inelastic stick along the normal, 1 = perfectly elastic). Asteroid rebound " +
-            "also scales with ship mass, rock mass, and how close ram damage is to the rock's " +
-            "health. PhysX materials are restitution 0 so the kinematic tick owns rebound.")]
+            "(0 = inelastic stick along the normal, 1 = perfectly elastic). The rebound " +
+            "also scales with ship mass against the body's mass. Asteroids give less when ram " +
+            "damage is close to their health. PhysX materials are restitution 0 so the " +
+            "kinematic tick owns rebound.")]
         [Range(0f, 1f)]
         public float BounceRestitution = 0.55f;
 
@@ -222,6 +237,8 @@ namespace TitanOrbit.Data
             if (GrindPulseIntervalSeconds < 0.05f)
                 GrindPulseIntervalSeconds = 0.25f;
             CollisionMassPerSize = Mathf.Max(0.01f, CollisionMassPerSize);
+            PlanetMassPerSize = Mathf.Max(0.01f, PlanetMassPerSize);
+            MoonMassPerSize = Mathf.Max(0.01f, MoonMassPerSize);
             BounceRestitution = Mathf.Clamp01(BounceRestitution);
             // Old AsteroidSettings.asset files lack this field → Unity deserializes 0.
             // Keep the historical 30s wait instead of snapping missing data to the 1s floor.

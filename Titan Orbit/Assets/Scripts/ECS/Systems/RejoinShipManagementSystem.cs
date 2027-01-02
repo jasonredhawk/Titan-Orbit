@@ -1,4 +1,6 @@
+using System.Globalization;
 using TitanOrbit.Core;
+using TitanOrbit.Diagnostics;
 using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
@@ -17,6 +19,10 @@ namespace TitanOrbit.ECS
     /// respawn, outside the moon dock disc) with cleared velocity so reconnect never continues
     /// from the disconnect location. Gem cargo and surrounding troops are cleared. Gear stays.
     /// Eliminated ships cannot resume. Runs after TeamManagementSystem.
+    /// <para>
+    /// An automatic reconnect (<see cref="ReconnectShipCommand"/>) is the exception to the trip
+    /// home. That hull never left the world, so the player gets it back in place.
+    /// </para>
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
     [UpdateInGroup(typeof(SimulationSystemGroup))]
@@ -41,6 +47,8 @@ namespace TitanOrbit.ECS
             // Lists are created only when an RPC arrives — this system ticks every frame.
             NativeList<Entity> resumes = default;
             NativeList<Entity> abandons = default;
+            NativeList<Entity> reconnects = default;
+            NativeList<ReconnectShipCommand> reports = default;
 
             // --- Resume existing ship RPC ---
             // [NETCODE] ReceiveRpcCommandRequest — incoming RPC entity; destroy after handling.
@@ -63,6 +71,30 @@ namespace TitanOrbit.ECS
                 ecb.DestroyEntity(entity);
             }
 
+            // --- Automatic reconnect RPC ---
+            foreach (var (cmd, req, entity) in SystemAPI
+                         .Query<RefRO<ReconnectShipCommand>, RefRO<ReceiveRpcCommandRequest>>()
+                         .WithEntityAccess())
+            {
+                if (!reconnects.IsCreated)
+                {
+                    reconnects = new NativeList<Entity>(2, Allocator.Temp);
+                    reports = new NativeList<ReconnectShipCommand>(2, Allocator.Temp);
+                }
+
+                reconnects.Add(req.ValueRO.SourceConnection);
+                reports.Add(cmd.ValueRO);
+                ecb.DestroyEntity(entity);
+            }
+
+            if (reconnects.IsCreated)
+            {
+                for (int i = 0; i < reconnects.Length; i++)
+                    HandleReconnect(ref state, em, ecb, reconnects[i], reports[i]);
+                reconnects.Dispose();
+                reports.Dispose();
+            }
+
             if (resumes.IsCreated)
             {
                 for (int i = 0; i < resumes.Length; i++)
@@ -82,6 +114,63 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// Puts a player who dropped a moment ago back in their hull, in place and with cargo.
+        /// Stays quiet while there is nothing to answer yet: the client asks again every second.
+        /// </summary>
+        void HandleReconnect(
+            ref SystemState state,
+            EntityManager em,
+            EntityCommandBuffer ecb,
+            Entity connection,
+            in ReconnectShipCommand report)
+        {
+            // The player id travels in its own RPC. Until it lands we do not know who this is.
+            if (!TryGetNetworkId(em, connection, out int networkId) ||
+                !MatchPlayerShipStore.TryGetPlayerId(networkId, out _))
+                return;
+
+            // A resend after we already answered, or the same id came straight back.
+            if (TryFindShipForNetworkId(ref state, networkId, out Entity own, out ShipState ownState))
+            {
+                float3 ownPos = em.HasComponent<LocalTransform>(own)
+                    ? em.GetComponentData<LocalTransform>(own).Position
+                    : float3.zero;
+                var target = new CommandTarget { targetEntity = own };
+                if (em.HasComponent<CommandTarget>(connection))
+                    ecb.SetComponent(connection, target);
+                else
+                    ecb.AddComponent(connection, target);
+                SendResult(ecb, connection, networkId, success: true, choice: 1, team: ownState.Team, default, ownPos, true);
+                return;
+            }
+
+            if (PlayerShipHold.TryFindForPlayer(em, networkId, out Entity held, out int heldId))
+            {
+                int hz = 0;
+                if (SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate))
+                    hz = tickRate.SimulationTickRate;
+                double orbitElapsed = SystemAPI.TryGetSingleton<NetworkTime>(out var networkTime)
+                    ? PlanetGemMoonOrbitClock.GetElapsedSeconds(networkTime, hz, includeTickFraction: false)
+                    : SystemAPI.Time.ElapsedTime;
+                if (PlayerShipHold.TryHandOver(
+                        em, connection, networkId, held, heldId, orbitElapsed,
+                        out _, out ShipState shipState, out float3 position))
+                {
+                    LogReconnect(networkId, "back in place", report);
+                    SendResult(ecb, connection, networkId, success: true, choice: 1, team: shipState.Team, default, position, true);
+                    return;
+                }
+            }
+
+            // The old connection has not gone quiet for long enough yet. The next ask finds it held.
+            if (OtherConnectionStillFlying(ref state, networkId))
+                return;
+
+            LogReconnect(networkId, "too late to hold, resuming at home", report);
+            HandleResume(ref state, em, ecb, connection);
+        }
+
+        /// <summary>
         /// Re-links the connection's CommandTarget to their saved ship, teleports that ship to the
         /// team home planet, clears motion, and confirms team assignment.
         /// </summary>
@@ -96,6 +185,8 @@ namespace TitanOrbit.ECS
 
             if (!TryFindShipForNetworkId(ref state, networkId, out Entity ship, out ShipState shipState))
             {
+                // A hull still waiting for this player is saved first. Continue sends it home empty.
+                PlayerShipHold.ReleaseForPlayer(em, networkId);
                 if (!TrySpawnSavedShip(ref state, em, connection, networkId, out ship, out shipState, out string fail))
                 {
                     SendResult(ecb, connection, networkId, success: false, choice: 1, team: TeamId.None, fail, default, false);
@@ -145,6 +236,7 @@ namespace TitanOrbit.ECS
             {
                 var kinematics = em.GetComponentData<ShipKinematics>(ship);
                 kinematics.Velocity = float3.zero;
+                kinematics.HitPush = float3.zero;
                 ecb.SetComponent(ship, kinematics);
             }
 
@@ -256,6 +348,8 @@ namespace TitanOrbit.ECS
                 return;
             }
 
+            // Releasing a waiting hull saves it, so forget the save after that.
+            PlayerShipHold.ReleaseForPlayer(em, networkId);
             MatchPlayerShipStore.RemoveForNetworkId(networkId);
 
             if (!TryFindShipForNetworkId(ref state, networkId, out Entity ship, out ShipState shipState))
@@ -414,6 +508,8 @@ namespace TitanOrbit.ECS
                 return false;
 
             SessionShipOfferCache.Clear();
+            if (choice == 1)
+                ClientReconnectFlow.NotifyShipResult(success);
             if (!success)
             {
                 if (choice == 1)
@@ -435,6 +531,21 @@ namespace TitanOrbit.ECS
             if (choice == 2)
                 ClientTeamFlowState.ChooseStartFreshShip();
             return true;
+        }
+
+        /// <summary>Server file log line that says why a player dropped, from their side.</summary>
+        [Unity.Burst.BurstDiscard]
+        static void LogReconnect(int networkId, string outcome, in ReconnectShipCommand report)
+        {
+            DedicatedServerFileLog.Append(
+                "drop",
+                "Player reconnected networkId=" + networkId +
+                " result=" + outcome +
+                " cause=" + (ClientReconnectFlow.DropCause)report.Cause +
+                " silentSeconds=" + report.SilentSeconds.ToString("0.0", CultureInfo.InvariantCulture) +
+                " hiddenSeconds=" + report.HiddenSeconds.ToString("0.0", CultureInfo.InvariantCulture) +
+                " outageSeconds=" + report.OutageSeconds.ToString("0.0", CultureInfo.InvariantCulture) +
+                " attempts=" + report.Attempts);
         }
 
         [Unity.Burst.BurstDiscard]

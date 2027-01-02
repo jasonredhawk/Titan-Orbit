@@ -19,10 +19,13 @@ namespace TitanOrbit.ECS
         public float2 AimPlanarDir;
 
         /// <summary>
-        /// Flight heading for an AI titan while <see cref="Overdrive"/> is held.
-        /// Humans leave this at zero, so Shift still locks the hull. A titan brain
-        /// writes the direction the hull should yaw, and the turrets keep
-        /// <see cref="AimPlanarDir"/>. Thrust is still along the nose.
+        /// Flight heading for an AI hull whose guns are aimed separately.
+        /// Humans leave this at zero, so a MEGA Shift still locks the hull and a
+        /// regular ship still yaws toward the cursor. A titan brain writes the
+        /// direction the hull should yaw while the turrets keep
+        /// <see cref="AimPlanarDir"/>. A regular AI fight does the same in Point
+        /// mode: the nose flies the circle, and the guns stay on the lead.
+        /// Thrust is still along the nose.
         /// </summary>
         [GhostField(Quantization = 1000)]
         public float2 MovePlanarDir;
@@ -38,21 +41,25 @@ namespace TitanOrbit.ECS
         /// aim is Game Manager Forward (nose) or Point (this mouse point while
         /// it is in front of the hull, including while thrusting and while
         /// gliding). This bit does not change that.
-        /// MEGA hulls: no overdrive. This bit locks heading and aims every gun,
-        /// including lasers, at the mouse world point (<see cref="AimPlanarDir"/> ×
-        /// <see cref="AimDistance"/>), including behind the nose. An AI titan sets
-        /// it the same way while an enemy is in range, and puts the flight heading
-        /// in <see cref="MovePlanarDir"/> so the hull can still yaw.
+        /// MEGA hulls: no overdrive. This bit locks heading and puts every gun, lasers
+        /// included, on the mouse point (<see cref="AimPlanarDir"/> ×
+        /// <see cref="AimDistance"/>), including behind the nose. With the GameManager
+        /// checkbox on, every gun picks its own target instead, even before Fire.
+        /// An AI titan sets it while an enemy is in range, with a flight heading in
+        /// <see cref="MovePlanarDir"/>. That heading keeps the hull yawing and the guns
+        /// on the brain's aim point whatever the checkbox says.
         /// With this bit up (Shift released), projectile guns use the regular-ship
         /// rule: the mouse point while it is in front of the hull, thrusting or
-        /// gliding. Lasers keep auto-aim until this bit is held. Fire is still
-        /// required to shoot.
+        /// gliding. Lasers auto-aim. Fire is always required to shoot.
         /// </summary>
         [GhostField]
         public bool Overdrive;
 
         /// <summary>
         /// [NETCODE] InputEvent — tracks "pressed this tick" for one-shot actions like firing.
+        /// Not set on a tick without its own command, so a held trigger blinks when the
+        /// client draws fewer frames than there are ticks. Weapons read
+        /// <see cref="IsFireDown"/> instead.
         /// </summary>
         [GhostField]
         public InputEvent Fire;
@@ -213,6 +220,27 @@ namespace TitanOrbit.ECS
         /// </summary>
         [GhostField]
         public byte TheatricalFocus;
+
+        /// <summary>
+        /// True while the fire button is held, written together with <see cref="Fire"/>.
+        /// <para>
+        /// [NETCODE] The client sends one command per drawn frame. At 30 FPS every other
+        /// 60 Hz tick has none, and the server repeats the last command there. A repeated
+        /// <see cref="Fire"/> reads as not pressed, which cut cannon-laser damage to a third on
+        /// phones. A repeated bool stays true, the same as <see cref="Thrust"/>.
+        /// </para>
+        /// Bots leave this false and write <see cref="Fire"/> every tick.
+        /// Appended after <see cref="TheatricalFocus"/> so older command layouts
+        /// still line up on the fields above.
+        /// </summary>
+        [GhostField]
+        public bool FireHeld;
+
+        /// <summary>
+        /// The trigger is down on this tick, including ticks that repeat an earlier
+        /// command. A method, not a property, so it is never taken for a command field.
+        /// </summary>
+        public bool IsFireDown() => FireHeld || Fire.IsSet;
 
         public FixedString512Bytes ToFixedString() =>
             $"ShipInput[t={Thrust},o={Overdrive},f={Fire.Count},c={CycleBullet.Count},r={FireRocket.Count},m={PlaceMine.Count},b={!DisableSpaceBrakes},d={WantDepositGems},s={SelectedRocketSlot},n={SelectedMineSlot},ad={AimDistance},sb={SetBulletBank.Count},bb={SelectedBulletBank},e={WantExpelGems},wa={SetWeaponArm.Count},wm={WeaponArmMode},wi={WeaponArmIndex},we={WeaponArmEnabled},ta={TheatricalAutopilot},td={WantDropTroops},tf={TheatricalFocus}]";

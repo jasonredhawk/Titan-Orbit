@@ -100,7 +100,7 @@ namespace TitanOrbit.ECS
                 shipLevel = Mathf.Max(1, em.GetComponentData<ShipState>(shipEntity).ShipLevel);
 
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extras, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extras, out List<int> extraFamilies, out _);
 
             int bankIndex = 0;
             bool healing = false;

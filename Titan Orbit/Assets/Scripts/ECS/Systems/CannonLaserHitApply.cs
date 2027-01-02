@@ -384,6 +384,9 @@ namespace TitanOrbit.ECS
                 return;
             }
 
+            if (TeamTruces.ShipsAtPeace(attackerNetworkId, attackerTeam, em, target, ship.Team))
+                return;
+
             bool moonImmune = false;
             if (em.HasComponent<ShipMoonDockState>(target))
             {
@@ -456,7 +459,8 @@ namespace TitanOrbit.ECS
                     intensity: 0.5f,
                     salt: (uint)(target.Index * 19349663) ^ (uint)(serverElapsed * 1000.0),
                     gemSpawnServerTime,
-                    sourceNetworkId);
+                    sourceNetworkId,
+                    ShipGemExpulsion.ResolveSpillHullRadius(em, target));
                 gemCarry = 0f;
             }
         }

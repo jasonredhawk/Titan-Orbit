@@ -9,10 +9,10 @@ using UnityEngine.Rendering;
 namespace TitanOrbit.Editor.Build
 {
     /// <summary>
-    /// WebGL: GPU-compressed gameplay textures (DXT/ASTC/Crunch) and SRP Batcher + MaterialPropertyBlock
+    /// WebGL: gameplay textures in the wrong compressed format (ASTC, Crunch) and SRP Batcher + MaterialPropertyBlock
     /// often produce invisible ship/planet/asteroid meshes in desktop browsers while VFX still renders.
-    /// Forces uncompressed RGBA WebGL imports for gameplay albedos, DXT data subtarget, SRP batcher off,
-    /// and includes the SGT Planet shader in the build.
+    /// Forces known-good WebGL imports: DXT for planets and ships (<see cref="CompressedPrefixes"/>), uncompressed
+    /// RGBA for other gameplay textures, DXT data subtarget, SRP batcher off, and the SGT Planet shader in the build.
     /// </summary>
     [InitializeOnLoad]
     public sealed class WebGLTextureImportBuildFix : IPreprocessBuildWithReport, IPostprocessBuildWithReport
@@ -32,6 +32,19 @@ namespace TitanOrbit.Editor.Build
             "Assets/HiRezSpaceshipsCreatorFree/Textures",
             "Assets/DinV/Dynamic Space Background/Sprites",
             "Assets/Textures",
+        };
+
+        /// <summary>
+        /// [TITAN-ORBIT] Planet and ship textures ship as DXT instead of RGBA32: a smaller download and about a
+        /// quarter of the graphics memory. Checked in a desktop browser on 2026-12-30 with the Alien1 planet and the
+        /// AstroEagle ships before the rest was added. Paths are prefixes. If meshes turn invisible again, empty this
+        /// list: the next WebGL build rewrites the import settings back to RGBA32 by itself.
+        /// </summary>
+        static readonly string[] CompressedPrefixes =
+        {
+            "Assets/Plugins/CW/SpaceGraphicsToolkit/Packs/PLANETS/Textures/",
+            "Assets/Plugins/CW/SpaceGraphicsToolkit/Features/Planet/Examples/Textures/PlanetDetail",
+            "Assets/UltimateSpaceshipsCreator/Textures/",
         };
 
         static readonly string[] GameplayMaterialRoots =
@@ -121,7 +134,7 @@ namespace TitanOrbit.Editor.Build
         }
 
         /// <summary>
-        /// Intercepts File → Build and Build Profile builds so WebGL always uses DXT + RGBA32 gameplay imports.
+        /// Intercepts File → Build and Build Profile builds so WebGL always uses the gameplay imports set here.
         /// Direct calls to <see cref="BuildPipeline.BuildPlayer"/> (e.g. production menu) are unchanged.
         /// </summary>
         static void OnBuildPlayerFromWindow(BuildPlayerOptions options)
@@ -163,12 +176,18 @@ namespace TitanOrbit.Editor.Build
 
             ValidateGameplayTextureWebGlImports();
 
+            if (log && CompressedPrefixes.Length > 0)
+            {
+                Debug.Log("[WebGLTextureImportBuildFix] Shipping as DXT: " +
+                          string.Join(", ", CompressedPrefixes));
+            }
+
             if (log)
             {
                 Debug.Log(
                     fixedCount > 0
-                        ? $"[WebGLTextureImportBuildFix] Refreshed {fixedCount} gameplay texture(s) for WebGL RGBA32. Continuing WebGL build."
-                        : "[WebGLTextureImportBuildFix] Gameplay textures validated for WebGL RGBA32 (uncompressed). Continuing WebGL build.");
+                        ? $"[WebGLTextureImportBuildFix] Refreshed {fixedCount} gameplay texture(s) for WebGL. Continuing WebGL build."
+                        : "[WebGLTextureImportBuildFix] Gameplay textures validated for WebGL. Continuing WebGL build.");
             }
 
             if (EditorUserBuildSettings.webGLBuildSubtarget != WebGLTextureSubtarget.DXT)
@@ -198,7 +217,7 @@ namespace TitanOrbit.Editor.Build
 
             EditorUtility.DisplayDialog(
                 "WebGL textures",
-                "Gameplay textures configured for WebGL (RGBA32 uncompressed, no Crunch). " +
+                "Gameplay textures configured for WebGL (DXT planets and ships, RGBA32 for the rest, no Crunch). " +
                 "SRP Batcher disabled on the WebGL pipeline. Build subtarget set to DXT.",
                 "OK");
         }
@@ -317,8 +336,36 @@ namespace TitanOrbit.Editor.Build
             return importer.textureType == TextureImporterType.Cookie;
         }
 
+        /// <summary>True when this texture ships as DXT on WebGL (<see cref="CompressedPrefixes"/>).</summary>
+        static bool IsCompressedOnWebGl(string path)
+        {
+            // --- IsCompressedOnWebGl ---
+            if (string.IsNullOrEmpty(path))
+                return false;
+
+            string normalized = path.Replace('\\', '/');
+            foreach (string prefix in CompressedPrefixes)
+            {
+                if (normalized.StartsWith(prefix, System.StringComparison.OrdinalIgnoreCase))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Compression this texture should use on WebGL: DXT for planets and ships, otherwise none.</summary>
+        static TextureImporterCompression GetWebGlCompression(string path) =>
+            IsCompressedOnWebGl(path) ? TextureImporterCompression.Compressed : TextureImporterCompression.Uncompressed;
+
         /// <summary>
-        /// Applies WebGL uncompressed import overrides. Returns true when importer settings were changed.
+        /// Import format to go with <see cref="GetWebGlCompression"/>. Automatic picks DXT5 when the texture
+        /// has alpha (height maps keep their displacement there) and DXT1 when it does not.
+        /// </summary>
+        static TextureImporterFormat GetWebGlFormat(TextureImporter importer, string path) =>
+            IsCompressedOnWebGl(path) ? TextureImporterFormat.Automatic : GetWebGlUncompressedFormat(importer, path);
+
+        /// <summary>
+        /// Applies WebGL import overrides (uncompressed unless listed in <see cref="CompressedPrefixes"/>). Returns true when importer settings were changed.
         /// </summary>
         internal static bool ApplyWebGlSettingsToImporter(TextureImporter importer, string path)
         {
@@ -332,7 +379,8 @@ namespace TitanOrbit.Editor.Build
                 webgl = new TextureImporterPlatformSettings { name = "WebGL" };
 
             bool preserveAlpha = NeedsAlphaPreservingWebGlImport(importer, path);
-            TextureImporterFormat targetFormat = GetWebGlUncompressedFormat(importer, path);
+            TextureImporterFormat targetFormat = GetWebGlFormat(importer, path);
+            TextureImporterCompression targetCompression = GetWebGlCompression(path);
 
             bool changed = false;
             if (preserveAlpha && importer.textureType == TextureImporterType.Cookie)
@@ -366,10 +414,10 @@ namespace TitanOrbit.Editor.Build
                 changed = true;
             }
 
-            // Uncompressed avoids DXT/ASTC mismatch on desktop WebGL (invisible albedo, not magenta).
-            if (webgl.textureCompression != TextureImporterCompression.Uncompressed)
+            // A DXT/ASTC mismatch makes albedo invisible on desktop WebGL (not magenta), so only listed textures compress.
+            if (webgl.textureCompression != targetCompression)
             {
-                webgl.textureCompression = TextureImporterCompression.Uncompressed;
+                webgl.textureCompression = targetCompression;
                 changed = true;
             }
 
@@ -413,14 +461,14 @@ namespace TitanOrbit.Editor.Build
             }
         }
 
-        static bool HasValidWebGlUncompressedSettings(TextureImporter importer, string path)
+        static bool HasValidWebGlSettings(TextureImporter importer, string path)
         {
-            // --- HasValidWebGlUncompressedSettings ---
+            // --- HasValidWebGlSettings ---
             TextureImporterPlatformSettings webgl = importer.GetPlatformTextureSettings("WebGL");
             if (webgl == null || !webgl.overridden || webgl.crunchedCompression)
                 return false;
 
-            if (webgl.textureCompression != TextureImporterCompression.Uncompressed)
+            if (webgl.textureCompression != GetWebGlCompression(path))
                 return false;
 
             if (NeedsAlphaPreservingWebGlImport(importer, path) &&
@@ -429,7 +477,7 @@ namespace TitanOrbit.Editor.Build
                 return false;
             }
 
-            return webgl.format == GetWebGlUncompressedFormat(importer, path);
+            return webgl.format == GetWebGlFormat(importer, path);
         }
 
         static HashSet<string> CollectGameplayTexturePaths()
@@ -536,7 +584,7 @@ namespace TitanOrbit.Editor.Build
                     continue;
 
                 TextureImporterPlatformSettings webgl = importer.GetPlatformTextureSettings("WebGL");
-                if (!HasValidWebGlUncompressedSettings(importer, path))
+                if (!HasValidWebGlSettings(importer, path))
                 {
                     invalid.Add(path);
                 }
@@ -547,7 +595,7 @@ namespace TitanOrbit.Editor.Build
 
             throw new BuildFailedException(
                 "[WebGLTextureImportBuildFix] Gameplay textures still have invalid WebGL import settings " +
-                $"(expected uncompressed WebGL overrides). Examples: {string.Join(", ", invalid.Take(5))}. " +
+                $"(expected DXT for planets and ships, uncompressed for the rest). Examples: {string.Join(", ", invalid.Take(5))}. " +
                 "Run TitanOrbit → Build → Fix WebGL Texture Import (disable Crunch), then rebuild.");
         }
 
@@ -712,8 +760,8 @@ namespace TitanOrbit.Editor.Build
                 Debug.Log(
                     forceReimport
                         ? $"[WebGLTextureImportBuildFix] Refreshed {pathsToReimport.Count} gameplay textures for WebGL " +
-                          "(rebuilt Library WebGL variants as RGBA32 after Editor session)."
-                        : $"[WebGLTextureImportBuildFix] Reimported {pathsToReimport.Count} textures as WebGL RGBA32.");
+                          "(rebuilt Library WebGL variants after Editor session)."
+                        : $"[WebGLTextureImportBuildFix] Reimported {pathsToReimport.Count} textures for WebGL.");
             }
 
             return pathsToReimport.Count;

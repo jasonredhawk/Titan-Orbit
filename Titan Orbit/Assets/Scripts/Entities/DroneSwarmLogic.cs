@@ -157,14 +157,23 @@ namespace TitanOrbit.Entities
 
         /// <summary>
         /// Max toroidal surface distance from a fighter idle slot to an enemy hull or pad.
-        /// Same reach as <see cref="MiningEngageRange"/> — fighters do not chase across a planet.
+        /// Measured from the rear escort pose, not the hull center. The shared formation
+        /// origin can trail the ship by <c>PeopleTransportMath.EscortPositionLagMax</c>
+        /// (~4.25), and idle slots sit behind the covering box, so this reach has to
+        /// cover that trail plus a fight in front of the owner. 24 matches
+        /// <see cref="DefensePadEngageRange"/> and stays inside a typical ship gun
+        /// (<c>ShipWeaponConfig.DefaultBulletMaxDistance</c> ~30) so a detected shot
+        /// can still land. Mining stays on <see cref="MiningEngageRange"/> — rocks
+        /// are gathered from the same rear slots, but miners are not meant to open
+        /// fire across a gunfight.
         /// </summary>
-        public const float FighterEngageRange = 11f;
+        public const float FighterEngageRange = 24f;
 
         /// <summary>
         /// Shield acquire to an enemy planetary-defense pad. Pads sit on the planet ring
         /// and turrets shoot from ~20 (Lv1) to ~40 (Lv6). Fighters use
-        /// <see cref="FighterEngageRange"/> instead so they stay close.
+        /// <see cref="FighterEngageRange"/> for pads as well (same 24) so a trailing
+        /// rear slot can still see a turret the owner is flying toward.
         /// </summary>
         public const float DefensePadEngageRange = 24f;
 
@@ -209,9 +218,6 @@ namespace TitanOrbit.Entities
         /// </summary>
         public const int NoWeaponMountReproject = -1;
 
-        /// <summary>Visual scale of drone-fired bullets (tracer / impact size only).</summary>
-        public const float DroneBulletVisualScale = 0.58f;
-
         /// <summary>
         /// Gameplay strength of drone shots vs the same authored bullet type on a ship.
         /// Applies to burn DPS, heal amount, pull/push force, pull radius, and blast
@@ -219,7 +225,8 @@ namespace TitanOrbit.Entities
         /// Extra Level formula, so unique effects are not shrunk a second time.
         /// Does <b>not</b> scale bank multipliers (e.g. 1.25 fire power stays 1.25) or
         /// time fields (burn duration, tick interval, shock / gravity lifetime).
-        /// The tracer mesh stays smaller (<see cref="DroneBulletVisualScale"/>).
+        /// Tracer size is separate: it follows shot damage like a ship gun
+        /// (<c>BulletVisualScale.ComputeGunShotScale</c>).
         /// </summary>
         public const float DroneFirePowerScale = 1f;
 
@@ -300,7 +307,11 @@ namespace TitanOrbit.Entities
         }
 
         /// <summary>
-        /// Fighter leash: same <see cref="FighterEngageRange"/> for hulls and pads.
+        /// How far a fighter may slide from its idle slot toward a locked target.
+        /// Same <see cref="FighterEngageRange"/> for hulls and pads so acquire and
+        /// chase stay one number. <paramref name="isDefensePad"/> is unused today;
+        /// callers still pass it so a later pad-only leash can split without
+        /// changing combat / visual call sites.
         /// </summary>
         public static float ResolveFighterLeash(bool isDefensePad) =>
             FighterEngageRange;
@@ -382,7 +393,7 @@ namespace TitanOrbit.Entities
         /// Both sides must pass ServerTick <paramref name="dt"/>.
         /// <paramref name="speedScale"/> multiplies top speed. Acceleration scales
         /// with its square so a slower cap keeps the same speed-versus-distance
-        /// shape (troop load/unload uses 0.7; drones leave this at 1).
+        /// shape (troop load/unload runs slower; drones leave this at 1).
         /// </summary>
         public static FormationAnchorState StepFormationOffset(
             FormationAnchorState state,

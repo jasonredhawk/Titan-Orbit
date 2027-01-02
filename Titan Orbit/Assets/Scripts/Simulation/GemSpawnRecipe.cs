@@ -294,7 +294,7 @@ namespace TitanOrbit.Simulation
             GemSpawnRecipe[] dst)
         {
             // --- Any positive leftover / bonus is a gem ---
-            // [TITAN-ORBIT] Triangle yellow is 5% of the red leftover. The old 0.25 floor
+            // [TITAN-ORBIT] Triangle yellow is a small share of the red leftover. The old 0.25 floor
             // dropped that extra on typical rocks (SizeSmallBias keeps most leftovers < 5).
             if (dst == null || remaining <= 0f)
                 return 0;

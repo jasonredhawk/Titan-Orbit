@@ -329,7 +329,7 @@ namespace TitanOrbit.UI
 
             for (int i = 0; i < ShipAbilityCategoryColors.PowerBreakdownStatCount; i++)
             {
-                // Gear slot 0 is empty. Ship slot 0 is the guns that are firing.
+                // Gear slot 0 is a weapon's fire power per shot. Ship slot 0 is the guns that are firing.
                 float val = componentPool
                     ? breakdown.GetComponentCompareStatValue(i)
                     : breakdown.GetDisplayStatValue(i);
@@ -1218,8 +1218,8 @@ namespace TitanOrbit.UI
                 return false;
 
             // --- Gear: empty lanes stay silent ---
-            // [TITAN-ORBIT] Slot 0 on a part is always 0 — a purchased weapon unlocks
-            // a bullet type, it is not added ship DPS. Other lanes are 0 when this
+            // [TITAN-ORBIT] Slot 0 is 0 on every part except a weapon, because only a
+            // weapon makes the ship's guns hit harder. Other lanes are 0 when this
             // part does not author that stat (a thruster has no Health Cap). Those
             // tracks stay on the card as dim zeroes. The caller does not want a
             // hover card that only restates zero. Same cutoff as the fill paint

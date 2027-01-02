@@ -170,7 +170,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Flat per-link troop bonus for one planet — same math the server writes into
-        /// <c>PlanetGrowthState.ConnectionBonusFraction</c> (<c>0.10 × incident edges</c>,
+        /// <c>PlanetGrowthState.ConnectionBonusFraction</c> (<c>0.20 × incident edges</c>,
         /// lone edges included). Presentation reads the client graph; listen-server falls
         /// back to the server list when the client side is still empty.
         /// </summary>
@@ -228,9 +228,11 @@ namespace TitanOrbit.ECS
             int population,
             int planetLevel)
         {
-            if (planetId == 0 || team == TeamId.None)
+            if (planetId == 0)
                 return;
 
+            // None is a real answer here: a fallen team's planets turn neutral, and their lines must
+            // disappear now instead of when the slow planet ghost catches up.
             s_ClientOwnershipOverrides[planetId] = new OwnershipOverride
             {
                 Team = team,

@@ -64,7 +64,8 @@ namespace TitanOrbit.ECS
                 if (shipState.ValueRO.IsDead || shipState.ValueRO.AwaitingTeamSelection)
                     continue;
 
-                // --- Possession / orbit gates (same as rockets) ---
+                // --- Possession / orbit gates ---
+                // Guns and rockets may fire from the ring. Mines still may not be laid in it.
                 if (SystemAPI.HasComponent<ShipTurretControlState>(entity) &&
                     SystemAPI.GetComponentRO<ShipTurretControlState>(entity).ValueRO.IsControlling)
                     continue;

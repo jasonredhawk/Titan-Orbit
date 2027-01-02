@@ -76,7 +76,7 @@ namespace TitanOrbit.ECS
             {
                 if (!control.ValueRO.IsControlling)
                     continue;
-                if (!input.ValueRO.Fire.IsSet)
+                if (!input.ValueRO.IsFireDown())
                     continue;
 
                 if (!PlanetaryDefenseTurretControlLogic.TryFindPlanetById(

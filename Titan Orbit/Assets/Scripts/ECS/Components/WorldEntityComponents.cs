@@ -114,7 +114,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// [TITAN-ORBIT] Server-only: last ship NetworkId that mined, shot, rammed, or burned
-        /// this rock. Blue top-miner 5% gems Instantiates on destroy only when this id still
+        /// this rock. Blue top-miner bonus gems Instantiates on destroy only when this id still
         /// holds the miner title. 0 = unknown (no blue extra). Not ghosted.
         /// </summary>
         public int LastInteractNetworkId;
@@ -169,7 +169,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// [TITAN-ORBIT] Crystal colour only. Red = base yield, yellow = triangle extra,
-        /// blue = top-miner 5%. Tractor, pickup, and cargo ignore tint — any ship may scoop.
+        /// blue = top-miner bonus. Tractor, pickup, and cargo ignore tint — any ship may scoop.
         /// </summary>
         public GemVisualTint Tint;
 
@@ -306,8 +306,15 @@ namespace TitanOrbit.ECS
         public float LastHostilePopulationImpactServerTime;
 
         /// <summary>
-        /// [TITAN-ORBIT] Flat troop-cap bonus: 10% of base per incident link, including lone edges
-        /// (four links = +40%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
+        /// [TITAN-ORBIT] Server ElapsedTime when an enemy ship was last in this planet's orbit ring.
+        /// Written by <c>PlanetPopulationGrowthSystem</c>. Kept apart from the hit time above because
+        /// that one also raises the "planet under attack" warning, and sitting in orbit is not a hit.
+        /// </summary>
+        public float LastEnemyInOrbitServerTime;
+
+        /// <summary>
+        /// [TITAN-ORBIT] Flat troop-cap bonus: 20% of base per incident link, including lone edges
+        /// (four links = +80%). Server-only; written by <c>PlanetConnectionGraphSystem</c>.
         /// 0 = no links.
         /// </summary>
         public float ConnectionBonusFraction;

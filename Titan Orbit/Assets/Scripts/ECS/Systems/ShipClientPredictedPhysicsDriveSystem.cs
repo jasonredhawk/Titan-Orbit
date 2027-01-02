@@ -129,8 +129,10 @@ namespace TitanOrbit.ECS
                     PlanetConnectionGraphCache.UpdateLocalOwnerTerritoryMult(localMult, moonElapsed);
             }
 
-            // --- Subtractive mass tax weights (must match server job) ---
+            // --- Mass tax weights (must match server job) ---
             ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
+            // Live space-brake asset — same main-thread copy as the server job.
+            float brakeDeceleration = ShipMassLogic.ResolveBrakeDeceleration();
 
             var job = new ShipPhysicsDriveJob
             {
@@ -145,11 +147,14 @@ namespace TitanOrbit.ECS
                 MassPerPerson = mobility.massPerPerson,
                 MassPerComponentSize = mobility.massPerComponentSize,
                 SpeedWeightPerMass = mobility.speedWeightPerMass,
-                AccelWeightPerMass = mobility.accelWeightPerMass,
+                AccelSlowdownPerMass = mobility.accelSlowdownPerMass,
                 TurnWeightPerMass = mobility.turnWeightPerMass,
                 MinSpeed = mobility.minSpeed,
                 MinAccel = mobility.minAccel,
                 MinTurn = mobility.minTurn,
+                BrakeDeceleration = brakeDeceleration,
+                BrakeSlowdownPerMass = mobility.brakeSlowdownPerMass,
+                HitPushKeep = ShipBulletRecoilLogic.ResolveHitPushKeep(SystemAPI.Time.DeltaTime),
                 PhysicsColliders = SystemAPI.GetComponentLookup<PhysicsCollider>(true),
                 // Bots, and the owner while TheatricalAutopilot is set, are flown from
                 // the server flight sample. Running this motor on the owner's stick

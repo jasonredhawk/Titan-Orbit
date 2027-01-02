@@ -168,6 +168,28 @@ namespace TitanOrbit.ECS
             var kinematicsLookup = SystemAPI.GetComponentLookup<ShipKinematics>(false);
             var transformLookup = SystemAPI.GetComponentLookup<LocalTransform>(false);
             var latchLookup = SystemAPI.GetComponentLookup<ShipShipSlideLatch>(false);
+            var wallColliderLookup = SystemAPI.GetComponentLookup<PhysicsCollider>(true);
+            var hullShapeLookup = SystemAPI.GetComponentLookup<ShipHullColliderState>(true);
+            var motorLookup = SystemAPI.GetComponentLookup<ShipMotorConfig>(true);
+            ShipCargoMobilitySettings mobility = ShipCargoMobilitySettingsCache.ResolveOrDefault();
+            // Same clock that placed the moon colliders this tick, so its speed matches its pose.
+            double moonElapsed = SystemAPI.Time.ElapsedTime;
+            if (SystemAPI.TryGetSingleton(out NetworkTime networkTime))
+            {
+                int hz = SystemAPI.TryGetSingleton<ClientServerTickRate>(out var tickRate)
+                    ? tickRate.SimulationTickRate
+                    : 0;
+                moonElapsed = PlanetGemMoonOrbitClock.GetElapsedSeconds(networkTime, hz, includeTickFraction: false);
+            }
+
+            float mapW = 0f;
+            float mapH = 0f;
+            if (SystemAPI.TryGetSingleton<MapStateSingleton>(out var map))
+            {
+                mapW = map.MapWidth;
+                mapH = map.MapHeight;
+            }
+
             bool isClient = state.World.IsClient();
 
             EnsureSetCapacity(ref _shipShipTouched, math.max(16, pairs.Length * 2));
@@ -223,7 +245,12 @@ namespace TitanOrbit.ECS
                         continue;
                     }
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, restitution);
+                    WorldWallHit planetWall = ReadWorldWallHit(
+                        in pair, settings, mobility, motorLookup, shipStateLookup, shieldPlanetLookup,
+                        planetStateLookup, transformLookup, moonElapsed, fixedDt);
+                    float planetHit = ApplyWorldWallBounce(
+                        pair, ref _working, snapshotLookup, restitution, in planetWall);
+                    EaseOffWall(in pair, planetHit, transformLookup, wallColliderLookup, hullShapeLookup, mapW, mapH);
                 }
                 else if (pair.Kind == ShipPhysicsContactKind.Moon
                          || pair.Kind == ShipPhysicsContactKind.Shield)
@@ -254,7 +281,21 @@ namespace TitanOrbit.ECS
                         !inputLookup[pair.Ship].Thrust)
                         wallRestitution = 0f;
 
-                    ApplyWorldWallBounce(pair, ref _working, snapshotLookup, wallRestitution);
+                    WorldWallHit moonWall = ReadWorldWallHit(
+                        in pair, settings, mobility, motorLookup, shipStateLookup, shieldPlanetLookup,
+                        planetStateLookup, transformLookup, moonElapsed, fixedDt);
+                    if (wallRestitution <= 0f)
+                    {
+                        // Landing. The dock steers this ship, so the moon must not drag it.
+                        moonWall.BodyVelocity = float3.zero;
+                        moonWall.Friction = 0f;
+                    }
+
+                    float wallHit = ApplyWorldWallBounce(
+                        pair, ref _working, snapshotLookup, wallRestitution, in moonWall);
+                    // A friendly moon with thrust off is a landing. The dock owns that pose.
+                    if (wallRestitution > 0f)
+                        EaseOffWall(in pair, wallHit, transformLookup, wallColliderLookup, hullShapeLookup, mapW, mapH);
                 }
             }
 
@@ -268,6 +309,8 @@ namespace TitanOrbit.ECS
                 if (kinematicsLookup.HasComponent(e))
                 {
                     var kin = kinematicsLookup[e];
+                    if (math.lengthsq(bounced - kin.Velocity) > 1e-6f)
+                        kin.HitPush = float3.zero;
                     kin.Velocity = bounced;
                     kinematicsLookup[e] = kin;
                 }
@@ -768,7 +811,7 @@ namespace TitanOrbit.ECS
         /// Ship↔ship response shared by the server and the predicting client.
         /// Both worlds rewrite velocity with the same impulse. Neither writes a
         /// positional shove. The server queues one <see cref="ShipShipContactSampleRpc"/>
-        /// per overlap so resim can use the other hull's velocity and ramming mass.
+        /// per overlap so resim can use the other hull's velocity and mass.
         /// </summary>
         static void ApplyShipVsShip(
             ShipPhysicsContactElement pair,
@@ -812,10 +855,8 @@ namespace TitanOrbit.ECS
             bool remoteContact = shipHasVel != otherHasVel;
             Entity dynamicHull = shipHasVel ? pair.Ship : pair.Other;
 
-            float ramShip = GetShipCollisionMass(pair.Ship, motors, shipStates, megas);
-            float ramOther = GetShipCollisionMass(pair.Other, motors, shipStates, megas);
-            float moveShip = GetShipMovementMass(pair.Ship, motors, shipStates, megas);
-            float moveOther = GetShipMovementMass(pair.Other, motors, shipStates, megas);
+            float massShip = GetShipMass(pair.Ship, motors, shipStates);
+            float massOther = GetShipMass(pair.Other, motors, shipStates);
 
             float3 velShip = shipHasVel
                 ? GetWorkingOrSnapshot(pair.Ship, ref working, snapshots)
@@ -834,12 +875,12 @@ namespace TitanOrbit.ECS
                     if (shipHasVel)
                     {
                         velOther = sample.OtherVelocity;
-                        ramOther = sample.OtherRammingMass;
+                        massOther = sample.OtherMass;
                     }
                     else
                     {
                         velShip = sample.OtherVelocity;
-                        ramShip = sample.OtherRammingMass;
+                        massShip = sample.OtherMass;
                     }
                 }
             }
@@ -848,8 +889,8 @@ namespace TitanOrbit.ECS
                 velShip,
                 velOther,
                 pair.NormalShipFromOther,
-                ramShip,
-                ramOther,
+                massShip,
+                massOther,
                 restitution);
             if (!resolved.IsValid)
                 return;
@@ -868,7 +909,7 @@ namespace TitanOrbit.ECS
                 if (!isClient)
                 {
                     QueueContactSamples(
-                        pair, owners, velShip, velOther, ramShip, ramOther, moveShip, moveOther, ref outbound);
+                        pair, owners, velShip, velOther, massShip, massOther, ref outbound);
                 }
             }
 
@@ -948,7 +989,7 @@ namespace TitanOrbit.ECS
                 if (samples[i].OtherNetworkId != otherNetworkId)
                     continue;
                 sample = samples[i];
-                return sample.OtherMovementMass > 0f;
+                return sample.OtherMass > 0f;
             }
 
             sample = default;
@@ -960,22 +1001,19 @@ namespace TitanOrbit.ECS
             ComponentLookup<GhostOwner> owners,
             float3 velShip,
             float3 velOther,
-            float ramShip,
-            float ramOther,
-            float moveShip,
-            float moveOther,
+            float massShip,
+            float massOther,
             ref NativeList<ShipShipContactOutbound> outbound)
         {
-            QueueOneSample(pair.Ship, pair.Other, velOther, ramOther, moveOther, owners, ref outbound);
-            QueueOneSample(pair.Other, pair.Ship, velShip, ramShip, moveShip, owners, ref outbound);
+            QueueOneSample(pair.Ship, pair.Other, velOther, massOther, owners, ref outbound);
+            QueueOneSample(pair.Other, pair.Ship, velShip, massShip, owners, ref outbound);
         }
 
         static void QueueOneSample(
             Entity owner,
             Entity other,
             float3 otherVelocity,
-            float otherRammingMass,
-            float otherMovementMass,
+            float otherMass,
             ComponentLookup<GhostOwner> owners,
             ref NativeList<ShipShipContactOutbound> outbound)
         {
@@ -991,8 +1029,7 @@ namespace TitanOrbit.ECS
                 OwnerNetworkId = ownerId,
                 OtherNetworkId = otherId,
                 OtherVelocity = otherVelocity,
-                OtherMovementMass = otherMovementMass,
-                OtherRammingMass = otherRammingMass,
+                OtherMass = otherMass,
             });
         }
 
@@ -1031,8 +1068,7 @@ namespace TitanOrbit.ECS
                 {
                     OtherNetworkId = row.OtherNetworkId,
                     OtherVelocity = row.OtherVelocity,
-                    OtherMovementMass = row.OtherMovementMass,
-                    OtherRammingMass = row.OtherRammingMass,
+                    OtherMass = row.OtherMass,
                 });
                 em.AddComponentData(rpc, new SendRpcCommandRequest { TargetConnection = connection });
             }
@@ -1076,57 +1112,24 @@ namespace TitanOrbit.ECS
             return float3.zero;
         }
 
-        /// <summary>Ramming mass for bounce feel (linear HP bulk + weighted gems).</summary>
-        static float GetShipCollisionMass(
-            Entity ship,
-            ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> shipStates,
-            ComponentLookup<MegaShipState> megas)
-        {
-            if (!motors.HasComponent(ship) || !shipStates.HasComponent(ship))
-                return ShipMassLogic.MinMass;
-
-            var motor = motors[ship];
-            var ss = shipStates[ship];
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float mass = ShipMassLogic.ComputeRammingMass(
-                motor.HullMassReference,
-                ss.MaxHealth,
-                motor.ChassisReferenceHealth,
-                ss.CurrentGems,
-                baseMass,
-                ss.CurrentPeople);
-            if (megas.HasComponent(ship) && megas[ship].IsMega)
-                mass = math.max(mass, MegaShipCatalog.MinHullCollisionMass);
-            return mass;
-        }
-
         /// <summary>
-        /// Movement mass the physics solver used for positional correction
-        /// (<see cref="ShipPhysicsMassSyncSystem"/>). Ramming mass is only the bounce impulse.
+        /// Hull + cargo mass for the bounce. The same total <see cref="ShipPhysicsMassSyncSystem"/>
+        /// writes, for regular ships and Titans alike.
         /// </summary>
-        static float GetShipMovementMass(
+        static float GetShipMass(
             Entity ship,
             ComponentLookup<ShipMotorConfig> motors,
-            ComponentLookup<ShipState> shipStates,
-            ComponentLookup<MegaShipState> megas)
+            ComponentLookup<ShipState> shipStates)
         {
             if (!motors.HasComponent(ship) || !shipStates.HasComponent(ship))
                 return ShipMassLogic.MinMass;
 
             var motor = motors[ship];
             var ss = shipStates[ship];
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float mass = ShipMassLogic.ComputeMovementMass(
-                motor.HullMassReference,
-                ss.MaxHealth,
-                motor.ChassisReferenceHealth,
+            return ShipMassLogic.ComputeShipMass(
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 ss.CurrentGems,
-                baseMass,
                 ss.CurrentPeople);
-            if (megas.HasComponent(ship) && megas[ship].IsMega)
-                mass = math.max(mass, MegaShipCatalog.DefaultHullCollisionMass);
-            return math.max(ShipMassLogic.MinMass, mass);
         }
 
         enum AsteroidContactResult : byte
@@ -1269,7 +1272,7 @@ namespace TitanOrbit.ECS
                 TouchImpactRearm(ref impactRearmUntil, key, newImpact: false, now, fixedDt);
                 if (overkillPairs.Contains(key))
                     return AsteroidContactResult.Overkill;
-                ApplyWorldWallBounce(pair, ref working, snapshots, restitution);
+                ApplyWorldWallBounce(pair, ref working, snapshots, restitution, WorldWallHit.Immovable);
                 return AsteroidContactResult.Wall;
             }
 
@@ -1305,7 +1308,7 @@ namespace TitanOrbit.ECS
                 return AsteroidContactResult.Overkill;
             }
 
-            ApplyWorldWallBounce(pair, ref working, snapshots, restitution);
+            ApplyWorldWallBounce(pair, ref working, snapshots, restitution, WorldWallHit.Immovable);
             return AsteroidContactResult.Wall;
         }
 
@@ -1355,21 +1358,147 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// The physics of one planet, moon, or shield hit: how heavy each side is, how fast the
+        /// body itself moves, and how hard this ship's engine can press against it.
+        /// </summary>
+        struct WorldWallHit
+        {
+            public float ShipMass;
+            public float BodyMass;
+            /// <summary>Orbit velocity of a moon or its shield. Zero for a planet.</summary>
+            public float3 BodyVelocity;
+            /// <summary>Closing speed that is still a push for this ship.</summary>
+            public float PushSpeed;
+            public float Friction;
+
+            /// <summary>A still body so heavy that ship mass makes no difference.</summary>
+            public static WorldWallHit Immovable => new WorldWallHit { ShipMass = 1f, BodyMass = 1e9f };
+        }
+
+        /// <summary>
+        /// Reads the numbers behind one planet, moon, or shield contact. The client's remote
+        /// hulls get the same ones from <c>ShipDeterministicTickSystem.SolveRemoteWorldWalls</c>.
+        /// </summary>
+        static WorldWallHit ReadWorldWallHit(
+            in ShipPhysicsContactElement pair,
+            AsteroidSettings settings,
+            ShipCargoMobilitySettings mobility,
+            ComponentLookup<ShipMotorConfig> motors,
+            ComponentLookup<ShipState> ships,
+            ComponentLookup<PlanetGemMoonColliderPlanetRef> moonPlanets,
+            ComponentLookup<PlanetState> planets,
+            ComponentLookup<LocalTransform> transforms,
+            double moonElapsed,
+            float dt)
+        {
+            WorldWallHit hit = WorldWallHit.Immovable;
+            hit.ShipMass = GetShipMass(pair.Ship, motors, ships);
+            hit.PushSpeed = ShipCollisionImpulseLogic.PushClosingSpeed(
+                ShipDeterministicTickSystem.ThrustStep(pair.Ship, motors, hit.ShipMass, mobility, dt));
+            hit.Friction = settings.Friction;
+
+            bool isPlanet = pair.Kind == ShipPhysicsContactKind.Planet;
+            Entity planet = pair.Other;
+            if (!isPlanet)
+            {
+                if (!moonPlanets.HasComponent(pair.Other))
+                    return hit;
+                planet = moonPlanets[pair.Other].PlanetEntity;
+            }
+
+            if (!transforms.HasComponent(planet))
+                return hit;
+            float planetSize = math.max(0.25f, transforms[planet].Scale);
+            hit.BodyMass = ShipCollisionImpulseLogic.ComputeBodyCollisionMass(
+                planetSize, isPlanet ? settings.PlanetMassPerSize : settings.MoonMassPerSize);
+            if (!isPlanet && planets.HasComponent(planet))
+            {
+                PlanetState state = planets[planet];
+                hit.BodyVelocity = PlanetOrbitMath.GetMoonOrbitalVelocity(
+                    planetSize, state.PlanetLevel, state.PlanetId, moonElapsed);
+            }
+
+            return hit;
+        }
+
+        /// <summary>
         /// Shared wall bounce for asteroid / planet / moon / shield. Always writes the
         /// pre-collision (or bounced) velocity so PhysX depenetration speed cannot launch
         /// the hull (solver MaxDynamicDepenetrationVelocity is 25).
         /// </summary>
-        static void ApplyWorldWallBounce(
+        /// <returns>0 for a push that rests on the wall, 1 for a full bounce, a ramp between.</returns>
+        static float ApplyWorldWallBounce(
             ShipPhysicsContactElement pair,
             ref NativeHashMap<Entity, float3> working,
             ComponentLookup<ShipPreCollisionVelocity> snapshots,
-            float restitution)
+            float restitution,
+            in WorldWallHit wall)
         {
             Entity ship = pair.Ship;
             float3 vShip = GetWorkingOrSnapshot(ship, ref working, snapshots);
-            ShipCollisionImpulseLogic.ApplyInfiniteMassWallImpulse(
-                ref vShip, pair.NormalShipFromOther, restitution);
+            // A push into the wall rests on it. Reflecting every small touch buzzed the hull.
+            float bounceScale = ShipCollisionImpulseLogic.WallBounceScale(
+                -math.dot(vShip - wall.BodyVelocity, pair.NormalShipFromOther), wall.PushSpeed);
+            ShipCollisionImpulseLogic.ApplyShipVsStaticMassiveImpulse(
+                ref vShip, pair.NormalShipFromOther, wall.ShipMass, wall.BodyMass,
+                restitution * bounceScale, wall.BodyVelocity, wall.Friction);
             working[ship] = vShip;
+            return bounceScale;
+        }
+
+        /// <summary>
+        /// Slides a hull that is resting on a planet, moon, or hostile shield back to the
+        /// surface. Ships are kinematic to Unity Physics, so the solver reports the contact
+        /// but never separates the pair, and held thrust sank the hull a little every tick.
+        /// A real bounce already carries the hull out, so this fades as
+        /// <paramref name="bounceScale"/> rises. Every one of these walls is a sphere.
+        /// </summary>
+        static void EaseOffWall(
+            in ShipPhysicsContactElement pair,
+            float bounceScale,
+            ComponentLookup<LocalTransform> transforms,
+            ComponentLookup<PhysicsCollider> colliders,
+            ComponentLookup<ShipHullColliderState> hulls,
+            float mapW,
+            float mapH)
+        {
+            if (bounceScale >= 1f
+                || !ToroidalMapEcs.IsValidMapSize(mapW, mapH)
+                || !transforms.HasComponent(pair.Ship)
+                || !transforms.HasComponent(pair.Other)
+                || !hulls.HasComponent(pair.Ship)
+                || !colliders.HasComponent(pair.Other)
+                || !colliders[pair.Other].Value.IsCreated)
+                return;
+
+            LocalTransform ship = transforms[pair.Ship];
+            LocalTransform wall = transforms[pair.Other];
+            ShipHullColliderState hull = hulls[pair.Ship];
+            if (!GemCollectMath.TryMakeHullFootprint(
+                    hull.AppliedCoveringExtentX,
+                    hull.AppliedCoveringExtentY,
+                    hull.AppliedCoveringExtentZ,
+                    hull.AppliedCoveringCenterX,
+                    hull.AppliedCoveringCenterZ,
+                    ship.Scale,
+                    ShipHullColliderLogic.CoveringBoxBevelFraction,
+                    out GemCollectMath.HullCollectFootprint footprint))
+                return;
+
+            float radius = ShipToroidalWorldCollisionLogic.GetShipCollisionRadiusWorld(
+                colliders[pair.Other], wall.Scale);
+            if (!GemCollectMath.TryCircleOverlapsHull(
+                    wall.Position, radius, ship.Position, ship.Rotation, footprint,
+                    mapW, mapH, out float3 outward, out float penetration))
+                return;
+
+            float step = math.clamp(
+                penetration - ShipCollisionImpulseLogic.WallRestingOverlap,
+                0f,
+                ShipCollisionImpulseLogic.RestingSeparationStep);
+            ship.Position += outward * (step * (1f - bounceScale));
+            ship.Position.y = 0f;
+            transforms[pair.Ship] = ship;
         }
     }
 
@@ -1378,8 +1507,7 @@ namespace TitanOrbit.ECS
         public int OwnerNetworkId;
         public int OtherNetworkId;
         public float3 OtherVelocity;
-        public float OtherMovementMass;
-        public float OtherRammingMass;
+        public float OtherMass;
     }
 
     /// <summary>
@@ -1426,8 +1554,7 @@ namespace TitanOrbit.ECS
                 {
                     OtherNetworkId = row.OtherNetworkId,
                     OtherVelocity = row.OtherVelocity,
-                    OtherMovementMass = row.OtherMovementMass,
-                    OtherRammingMass = row.OtherRammingMass,
+                    OtherMass = row.OtherMass,
                 };
                 if (slot >= 0)
                     samples[slot] = stored;

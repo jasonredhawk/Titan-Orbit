@@ -120,17 +120,18 @@ namespace TitanOrbit.UI
 
             List<string> extraIds = null;
             List<int> extraFamilies = null;
+            List<int> extraLevels = null;
             bool hasGear = false;
             if (haveShip && gearHash != 0)
             {
-                // Allocates two short lists. Only on a cache miss that actually has ship parts.
+                // Allocates three short lists. Only on a cache miss that actually has ship parts.
                 ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                    em, ship, out extraIds, out extraFamilies);
+                    em, ship, out extraIds, out extraFamilies, out extraLevels);
                 hasGear = extraIds != null && extraIds.Count > 0;
             }
 
             if (mega)
-                return ComputeMega(megaIndex, shipLevel, hasGear, extraIds, extraFamilies);
+                return ComputeMega(megaIndex, shipLevel, hasGear, extraIds, extraFamilies, extraLevels);
 
             // No purchases yet — same session-cached bar the tree uses for this chassis.
             if (abilityHash == 0 && !hasGear)
@@ -140,7 +141,8 @@ namespace TitanOrbit.UI
             if (!hasGear)
                 return WithAbilitiesOnly(chassisId, shipLevel, in abilities);
 
-            return WithAbilitiesAndGear(chassisId, shipLevel, in abilities, extraIds, extraFamilies);
+            return WithAbilitiesAndGear(
+                chassisId, shipLevel, in abilities, extraIds, extraFamilies, extraLevels);
         }
 
         /// <summary>
@@ -191,15 +193,16 @@ namespace TitanOrbit.UI
 
         /// <summary>
         /// Chassis parts plus equipped ship components, Extra-Leveled together.
-        /// A purchased engine adds that part's PerExtra steps. A purchased weapon
-        /// does not add a barrel — slot 0 stays the chassis guns, scaled by Fire Power purchases.
+        /// A purchased part stays at the level it was bought at. A purchased weapon does not
+        /// add a barrel — slot 0 stays the chassis guns, which share its fire power.
         /// </summary>
         static ShipFamilyPowerScoreBreakdown WithAbilitiesAndGear(
             string chassisId,
             int shipLevel,
             in ShipAbilityLevelCounts abilities,
             List<string> extraIds,
-            List<int> extraFamilies)
+            List<int> extraFamilies,
+            List<int> extraLevels)
         {
             if (!ShipStatApplyLogic.TryResolveFamilyForChassisId(chassisId, out ShipFamilyDefinition family)
                 || family == null)
@@ -211,13 +214,14 @@ namespace TitanOrbit.UI
                 return WithAbilitiesOnly(chassisId, shipLevel, in abilities);
 
             // Raw prefab children first. Store rows are appended after them so Extra Level
-            // can tell a bought part from a hull part (a bought gun must not raise DPS).
+            // can tell a bought part from a hull part (a bought gun shares its fire power
+            // with the hull's guns but never fires).
             ShipFamilyStatsCalculator.SumResult sum = ShipFamilyStatsCalculator.SumFromPrefabHierarchy(
                 tier.prefab, family, shipLevel: 1, applyPropulsionAndWeaponRules: false);
             if (extraIds != null && extraIds.Count > 0)
             {
                 sum = ShipFamilyStatsCalculator.AppendExtraComponentsAndAggregate(
-                    sum, family, extraIds, shipLevel: 1);
+                    sum, family, extraIds, extraLevels, shipLevel: 1);
             }
             else
             {
@@ -237,28 +241,30 @@ namespace TitanOrbit.UI
                 family,
                 fleetIndex);
 
-            // Slot 0 is every chassis barrel, not the store weapon.
+            // Slot 0 is every chassis barrel, each with its share of the bought weapons.
+            // One fleet roll per row: the hull's for chassis guns, the moon's for bought ones.
             float dps = ShipWeaponDpsMath.SumAllGunDps(
                 sum.MatchedComponentIds,
                 sum.PerComponentStats,
                 shipLevel,
                 in abilities,
-                sum.StoreExtraStartIndex);
-            dps = ShipWeaponDpsMath.ApplyFamilyOffenseMuls(dps, family);
+                sum.StoreExtraStartIndex,
+                ShipStatApplyLogic.ResolvePartFleets(sum.PerComponentStats.Count, family, fleetIndex));
             return ShipFamilyPowerScoreBreakdown.FromEvaluatedHull(evaluated, dps);
         }
 
         /// <summary>
         /// Titan catalog hull plus equipped ship parts. Ability purchases do not
-        /// step a Titan — the live sim freezes unique parts and adds gear as
-        /// PerExtra × ship level only. No gear keeps the catalog bar unchanged.
+        /// step a Titan — the live sim freezes unique parts and adds gear at the
+        /// level it was bought at. No gear keeps the catalog bar unchanged.
         /// </summary>
         static ShipFamilyPowerScoreBreakdown ComputeMega(
             ushort megaIndex,
             int shipLevel,
             bool hasGear,
             List<string> extraIds,
-            List<int> extraFamilies)
+            List<int> extraFamilies,
+            List<int> extraLevels)
         {
             MegaShipCatalog catalog = MegaShipCatalog.Load();
             if (catalog == null)
@@ -268,16 +274,20 @@ namespace TitanOrbit.UI
                 return catalog.GetPowerBreakdown(megaIndex);
 
             if (!MegaShipStatsCalculator.TrySumForCatalogIndex(
-                    megaIndex, extraComponentIds: null, shipLevel, out ShipComponentAbilityStats stats))
+                    megaIndex, shipLevel, out ShipComponentAbilityStats stats))
                 return catalog.GetPowerBreakdown(megaIndex);
 
             // Hull stays the catalog sum the bar already showed. Each bought part
-            // adds its own PerExtra × Titan level, with that part's purchase-moon roll.
+            // adds its own stats at its purchase level, with that part's purchase-moon roll.
+            float hullFirePower = stats.firePower;
             MegaShipStatsCalculator.AddEquippedStoreComponents(
-                ref stats, extraIds, shipLevel, extraFamilies);
+                ref stats, extraIds, extraLevels, extraFamilies);
 
-            // Bought weapons unlock a bullet type. They do not add Titan DPS.
-            float dps = catalog.GetPowerBreakdown(megaIndex).GetDisplayDps();
+            // Bought weapons do not fire. The Titan's own barrels share their fire power.
+            float dps = catalog.GetPowerBreakdown(megaIndex).GetDisplayDps()
+                * ShipWeaponDpsMath.GearShareMultiplier(
+                    hullFirePower,
+                    MegaShipStatsCalculator.SumGearFirePower(extraIds, extraLevels, extraFamilies));
             return ShipFamilyPowerScoreBreakdown.FromEvaluatedHull(stats, dps);
         }
 

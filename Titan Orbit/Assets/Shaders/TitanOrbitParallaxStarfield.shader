@@ -291,8 +291,15 @@ Shader "TitanOrbit/ParallaxStarfield"
                 float2 warp = float2(
                     ValueNoise(uvFar * 0.65 + float2(3.1, 8.7)),
                     ValueNoise(uvFar * 0.65 + float2(11.2, 2.4))) - 0.5;
+                // Near wisps need their own warp, sampled from uvNear at the same world size.
+                // Sharing the far warp drags it through the near gas at the far scroll
+                // speed, so the wisps swerve and surge while the ship flies straight.
+                float2 uvNearWarp = uvNear * (0.65 * max(_GasScale.x, 1e-4) / max(_GasScale.y, 1e-4));
+                float2 warpNear = float2(
+                    ValueNoise(uvNearWarp + float2(3.1, 8.7)),
+                    ValueNoise(uvNearWarp + float2(11.2, 2.4))) - 0.5;
                 uvFar += warp * 1.55;
-                uvNear += warp * 2.1;
+                uvNear += warpNear * 2.1;
 
                 float fFar = Fbm4(uvFar);
                 float fNear = Fbm4(uvNear);

@@ -5,42 +5,46 @@ using TitanOrbit.ECS;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Turns one AI aim change into a three-word Comms Matrix sentence the ship
-    /// sends to itself (Me, verb, target). The ghost aim is copied onto the callout.
-    /// This does not call <see cref="ShipCommsCalloutGraphics.BindResolvedTargets"/> —
-    /// that resolver uses the local mouse, not the bot's target.
+    /// Lets an AI ship say what it is about to do, in the same words players use: "Me Mine",
+    /// "Me Attack Enemy", "Me Troops Planet".
+    /// <para>
+    /// [TITAN-ORBIT] The sentence starts with "Me", so it is news and never an order. The target comes
+    /// from the ship's own aim. <see cref="ShipCommsTargets"/> is not used here, because it looks at the
+    /// local player's mouse.
+    /// </para>
     /// </summary>
     public static class BotSelfCommsSpeech
     {
-        /// <summary>
-        /// Fills a team-channel self-order. Returns false when the catalog has no
-        /// matching words or the aim has no task.
-        /// </summary>
+        /// <summary>Builds the message for one change of plan.</summary>
+        /// <param name="notice">The ship and what it is heading for.</param>
+        /// <param name="callout">The finished team message.</param>
+        /// <returns>False when the ship has no task, or its target is unknown.</returns>
         public static bool TryBuild(in BotSelfCommsNotice notice, out ShipCommsInbox.Callout callout)
         {
             callout = default;
             if (notice.NetworkId <= 0 || notice.Aim.Task == 0)
                 return false;
+            if (!TrySentence(notice.Aim, out string second, out string third, out byte focus, out bool shipTarget))
+                return false;
 
-            ShipCommsKeywordCatalog catalog = ShipCommsKeywordCatalog.LoadDefault();
-            if (catalog == null)
-                return false;
-            if (!TrySentence(notice.Aim, out string verb, out string noun, out byte focus, out bool shipTarget))
-                return false;
-            if (!catalog.TryGetIndex("Me", out byte me)
-                || !catalog.TryGetIndex(verb, out byte verbIndex)
-                || !catalog.TryGetIndex(noun, out byte nounIndex))
+            // --- Words ---
+            ShipCommsKeywordCatalog words = ShipCommsKeywordCatalog.LoadDefault();
+            byte last = 0;
+            if (!words.TryGetIndex("Me", out byte me)
+                || !words.TryGetIndex(second, out byte middle)
+                || (third != null && !words.TryGetIndex(third, out last)))
                 return false;
 
             callout.NetworkId = notice.NetworkId;
-            callout.Count = 3;
+            callout.Count = third == null ? (byte)2 : (byte)3;
             callout.K0 = me;
-            callout.K1 = verbIndex;
-            callout.K2 = nounIndex;
+            callout.K1 = middle;
+            callout.K2 = last;
             callout.TeamOnly = (byte)ShipCommsChannel.Team;
             callout.SelfOrder = 1;
             callout.FocusKind = focus;
 
+            // --- Target ---
             if (shipTarget)
             {
                 callout.YouNetworkId = notice.Aim.TargetNetworkId;
@@ -49,7 +53,6 @@ namespace TitanOrbit.Game
 
             if (focus == ShipCommsInbox.FocusKind.Planet
                 || focus == ShipCommsInbox.FocusKind.Moon
-                || focus == ShipCommsInbox.FocusKind.Pad
                 || focus == ShipCommsInbox.FocusKind.Turret)
                 callout.PlanetId = notice.Aim.PlanetId;
 
@@ -63,136 +66,90 @@ namespace TitanOrbit.Game
             return true;
         }
 
+        /// <summary>Picks the words after "Me" for a task, and what the line should point at.</summary>
+        /// <param name="aim">Task and target of the ship.</param>
+        /// <param name="second">Second word.</param>
+        /// <param name="third">Third word, or null for a two-word sentence.</param>
+        /// <param name="focus">What the line ends at, as a <see cref="ShipCommsInbox.FocusKind"/>.</param>
+        /// <param name="shipTarget">True when the line ends at a ship.</param>
         static bool TrySentence(
-            in BotShipAim aim, out string verb, out string noun, out byte focus, out bool shipTarget)
+            in BotShipAim aim, out string second, out string third, out byte focus, out bool shipTarget)
         {
-            verb = null;
-            noun = null;
+            third = null;
             focus = ShipCommsInbox.FocusKind.None;
             shipTarget = false;
+            bool atPlanet = aim.End != BotShipAimLogic.EndPoint && aim.PlanetId != 0;
 
             switch ((BotTaskKind)aim.Task)
             {
                 case BotTaskKind.Mine:
-                    verb = "Mining";
-                    noun = "Asteroid";
+                    second = "Mine";
                     focus = ShipCommsInbox.FocusKind.Asteroid;
                     return true;
                 case BotTaskKind.Collect:
-                    verb = "Mining";
-                    noun = "Gems";
+                    second = "Mine";
+                    third = "Gems";
                     focus = ShipCommsInbox.FocusKind.Gem;
                     return true;
                 case BotTaskKind.Deposit:
-                    verb = "Deposit";
-                    noun = "Moon";
+                    second = "Gems";
+                    third = "Moon";
                     focus = ShipCommsInbox.FocusKind.Moon;
                     return true;
+                case BotTaskKind.Upgrade when aim.End == BotShipAimLogic.EndPlanet:
+                    second = "Upgrade";
+                    third = "Planet";
+                    focus = ShipCommsInbox.FocusKind.Planet;
+                    return true;
                 case BotTaskKind.Upgrade:
-                    // Same three-word shape as "Me Mining Asteroid". The moon end is a
-                    // hull buy. The planet end is that world's level.
-                    verb = "Upgrade";
-                    if (aim.End == BotShipAimLogic.EndPlanet)
-                    {
-                        noun = "Planet";
-                        focus = ShipCommsInbox.FocusKind.Planet;
-                    }
-                    else
-                    {
-                        noun = "Ship";
-                        focus = ShipCommsInbox.FocusKind.Moon;
-                    }
+                    // Buying its next ship happens at a moon.
+                    second = "Upgrade";
+                    focus = ShipCommsInbox.FocusKind.Moon;
                     return true;
                 case BotTaskKind.FundTurret:
-                    verb = "Upgrade";
-                    noun = "Turret";
+                    second = "Upgrade";
+                    third = "Turret";
                     focus = ShipCommsInbox.FocusKind.Turret;
                     return true;
                 case BotTaskKind.LoadTroops:
                 case BotTaskKind.Transport:
-                    verb = "Transport";
-                    noun = "Planet";
+                    second = "Troops";
+                    third = "Planet";
                     focus = ShipCommsInbox.FocusKind.Planet;
                     return true;
                 case BotTaskKind.UnloadTroops:
-                    verb = "Capture";
-                    noun = "Planet";
+                    second = "Capture";
+                    third = "Planet";
                     focus = ShipCommsInbox.FocusKind.Planet;
                     return true;
                 case BotTaskKind.Attack:
-                    if (aim.End == BotShipAimLogic.EndShip)
-                    {
-                        verb = "Attack";
-                        noun = "Enemy";
-                        shipTarget = true;
-                        return true;
-                    }
-
-                    verb = "Attack";
-                    noun = "Here";
-                    focus = ShipCommsInbox.FocusKind.MapPing;
+                    second = "Attack";
+                    shipTarget = aim.End == BotShipAimLogic.EndShip;
+                    third = shipTarget ? "Enemy" : "Here";
+                    focus = shipTarget ? ShipCommsInbox.FocusKind.None : ShipCommsInbox.FocusKind.MapPing;
                     return true;
                 case BotTaskKind.Defend:
-                    if (aim.End == BotShipAimLogic.EndMoon)
-                    {
-                        verb = "Defend";
-                        noun = "Moon";
-                        focus = ShipCommsInbox.FocusKind.Moon;
-                        return true;
-                    }
-
-                    if (aim.End == BotShipAimLogic.EndPoint)
-                    {
-                        verb = "Defend";
-                        noun = "Here";
-                        focus = ShipCommsInbox.FocusKind.MapPing;
-                        return true;
-                    }
-
-                    verb = "Defend";
-                    noun = "Planet";
-                    focus = ShipCommsInbox.FocusKind.Planet;
+                    second = "Defend";
+                    third = aim.End == BotShipAimLogic.EndMoon ? "Moon"
+                        : aim.End == BotShipAimLogic.EndPoint ? "Here" : "Planet";
+                    focus = aim.End == BotShipAimLogic.EndMoon ? ShipCommsInbox.FocusKind.Moon
+                        : aim.End == BotShipAimLogic.EndPoint ? ShipCommsInbox.FocusKind.MapPing
+                        : ShipCommsInbox.FocusKind.Planet;
                     return true;
                 case BotTaskKind.Follow:
-                    if (aim.End == BotShipAimLogic.EndShip)
-                    {
-                        verb = "Follow";
-                        noun = "Ship";
-                        shipTarget = true;
-                        return true;
-                    }
-
-                    verb = "Follow";
-                    noun = "Here";
-                    focus = ShipCommsInbox.FocusKind.MapPing;
+                    second = "Follow";
+                    shipTarget = aim.End == BotShipAimLogic.EndShip;
+                    third = shipTarget ? "You" : "Here";
+                    focus = shipTarget ? ShipCommsInbox.FocusKind.None : ShipCommsInbox.FocusKind.MapPing;
                     return true;
                 case BotTaskKind.Hold:
-                    if (aim.End == BotShipAimLogic.EndPoint || aim.PlanetId == 0)
-                    {
-                        verb = "Wait";
-                        noun = "Here";
-                        focus = ShipCommsInbox.FocusKind.MapPing;
-                        return true;
-                    }
-
-                    verb = "Wait";
-                    noun = "Home";
-                    focus = ShipCommsInbox.FocusKind.Planet;
-                    return true;
                 case BotTaskKind.Advance:
-                    if (aim.End == BotShipAimLogic.EndPoint || aim.PlanetId == 0)
-                    {
-                        verb = "Advance";
-                        noun = "Here";
-                        focus = ShipCommsInbox.FocusKind.MapPing;
-                        return true;
-                    }
-
-                    verb = "Advance";
-                    noun = "Planet";
-                    focus = ShipCommsInbox.FocusKind.Planet;
+                    // "I am going there" needs no order word.
+                    second = atPlanet ? "Planet" : "Here";
+                    focus = atPlanet ? ShipCommsInbox.FocusKind.Planet : ShipCommsInbox.FocusKind.MapPing;
                     return true;
                 default:
+                    second = null;
                     return false;
             }
         }

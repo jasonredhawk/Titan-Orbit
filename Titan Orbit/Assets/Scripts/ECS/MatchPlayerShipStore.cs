@@ -108,8 +108,63 @@ namespace TitanOrbit.ECS
                 Debug.Log("[MatchPlayerShipStore] Closed match — dropped " + count + " saved ship(s).");
         }
 
-        /// <summary>Drops NetworkId bindings after the hulls are gone. Snapshots stay.</summary>
-        public static void ClearBindings() => NetworkToPlayer.Clear();
+        /// <summary>
+        /// Drops NetworkId bindings after the hulls are gone. Snapshots stay, and so does the
+        /// owner of any hull still waiting for a dropped player: that id is never recycled.
+        /// </summary>
+        public static void ClearBindings()
+        {
+            List<int> drop = null;
+            foreach (var pair in NetworkToPlayer)
+            {
+                if (!HeldShipIds.IsHeld(pair.Key))
+                    (drop ??= new List<int>(4)).Add(pair.Key);
+            }
+
+            if (drop == null)
+                return;
+            for (int i = 0; i < drop.Count; i++)
+                NetworkToPlayer.Remove(drop[i]);
+        }
+
+        /// <summary>The same player now answers to another owner id (a hull held for them).</summary>
+        public static void MoveBinding(int fromId, int toId)
+        {
+            if (!NetworkToPlayer.TryGetValue(fromId, out string playerId))
+                return;
+            NetworkToPlayer.Remove(fromId);
+            NetworkToPlayer[toId] = playerId;
+        }
+
+        /// <summary>True when any dropped player still has a hull waiting in the world.</summary>
+        public static bool AnyHeld()
+        {
+            foreach (var pair in NetworkToPlayer)
+            {
+                if (HeldShipIds.IsHeld(pair.Key))
+                    return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>Owner id of the hull waiting for the player on this connection.</summary>
+        public static bool TryFindHeldId(int networkId, out int heldId)
+        {
+            heldId = 0;
+            if (!TryGetPlayerId(networkId, out string playerId))
+                return false;
+
+            foreach (var pair in NetworkToPlayer)
+            {
+                if (!HeldShipIds.IsHeld(pair.Key) || pair.Value != playerId)
+                    continue;
+                heldId = pair.Key;
+                return true;
+            }
+
+            return false;
+        }
 
         /// <summary>Remember which stable id owns this live connection.</summary>
         public static bool Bind(int networkId, in FixedString128Bytes playerId)
@@ -134,12 +189,15 @@ namespace TitanOrbit.ECS
                 NetworkToPlayer.Remove(networkId);
         }
 
+        /// <summary>True for a stored snapshot, and for a hull still waiting in the world.</summary>
         public static bool HasSavedShip(int networkId) =>
-            TryGetPlayerId(networkId, out string playerId) && Snapshots.ContainsKey(playerId);
+            TryGetPlayerId(networkId, out string playerId) &&
+            (Snapshots.ContainsKey(playerId) || TryFindHeldId(networkId, out _));
 
         /// <summary>
         /// True when a different live connection is still flying this same player id.
         /// A reconnect that overlaps the old connection must not spawn a second hull.
+        /// A held hull has no connection, so it does not count.
         /// </summary>
         public static bool OtherConnectionFlying(int networkId, NativeHashSet<int> liveOwners)
         {
@@ -148,7 +206,7 @@ namespace TitanOrbit.ECS
 
             foreach (var pair in NetworkToPlayer)
             {
-                if (pair.Key == networkId || pair.Value != playerId)
+                if (pair.Key == networkId || pair.Value != playerId || HeldShipIds.IsHeld(pair.Key))
                     continue;
                 if (liveOwners.Contains(pair.Key))
                     return true;
@@ -181,7 +239,20 @@ namespace TitanOrbit.ECS
             return true;
         }
 
-        /// <summary>Saves every remaining hull that still has a player-id binding.</summary>
+        /// <summary>
+        /// Copies a hull without storing it. The caller hands the copy to a new hull in the
+        /// same tick, so nothing is left behind to resume twice.
+        /// </summary>
+        public static bool TryReadLive(EntityManager em, Entity ship, out MatchPlayerShipSnapshot snapshot)
+        {
+            snapshot = null;
+            return !_closed && em.Exists(ship) && TryRead(em, ship, out snapshot);
+        }
+
+        /// <summary>
+        /// Saves every remaining hull that still has a player-id binding. A held hull stays in
+        /// the world and saves itself when its time runs out.
+        /// </summary>
         public static void CaptureRemainingShips(EntityManager em)
         {
             using var query = em.CreateEntityQuery(
@@ -190,7 +261,7 @@ namespace TitanOrbit.ECS
             using var entities = query.ToEntityArray(Allocator.Temp);
             for (int i = 0; i < entities.Length; i++)
             {
-                if (em.Exists(entities[i]))
+                if (em.Exists(entities[i]) && !em.HasComponent<HeldPlayerShip>(entities[i]))
                     TryCapture(em, entities[i]);
             }
         }
@@ -264,6 +335,15 @@ namespace TitanOrbit.ECS
                     // put the Titan's zeroed live bar back on top of that restore.
                     MegaShipStatApplyLogic.RestorePreviousHull(em, ship);
                     restoredPreviousHull = true;
+
+                    // Same rule for the selected gun: the saved loadout still points at the
+                    // Titan's bullets. Copy only this field so rockets and mines stay as saved.
+                    if (snapshot.HasLoadout && em.HasComponent<ShipLoadoutState>(ship))
+                    {
+                        snapshot.Loadout.RuntimeBulletIndex =
+                            em.GetComponentData<ShipLoadoutState>(ship).RuntimeBulletIndex;
+                    }
+
                     if (em.HasComponent<ShipAttributeUpgradeState>(ship))
                     {
                         snapshot.HasAttributes = true;

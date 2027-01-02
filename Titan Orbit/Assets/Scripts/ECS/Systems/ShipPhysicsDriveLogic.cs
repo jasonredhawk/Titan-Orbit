@@ -36,21 +36,32 @@ namespace TitanOrbit.ECS
     /// Drain rate = <see cref="ShipMotorConfig.ThrustEnergyDrainPerSecond"/>
     /// (ExtraSpeedEnergyDrain summed across engines).
     /// MEGA hulls never engage overdrive. Shift locks MEGA yaw only (heading stays
-    /// put while the mouse moves) so guns can fire at the cursor. Regular hulls
+    /// put while the mouse moves) while the guns auto-target. Regular hulls
     /// keep turning toward the cursor and still burst. Their guns follow
     /// Game Manager → Regular Ships — Guns: Forward stays on the nose, Point
     /// ghosts the mouse point while thrusting and while gliding, as long as that
     /// point is in front of the hull.
-    /// Live subtractive mass tax (<see cref="ShipMobilityResolution"/>) converts untaxed motor
-    /// baselines into MaxSpeed / accel / turn from current gems/people + ComponentSize.
+    /// Live mass tax (<see cref="ShipMobilityResolution"/>) converts untaxed motor
+    /// baselines into MaxSpeed / accel / turn from current gems/people + hull mass.
+    /// Mass also weakens the space brakes. Titans feel it in accel and brakes only.
+    /// Thrust into a rock is not blocked here. <see cref="ShipDeterministicTickSystem"/> stops the
+    /// hull on the surface in the same tick.
     /// While <see cref="ShipAsteroidContactState"/> reports contact from the previous physics
-    /// step, inward velocity into the rock is removed so continuous thrust cannot dig the hull in
-    /// (position shove from AABB spheres was tried and rejected — compound hulls over-estimate).
+    /// step, yaw is slower: the covering box is not a circle, so a free turn
+    /// sweeps the hull into the rock and the contact solve then shoves the pivot. Turn stays
+    /// possible; it is just heavier until the hull separates. Ship↔ship contact does neither:
+    /// the impulse solve in <see cref="ShipDeterministicTickSystem"/> alone owns that result.
     /// Paired with <see cref="ShipPhysicsDriveSystem"/> and
     /// <see cref="ShipClientPredictedPhysicsDriveSystem"/>.
     /// </summary>
     public static class ShipPhysicsDriveLogic
     {
+        /// <summary>
+        /// Hard speed limit as a multiple of the current MaxSpeed. Recoil, bullet hits, and
+        /// rams can exceed MaxSpeed, never this.
+        /// </summary>
+        internal const float ExplosiveCeilingMul = 3f;
+
         /// <summary>
         /// Raw PIT mult must exceed this to count as "inside" (avoids float noise around 1.0).
         /// </summary>
@@ -77,13 +88,17 @@ namespace TitanOrbit.ECS
         /// </param>
         /// <param name="shipState">Death / team-select / mass contributors (HP, gems).</param>
         /// <param name="physicsVelocity">Read/write linear velocity handed to Unity Physics.</param>
+        /// <param name="hitPush">
+        /// Part of that velocity that came from bullet hits (<see cref="ShipKinematics.HitPush"/>).
+        /// Fades here on its own. The engine curves and the orbit ring only see the rest.
+        /// </param>
         /// <param name="physicsDamping">Cleared so package damping cannot fight motor curves.</param>
         /// <param name="transform">Position (read) and yaw (write); position integration is physics-owned.</param>
         /// <param name="orbitState">Replicated orbit ring context for HUD and people transports.</param>
         /// <param name="territoryLatch">Sticky friendly-triangle mult (client + server, not ghosted).</param>
-        /// <param name="asteroidContact">
-        /// Previous physics step's ship↔asteroid contact (from collision events). When in contact,
-        /// inward velocity along the rock normal is removed so continuous thrust cannot dig in.
+        /// <param name="turnStep">
+        /// Yaw this step added, in radians. 0 when the hull is pinned. The contact solve needs it
+        /// (<see cref="ShipKinematics.TurnStep"/>).
         /// </param>
         /// <param name="planets">Main-thread planet snapshots shared by all ships this tick.</param>
         /// <param name="dt">Fixed prediction step delta time.</param>
@@ -97,22 +112,35 @@ namespace TitanOrbit.ECS
         /// <param name="homeLevelByTeam">Home planet level indexed by <c>TeamId</c> byte (length ≥ 6).</param>
         /// <param name="massPerGem">From <see cref="ShipCargoMobilitySettings"/> — cargo → totalMass.</param>
         /// <param name="massPerPerson">Cargo people → totalMass.</param>
-        /// <param name="massPerComponentSize">ComponentSize (HullMassReference) → totalMass.</param>
+        /// <param name="massPerComponentSize">Multiplier on hull mass (HullMassReference) → totalMass.</param>
         /// <param name="speedWeightPerMass">Subtract from MaxSpeed per unit totalMass.</param>
-        /// <param name="accelWeightPerMass">Subtract from accel per unit totalMass.</param>
+        /// <param name="accelSlowdownPerMass">Accel is divided by <c>1 + totalMass × this</c>.</param>
         /// <param name="turnWeightPerMass">
         /// Yaw lost per unit totalMass, in degrees per second (same unit as motor RotationSpeed).
         /// </param>
         /// <param name="minSpeed">Floor after subtractive MaxSpeed tax.</param>
-        /// <param name="minAccel">Floor after subtractive accel tax.</param>
+        /// <param name="minAccel">Floor after the accel slowdown.</param>
         /// <param name="minTurn">Floor after subtractive turn tax, in degrees per second.</param>
-        /// <param name="skipMassTax">True for MEGA hulls — keep chassis speed / accel / turn.</param>
+        /// <param name="brakeDeceleration">
+        /// Authored space-brake deceleration from <see cref="ShipMassLogic.ResolveBrakeDeceleration()"/>,
+        /// copied on the main thread. Burst cannot read the ScriptableObject cache.
+        /// This ship's mass is applied to it below.
+        /// </param>
+        /// <param name="brakeSlowdownPerMass">Brakes are divided by <c>1 + totalMass × this</c>.</param>
+        /// <param name="hitPushKeep">
+        /// Fraction of <paramref name="hitPush"/> left after this step, from
+        /// <see cref="ShipBulletRecoilLogic.ResolveHitPushKeep"/>.
+        /// </param>
+        /// <param name="skipMassTax">
+        /// True for MEGA hulls — keep chassis speed / turn. Accel and brakes still feel mass.
+        /// </param>
         /// <param name="isMegaShip">
         /// True while <see cref="MegaShipState.IsMega"/>. Disables overdrive and treats
         /// Shift as a heading lock instead of a speed burst. A non-zero
-        /// <see cref="ShipInput.MovePlanarDir"/> is an AI titan's flight heading:
+        /// <see cref="ShipInput.MovePlanarDir"/> is an AI flight heading:
         /// the hull yaws toward that, and the guns stay on the aim point.
-        /// Regular hulls always yaw.
+        /// Humans leave that heading at zero, so a regular ship still yaws
+        /// toward the cursor.
         /// </param>
         /// <param name="shipPhysicsRadius">Live PhysX covering radius for moon-dock attach only.</param>
         /// <param name="pointGuns">
@@ -121,17 +149,23 @@ namespace TitanOrbit.ECS
         /// thrusting and while gliding. A point behind the nose clears it so
         /// barrels stay forward. False keeps barrels on the nose.
         /// </param>
+        /// <param name="shipHullHalfExtents">
+        /// World XZ half-size of the live covering box from
+        /// <see cref="MeasurePhysicsHullHalfExtentsXZ"/>. Decides when the hull touches a
+        /// friendly moon zone. Zero (no collider yet) uses the presentation radius.
+        /// </param>
         public static void Step(
             in ShipInput input,
             in ShipMotorConfig motor,
             ref ShipMoonDockState moonDock,
             ref ShipState shipState,
             ref PhysicsVelocity physicsVelocity,
+            ref float3 hitPush,
             ref PhysicsDamping physicsDamping,
             ref LocalTransform transform,
             ref ShipOrbitState orbitState,
             ref ShipTerritoryBoostLatch territoryLatch,
-            in ShipAsteroidContactState asteroidContact,
+            out float turnStep,
             in NativeArray<PlanetMotorSnapshot> planets,
             float dt,
             float mapW,
@@ -143,16 +177,22 @@ namespace TitanOrbit.ECS
             float massPerPerson,
             float massPerComponentSize,
             float speedWeightPerMass,
-            float accelWeightPerMass,
+            float accelSlowdownPerMass,
             float turnWeightPerMass,
             float minSpeed,
             float minAccel,
             float minTurn,
+            float brakeDeceleration,
+            float brakeSlowdownPerMass,
+            float hitPushKeep,
             bool skipMassTax = false,
             bool isMegaShip = false,
             float shipPhysicsRadius = -1f,
-            bool pointGuns = false)
+            bool pointGuns = false,
+            float2 shipHullHalfExtents = default)
         {
+            turnStep = 0f;
+
             // --- Guard: fixed-step dt only ---
             if (dt <= 0f)
                 return;
@@ -163,6 +203,7 @@ namespace TitanOrbit.ECS
             if (shipState.IsDead || shipState.AwaitingTeamSelection)
             {
                 physicsVelocity = PhysicsVelocity.Zero;
+                hitPush = float3.zero;
                 physicsDamping = default;
                 orbitState = default;
                 ClearTerritoryBoostLatch(ref territoryLatch);
@@ -206,6 +247,7 @@ namespace TitanOrbit.ECS
                         elapsedSeconds,
                         shipPhysicsRadius))
                 {
+                    hitPush = float3.zero;
                     physicsDamping = default;
                     orbitState = default;
                     ClearTerritoryBoostLatch(ref territoryLatch);
@@ -233,6 +275,7 @@ namespace TitanOrbit.ECS
                     mapH,
                     elapsedSeconds,
                     ResolveMoonAttachHullRadius(shipPhysicsRadius, transform));
+                hitPush = float3.zero;
                 physicsDamping = default;
                 orbitState = default;
                 ClearTerritoryBoostLatch(ref territoryLatch);
@@ -241,67 +284,33 @@ namespace TitanOrbit.ECS
                 return;
             }
 
-            // --- Orbit / recoil mass scalar (not used for flight accel — tax sets accel directly) ---
-            float baseMass = motor.Mass > 0f ? motor.Mass : ShipMassLogic.DefaultBaseMass;
-            float movementMass = ShipMassLogic.ComputeMovementMass(
-                motor.HullMassReference,
-                shipState.MaxHealth,
-                motor.ChassisReferenceHealth,
+            // --- One ship mass: hull from stats + cargo aboard right now ---
+            // Orbit alignment, the tax, and the brakes below all use it.
+            float movementMass = ShipMassLogic.ComputeShipMass(
+                ShipMassLogic.ResolveHullMass(motor.HullMassReference, motor.Mass),
                 shipState.CurrentGems,
-                baseMass,
                 shipState.CurrentPeople,
                 massPerGem,
-                massPerPerson);
+                massPerPerson,
+                massPerComponentSize);
 
-            // --- Live subtractive mass tax (chassis baselines on motor × cargo + ComponentSize) ---
+            // --- Live mass tax (chassis baselines on the motor, minus what this mass costs) ---
             // [TITAN-ORBIT] MaxSpeed / EngineThrust / RotationSpeed are chassis pre-tax values from
             // ShipStatApplyLogic. Collecting cargo updates Speed/Accel/Turn every tick.
-            // totalMass = gems×mG + people×mP + componentSize×mCS.
-            float componentSize = motor.HullMassReference > 0f
-                ? motor.HullMassReference
-                : math.max(ShipMassLogic.MinMass, baseMass * ShipMassLogic.HullMassScale);
-            ShipMobilityResolution.TaxedMotorStats taxed;
-            if (skipMassTax)
-            {
-                // Titans keep chassis speed / accel / turn. Mass is still hull + cargo
-                // so readers of totalMass (ram force, gem spray) are not handed zero.
-                float totalMass = ShipMobilityResolution.ComputeTotalMassBurst(
-                    shipState.CurrentGems,
-                    shipState.CurrentPeople,
-                    componentSize,
-                    massPerGem,
-                    massPerPerson,
-                    massPerComponentSize);
-                taxed = new ShipMobilityResolution.TaxedMotorStats
-                {
-                    MaxSpeed = motor.MaxSpeed,
-                    EngineThrust = motor.EngineThrust,
-                    RotationSpeed = motor.RotationSpeed,
-                    TotalMass = totalMass,
-                };
-            }
-            else
-            {
-                float totalMass = ShipMobilityResolution.ComputeTotalMassBurst(
-                    shipState.CurrentGems,
-                    shipState.CurrentPeople,
-                    componentSize,
-                    massPerGem,
-                    massPerPerson,
-                    massPerComponentSize);
-                // [TITAN-ORBIT] RotationSpeed, turnWeight, and minTurn are all degrees per second.
-                taxed = ShipMobilityResolution.ApplyMassTaxBurst(
-                    motor.MaxSpeed,
-                    motor.EngineThrust,
-                    motor.RotationSpeed,
-                    totalMass,
-                    speedWeightPerMass,
-                    accelWeightPerMass,
-                    turnWeightPerMass,
-                    minSpeed,
-                    minAccel,
-                    minTurn);
-            }
+            // RotationSpeed, turnWeight, and minTurn are all degrees per second.
+            // Titans keep chassis speed / turn, and only their accel drops with mass.
+            ShipMobilityResolution.TaxedMotorStats taxed = ShipMobilityResolution.ApplyMassTaxBurst(
+                motor.MaxSpeed,
+                motor.EngineThrust,
+                motor.RotationSpeed,
+                movementMass,
+                speedWeightPerMass,
+                accelSlowdownPerMass,
+                turnWeightPerMass,
+                minSpeed,
+                minAccel,
+                minTurn,
+                skipMassTax);
 
             float rotationSpeed = taxed.RotationSpeed;
 
@@ -309,15 +318,24 @@ namespace TitanOrbit.ECS
             // [TITAN-ORBIT] MEGA + Shift with no flight heading: lock the hull.
             // Humans leave MovePlanarDir at zero. An AI titan writes the direction
             // it is flying there, so the hull still yaws while the turrets track
-            // AimPlanarDir through a full circle. Regular hulls always yaw
-            // toward the cursor.
+            // AimPlanarDir through a full circle. A regular AI fight writes the
+            // same heading so Point-mode guns can stay on the lead while the
+            // hull thrusts around it. This is the full turn. The contact solve takes back
+            // what the hull could not push through (see turnStep).
+            float yawBefore = PlanarYaw(transform.Rotation);
+            bool splitFlight = math.lengthsq(input.MovePlanarDir) > 0.01f;
             if (isMegaShip && input.Overdrive)
             {
-                if (math.lengthsq(input.MovePlanarDir) > 0.01f)
+                if (splitFlight)
                 {
                     AimWorldPoint(in transform.Position, in transform.Rotation, in input.MovePlanarDir, out float2 flightXz);
                     TryRotateTowardAim(ref transform, in flightXz, rotationSpeed, dt);
                 }
+            }
+            else if (splitFlight)
+            {
+                AimWorldPoint(in transform.Position, in transform.Rotation, in input.MovePlanarDir, out float2 flightXz);
+                TryRotateTowardAim(ref transform, in flightXz, rotationSpeed, dt);
             }
             else
             {
@@ -325,10 +343,12 @@ namespace TitanOrbit.ECS
                 TryRotateTowardAim(ref transform, in aimWorldXz, rotationSpeed, dt);
             }
 
+            turnStep = ShipRemoteMotorSystem.WrapYaw(PlanarYaw(transform.Rotation) - yawBefore);
+
             // --- Orbit ring detection (toroidal) ---
             // [TITAN-ORBIT] PeopleTransportDispatchSystem dwells on InOrbitRing; without this write,
-            // load/unload never starts. Thrust cancels the passive orbit motor only — Fire does
-            // not (weapons are locked in the ring by BulletSimulationSystem). Ring flag stays
+            // load/unload never starts. Thrust and Fire both cancel the passive orbit motor, so a
+            // ship that shoots is out of orbit until the trigger is up. Ring flag stays
             // true only while the ship pivot sits inside the annulus (tractor / HUD / dwell).
             // While moon-docking (approach / land), skip the orbit motor so radial pull cannot yank
             // the hull out of the dock sphere mid-landing. Detect the friendly zone from snapshots
@@ -341,17 +361,17 @@ namespace TitanOrbit.ECS
                 in planets,
                 out PlanetState orbitPlanetState,
                 out LocalTransform orbitPlanetTransform);
-            float megaDockPad = isMegaShip
-                ? BodyCollisionMath.GetShipHullRadiusWorld(transform.Scale)
-                : 0f;
+            float2 dockHull = math.all(shipHullHalfExtents > 0.01f)
+                ? shipHullHalfExtents
+                : new float2(BodyCollisionMath.GetShipHullRadiusWorld(transform.Scale));
             bool inFriendlyMoonZone = TryFindFriendlyMoonDockZone(
-                transform.Position,
+                in transform,
+                dockHull,
                 shipState.Team,
                 in planets,
                 mapW,
                 mapH,
                 elapsedSeconds,
-                megaDockPad,
                 out _,
                 out float3 friendlyMoonVel);
             // Stop on the friendly moon shell immediately, even if thrust is held.
@@ -361,7 +381,23 @@ namespace TitanOrbit.ECS
                                  && (moonDock.LandingProgress > 0.001f || moonDock.IsFullyLanded);
             bool landingCapture = !moonDock.IsFullyLanded && (landingActive || inFriendlyMoonZone);
             bool moonDocking = landingCapture;
-            bool useOrbit = inOrbitRing && !input.Thrust && !moonDocking;
+            // [TITAN-ORBIT] Bullet hits ride on top of whatever moves the ship: engines, brakes, or
+            // the orbit ring. Thrust used to win a head-on hit back in a few ticks, the top-speed
+            // cut ate one from behind, and the ring deleted one toward or away from the planet.
+            // The first shot moved the ship and the next ones did nothing.
+            hitPush.y = 0f;
+            float3 ownVel = physicsVelocity.Linear - hitPush;
+            ownVel.y = 0f;
+            // Knocked by another ship: fly free on the bounce, and let the planet catch the hull
+            // again once its brakes bring it down to ring speed. Thrust or leaving the ring ends it.
+            bool knockedLoose = orbitState.KnockedLoose
+                                && inOrbitRing
+                                && !input.Thrust
+                                && !moonDocking
+                                && math.length(ownVel.xz)
+                                    > PlanetOrbitMath.GetOrbitRingSpeed(orbitPlanetTransform.Scale);
+            bool useOrbit = inOrbitRing && !input.Thrust && !input.IsFireDown()
+                            && !moonDocking && !knockedLoose;
             float3 moonApproachVel = friendlyMoonVel;
             if (moonDocking && !inFriendlyMoonZone &&
                 TryGetMoonOrbitalVelocity(
@@ -391,7 +427,7 @@ namespace TitanOrbit.ECS
 
             // --- OVERDRIVE lockout + burst (shared predicted + server) ---
             // [TITAN-ORBIT] Ghosted OverdriveLockout — see ShipOverdriveTuning.StepLockout.
-            // MEGAs have no overdrive at all: Shift is heading-lock / mouse-aim, not a speed burst.
+            // MEGAs have no overdrive at all: Shift is heading-lock / auto-target, not a speed burst.
             bool overdriveActive = false;
             if (isMegaShip)
             {
@@ -442,8 +478,7 @@ namespace TitanOrbit.ECS
             shipState.OverdriveBurstActive = overdriveActive;
 
             // --- Start from post-collision velocity (Unity Physics may have bounced us last tick) ---
-            float3 vel = physicsVelocity.Linear;
-            vel.y = 0f;
+            float3 vel = ownVel;
 
             float3 orbitDesiredVel = float3.zero;
             if (useOrbit)
@@ -484,6 +519,7 @@ namespace TitanOrbit.ECS
                 // inside the shell, without teleporting it onto another radius.
                 vel = moonApproachVel;
                 vel.y = 0f;
+                hitPush = float3.zero;
                 SettleInsideMoonDock(
                     ref transform,
                     ref vel,
@@ -494,8 +530,7 @@ namespace TitanOrbit.ECS
                     mapH,
                     elapsedSeconds,
                     dt,
-                    ResolveMoonAttachHullRadius(shipPhysicsRadius, transform),
-                    megaDockPad);
+                    dockHull);
             }
             else
             {
@@ -505,12 +540,16 @@ namespace TitanOrbit.ECS
                 // do not override — the player brakes.
                 bool moonZoneFreeFallBrake =
                     input.DisableSpaceBrakes && !input.Thrust && inFriendlyMoonZone;
+                // [TITAN-ORBIT] Main-thread copy of the live asset so an Inspector edit
+                // applies this tick without waiting for ShipStatApplyLogic to rewrite the motor.
+                // A heavier ship gets less of it and takes longer to stop.
                 ApplyThrustCoastAndBrakes(
                     ref vel,
                     in transform.Rotation,
                     thrust,
                     maxSpeed,
-                    motor.BrakeDeceleration,
+                    ShipMobilityResolution.ApplyMassToBrake(
+                        brakeDeceleration, movementMass, brakeSlowdownPerMass),
                     movementMass,
                     input.Thrust,
                     !input.DisableSpaceBrakes || moonZoneFreeFallBrake,
@@ -522,16 +561,21 @@ namespace TitanOrbit.ECS
                 SnapBoostCapDrop(ref vel, previousMaxSpeed, maxSpeed);
             }
 
+            ownVel = vel;
+            hitPush = FadeHitPush(hitPush, hitPushKeep);
+            if (math.any(hitPush != float3.zero))
+            {
+                vel += hitPush;
+                ClampPlanarSpeed(ref vel, math.max(0.1f, maxSpeed) * ExplosiveCeilingMul);
+                hitPush = vel - ownVel;
+            }
+
             // Moon shield is a kinematic PhysX sphere (PlanetGemMoonShieldColliderTag).
             // Friendly ships omit that layer + GroupIndex; enemy bounce is AfterPhysics.
 
-            // --- Contact: reject inward motor velocity (no position shove) ---
-            // [TITAN-ORBIT] Thrust into a rock or another hull used to fight the contact
-            // solve and sink the ships back together every tick. The normal is from the
-            // previous step. Only the into-surface component is removed, so a bounce,
-            // a slide, and orbit speed stay. Do NOT push LocalTransform here.
-            RejectInwardAsteroidVelocity(ref vel, in asteroidContact);
-            RejectInwardHullVelocity(ref vel, in asteroidContact);
+            // [TITAN-ORBIT] Thrust into a rock is not removed here. The contact solve in
+            // ShipDeterministicTickSystem stops the hull on the surface the same tick. Blocking
+            // it from the previous step's normal let the hull drift off and fall back.
 
             vel.y = 0f;
             // Keep the bounced linear; only the motor delta above changed it.
@@ -555,11 +599,11 @@ namespace TitanOrbit.ECS
 
             // --- Replicate orbit context for HUD, tractor beam, people transports ---
             // Preserve IsTransferringPeople while still coasting so client prediction does not
-            // wipe the server/ghost flag; clear immediately on thrust or leave.
+            // wipe the server/ghost flag; clear immediately on thrust, fire, or leave.
             // OrbitLocked waits until velocity has captured the rail — ring tint uses this.
             bool transferring = useOrbit && orbitState.IsTransferringPeople;
             bool orbitLocked = PlanetOrbitMath.EvaluatePositiveOrbitLock(
-                useOrbit, vel, orbitDesiredVel, orbitState.OrbitLocked);
+                useOrbit, ownVel, orbitDesiredVel, orbitState.OrbitLocked);
             orbitState = new ShipOrbitState
             {
                 OrbitPlanetId = inOrbitRing ? orbitPlanetState.PlanetId : 0,
@@ -567,6 +611,7 @@ namespace TitanOrbit.ECS
                 UsingOrbitMotor = useOrbit,
                 OrbitLocked = orbitLocked,
                 IsTransferringPeople = transferring,
+                KnockedLoose = knockedLoose,
             };
 
             // Remember this tick's cruise cap so the next drop can snap leftover boost.
@@ -621,59 +666,6 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Removes velocity into an asteroid contact normal so the motor cannot dig the hull deeper
-        /// while grinding. Leaves tangential slide and outward (separating) speed untouched.
-        /// </summary>
-        /// <param name="vel">Planar linear velocity — inward component written to zero when contacting.</param>
-        /// <param name="asteroidContact">Previous physics step contact cache (may be empty).</param>
-        public static void RejectInwardAsteroidVelocity(
-            ref float3 vel,
-            in ShipAsteroidContactState asteroidContact)
-        {
-            if (asteroidContact.InContact == 0)
-                return;
-
-            float3 n = asteroidContact.OutwardNormal;
-            n.y = 0f;
-            if (math.lengthsq(n) < 1e-8f)
-                return;
-            n = math.normalize(n);
-
-            // Negative vn = moving into the rock (opposite the outward normal).
-            float vn = math.dot(vel, n);
-            if (vn >= 0f)
-                return;
-
-            vel -= n * vn;
-            vel.y = 0f;
-        }
-
-        /// <summary>
-        /// Removes velocity into another ship's hull so the next integration cannot
-        /// re-enter a contact the tick just separated. Outward bounce and slide stay.
-        /// </summary>
-        public static void RejectInwardHullVelocity(
-            ref float3 vel,
-            in ShipAsteroidContactState hullContact)
-        {
-            if (hullContact.InContactHull == 0)
-                return;
-
-            float3 n = hullContact.HullOutwardNormal;
-            n.y = 0f;
-            if (math.lengthsq(n) < 1e-8f)
-                return;
-            n = math.normalize(n);
-
-            float vn = math.dot(vel, n);
-            if (vn >= 0f)
-                return;
-
-            vel -= n * vn;
-            vel.y = 0f;
-        }
-
-        /// <summary>
         /// Continuous thrust and optional space-brake deceleration on the XZ plane.
         /// Thrust is added to the inherited (post-collision) velocity. Speed already under
         /// <paramref name="maxSpeed"/> stays there. Speed a hit pushed above that cap is
@@ -712,7 +704,8 @@ namespace TitanOrbit.ECS
                     float3 accel;
                     if (speedIn < maxSpeed)
                     {
-                        // [TITAN-ORBIT] EngineThrust is already acceleration after mass tax — no F/m.
+                        // [TITAN-ORBIT] EngineThrust is already acceleration for this mass.
+                        // Do not divide by mass again.
                         accel = moveDirection * acceleration;
                     }
                     else
@@ -741,10 +734,12 @@ namespace TitanOrbit.ECS
                         ClampPlanarSpeed(ref vel, maxSpeed);
                 }
             }
-            else if (spaceBrakes && math.lengthsq(vel) > 0.001f)
+            // Brake to a real stop. A cutoff at 0.03 let a hull that was nudged drift forever.
+            else if (spaceBrakes && math.lengthsq(vel) > 1e-8f)
             {
                 // --- Space brakes ON (default) ---
-                // [TITAN-ORBIT] Hard authored deceleration toward stop when not thrusting.
+                // [TITAN-ORBIT] Steady deceleration toward stop when not thrusting. Strength is
+                // ShipSpaceBrakeSettings (Inspector) after this ship's mass, floored at 0.5.
                 // Toggle: Left Ctrl (desktop) or AIR BRAKES button (mobile).
                 float brakeAccel = math.max(0.5f, brakeDeceleration);
                 float3 brake = -math.normalize(vel) * brakeAccel * dt;
@@ -759,9 +754,19 @@ namespace TitanOrbit.ECS
 
             // Safety only — real rams can exceed 1.35×; do not clip those down to cruise.
             float mag = math.length(vel);
-            const float ExplosiveCeilingMul = 3f;
             if (mag > maxSpeed * ExplosiveCeilingMul)
                 vel *= (maxSpeed * ExplosiveCeilingMul) / mag;
+        }
+
+        /// <summary>
+        /// One step of a hit's push dying out. The last crumb goes to zero, so the ghost field
+        /// stops changing and costs nothing to send.
+        /// </summary>
+        public static float3 FadeHitPush(float3 hitPush, float keep)
+        {
+            hitPush.y = 0f;
+            hitPush *= math.saturate(keep);
+            return math.lengthsq(hitPush) < 0.005f * 0.005f ? float3.zero : hitPush;
         }
 
         /// <summary>
@@ -844,6 +849,9 @@ namespace TitanOrbit.ECS
         /// offset alone. Does not write a new position on entry — that popped the
         /// ship beside the point where it crossed. A rock overlap is the only
         /// position nudge, straight out along the same ray.
+        /// Distances use the hull box as it is turned right now. The corner radius
+        /// used to stand in for it, which parked a grown ship outside the zone it had
+        /// just entered.
         /// </summary>
         static void SettleInsideMoonDock(
             ref LocalTransform transform,
@@ -855,18 +863,17 @@ namespace TitanOrbit.ECS
             float mapH,
             double elapsedSeconds,
             float dt,
-            float shipRadius,
-            float extraZoneRadius)
+            float2 hullHalfExtents)
         {
             if (!TryResolveLandingMoon(
-                    transform.Position,
+                    in transform,
+                    hullHalfExtents,
                     team,
                     latchedPlanetId,
                     in planets,
                     mapW,
                     mapH,
                     elapsedSeconds,
-                    extraZoneRadius,
                     out float3 moonPos,
                     out float3 moonVel,
                     out float bodyRadius,
@@ -878,18 +885,22 @@ namespace TitanOrbit.ECS
             offset.y = 0f;
             float dist = math.length(offset);
             float3 outward = dist > 1e-4f ? offset / dist : new float3(1f, 0f, 0f);
-            float hull = math.max(0.05f, shipRadius);
-            float rockClear = bodyRadius + hull + LandingRockClearance;
+            float hullYaw = PlanarYaw(transform.Rotation);
+            float hullGap = MoonToHullDistance(
+                transform.Position, hullHalfExtents, hullYaw, moonPos, mapW, mapH);
+            float rockClear = bodyRadius + LandingRockClearance;
             // Drawn shell is what the player sees. The dock pad is larger, so
             // stopping on that pad leaves the hull outside the zone.
             float shell = shellRadius > 0.05f ? shellRadius : zoneRadius;
-            float inner = math.max(rockClear, math.min(shell, zoneRadius) - 0.35f);
+            float inner = math.max(
+                rockClear + HullReachAlong(hullHalfExtents, hullYaw, outward),
+                math.min(shell, zoneRadius) - 0.35f);
 
             vel = moonVel;
             vel.y = 0f;
-            if (dist > 1e-4f && dist < rockClear)
+            if (dist > 1e-4f && hullGap < rockClear)
             {
-                float3 pos = moonPos + outward * rockClear;
+                float3 pos = transform.Position + outward * (rockClear - hullGap);
                 pos.y = 0f;
                 transform.Position = pos;
                 return;
@@ -906,25 +917,26 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Moon the hull is landing on. A latched planet id wins, including when the pivot
-        /// has already slipped outside the shell. Otherwise the friendly dock zone that
-        /// contains <paramref name="shipPos"/>.
+        /// Moon the hull is landing on. A latched planet id wins, including when the hull
+        /// has already slipped outside the shell. Otherwise the friendly dock zone this
+        /// hull is in (<see cref="IsHullInMoonDockZone"/>).
         /// </summary>
         static bool TryResolveLandingMoon(
-            float3 shipPos,
+            in LocalTransform transform,
+            float2 hullHalfExtents,
             TeamId team,
             int latchedPlanetId,
             in NativeArray<PlanetMotorSnapshot> planets,
             float mapW,
             float mapH,
             double elapsedSeconds,
-            float extraZoneRadius,
             out float3 moonPos,
             out float3 moonVel,
             out float bodyRadius,
             out float zoneRadius,
             out float shellRadius)
         {
+            float3 shipPos = transform.Position;
             moonPos = default;
             moonVel = default;
             bodyRadius = 0f;
@@ -943,21 +955,21 @@ namespace TitanOrbit.ECS
             if (team == TeamId.None)
                 return false;
 
-            float pad = math.max(0f, extraZoneRadius);
+            float hullYaw = PlanarYaw(transform.Rotation);
             for (int i = 0; i < planets.Length; i++)
             {
                 PlanetMotorSnapshot snapshot = planets[i];
                 if (!PlanetGemMoonCombatLogic.IsTeamFriendlyToMoon(snapshot.Planet.Ownership, team))
                     continue;
 
-                float zone = snapshot.MoonDockZoneRadiusWorld + pad;
-                if (zone <= 0.0001f)
+                if (snapshot.MoonDockZoneRadiusWorld <= 0.0001f)
                     continue;
 
                 WriteLandingMoon(
                     shipPos, in snapshot, mapW, mapH, elapsedSeconds,
                     out moonPos, out moonVel, out bodyRadius, out zoneRadius, out shellRadius);
-                if (ToroidalMapEcs.ToroidalDistance(shipPos, moonPos, mapW, mapH) > zone)
+                if (!IsHullInMoonDockZone(
+                        shipPos, hullHalfExtents, hullYaw, moonPos, zoneRadius, shellRadius, mapW, mapH))
                     continue;
 
                 return true;
@@ -1000,23 +1012,82 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when the hull pivot is inside a same-team moon dock shell.
+        /// True when a hull starts landing on a friendly moon: its center is inside the
+        /// padded dock zone, or any part of its covering box is inside the drawn shell.
+        /// [TITAN-ORBIT] The center test alone locked out ships grown by levels and gear.
+        /// The moon rock is solid, so a long nose stopped on it while the center was still
+        /// outside a zone sized for a 0.8 ship. <see cref="ShipMoonDockSystem"/> and the
+        /// motor both call this, so the client captures on the same tick as the server.
+        /// </summary>
+        /// <param name="hullCenter">World center of the covering box.</param>
+        /// <param name="hullHalfExtents">World XZ half-size of that box.</param>
+        /// <param name="hullYaw">Box yaw around Y (radians).</param>
+        /// <param name="moonPos">Moon center, any toroidal tile.</param>
+        /// <param name="paddedZoneRadius"><see cref="PlanetGemMoonMath.GetMoonDockZoneRadiusWorld"/>.</param>
+        /// <param name="shellRadius"><see cref="PlanetGemMoonMath.GetMoonVisualShellOuterRadiusWorld"/>.</param>
+        /// <param name="mapW">Toroidal map width from <c>MapStateSingleton</c>.</param>
+        /// <param name="mapH">Toroidal map height from <c>MapStateSingleton</c>.</param>
+        public static bool IsHullInMoonDockZone(
+            float3 hullCenter,
+            float2 hullHalfExtents,
+            float hullYaw,
+            float3 moonPos,
+            float paddedZoneRadius,
+            float shellRadius,
+            float mapW,
+            float mapH)
+        {
+            return ToroidalMapEcs.ToroidalDistance(hullCenter, moonPos, mapW, mapH) <= paddedZoneRadius
+                || MoonToHullDistance(hullCenter, hullHalfExtents, hullYaw, moonPos, mapW, mapH) <= shellRadius;
+        }
+
+        /// <summary>XZ distance from the moon center to the nearest point of the hull box. 0 inside it.</summary>
+        static float MoonToHullDistance(
+            float3 hullCenter,
+            float2 hullHalfExtents,
+            float hullYaw,
+            float3 moonPos,
+            float mapW,
+            float mapH)
+        {
+            float3 moonNear = hullCenter + ToroidalMapEcs.ShortestOffsetXZ(hullCenter, moonPos, mapW, mapH);
+            return BulletCollision.DistanceToOrientedBoxXZ(moonNear, hullCenter, hullHalfExtents, hullYaw);
+        }
+
+        /// <summary>How far the hull box reaches from its center along a unit XZ direction.</summary>
+        static float HullReachAlong(float2 hullHalfExtents, float hullYaw, float3 direction)
+        {
+            math.sincos(hullYaw, out float s, out float c);
+            float side = direction.x * c - direction.z * s;
+            float nose = direction.x * s + direction.z * c;
+            return math.abs(side) * hullHalfExtents.x + math.abs(nose) * hullHalfExtents.y;
+        }
+
+        /// <summary>Heading around Y in radians. 0 faces +Z.</summary>
+        static float PlanarYaw(quaternion rotation)
+        {
+            float3 fwd = math.mul(rotation, new float3(0f, 0f, 1f));
+            return math.atan2(fwd.x, fwd.z);
+        }
+
+        /// <summary>
+        /// Finds the same-team moon whose dock zone this hull is in
+        /// (<see cref="IsHullInMoonDockZone"/>).
         /// mapW/mapH from <c>MapStateSingleton</c>; moon pose uses the shared ServerTick clock.
-        /// Regular-ship pad (snapshot <c>MoonDockZoneRadiusWorld</c>). MEGA adds
-        /// <paramref name="extraZoneRadius"/> so a long hull starts co-orbit when a wing
-        /// can already reach the drawn shell (pivot-only would be late).
         /// </summary>
         static bool TryFindFriendlyMoonDockZone(
-            float3 shipPos,
+            in LocalTransform transform,
+            float2 hullHalfExtents,
             TeamId team,
             in NativeArray<PlanetMotorSnapshot> planets,
             float mapW,
             float mapH,
             double elapsedSeconds,
-            float extraZoneRadius,
             out int planetId,
             out float3 moonOrbitalVelocity)
         {
+            float3 shipPos = transform.Position;
+            float hullYaw = PlanarYaw(transform.Rotation);
             planetId = 0;
             moonOrbitalVelocity = float3.zero;
             if (team == TeamId.None)
@@ -1028,8 +1099,7 @@ namespace TitanOrbit.ECS
                 if (!PlanetGemMoonCombatLogic.IsTeamFriendlyToMoon(snapshot.Planet.Ownership, team))
                     continue;
 
-                float zone = snapshot.MoonDockZoneRadiusWorld + math.max(0f, extraZoneRadius);
-                if (zone <= 0.0001f)
+                if (snapshot.MoonDockZoneRadiusWorld <= 0.0001f)
                     continue;
 
                 float planetSize = math.max(0.25f, snapshot.Transform.Scale);
@@ -1042,7 +1112,9 @@ namespace TitanOrbit.ECS
                     elapsedSeconds,
                     mapW,
                     mapH);
-                if (ToroidalMapEcs.ToroidalDistance(shipPos, moonPos, mapW, mapH) > zone)
+                if (!IsHullInMoonDockZone(
+                        shipPos, hullHalfExtents, hullYaw, moonPos,
+                        snapshot.MoonDockZoneRadiusWorld, snapshot.ShieldOuterRadiusWorld, mapW, mapH))
                     continue;
 
                 planetId = snapshot.Planet.PlanetId;
@@ -1367,6 +1439,17 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
+        /// World XZ half-size of the ship covering box (x = side, y = nose).
+        /// Zero when there is no collider yet.
+        /// </summary>
+        public static float2 MeasurePhysicsHullHalfExtentsXZ(in PhysicsCollider collider, in LocalTransform transform)
+        {
+            return TryGetHullOrbitBox(collider, transform, out _, out float2 halfExtents, out _)
+                ? halfExtents
+                : float2.zero;
+        }
+
+        /// <summary>
         /// Live covering collider as a yaw-aligned XZ box (presentation extents ×
         /// <c>LocalTransform.Scale</c>). Used for moon-dock attach radius and gem
         /// pickup — planet orbit capture uses the ship pivot, not this box.
@@ -1390,8 +1473,7 @@ namespace TitanOrbit.ECS
             worldCenter = transform.Position + math.rotate(transform.Rotation, aabb.Center * scale);
             worldCenter.y = transform.Position.y;
             halfExtents = new float2(localHalf.x, localHalf.z) * scale;
-            float3 fwd = math.mul(transform.Rotation, new float3(0f, 0f, 1f));
-            yawRadians = math.atan2(fwd.x, fwd.z);
+            yawRadians = PlanarYaw(transform.Rotation);
             return halfExtents.x > 0.01f && halfExtents.y > 0.01f;
         }
     }

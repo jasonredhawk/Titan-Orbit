@@ -122,7 +122,7 @@ namespace TitanOrbit.Game
                 && em.GetComponentData<MegaShipState>(_shipEntity).IsMega)
                 return;
 
-            int equipmentKey = ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey(em, _shipEntity);
+            int equipmentKey = ShipComponentStoreVisualScaleLogic.ComputeEquipmentMeshKey(em, _shipEntity);
             int bankIndex = 0;
             bool healing = false;
             if (em.HasComponent<ShipLoadoutState>(_shipEntity))

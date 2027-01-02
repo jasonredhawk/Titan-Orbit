@@ -71,13 +71,13 @@ namespace TitanOrbit.Data
 
         /// <summary>
         /// Soft floor for gem-expulsion intensity InverseLerp. Not a grind-damage gate —
-        /// contact + thrust or planar motion is enough to pulse.
+        /// see <see cref="ShouldGrindAsteroid"/> and <see cref="ShouldGrindFromMotion"/>.
         /// </summary>
         public const float GrindMinPushNewtons = 8f;
 
         /// <summary>
-        /// Planar speed (world u/s) that counts as “moving” for grind when Thrust is not held.
-        /// Resting against a rock with Thrust still grinds (solver often zeros velocity).
+        /// Planar speed (world u/s) that counts as “moving” for ship-vs-ship grind when
+        /// Thrust is not held. Asteroid grind ignores speed.
         /// </summary>
         public const float GrindMinPlanarSpeed = 0.12f;
 
@@ -88,8 +88,17 @@ namespace TitanOrbit.Data
         public const float GrindOverlapSkin = 0.45f;
 
         /// <summary>
-        /// True when this hull should emit grind pulses: thrusting (including jammed
-        /// velocity-zero push) or sliding along the rock. Nose alignment is not required.
+        /// True when a hull in contact with an asteroid should grind it. Only held Thrust
+        /// counts: coasting past, resting on, or being shoved along a rock costs neither side
+        /// any HP. Speed is not an input because a jammed push reads zero. Nose alignment is
+        /// not required. The contact-enter ram is separate and does not need Thrust.
+        /// Server damage, the scrape sound and the sparks all use this rule.
+        /// </summary>
+        public static bool ShouldGrindAsteroid(bool thrustHeld) => thrustHeld;
+
+        /// <summary>
+        /// True when this hull should grind an enemy ship it is touching: thrusting
+        /// (including a jammed velocity-zero push) or moving. Nose alignment is not required.
         /// </summary>
         public static bool ShouldGrindFromMotion(bool thrustHeld, float planarSpeed) =>
             thrustHeld || planarSpeed >= GrindMinPlanarSpeed;

@@ -31,7 +31,7 @@ namespace TitanOrbit.ECS
         /// <param name="side">Server list for authority; Client list for HUD / inbox.</param>
         /// <returns>
         /// False when map size is unset, the graph has never published, the point is
-        /// in open space, or the ship's team owns a containing triangle.
+        /// in open space, or the ship's team or a truce partner owns a containing triangle.
         /// </returns>
         public static bool IsPositionJammed(
             float3 worldPos,
@@ -47,8 +47,24 @@ namespace TitanOrbit.ECS
             if (!PlanetConnectionGraphCache.TryGetPublishedRuntimeNative(side, out var triangles))
                 return false;
 
-            return PlanetConnectionGraphLogic.IsInNonFriendlyTriangle(
-                worldPos, team, triangles, mapW, mapH);
+            if (!PlanetConnectionGraphLogic.IsInNonFriendlyTriangle(
+                    worldPos, team, triangles, mapW, mapH))
+                return false;
+
+            // --- Truce partners do not jam each other ---
+            // Only asked inside enemy fill while some truce is running, so it is free the rest of the time.
+            if (!TeamTruces.Any(side))
+                return true;
+            PlanetConnectionGraphLogic.GetTerritoryOwnershipAtPosition(
+                worldPos, triangles, mapW, mapH, out byte owners, out _);
+            for (int t = (int)TeamId.TeamA; t <= (int)TeamId.TeamE; t++)
+            {
+                if (PlanetConnectionGraphLogic.TeamMaskContains(owners, (TeamId)t) &&
+                    TeamTruces.AtPeace(team, (TeamId)t, side))
+                    return false;
+            }
+
+            return true;
         }
     }
 }

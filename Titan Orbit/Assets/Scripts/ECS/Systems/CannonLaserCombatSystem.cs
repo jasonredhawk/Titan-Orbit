@@ -13,8 +13,9 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// Server: MEGA cannon barrels burn a continuous hitscan at
-    /// firePower × fireRate DPS, ramped 50%→300% on the same burn subject.
-    /// Energy stays at that authored rate for the whole burn.
+    /// firePower × fireRate DPS, ramped 50%→500% on the same burn subject.
+    /// Energy stays at half that authored rate
+    /// (<see cref="CannonLaserMath.EnergyPerDamage"/>) for the whole burn.
     /// After the pool is empty, lasers stay off until it rises
     /// strictly above 10%. <see cref="BulletSimulationSystem"/> calls
     /// <see cref="TryContinuousBurn"/> in strip order after the guns.
@@ -211,7 +212,8 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// One laser barrel. While unlocked and armed on the arsenal HUD, drains
-        /// authored DPS this tick and applies that slice × the lock ramp. A muted
+        /// half the authored DPS this tick and applies the full authored slice ×
+        /// the lock ramp. A muted
         /// barrel is turned off and does not spend energy. No fire-rate wait — the
         /// beam is continuous. An empty pool latches lockout until energy is above 10%.
         /// </summary>
@@ -270,7 +272,6 @@ namespace TitanOrbit.ECS
                 : default;
             bool heal = EntityManager.HasComponent<ShipLoadoutState>(mega)
                         && EntityManager.GetComponentData<ShipLoadoutState>(mega).HealingBulletsActive;
-            bool ownerShift = input.Overdrive;
             int attackerNet = EntityManager.HasComponent<GhostOwner>(mega)
                 ? EntityManager.GetComponentData<GhostOwner>(mega).NetworkId
                 : 0;
@@ -300,10 +301,10 @@ namespace TitanOrbit.ECS
                             && TryValidateLock(
                                 mega, target, ship.Team, heal, muzzle, acquireRange,
                                 mapW, mapH, moonElapsed, focusHint, preferredAim, out aimPoint);
-            // Lasers auto-aim whether or not the hull is moving. The cursor
-            // only steers a laser while Shift is held.
+            // With Shift up a laser needs a lock. Point aim (a player's Shift, or an AI
+            // titan) keeps the beam on along the aim line without one.
             bool canBurn = haveLock;
-            bool mouseStream = ownerShift;
+            bool mouseStream = MegaShipWeaponAim.IsPointAim(in input);
             if (!canBurn && !mouseStream)
             {
                 WriteLaserOff(gunners, mountIndex, in mount);
@@ -328,12 +329,13 @@ namespace TitanOrbit.ECS
                     canBurn: true, cycleActive: true, gunners, out restarted);
             }
 
-            // Energy is firePower × fireRate per second for the whole burn.
-            // Damage still ramps 50%→300% on a locked subject (a retarget is
-            // thin again). Shift mouse-aim with no lock spends the same flat
-            // rate and deals no hitscan. A partial last tick scales damage by
-            // the fraction of that flat slice the pool could pay.
-            float energyPerSec = CannonLaserMath.ComputeDps(mount.FirePower, mount.FireRate);
+            // Energy is half of firePower × fireRate per second for the whole
+            // burn. Damage still ramps 50%→500% of the full rate on a locked
+            // subject (a retarget is thin again). Point aim with no lock
+            // spends the same flat rate and deals no hitscan. A partial last
+            // tick scales damage by the fraction of the energy slice the pool
+            // could pay.
+            float energyPerSec = CannonLaserMath.ComputeEnergyPerSecond(mount.FirePower, mount.FireRate);
             float energySlice = energyPerSec * math.max(0f, dt);
             float paid = energySlice;
             if (energy + 0.001f < energySlice)
@@ -358,7 +360,9 @@ namespace TitanOrbit.ECS
             }
 
             float damageMul = canBurn ? CannonLaserMath.ComputeRampMultiplier(rampSeconds) : 1f;
-            float slice = paid * damageMul;
+            // Paid energy back to authored damage, so the cheaper drain does not
+            // cut the damage with it.
+            float slice = paid / CannonLaserMath.EnergyPerDamage * damageMul;
 
             _passWantedBurn = true;
             _reservedMounts.Add(mountIndex);
@@ -412,8 +416,17 @@ namespace TitanOrbit.ECS
             // include the killing tick so the client float ends with the pop.
             BumpBurnSequence(gunners, mountIndex);
 
-            if (!IsLiveLockTarget(target))
+            // A dead pad leaves its planet alive, so check the pad itself. Keeping the
+            // aim for one more snapshot drew the beam onto the next pad over.
+            bool subjectLost = !IsLiveLockTarget(target)
+                || (burnFocus != CannonLaserHitApply.FocusWholeEntity
+                    && !CannonLaserHitApply.TryGetSubjectAim(
+                        EntityManager, target, ship.Team, muzzle, burnFocus,
+                        mapW, mapH, moonElapsed, out _));
+            if (subjectLost)
             {
+                // Free the slot. MegaShipAutoFireSystem picks the next target on the
+                // following tick, on the same Fire press.
                 if (aims.IsCreated && mountIndex < aims.Length)
                     aims[mountIndex] = default;
                 WriteLaserOff(gunners, mountIndex, in mount);
@@ -438,21 +451,31 @@ namespace TitanOrbit.ECS
         /// <summary>
         /// Hides every cannon beam when Fire is up. Charge stays on the last
         /// lock entity so the same target does not restart at 50%. Lockout
-        /// stays until the pool is above 10% of max.
+        /// stays until the pool is above 10% of max. A player holding Shift keeps
+        /// the published lock (no burn) so the target reticles can show it.
         /// </summary>
         void Quench(Entity mega)
         {
+            bool showLocks = IsShowingLocksWithoutFire(mega);
             if (EntityManager.HasBuffer<ShipWeaponMountElement>(mega))
             {
                 var mounts = EntityManager.GetBuffer<ShipWeaponMountElement>(mega);
                 var gunners = EntityManager.HasBuffer<MegaShipGunnerSlotElement>(mega)
                     ? EntityManager.GetBuffer<MegaShipGunnerSlotElement>(mega)
                     : default;
+                var aims = EntityManager.HasBuffer<MegaShipAutoAimSlotElement>(mega)
+                    ? EntityManager.GetBuffer<MegaShipAutoAimSlotElement>(mega)
+                    : default;
                 ShipWeaponKind.RestoreMountKindsFromGhostedSlots(mounts, gunners);
                 for (int m = 0; m < mounts.Length; m++)
                 {
-                    if (ShipWeaponKind.IsCannonLaser(mounts[m], gunners, m))
-                        WriteLaserOff(gunners, m, mounts[m]);
+                    if (!ShipWeaponKind.IsCannonLaser(mounts[m], gunners, m))
+                        continue;
+                    // MegaShipAutoFireSystem wrote this slot earlier in the tick.
+                    if (showLocks && aims.IsCreated && m < aims.Length
+                        && aims[m].Target != Entity.Null && aims[m].Target != mega)
+                        continue;
+                    WriteLaserOff(gunners, m, mounts[m]);
                 }
             }
 
@@ -467,6 +490,17 @@ namespace TitanOrbit.ECS
 
             megaState.CannonLaserPulseOn = false;
             EntityManager.SetComponentData(mega, megaState);
+        }
+
+        /// <summary>True while a living player holds Shift on this MEGA without firing.</summary>
+        bool IsShowingLocksWithoutFire(Entity mega)
+        {
+            if (!EntityManager.HasComponent<ShipInput>(mega)
+                || !EntityManager.HasComponent<ShipState>(mega)
+                || EntityManager.GetComponentData<ShipState>(mega).IsDead)
+                return false;
+            var input = EntityManager.GetComponentData<ShipInput>(mega);
+            return !input.IsFireDown() && MegaShipWeaponAim.IsShiftAutoAim(in input);
         }
 
         /// <summary>
@@ -499,6 +533,9 @@ namespace TitanOrbit.ECS
                 if (other.IsDead || other.Team == TeamId.None)
                     return false;
                 if (heal ? other.Team != ownerTeam : other.Team == ownerTeam)
+                    return false;
+                // A truce that starts mid-beam lets go of the target.
+                if (TeamTruces.ShipsAtPeace(EntityManager, self, ownerTeam, target, other.Team))
                     return false;
 
                 var xf = EntityManager.GetComponentData<LocalTransform>(target);
@@ -600,7 +637,7 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Shift mouse-aim with no lock: keep the beam on along the cursor ray
+        /// Point aim with no lock: keep the beam on along the aim ray
         /// (clamped to weapon range) so it matches the projectile guns.
         /// </summary>
         static void WriteMouseAim(

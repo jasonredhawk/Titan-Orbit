@@ -43,14 +43,8 @@ namespace TitanOrbit.ECS
         public float MaxDistance;
         public float ScaleMultiplier;
         public int OwnerNetworkId;
-        /// <summary>
-        /// Local player's GhostOwner id. Incoming tracers skip that hull so predicted
-        /// pose cannot flash a hit the server never applied.
-        /// </summary>
-        public int LocalNetworkId;
         public byte OwnerTeam;
         public byte DamageFilter;
-        public byte HealFriendly;
     }
 
     /// <summary>Burst outcome for one straight tracer.</summary>
@@ -267,8 +261,7 @@ namespace TitanOrbit.ECS
                 return false;
 
             var body = Bodies[b];
-            if (!PassesTeam(
-                    in body, req.OwnerTeam, req.OwnerNetworkId, req.LocalNetworkId, req.HealFriendly != 0))
+            if (!PassesTeam(in body, req.OwnerTeam, req.OwnerNetworkId))
                 return false;
             if (!PassesFilter(filter, body.Kind))
                 return false;
@@ -395,23 +388,13 @@ namespace TitanOrbit.ECS
         static bool PassesTeam(
             in CosmeticSweepBody o,
             byte ownerTeam,
-            int ownerNetworkId,
-            int localNetworkId,
-            bool healFriendly)
+            int ownerNetworkId)
         {
+            // [TITAN-ORBIT] Ship hits wait for HitRpc. The tracer starts when the spawn packet
+            // arrives, so on two moving ships it could flash on a hull the server's bullet missed:
+            // an impact with no damage and no push.
             if (o.Kind == KindShip)
-            {
-                if (ownerNetworkId > 0 && o.OwnerNetworkId == ownerNetworkId)
-                    return false;
-                // Incoming fire vs predicted local hull — wait for HitRpc.
-                if (localNetworkId > 0 &&
-                    o.OwnerNetworkId == localNetworkId &&
-                    ownerNetworkId != localNetworkId)
-                    return false;
-                if (healFriendly)
-                    return true;
-                return o.Team != ownerTeam;
-            }
+                return false;
 
             if (o.Kind == KindTransport || o.Kind == KindDrone)
             {

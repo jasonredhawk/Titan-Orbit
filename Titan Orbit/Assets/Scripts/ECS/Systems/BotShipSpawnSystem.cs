@@ -10,11 +10,18 @@ using Unity.Transforms;
 namespace TitanOrbit.ECS
 {
     /// <summary>
-    /// Spawns one AI hull per open team slot, the same way <see cref="PlayerShipSpawn.TrySpawn"/>
-    /// spawns a player. A living bot is left alone. It is destroyed only when a human takes
-    /// the slot, or when AI ships are turned off. Death sends it to the closest friendly
+    /// Keeps each team's crew at the same size with AI ships, spawned the same way
+    /// <see cref="PlayerShipSpawn.TrySpawn"/> spawns a player.
+    /// <para>
+    /// [TITAN-ORBIT] <b>A player takes the place of an AI ship.</b> With four AI ships per team, one
+    /// player joining leaves three, and a second player leaves two. The least valuable AI ship goes, so
+    /// a team never loses its best one (see <see cref="Worth"/>). When a player leaves, a new AI ship
+    /// takes the free place. Every team stays the same size this way, with or without players.
+    /// </para>
+    /// Death sends an AI ship to the closest friendly
     /// planet in place — it is not replaced with a new ghost. Home is only the fallback
-    /// when the map size is missing.
+    /// when the map size is missing. A team that lost its homeworld keeps its bots for as
+    /// long as it owns any planet, the same rule <see cref="ShipRespawnSystem"/> eliminates on.
     /// Runs on the dedicated server (WebGL clients only render the ghosts).
     /// Map width and height come from <see cref="MapStateSingleton"/>.
     /// </summary>
@@ -87,29 +94,41 @@ namespace TitanOrbit.ECS
                 var team = (TeamId)teamIndex;
                 if (roster.ActiveTeamCount > 0 && teamIndex > roster.ActiveTeamCount)
                     continue;
-                if (!TeamHasHome(em, team))
+                // Any owned world will do. Asking for the homeworld here left every dead bot
+                // dead once the capital was captured, even with other planets to come back to.
+                if (!ShipHomeSpawnLogic.TeamOwnsAnyPlanet(em, team))
                     continue;
 
+                // --- How many AI ships this team should have ---
+                // Every player takes one of the places. A big team can also run out of room.
                 int humans = HumanCount(roster, team);
-                int room = math.max(0, maxPerTeam - humans);
-                int keepCount = math.min(desired, room);
+                int wanted = math.clamp(desired - humans, 0, math.max(0, maxPerTeam - humans));
+                int have = 0;
+                for (int slot = 0; slot < BotShipIds.MaxPerTeam; slot++)
+                {
+                    if (FindSlot(owners, BotShipIds.ForSlot(team, slot)) >= 0)
+                        have++;
+                }
 
+                // --- Too many: the least valuable ones go ---
+                for (; have > wanted; have--)
+                {
+                    int least = LeastValuable(em, owners, entities, ships, team);
+                    if (least < 0)
+                        break;
+                    DestroyShip(em, entities[least]);
+                }
+
+                // --- Keep the rest flying, and fill free places ---
                 for (int slot = 0; slot < BotShipIds.MaxPerTeam; slot++)
                 {
                     int networkId = BotShipIds.ForSlot(team, slot);
                     int found = FindSlot(owners, networkId);
-                    bool keep = slot < keepCount;
-                    if (!keep)
-                    {
-                        if (found >= 0)
-                            DestroyShip(em, entities[found]);
-                        continue;
-                    }
-
                     if (found < 0)
                     {
-                        if (collectionReady)
-                            PlayerShipSpawn.TrySpawnBot(em, networkId, team, orbitElapsed, out _, out _);
+                        if (have < wanted && collectionReady
+                            && PlayerShipSpawn.TrySpawnBot(em, networkId, team, orbitElapsed, out _, out _))
+                            have++;
                         continue;
                     }
 
@@ -119,6 +138,52 @@ namespace TitanOrbit.ECS
                     TryRespawn(em, ship, ships[found], team, networkId, now, orbitElapsed, haveMap, mapW, mapH);
                 }
             }
+        }
+
+        /// <summary>
+        /// The AI ship a team would miss the least, or -1 when it has none. Ships already removed on this
+        /// tick are skipped.
+        /// </summary>
+        static int LeastValuable(
+            EntityManager em, NativeArray<GhostOwner> owners, NativeArray<Entity> entities,
+            NativeArray<ShipState> ships, TeamId team)
+        {
+            int least = -1;
+            double lowest = double.MaxValue;
+            for (int slot = 0; slot < BotShipIds.MaxPerTeam; slot++)
+            {
+                int i = FindSlot(owners, BotShipIds.ForSlot(team, slot));
+                if (i < 0 || !em.Exists(entities[i]))
+                    continue;
+                double worth = Worth(em, entities[i], ships[i]);
+                // On a tie the later slot goes, so the first AI ships of a match stay the longest.
+                if (worth > lowest)
+                    continue;
+                lowest = worth;
+                least = i;
+            }
+
+            return least;
+        }
+
+        /// <summary>
+        /// What an AI ship is worth to its team. Higher is better.
+        /// <list type="number">
+        /// <item>Ship level counts most. A Titan is level 7, so it is the last to go.</item>
+        /// <item>Then match score: gems banked, troops delivered and kills.</item>
+        /// <item>Then what it carries, so a full hold is not thrown away for an empty one.</item>
+        /// <item>Last, a ship that is destroyed right now goes before one that is flying.</item>
+        /// </list>
+        /// </summary>
+        static double Worth(EntityManager em, Entity entity, in ShipState ship)
+        {
+            // Each step is larger than anything the steps below it can add up to. A double, because a
+            // float this large would drop the small steps.
+            double worth = ship.ShipLevel * 1e9;
+            if (em.HasComponent<ShipMatchStats>(entity))
+                worth += math.min(9e8, em.GetComponentData<ShipMatchStats>(entity).Score * 100d);
+            double cargo = ship.CurrentGems + ship.CurrentPeople;
+            return worth + math.min(99d, cargo * 0.01d) + (ship.IsDead ? 0d : 0.005d);
         }
 
         static int HumanCount(in TeamStateSingleton team, TeamId id)
@@ -143,21 +208,6 @@ namespace TitanOrbit.ECS
             }
 
             return -1;
-        }
-
-        static bool TeamHasHome(EntityManager em, TeamId team)
-        {
-            using var query = em.CreateEntityQuery(
-                ComponentType.ReadOnly<PlanetTag>(),
-                ComponentType.ReadOnly<PlanetState>());
-            using var planets = query.ToComponentDataArray<PlanetState>(Allocator.Temp);
-            for (int i = 0; i < planets.Length; i++)
-            {
-                if (planets[i].IsHomePlanet && planets[i].Ownership == team)
-                    return true;
-            }
-
-            return false;
         }
 
         static void DestroyAll(EntityManager em)

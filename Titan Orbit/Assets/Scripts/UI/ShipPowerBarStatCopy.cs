@@ -42,22 +42,33 @@ namespace TitanOrbit.UI
             "Hit points recovered per second while you are below the cap. Slow regen still matters in long fights.",
             "How much energy the ship can store. Weapons spend energy; a bigger battery lets you fire longer before the clip empties.",
             "Energy recovered per second. High regen keeps guns firing after the first burst.",
-            "Cruise speed after mass tax from gems, troops, and hull size. Extra Level and engines raise the cap.",
+            "Cruise speed after mass tax from gems, troops, and hull mass. Extra Level and engines raise the cap.",
             "How quickly the nose yaws, in degrees per second after mass tax. Higher turn lets you aim and orbit tighter.",
             "Maximum gems this hull can carry. Cockpit and cargo holds add to the total. Upgrade-tree purchase prices use gem cap as the seed.",
             "Maximum people this hull can carry for colony and transport work."
         };
 
         /// <summary>
+        /// Slot 0 on a gear card. The ship text describes DPS from firing guns, and a
+        /// bought weapon does not fire.
+        /// </summary>
+        const string GearFirePowerDescription =
+            "Damage per shot this weapon adds to the ship. Every gun already on the ship shares it, and a gun that hits harder gets a bigger share.";
+
+        /// <summary>
         /// TMP suffix painted after the number (same tokens as the in-flight chips).
-        /// Slot 0 uses DPS/s so Fire Power is not read as damage-per-hit.
+        /// Slot 0 uses DPS/s on ships so Fire Power is not read as damage-per-hit.
+        /// On gear it really is damage per shot, so it says that instead.
         /// </summary>
         /// <param name="statIndex">Power-bar slot 0–9.</param>
-        public static string GetUnitSuffix(int statIndex)
+        /// <param name="pool">Gear cards pass <see cref="ShipPowerBarComparisonPool.Components"/>.</param>
+        public static string GetUnitSuffix(
+            int statIndex,
+            ShipPowerBarComparisonPool pool = ShipPowerBarComparisonPool.Unset)
         {
             switch (statIndex)
             {
-                case 0: return " DPS/s";
+                case 0: return pool == ShipPowerBarComparisonPool.Components ? " per shot" : " DPS/s";
                 case 3:
                 case 5: return "/s";
                 case 7: return "°/s";
@@ -130,7 +141,7 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] Percent matches the colourful fill (this / poolMax).
             float safeMax = Mathf.Max(maxValue, ShipPowerBarStatMaxes.MinDenominator);
             int pct = Mathf.Clamp(Mathf.RoundToInt(100f * thisValue / safeMax), 0, 999);
-            string unit = GetUnitSuffix(statIndex);
+            string unit = GetUnitSuffix(statIndex, pool);
             sb.Append("<color=#AAEEDD>This card  ")
                 .Append(FormatValue(thisValue))
                 .Append(unit)
@@ -146,7 +157,9 @@ namespace TitanOrbit.UI
             sb.AppendLine();
 
             // --- What the stat is ---
-            string desc = GetDescription(statIndex);
+            string desc = statIndex == 0 && pool == ShipPowerBarComparisonPool.Components
+                ? GearFirePowerDescription
+                : GetDescription(statIndex);
             if (!string.IsNullOrEmpty(desc))
             {
                 sb.Append("<color=#D0D8E4>").Append(desc).Append("</color>");
@@ -161,7 +174,8 @@ namespace TitanOrbit.UI
         /// Small RANK 1 block used by power-bar tips and in-flight ability chips.
         /// Stays last so the stat details stay the main read.
         /// Regular chips and Titan chips keep their own catalog. This overload
-        /// picks the pool from <paramref name="megaPool"/>.
+        /// picks the pool from <paramref name="megaPool"/> and stays on one line,
+        /// because the ability cards already carry several sections.
         /// </summary>
         public static void AppendRankOneFooter(
             StringBuilder sb,
@@ -175,7 +189,8 @@ namespace TitanOrbit.UI
                 statIndex,
                 megaPool ? ShipPowerBarComparisonPool.Titans : ShipPowerBarComparisonPool.RegularShips,
                 thisChassisId,
-                thisValue);
+                thisValue,
+                singleLine: true);
         }
 
         /// <summary>
@@ -189,6 +204,7 @@ namespace TitanOrbit.UI
         /// <param name="thisValue">Optional; when it meets the pool max we also treat this card as RANK 1.</param>
         /// <param name="componentShipLevel">Gear only. Extra Level of the component ceiling.</param>
         /// <param name="partCategory">Gear only. Same-profile bucket (Engine, Wing, …). Null mixes every part type.</param>
+        /// <param name="singleLine">Prints the winner beside the RANK 1 title instead of under it.</param>
         public static void AppendRankOneFooter(
             StringBuilder sb,
             int statIndex,
@@ -196,7 +212,8 @@ namespace TitanOrbit.UI
             string thisChassisId,
             float thisValue = -1f,
             int componentShipLevel = 1,
-            string partCategory = null)
+            string partCategory = null,
+            bool singleLine = false)
         {
             if (sb == null)
                 return;
@@ -216,10 +233,20 @@ namespace TitanOrbit.UI
                 thisIsLeader = thisValue + 0.0001f >= leader.value;
             }
 
+            string unit = GetUnitSuffix(statIndex, pool);
+            if (singleLine)
+            {
+                string winner = thisIsLeader
+                    ? "<color=#" + HexThisHull + ">This hull holds the catalog max  "
+                        + FormatValue(leader.value) + unit + "</color>"
+                    : FormatLeaderLine(in leader, unit, statIndex, HexRankBody);
+                ShipStatTooltipChrome.AppendSectionBanner(sb, "RANK 1", HexRank, winner);
+                return;
+            }
+
             sb.AppendLine();
             ShipStatTooltipChrome.AppendSectionBanner(sb, "RANK 1", HexRank);
 
-            string unit = GetUnitSuffix(statIndex);
             if (thisIsLeader)
             {
                 // Gear says "part". Ship tree says "hull". Same mint so the winner still pops.

@@ -17,9 +17,9 @@ namespace TitanOrbit.UI
     {
         /// <summary>Speed bar, SPD line, territory / load / OVERDRIVE factors.</summary>
         Speed = 0,
-        /// <summary>Accel bar and ACC / brake numbers (chassis Accel − mass tax).</summary>
+        /// <summary>Accel bar and ACC / brake numbers, both after this ship's mass.</summary>
         Accel = 1,
-        /// <summary>MASS on the ACC line — mobility totalMass (gems + people + ComponentSize).</summary>
+        /// <summary>MASS on the ACC line — mobility totalMass (gems + people + hull mass).</summary>
         Mass = 2,
         /// <summary>RAM line — grind is the chip HP/s. A ram is chip × (1 + closing / stock cruise).</summary>
         Ram = 3,
@@ -73,7 +73,10 @@ namespace TitanOrbit.UI
             /// <summary>Matched prefab + store component ids (parallel to <see cref="Stats"/>).</summary>
             public List<string> Ids;
 
-            /// <summary>Level-1 scaled per-part stats (catalog × prefab start scale, pre Extra Level).</summary>
+            /// <summary>
+            /// Level-1 scaled per-part stats (catalog × prefab start scale, pre Extra Level).
+            /// Store rows are locked to the level they were bought at.
+            /// </summary>
             public List<ShipComponentAbilityStats> Stats;
 
             /// <summary>
@@ -111,7 +114,7 @@ namespace TitanOrbit.UI
             public float CruiseMaxSpeed;
             public float BarMaxSpeed;
             public float TerritoryMult;
-            /// <summary>totalMass = gems×mG + people×mP + componentSize×mCS (mobility tax).</summary>
+            /// <summary>totalMass = gems×mG + people×mP + hull mass (mobility tax).</summary>
             public float TotalMass;
             /// <summary>Chassis MaxSpeed before mass tax (leveled + attrs, including Move Speed purchases).</summary>
             public float ChassisMaxSpeed;
@@ -134,7 +137,7 @@ namespace TitanOrbit.UI
             /// Quick-stat TS chip shows this; chassis turn stays in <see cref="ChassisTurnDeg"/>.
             /// </summary>
             public float TaxedTurnDeg;
-            /// <summary>ComponentSize fed into totalMass (HullMassReference).</summary>
+            /// <summary>Hull mass from stats (HullMassReference). The field kept its old name.</summary>
             public float ComponentSize;
             public float OverdriveCapacityMult;
             public float OverdriveActiveMult;
@@ -193,6 +196,13 @@ namespace TitanOrbit.UI
             /// All-gun DPS after one more Fire Power purchase (green + on the chip).
             /// </summary>
             public float AllGunDpsNextStep;
+
+            /// <summary>
+            /// Titans only: what purchased weapons multiply every barrel's fire power by
+            /// (1.25 = 25% more). 0 means unset and reads as 1×. Already inside
+            /// <see cref="AllGunDps"/>. Regular hulls work it out from the part cache.
+            /// </summary>
+            public float MegaGearFirePowerMul;
 
             /// <summary>
             /// True when the local hull is a MEGA / Titan. Chips hide +per-buy. Details
@@ -270,7 +280,8 @@ namespace TitanOrbit.UI
             // [TITAN-ORBIT] Same merge as ShipStatApplyLogic so tooltip part lists match the motor.
             // Extras keep their catalog family’s PerExtra (any-family lookup inside Append).
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies,
+                out List<int> extraLevels);
             ShipFamilyStatsCalculator.SumResult sum =
                 ShipFamilyStatsCalculator.SumFromPrefabHierarchy(
                     tier.prefab, family, shipLevel: 1, applyPropulsionAndWeaponRules: false);
@@ -279,7 +290,7 @@ namespace TitanOrbit.UI
                 : 0;
             if (extraIds.Count > 0)
                 sum = ShipFamilyStatsCalculator.AppendExtraComponentsAndAggregate(
-                    sum, family, extraIds, shipLevel: 1);
+                    sum, family, extraIds, extraLevels, shipLevel: 1);
             else
                 ShipFamilyStatsCalculator.ApplySharedAggregationRules(ref sum, family, shipLevel: 1);
 
@@ -383,30 +394,33 @@ namespace TitanOrbit.UI
 
                     // Raw unique-component numbers — hull-level defaults/minimums apply only
                     // to the summed chip total (MegaShipStatsCalculator), not each listed part.
-                    ShipComponentAbilityStats stats = unique.stats.ToAbilityStats();
+                    // Each copy is listed at the size it has on this hull, as on regular ships.
                     for (int n = 0; n < row.count; n++)
                     {
+                        Vector3 scale = row.GetScale(n);
                         cache.Ids.Add(row.displayName);
-                        cache.Stats.Add(stats);
-                        cache.LocalScales.Add(Vector3.one);
+                        cache.Stats.Add(MegaShipPartStats.ApplyPartScale(unique.stats, unique.partType, scale)
+                            .ToAbilityStats());
+                        cache.LocalScales.Add(scale);
                     }
                 }
             }
 
             // --- Moon-store extras after hull rows (raw catalog stats, ×1 scale) ---
-            // [TITAN-ORBIT] Same append as regular ships. These rows Extra-Level as
-            // PerExtra × shipLevel only in MegaShipStatsCalculator.EvaluateLoadoutExtra.
+            // [TITAN-ORBIT] Same append as regular ships. MegaShipStatsCalculator.EvaluateLoadoutExtra
+            // evaluates these rows at the level they were bought at.
             // Do not Extra-Level the whole Titan list or hull parts inflate at shipLevel 7.
             int extraStart = cache.Ids.Count;
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies);
+                em, shipEntity, out List<string> extraIds, out List<int> extraFamilies,
+                out List<int> extraLevels);
             for (int i = 0; i < extraIds.Count; i++)
             {
                 string id = extraIds[i];
                 if (!ShipFamilyStatsCalculator.TryResolveComponentStats(null, id, out ShipComponentAbilityStats extra))
                     continue;
                 cache.Ids.Add(id);
-                cache.Stats.Add(extra);
+                cache.Stats.Add(extra.LockedAt(extraLevels[i]));
                 cache.LocalScales.Add(Vector3.one);
             }
 
@@ -508,14 +522,15 @@ namespace TitanOrbit.UI
                 sb.Append(" <color=#5B7A94>(x territory)</color>");
             sb.AppendLine();
             sb.Append("Brake  ").Append(FResult(live.MaxBrake)).Append("/s");
+            sb.Append(" <color=#5B7A94>(after mass)</color>");
         }
 
-        /// <summary>MASS: totalMass for mobility tax (gems + people + ComponentSize).</summary>
+        /// <summary>MASS: totalMass for mobility tax (gems + people + hull mass from stats).</summary>
         static void AppendMassTooltip(StringBuilder sb, in PartCache parts, in LiveContext live)
         {
             AppendHeader(sb, "MASS — totalMass (mobility tax)");
             ShipStatTooltipChrome.AppendSectionBanner(sb, "BREAKDOWN", "C9A0FF");
-            sb.AppendLine("<color=#5B7A94>totalMass = gems x MassPerGem + troops x MassPerPerson + size x MassPerComponentSize</color>");
+            sb.AppendLine("<color=#5B7A94>totalMass = hull + gems + troops. Every stat the ship has adds a little hull mass.</color>");
 
             ShipCargoMobilitySettings settings = ShipCargoMobilitySettingsCache.ResolveOrDefault();
             float mGem = settings != null ? settings.massPerGem : 0.01f;
@@ -532,7 +547,7 @@ namespace TitanOrbit.UI
             sb.Append("Troops  ").Append(F0(live.Ship.CurrentPeople))
                 .Append(" x ").Append(F2(mPerson))
                 .Append(" = ").Append(F2(peopleMass)).AppendLine();
-            sb.Append("ComponentSize  ").Append(F1(live.ComponentSize))
+            sb.Append("Hull (from stats)  ").Append(F1(live.ComponentSize))
                 .Append(" x ").Append(F2(mSize))
                 .Append(" = ").Append(F2(sizeMass)).AppendLine();
             // Same totalMass the MASS line prints (and that Speed/Accel/Turn tax uses).
@@ -545,12 +560,24 @@ namespace TitanOrbit.UI
             if (settings != null)
             {
                 ShipStatTooltipChrome.AppendSectionBanner(sb, "DRAG", "7EC8FF");
-                sb.Append("Speed drag  -").Append(F1(live.TotalMass * settings.speedWeightPerMass)).AppendLine();
-                sb.Append("Accel drag  -").Append(F1(live.TotalMass * settings.accelWeightPerMass)).AppendLine();
-                // [TITAN-ORBIT] Turn weight is already °/s, so this line matches the chip.
-                sb.Append("Turn drag  -").Append(F1(
-                    ShipMobilityResolution.ComputeTurnDragDegreesPerSecond(
-                        live.TotalMass, settings.turnWeightPerMass))).Append("/s");
+                sb.Append("Accel  x").Append(F2(ShipMobilityResolution.ComputeMassSlowdown(
+                    live.TotalMass, settings.accelSlowdownPerMass))).AppendLine();
+                sb.Append("Brakes  x").Append(F2(ShipMobilityResolution.ComputeMassSlowdown(
+                    live.TotalMass, settings.brakeSlowdownPerMass)));
+                if (live.Motor.SkipMassTax != 0)
+                {
+                    sb.AppendLine();
+                    sb.Append("<color=#5B7A94>Titan top speed and turn ignore mass.</color>");
+                }
+                else
+                {
+                    sb.AppendLine();
+                    sb.Append("Speed drag  -").Append(F1(live.TotalMass * settings.speedWeightPerMass)).AppendLine();
+                    // [TITAN-ORBIT] Turn weight is already °/s, so this line matches the chip.
+                    sb.Append("Turn drag  -").Append(F1(
+                        ShipMobilityResolution.ComputeTurnDragDegreesPerSecond(
+                            live.TotalMass, settings.turnWeightPerMass))).Append("/s");
+                }
             }
 
             // --- Optional: list non-cosmetic hullish parts as structure contributors ---
@@ -690,14 +717,14 @@ namespace TitanOrbit.UI
         // -------------------------------------------------------------------------
 
         /// <summary>
-        /// Expanded totalMass composition + subtractive drag on Move / Accel.
+        /// Expanded totalMass composition + what that mass costs Move / Accel.
         /// Used by Move Speed ability tips and SPD/ACC speedometer tips so the old one-liner
         /// "- totalMass X tax -> cruise Y" is replaced with a readable pipeline.
         /// </summary>
         /// <param name="sb">Tip string builder.</param>
         /// <param name="live">Live motor / cargo numbers from the HUD.</param>
         /// <param name="includeMove">When true, show chassis Move - speed drag -> cruise.</param>
-        /// <param name="includeAccel">When true, show chassis Accel - accel drag -> taxed Accel.</param>
+        /// <param name="includeAccel">When true, show chassis Accel x mass slowdown -> taxed Accel.</param>
         public static void AppendMassTaxEffectsBreakdown(
             StringBuilder sb,
             in LiveContext live,
@@ -707,10 +734,9 @@ namespace TitanOrbit.UI
             ShipStatTooltipChrome.AppendSectionBanner(sb, "MASS TAX", "C9A0FF");
             if (live.Motor.SkipMassTax != 0)
             {
-                sb.AppendLine("<color=#AAEEDD>Titan hulls ignore mass tax.</color>");
+                sb.AppendLine("<color=#AAEEDD>Titan top speed and turn ignore mass.</color>");
                 sb.Append("Cruise  ").Append(FResult(live.ChassisMaxSpeed)).AppendLine();
-                sb.Append("Accel  ").Append(FResult(live.ChassisAccel)).AppendLine();
-                return;
+                includeMove = false;
             }
 
             ShipCargoMobilitySettings settings = ShipCargoMobilitySettingsCache.ResolveOrDefault();
@@ -718,7 +744,8 @@ namespace TitanOrbit.UI
             float mPerson = settings != null ? settings.massPerPerson : 0.15f;
             float mSize = settings != null ? settings.massPerComponentSize : 1f;
             float speedW = settings != null ? settings.speedWeightPerMass : 0.1f;
-            float accelW = settings != null ? settings.accelWeightPerMass : 0.1f;
+            float accelSlow = ShipMobilityResolution.ComputeMassSlowdown(
+                live.TotalMass, settings != null ? settings.accelSlowdownPerMass : 0.003f);
             float minSpeed = settings != null ? settings.minSpeed : 0.1f;
             float minAccel = settings != null ? settings.minAccel : 0.1f;
 
@@ -726,14 +753,14 @@ namespace TitanOrbit.UI
             float peopleMass = live.Ship.CurrentPeople * mPerson;
             float sizeMass = live.ComponentSize * mSize;
 
-            sb.AppendLine("<color=#5B7A94>totalMass = cargo + hull size (subtracts from chassis Move/Accel)</color>");
+            sb.AppendLine("<color=#5B7A94>totalMass = cargo + hull mass from stats</color>");
             sb.Append("Gems  ").Append(F0(live.Ship.CurrentGems))
                 .Append(" x ").Append(F2(mGem))
                 .Append(" = ").Append(F2(gemMass)).AppendLine();
             sb.Append("Troops  ").Append(F0(live.Ship.CurrentPeople))
                 .Append(" x ").Append(F2(mPerson))
                 .Append(" = ").Append(F2(peopleMass)).AppendLine();
-            sb.Append("Hull size  ").Append(F1(live.ComponentSize))
+            sb.Append("Hull (from stats)  ").Append(F1(live.ComponentSize))
                 .Append(" x ").Append(F2(mSize))
                 .Append(" = ").Append(F2(sizeMass)).AppendLine();
             sb.Append("totalMass  <color=#AAEEDD>").Append(F1(live.TotalMass)).Append("</color>")
@@ -742,7 +769,6 @@ namespace TitanOrbit.UI
             ShipStatTooltipChrome.AppendSubDivider(sb);
 
             float speedDrag = live.TotalMass * speedW;
-            float accelDrag = live.TotalMass * accelW;
 
             if (includeMove)
             {
@@ -777,15 +803,12 @@ namespace TitanOrbit.UI
 
             if (includeAccel)
             {
-                float taxed = Mathf.Max(minAccel, live.ChassisAccel - accelDrag);
+                float taxed = Mathf.Max(minAccel, live.ChassisAccel * accelSlow);
                 // Prefer live TaxedAccel when available (same after-tax Accel the motor uses).
                 float taxedShown = live.TaxedAccel > 0.01f ? live.TaxedAccel : taxed;
 
-                sb.Append("Accel drag  totalMass x ").Append(F2(accelW))
-                    .Append(" = <color=#FFAA66>-").Append(F1(accelDrag)).Append("</color>")
-                    .AppendLine();
                 sb.Append("Chassis Accel  ").Append(FResult(live.ChassisAccel))
-                    .Append(" - ").Append(F1(accelDrag))
+                    .Append(" x <color=#FFAA66>").Append(F2(accelSlow)).Append("</color>")
                     .Append(" -> <color=#40EB73>").Append(FResult(taxedShown)).Append("</color>")
                     .AppendLine();
             }

@@ -360,10 +360,9 @@ namespace TitanOrbit.Systems
 
         /// <summary>
         /// True when this docked moon's hull at the player's current ladder slot is a
-        /// different chassis (another family's L3). Levels 1–6 still require home and
-        /// store planet level, and the move is free. A Titan is not this swap — a
-        /// player who already flies one pays for a different Titan through
-        /// <see cref="IsPaidTitanSwapOffer"/>, and the moon does not need a full gem bank.
+        /// different chassis (another family's L3). The move is free, but the store planet
+        /// has to be high enough level to build it. A Titan uses
+        /// <see cref="CanSwapTitanAtSameTreeSlot"/> instead — same tree slot, also free.
         /// </summary>
         public bool CanSwapShipAtSameTreeSlot(
             Starship ship, Planet storePlanet, int targetLevel, int targetBranchIndex, out string chassisId)
@@ -374,8 +373,7 @@ namespace TitanOrbit.Systems
             if (targetLevel != ship.ShipLevel || targetBranchIndex != ship.BranchIndex)
                 return false;
 
-            HomePlanet homePlanet = FindHomePlanetForTeam(ship.ShipTeam);
-            if (homePlanet == null)
+            if (FindHomePlanetForTeam(ship.ShipTeam) == null)
                 return false;
 
             bool isHome = storePlanet is HomePlanet hp && hp.AssignedTeam == ship.ShipTeam;
@@ -383,16 +381,13 @@ namespace TitanOrbit.Systems
             if (!isHome && !isCaptured)
                 return false;
 
-            // --- Titans are a paid replacement, not a free same-slot move ---
-            // [TITAN-ORBIT] Planets cap at 6, so the old level check blocked every
-            // Titan change. The free chip stays on family hulls. A Titan the player
-            // already flies is bought with gems on any owned moon (IsPaidTitanSwapOffer).
+            // --- Titans use the same-slot Titan swap, not this family-hull move ---
+            // Same-slot Titan swaps go through CanSwapTitanAtSameTreeSlot.
             if (targetLevel >= 7)
                 return false;
 
-            if (targetLevel > homePlanet.HomePlanetLevel)
-                return false;
-            if (storePlanet.PlanetLevel < targetLevel)
+            // Same check the server makes, so the card never says Free and then refuses.
+            if (!OwnedShipLadder.PlanetOffersHullLevel(targetLevel, storePlanet.PlanetLevel))
                 return false;
 
             chassisId = GetChassisIdForUpgradeLadderSlot(ship, storePlanet.PlanetId, targetLevel, targetBranchIndex);
@@ -406,18 +401,18 @@ namespace TitanOrbit.Systems
 
         /// <summary>
         /// True when this player already flies a Titan and this moon is selling a
-        /// different one. Any of the three Titan slots qualifies. The moon's gem
-        /// bank does not have to be full — that gate is only the first Titan
-        /// (<see cref="CanPurchaseShipLevelUpgrade"/>). The menu still checks the
-        /// gem price, occupancy, and weapons before the price chip clicks.
-        /// The server charges the hull's part total and releases the old bay.
+        /// different hull in that same upgrade-tree slot. Slot 1 swaps to slot 1
+        /// only. The other two Titan branches stay locked — a Titan is not rebought
+        /// across branches. The planet has to be level 6 with a full gem bank, the same
+        /// gate as a first Titan (<see cref="CanPurchaseShipLevelUpgrade"/>).
+        /// The server releases the old bay. The move spends no gems.
         /// </summary>
         /// <param name="ship">Local hull. Level 7 means they already fly a Titan.</param>
         /// <param name="storePlanet">Moon whose upgrade tree is open.</param>
         /// <param name="targetLevel">Tree level of the card. Titans are 7.</param>
         /// <param name="targetBranchIndex">Titan slot 0, 1, or 2.</param>
         /// <param name="chassisId">That slot's <c>MEGA_###</c> id when this returns true.</param>
-        public bool IsPaidTitanSwapOffer(
+        public bool CanSwapTitanAtSameTreeSlot(
             Starship ship, Planet storePlanet, int targetLevel, int targetBranchIndex, out string chassisId)
         {
             chassisId = null;
@@ -425,7 +420,13 @@ namespace TitanOrbit.Systems
                 return false;
             // Menus treat ship level 7 as "already flying a Titan". The server
             // checks MegaShipState.IsMega, which is the same state.
-            if (!MegaShipPlanetLogic.IsPaidTitanSwap(ship.ShipLevel >= 7, targetLevel))
+            if (!MegaShipPlanetLogic.IsSameSlotTitanSwap(
+                    ship.ShipLevel >= 7, ship.BranchIndex, targetLevel, targetBranchIndex))
+                return false;
+
+            if (!EcsGameBridge.TryGetPlanetStateByPlanetId(storePlanet.PlanetId, out var bank)
+                || !EcsGameBridge.IsPlanetMegaGemBankUnlocked(
+                    storePlanet.PlanetId, bank.PlanetLevel, bank.CurrentGems))
                 return false;
 
             bool isHome = storePlanet is HomePlanet hp && hp.AssignedTeam == ship.ShipTeam;

@@ -7,6 +7,7 @@ namespace TitanOrbit.Simulation
     /// <summary>
     /// Shared MEGA cannon-laser acquire and DPS math. Server combat and client beams
     /// use the same 33° half-angle cone and firePower × fireRate damage rate.
+    /// Energy drains at <see cref="EnergyPerDamage"/> of that authored rate.
     /// Sustained burn ramps that authored DPS from
     /// <see cref="RampDamageMin"/> to <see cref="RampDamageMax"/> over
     /// <see cref="RampDurationSeconds"/>. Map size comes from
@@ -54,6 +55,8 @@ namespace TitanOrbit.Simulation
         /// Another enemy ship, pad, or moon must be this much closer (world units)
         /// before a cannon leaves its current combat lock. Stops two neighbors
         /// from trading the barrel and restarting the ramp every tick.
+        /// AI titans, and a player's Shift preview before Fire. While a player holds
+        /// Fire the laser never changes target at all.
         /// </summary>
         public const float CombatRetargetHysteresis = 6f;
 
@@ -75,8 +78,15 @@ namespace TitanOrbit.Simulation
         /// <summary>Damage multiplier on the first tick of a burn (50% authored DPS).</summary>
         public const float RampDamageMin = 0.5f;
 
-        /// <summary>Damage multiplier after <see cref="RampDurationSeconds"/> (300% authored DPS).</summary>
-        public const float RampDamageMax = 3f;
+        /// <summary>Damage multiplier after <see cref="RampDurationSeconds"/> (500% authored DPS).</summary>
+        public const float RampDamageMax = 5f;
+
+        /// <summary>
+        /// Energy spent per point of authored (un-ramped) damage. 0.5 means a
+        /// 100 DPS laser drains 50 energy per second, even while the ramp has
+        /// it dealing 500. The ramp never changes the drain.
+        /// </summary>
+        public const float EnergyPerDamage = 0.5f;
 
         /// <summary>
         /// Sticky hold range from an acquire range (hysteresis).
@@ -91,8 +101,9 @@ namespace TitanOrbit.Simulation
         const float MinDirectionSq = 0.0001f;
 
         /// <summary>
-        /// Authored energy per second while the beam is on: firePower × fireRate.
+        /// Authored damage per second before the ramp: firePower × fireRate.
         /// Damage multiplies this by <see cref="ComputeRampMultiplier"/>.
+        /// Energy uses <see cref="ComputeEnergyPerSecond"/>.
         /// </summary>
         public static float ComputeDps(float firePower, float fireRate)
         {
@@ -102,8 +113,17 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Linear 50% → 300% over <see cref="RampDurationSeconds"/>. Caps at the max.
-        /// Damage uses this. Energy stays at <see cref="ComputeDps"/> for the whole burn.
+        /// Hull energy per second while the beam is on:
+        /// <see cref="ComputeDps"/> × <see cref="EnergyPerDamage"/>. Flat for the whole burn.
+        /// </summary>
+        public static float ComputeEnergyPerSecond(float firePower, float fireRate)
+        {
+            return ComputeDps(firePower, fireRate) * EnergyPerDamage;
+        }
+
+        /// <summary>
+        /// Linear 50% → 500% over <see cref="RampDurationSeconds"/>. Caps at the max.
+        /// Damage uses this. Energy stays at <see cref="ComputeEnergyPerSecond"/> for the whole burn.
         /// </summary>
         public static float ComputeRampMultiplier(float rampSeconds)
         {
@@ -111,7 +131,7 @@ namespace TitanOrbit.Simulation
             return math.lerp(RampDamageMin, RampDamageMax, t);
         }
 
-        /// <summary>Authored DPS × the live burn ramp (50%–300%).</summary>
+        /// <summary>Authored DPS × the live burn ramp (50%–500%).</summary>
         public static float ComputeRampedDps(float firePower, float fireRate, float rampSeconds)
         {
             return ComputeDps(firePower, fireRate) * ComputeRampMultiplier(rampSeconds);

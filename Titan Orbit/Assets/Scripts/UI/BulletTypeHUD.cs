@@ -31,6 +31,9 @@ namespace TitanOrbit.UI
     /// <see cref="ClientJoinSettleCache.ShouldSkipShipEntityQueries"/> so MEGA plow gem
     /// Instantiates do not blink the panel off.
     /// </para>
+    /// Resting the pointer on a tile (or holding a finger on it) opens a card beside the strip
+    /// with what that bullet type does and what its planet's ship family adds. The words come
+    /// from <see cref="BulletTypeTipCopy"/>.
     /// Dark space-gamer chrome — same void glass, caret, and outline as
     /// <see cref="RocketLoadoutHUD"/>.
     /// </summary>
@@ -63,6 +66,38 @@ namespace TitanOrbit.UI
 
         /// <summary>Air between the rocket column bottom and this strip's top.</summary>
         const float DockGap = 8f;
+
+        // --- Rollover card ---
+
+        /// <summary>Card width before touch scaling, in overlay pixels.</summary>
+        const float TipWidth = 300f;
+
+        /// <summary>Air between the strip's right edge and the card.</summary>
+        const float TipGap = 8f;
+
+        /// <summary>The card never comes closer than this to the top or bottom of the screen.</summary>
+        const float TipScreenMargin = 12f;
+
+        /// <summary>
+        /// Seconds the pointer rests on the strip before the card opens. The mouse also aims the
+        /// ship, so a card that opened at once would flash every time the cursor swept past.
+        /// </summary>
+        const float TipOpenDelay = 0.3f;
+
+        /// <summary>
+        /// Seconds an open card waits after the pointer leaves. Long enough to cross the gap
+        /// between two tiles, so moving down the list swaps the card without a blink.
+        /// </summary>
+        const float TipLinger = 0.15f;
+
+        /// <summary>Seconds between text checks while a card is open (upgrades change the numbers).</summary>
+        const float TipRefreshSeconds = 0.5f;
+
+        /// <summary>
+        /// Draws above the gameplay HUD (80 to 150) and below the Orbit Menu (200).
+        /// Same layer as the ability cards in <see cref="ShipAttributeUpgradeHUD"/>.
+        /// </summary>
+        const int TipSortingOrder = 160;
 
         static readonly Color FillColor = new Color(0.012f, 0.016f, 0.028f, 0.92f);
         static readonly Color CaptionSelected = new Color(0.95f, 0.98f, 1f, 1f);
@@ -102,6 +137,27 @@ namespace TitanOrbit.UI
 
         readonly BankTile[] _tiles = new BankTile[MaxRows];
         readonly VisibleBankRow[] _rowScratch = new VisibleBankRow[MaxRows];
+
+        /// <summary>Rollover card. Built the first time it opens; <c>Root</c> is null until then.</summary>
+        ShipStatTooltipChrome.Handles _tip;
+
+        /// <summary>Tile under the pointer, or -1.</summary>
+        int _hoveredRow = -1;
+
+        /// <summary>When the pointer arrived on the strip (unscaled seconds).</summary>
+        float _hoverStartedAt;
+
+        /// <summary>Last frame the pointer was on a tile (unscaled seconds).</summary>
+        float _lastHoveredAt = float.NegativeInfinity;
+
+        /// <summary>Bullet type the open card describes.</summary>
+        int _tipBank = -1;
+
+        /// <summary>Text on the card now, so an unchanged rebuild does not redo the layout.</summary>
+        string _tipText;
+
+        /// <summary>When the open card next checks its text (unscaled seconds).</summary>
+        float _tipNextRefreshAt;
 
         /// <summary>One fire-type button. The bullet-type word fills the tile; B sits on the right.</summary>
         sealed class BankTile
@@ -240,6 +296,7 @@ namespace TitanOrbit.UI
 
             SetVisible(true);
             Paint(rowCount, selectedBank, healLocked);
+            UpdateTip(rowCount);
         }
 
         /// <summary>
@@ -499,6 +556,9 @@ namespace TitanOrbit.UI
                 _canvas.enabled = true;
             if (_panel != null)
                 _panel.gameObject.SetActive(visible);
+            // The card is not a child of the panel, so it has to be closed on its own.
+            if (!visible)
+                HideTip();
         }
 
         /// <summary>
@@ -525,6 +585,167 @@ namespace TitanOrbit.UI
                 return;
 
             BulletBankSelection.Request(bankIndex);
+        }
+
+        // --------------------------------------------------------------------------
+        // Rollover card
+        // --------------------------------------------------------------------------
+
+        /// <summary>
+        /// Pointer entered a tile. <see cref="UpdateTip"/> opens the card once it has rested
+        /// long enough. Called by <see cref="BulletTypeHoverZone"/>.
+        /// </summary>
+        internal void SetHoveredRow(int row)
+        {
+            float now = Time.unscaledTime;
+            // Sliding from tile to tile is one hover, so only a fresh arrival restarts the wait.
+            if (_hoveredRow < 0 && now - _lastHoveredAt > TipLinger)
+                _hoverStartedAt = now;
+            _hoveredRow = row;
+            _lastHoveredAt = now;
+        }
+
+        /// <summary>
+        /// Pointer left a tile. Ignored when it is already on another one, because the two
+        /// events can arrive in either order.
+        /// </summary>
+        internal void ClearHoveredRow(int row)
+        {
+            if (_hoveredRow == row)
+                _hoveredRow = -1;
+        }
+
+        /// <summary>
+        /// Opens, refreshes, moves, or closes the rollover card. Runs every frame after
+        /// <see cref="Paint"/>, so <see cref="_rowScratch"/> already holds this frame's tiles.
+        /// </summary>
+        /// <param name="rowCount">How many tiles are showing.</param>
+        void UpdateTip(int rowCount)
+        {
+            float now = Time.unscaledTime;
+            bool open = _tip.Root != null && _tip.Root.activeSelf;
+            bool hovering = _hoveredRow >= 0 && _hoveredRow < rowCount;
+
+            // --- Pointer is off the tiles ---
+            if (!hovering)
+            {
+                if (open && now - _lastHoveredAt > TipLinger)
+                    HideTip();
+                return;
+            }
+
+            _lastHoveredAt = now;
+            if (!open && now - _hoverStartedAt < TipOpenDelay)
+                return;
+
+            // --- Text ---
+            // Rebuilt for a new tile, and now and then while open so a level up or a new
+            // weapon shows without moving the mouse.
+            VisibleBankRow row = _rowScratch[_hoveredRow];
+            if ((!open || row.BankIndex != _tipBank || now >= _tipNextRefreshAt) && !FillTip(in row))
+                return;
+
+            PlaceTip(_tiles[_hoveredRow].Rect);
+        }
+
+        /// <summary>
+        /// Writes one bullet type onto the card and sizes the card to the text.
+        /// </summary>
+        /// <returns>False when the local ship is not ready, and the card stays as it was.</returns>
+        bool FillTip(in VisibleBankRow row)
+        {
+            var world = EcsGameBridge.ClientWorld;
+            if (world == null || !world.IsCreated ||
+                !EcsGameBridge.TryGetLocalShipEntityOnWorld(world, out Entity ship) ||
+                ship == Entity.Null)
+                return false;
+
+            string text = BulletTypeTipCopy.Build(world.EntityManager, ship, in row);
+            _tipNextRefreshAt = Time.unscaledTime + TipRefreshSeconds;
+
+            EnsureTip();
+            bool open = _tip.Root.activeSelf;
+            if (open && row.BankIndex == _tipBank && text == _tipText)
+                return true;
+
+            _tipBank = row.BankIndex;
+            _tipText = text;
+            if (!open)
+                _tip.Root.SetActive(true);
+            _tip.CaptionLabel.text = ResolveCategoryName(row.BankIndex).ToUpperInvariant();
+            _tip.BodyLabel.text = text;
+
+            // --- Size ---
+            // [UNITY] The body stretches inside the card, so its offsets are the side padding.
+            RectTransform body = _tip.BodyLabel.rectTransform;
+            float width = _tip.RootRect.sizeDelta.x;
+            float textWidth = width - body.offsetMin.x + body.offsetMax.x;
+            float textHeight = _tip.BodyLabel.GetPreferredValues(text, textWidth, 0f).y;
+            _tip.RootRect.sizeDelta = new Vector2(width, textHeight + _tip.ExtraHeightPadding);
+            return true;
+        }
+
+        /// <summary>
+        /// Puts the card beside a tile, top edges level. A card that would run off the bottom
+        /// slides up until it fits.
+        /// </summary>
+        /// <param name="tile">Hovered tile. It and the panel both measure from their top left.</param>
+        void PlaceTip(RectTransform tile)
+        {
+            float screenHeight = ((RectTransform)_canvas.transform).rect.height;
+            float height = _tip.RootRect.sizeDelta.y;
+
+            float y = _panel.anchoredPosition.y + tile.anchoredPosition.y;
+            y = Mathf.Max(y, height + TipScreenMargin - screenHeight);
+            // Last, so a card taller than the screen still shows its first lines.
+            y = Mathf.Min(y, -TipScreenMargin);
+
+            _tip.RootRect.anchoredPosition = new Vector2(
+                _panel.anchoredPosition.x + PanelWidth + TipGap, y);
+        }
+
+        /// <summary>Closes the card. Safe to call when it was never built.</summary>
+        void HideTip()
+        {
+            if (_tip.Root != null && _tip.Root.activeSelf)
+                _tip.Root.SetActive(false);
+        }
+
+        /// <summary>
+        /// Builds the card once, in the shared <see cref="ShipStatTooltipChrome"/> style.
+        /// Nothing on it takes raycasts, so it never blocks a click or steals the hover.
+        /// </summary>
+        void EnsureTip()
+        {
+            if (_tip.Root != null)
+                return;
+
+            // --- Own draw layer ---
+            // [UNITY] overrideSorting only sticks on an active object, so the layer lives on
+            // this always-on host and only the card inside it is switched on and off.
+            var hostGo = new GameObject("TipLayer", typeof(RectTransform), typeof(Canvas));
+            hostGo.transform.SetParent(transform, false);
+            Stretch(hostGo.GetComponent<RectTransform>());
+            var layer = hostGo.GetComponent<Canvas>();
+            layer.overrideSorting = true;
+            layer.sortingOrder = TipSortingOrder;
+            // [UNITY] A nested canvas starts without these, and TextMeshPro text needs them.
+            layer.additionalShaderChannels =
+                AdditionalCanvasShaderChannels.TexCoord1
+                | AdditionalCanvasShaderChannels.Normal
+                | AdditionalCanvasShaderChannels.Tangent;
+
+            // --- Card ---
+            // Phones show this overlay smaller, so the text gets a little more size there.
+            float scale = TitanOrbitTouchPlay.IsActive ? 1.3f : 1.1f;
+            _tip = ShipStatTooltipChrome.Build(
+                "BulletTypeTip", hostGo.transform, "WEAPONS", TipWidth * scale, 160f, scale);
+            ShipStatTooltipChrome.ApplyAccent(in _tip, ShipAbilityCategoryColors.GetPowerBreakdownStatColorForHud(0));
+
+            // Measured from the top left, like the strip itself.
+            _tip.RootRect.anchorMin = new Vector2(0f, 1f);
+            _tip.RootRect.anchorMax = new Vector2(0f, 1f);
+            _tip.RootRect.pivot = new Vector2(0f, 1f);
         }
 
         /// <summary>
@@ -611,6 +832,11 @@ namespace TitanOrbit.UI
             var btn = rowGo.GetComponent<Button>();
             btn.transition = Selectable.Transition.None;
             btn.onClick.AddListener(() => OnRowClicked(captured));
+
+            // Rollover card. The zone only reports the pointer; UpdateTip does the rest.
+            var hoverZone = rowGo.AddComponent<BulletTypeHoverZone>();
+            hoverZone.RowIndex = index;
+            hoverZone.Owner = this;
 
             tile.Root = rowGo;
             tile.Rect = rt;

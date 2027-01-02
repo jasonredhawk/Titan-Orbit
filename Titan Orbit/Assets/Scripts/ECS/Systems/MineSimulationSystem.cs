@@ -156,6 +156,9 @@ namespace TitanOrbit.ECS
                     if (mine.OwnerTeam != 0 && (byte)states[i].Team == mine.OwnerTeam)
                         continue;
                 }
+                if (TeamTruces.ShipsAtPeace(
+                        mine.OwnerNetworkId, (TeamId)mine.OwnerTeam, owners[i].NetworkId, states[i].Team))
+                    continue;
                 if (ShipMoonDockState.IsFullyLandedOnMoon(em, entities[i]))
                     continue;
 
@@ -337,7 +340,8 @@ namespace TitanOrbit.ECS
                         intensity: 0.5f,
                         salt: mine.Sequence ^ (uint)(serverElapsed * 1000.0),
                         PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(em, serverElapsed),
-                        sourceNetworkId);
+                        sourceNetworkId,
+                        ShipGemExpulsion.ResolveSpillHullRadius(em, contactShip));
                 }
 
                 if (em.HasComponent<LocalTransform>(contactShip))

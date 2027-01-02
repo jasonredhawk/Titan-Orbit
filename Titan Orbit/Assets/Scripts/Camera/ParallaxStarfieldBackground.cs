@@ -1,7 +1,9 @@
 using TitanOrbit.Core;
+using TitanOrbit.Game;
 using TitanOrbit.NetCode;
 using TitanOrbit.Shared;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 namespace TitanOrbit.Camera
 {
@@ -17,6 +19,8 @@ namespace TitanOrbit.Camera
     /// <see cref="ShipDisplayPose.LocalPosition"/> after the camera
     /// (<c>DefaultExecutionOrder 67110</c>). GameManager → Show Starfield Background is the
     /// production toggle; the old space quad stays off unless you flip Show Space Background.
+    /// The Main Menu and Join Game screens have no ship, so the mouse flies the field there
+    /// instead (<see cref="AccumulateMenuMouseDrift"/>). That never runs during a match.
     /// Headless dedicated servers skip setup via <see cref="TitanOrbitDedicatedServerAutoBoot.ShouldRunClientPresentation"/>.
     /// </para>
     /// </summary>
@@ -42,6 +46,12 @@ namespace TitanOrbit.Camera
         /// </summary>
         const float LookDownDotThreshold = 0.92f;
 
+        /// <summary>Default <see cref="gasFarScale"/>. <see cref="gasFarParallax"/> is tuned against this cloud size.</summary>
+        const float GasFarReferenceScale = 0.024f;
+
+        /// <summary>Default <see cref="gasNearScale"/>. <see cref="gasNearParallax"/> is tuned against this cloud size.</summary>
+        const float GasNearReferenceScale = 0.038f;
+
         [Header("References")]
         [Tooltip("Camera used to size the star quad (defaults to Main Camera).")]
         [SerializeField] UnityEngine.Camera targetCamera;
@@ -62,6 +72,17 @@ namespace TitanOrbit.Camera
 
         [Tooltip("0 = static stars. ~0.18 = a gentle twinkle. Keep low — this is a multiply in the shader, not extra draws.")]
         [SerializeField] [Range(0f, 1f)] float twinkle = 0.18f;
+
+        [Header("Parallax speed (all layers)")]
+        [Tooltip("Multiplies ship travel for every star and gas layer, so their speeds keep the same ratio. 1 = the raw per-layer Parallax values below.")]
+        [SerializeField] [Min(0f)] float parallaxSpeed = 2f;
+
+        [Header("Menu mouse drift (Main Menu + Join Game only)")]
+        [Tooltip("Star speed when the mouse is in a corner of the screen, as if a ship were flying this fast. Falls evenly to 0 at the center. 0 = off. Also scaled by Parallax Speed.")]
+        [SerializeField] [Min(0f)] float menuDriftTopSpeed = 10.2f;
+
+        [Tooltip("Seconds the drift takes to catch up with the mouse. Higher = floatier, 0 = instant.")]
+        [SerializeField] [Min(0f)] float menuDriftEaseTime = 0.25f;
 
         [Header("Far layer (deepest, almost still)")]
         [Tooltip("Cells per world unit. Higher = more tiny distant stars.")]
@@ -139,11 +160,23 @@ namespace TitanOrbit.Camera
         /// <summary>Previous follow position used to accumulate wrap-safe travel.</summary>
         Vector3 lastScrollPos;
 
-        /// <summary>Accumulated ship travel on XZ (not raw world position). Shader multiplies this by each layer’s parallax.</summary>
+        /// <summary>Accumulated ship travel on X, scaled by <see cref="parallaxSpeed"/> (not raw world position). Shader multiplies this by each layer’s parallax.</summary>
         float scrollOffsetX;
 
         /// <summary>Accumulated ship travel on Z. Paired with <see cref="scrollOffsetX"/>.</summary>
         float scrollOffsetZ;
+
+        /// <summary>Menu flow on NceGameRoot. Tells us when the Main Menu / Join Game screen is up.</summary>
+        NceGameFlowController menuFlow;
+
+        /// <summary>Eased menu drift on X / Z, in ship-speed units. Zero outside the two menu screens.</summary>
+        Vector2 menuDriftVelocity;
+
+        /// <summary>
+        /// True once the mouse has reported a real position. Before its first move the Input System
+        /// says (0,0), which would read as "bottom-left corner" and drift at full speed.
+        /// </summary>
+        bool hasMouseReported;
 
         static readonly int TintId = Shader.PropertyToID("_Tint");
         static readonly int BrightnessId = Shader.PropertyToID("_Brightness");
@@ -302,7 +335,61 @@ namespace TitanOrbit.Camera
             float quadSize = ResizeQuadToCoverView(viewDistance);
 
             AccumulateWrapSafeScroll(followPos);
+            AccumulateMenuMouseDrift();
             WriteShaderUniforms(quadSize, skyPlane);
+        }
+
+        /// <summary>
+        /// Main Menu / Join Game only: flies the field toward the mouse, faster the further the
+        /// mouse is from the screen center. Adds to the same scroll as ship travel, so every layer
+        /// keeps its depth. Off those screens the drift is cut to zero at once, so nothing carries
+        /// over into the match.
+        /// </summary>
+        void AccumulateMenuMouseDrift()
+        {
+            if (menuFlow == null)
+                menuFlow = FindAnyObjectByType<NceGameFlowController>();
+            if (menuFlow == null || !menuFlow.IsMainMenuOrJoinBrowserVisible)
+            {
+                menuDriftVelocity = Vector2.zero;
+                return;
+            }
+
+            float dt = Time.deltaTime;
+            Vector2 target = ReadMouseOffsetFromCenter() * menuDriftTopSpeed;
+            // Exponential ease: same feel at any frame rate, and a mouse flick does not jerk the stars.
+            float blend = menuDriftEaseTime > 0f ? 1f - Mathf.Exp(-dt / menuDriftEaseTime) : 1f;
+            menuDriftVelocity = Vector2.Lerp(menuDriftVelocity, target, blend);
+
+            scrollOffsetX += menuDriftVelocity.x * dt * parallaxSpeed;
+            scrollOffsetZ += menuDriftVelocity.y * dt * parallaxSpeed;
+        }
+
+        /// <summary>
+        /// Mouse offset from the screen center: length 0 in the middle, 1 in a corner. Both axes
+        /// share one scale so equal pixel distances give equal speed on any aspect ratio.
+        /// Zero when there is no mouse (phones) or it has not moved yet.
+        /// </summary>
+        Vector2 ReadMouseOffsetFromCenter()
+        {
+            if (Mouse.current == null)
+                return Vector2.zero;
+
+            // MPPM views without focus can report NaN (same guard as GameplayCursorController).
+            Vector2 mouse = Mouse.current.position.ReadValue();
+            if (!float.IsFinite(mouse.x) || !float.IsFinite(mouse.y))
+                return Vector2.zero;
+
+            if (!hasMouseReported)
+            {
+                if (mouse == Vector2.zero)
+                    return Vector2.zero;
+                hasMouseReported = true;
+            }
+
+            Vector2 center = new Vector2(Screen.width, Screen.height) * 0.5f;
+            // Clamp: a windowed game can still report the mouse after it leaves the window.
+            return Vector2.ClampMagnitude((mouse - center) / Mathf.Max(1f, center.magnitude), 1f);
         }
 
         /// <summary>
@@ -325,8 +412,9 @@ namespace TitanOrbit.Camera
             lastScrollPos = followPos;
 
             ResolveWrapSafeDelta(ref dx, ref dz);
-            scrollOffsetX += dx;
-            scrollOffsetZ += dz;
+            // Scale the step, not the running total, so tuning the speed in Play Mode does not jump the stars.
+            scrollOffsetX += dx * parallaxSpeed;
+            scrollOffsetZ += dz * parallaxSpeed;
         }
 
         /// <summary>
@@ -383,7 +471,12 @@ namespace TitanOrbit.Camera
             starMaterial.SetFloat(GasIntensityId, gasIntensity);
             starMaterial.SetFloat(GasOccludeId, gasOcclude);
             starMaterial.SetVector(GasScaleId, new Vector4(gasFarScale, gasNearScale, 0f, 0f));
-            starMaterial.SetVector(GasParallaxId, new Vector4(gasFarParallax, gasNearParallax, 0f, 0f));
+            // The shader scrolls gas in noise cells, so a bigger cloud (smaller scale) would also
+            // race past faster. Rescale so the Parallax values mean the same speed at any cloud size.
+            starMaterial.SetVector(GasParallaxId, new Vector4(
+                gasFarParallax * gasFarScale / GasFarReferenceScale,
+                gasNearParallax * gasNearScale / GasNearReferenceScale,
+                0f, 0f));
         }
 
         /// <summary>

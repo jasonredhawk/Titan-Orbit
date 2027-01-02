@@ -310,12 +310,11 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>True when the object name is a MEGA turret / gun / launcher (not a folder).</summary>
-        public static bool IsNamedWeapon(Transform t)
-        {
-            if (t == null)
-                return false;
+        public static bool IsNamedWeapon(Transform t) => t != null && IsNamedWeapon(t.name);
 
-            string name = t.name;
+        /// <summary>Same test on a plain name, so the editor can check a name before using it.</summary>
+        public static bool IsNamedWeapon(string name)
+        {
             if (string.IsNullOrEmpty(name))
                 return false;
 

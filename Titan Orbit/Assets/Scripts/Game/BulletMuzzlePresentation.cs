@@ -19,8 +19,8 @@ namespace TitanOrbit.Game
     /// Prefers the live weapon component: <c>origin = weapon.position</c>, aim = <b>unbanked</b>
     /// planar <c>weapon.forward</c> (BankPivot roll stripped) + authored
     /// <see cref="ShipWeaponMountAuthoring.DirectionAngleDeg"/>. That keeps sequential fire aligned
-    /// with each barrel mesh. MEGA hulls skip the live GO and aim each mount at the Shift
-    /// mouse <b>point</b> (or ghosted fire heading) so mixed Gun / Cannon / Missile /
+    /// with each barrel mesh. MEGA hulls skip the live GO and aim each mount along the
+    /// ghosted fire heading (or the point-aim mouse point) so mixed Gun / Cannon / Missile /
     /// Sniper prefabs cannot overwrite the server ray with a parent that still faces
     /// hull-forward. Falls back to ECS <see cref="ShipWeaponPose"/> when no live GO.
     /// Velocity is <c>aim * BulletSpeed + shipVel</c> (planar). Damage is server-side.
@@ -56,7 +56,7 @@ namespace TitanOrbit.Game
         static readonly List<Transform> s_AssemblyScratch = new List<Transform>(8);
 
         /// <summary>
-        /// Last ghosted / AimWorld / Shift world yaw per MEGA mount. Owner-predicted
+        /// Last ghosted / AimWorld / point-aim world yaw per MEGA mount. Owner-predicted
         /// <c>TargetDistance</c> flickers to 0 between snapshots — hold the fire heading
         /// so anticipation does not fall back to hull forward.
         /// </summary>
@@ -456,7 +456,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True when this MEGA mount has Shift mouse-aim, a ghosted lock, AimWorld
+        /// True when this MEGA mount has point aim, a ghosted lock, AimWorld
         /// (planets / defense pads — <c>TargetGhostId</c> is 0), or a short Fire-held
         /// yaw hold. False means bake/park heading (usually hull forward).
         /// </summary>
@@ -475,7 +475,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Overlay live Shift mouse-point aim (per muzzle) or the ghosted world fire heading.
+        /// Overlay point aim (per muzzle) or the ghosted world fire heading.
         /// Returns true when the mount is pointing at a real fire target (not hull-park).
         /// </summary>
         static bool OverlayMegaMountAim(
@@ -499,13 +499,13 @@ namespace TitanOrbit.Game
 
             bool ownerFiring = em.HasComponent<LocalPlayerShipTag>(shipEntity)
                 && em.HasComponent<ShipInput>(shipEntity)
-                && em.GetComponentData<ShipInput>(shipEntity).Fire.IsSet;
+                && em.GetComponentData<ShipInput>(shipEntity).IsFireDown();
 
             if (em.HasComponent<LocalPlayerShipTag>(shipEntity)
                 && em.HasComponent<ShipInput>(shipEntity))
             {
                 var input = em.GetComponentData<ShipInput>(shipEntity);
-                if (input.Overdrive
+                if (MegaShipWeaponAim.IsPointAim(in input)
                     && ToroidalMapEcs.TryGetMapSize(out float mapW, out float mapH)
                     && MegaShipWeaponAim.TryGetMuzzleDirToMousePoint(
                         in shipTransform, in mount, in input, mapW, mapH, out float3 toCursor))

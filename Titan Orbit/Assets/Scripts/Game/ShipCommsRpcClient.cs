@@ -7,7 +7,7 @@ using UnityEngine;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Client glue that sends a 1–5 keyword comms sentence to the server.
+    /// Client glue that sends a comms sentence of up to three words to the server.
     /// <para>
     /// [NETCODE] Dedicated / Relay clients send <see cref="ShipCommsCommand"/> from ClientWorld.
     /// Local Host injects the same command onto ServerWorld with
@@ -15,7 +15,7 @@ namespace TitanOrbit.Game
     /// as <see cref="PlayerNameRpcClient"/>. Under join load, SendRpc can vanish and the
     /// callout would never leave this machine.
     /// </para>
-    /// <c>TeamOnly</c> is a channel request (All / Team; Commander is a send-time upgrade). The server looks up
+    /// <c>TeamOnly</c> is a channel request (All, Team or Commander). The server looks up
     /// the speaker's <c>ShipState.Team</c> and commander rank and targets those
     /// connections — the client cannot pick another team's inbox or spoof command rank.
     /// The panel also paints an optimistic local bubble so the speaker does not wait on RTT.
@@ -24,6 +24,57 @@ namespace TitanOrbit.Game
     /// </summary>
     public static class ShipCommsRpcClient
     {
+        /// <summary>
+        /// Seconds to leave between two messages. The server drops anything that comes within 1.5
+        /// seconds, so this is a little longer to allow for an uneven connection.
+        /// </summary>
+        const float SendGapSeconds = 1.65f;
+
+        /// <summary>Unscaled time from which the server accepts the next message.</summary>
+        static float s_NextSendTime;
+
+        /// <summary>One message waiting for that time. Count 0 means none.</summary>
+        static ShipCommsInbox.Callout s_Waiting;
+
+        /// <summary>[UNITY] With Domain Reload off, static fields keep their value between Play sessions.</summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        static void ResetStatics()
+        {
+            s_JamFrame = -1;
+            s_NextSendTime = 0f;
+            s_Waiting = default;
+        }
+
+        /// <summary>
+        /// Sends a sentence and shows it above the player's own ship at once. When the last one was only
+        /// a moment ago, it waits its turn. Without this, a quick second order would show on this screen
+        /// while the server threw it away.
+        /// </summary>
+        /// <param name="message">Finished sentence. A newer one replaces one that is still waiting.</param>
+        public static void SendOrQueue(in ShipCommsInbox.Callout message)
+        {
+            s_Waiting = message;
+            FlushWaiting();
+        }
+
+        /// <summary>
+        /// Sends the waiting sentence when its time has come. <c>ShipCommsPanel</c> calls this every
+        /// frame. A sentence is dropped when the ship is jammed or gone by then.
+        /// </summary>
+        public static void FlushWaiting()
+        {
+            if (s_Waiting.Count == 0 || Time.unscaledTime < s_NextSendTime)
+                return;
+
+            ShipCommsInbox.Callout message = s_Waiting;
+            s_Waiting = default;
+            if (!EcsGameBridge.HasLocalPlayerShip() || !TrySend(message))
+                return;
+            s_NextSendTime = Time.unscaledTime + SendGapSeconds;
+            if (message.NetworkId > 0)
+                ShipCommsInbox.Enqueue(message);
+        }
+
         /// <summary>Remembered <see cref="Time.frameCount"/> for <see cref="IsLocalShipJammed"/>.</summary>
         static int s_JamFrame = -1;
 
@@ -69,7 +120,7 @@ namespace TitanOrbit.Game
         /// </summary>
         public static bool TrySend(in ShipCommsInbox.Callout payload)
         {
-            if (payload.Count < 1 || payload.Count > 5)
+            if (payload.Count < 1 || payload.Count > Data.ShipCommsKeywordCatalog.MaxSequenceLength)
                 return false;
 
             // --- Enemy-territory jam ---
@@ -86,8 +137,6 @@ namespace TitanOrbit.Game
                 K0 = payload.K0,
                 K1 = payload.K1,
                 K2 = payload.K2,
-                K3 = payload.K3,
-                K4 = payload.K4,
                 TeamOnly = channel,
                 HasWaypoint = payload.HasWaypoint != 0 ? (byte)1 : (byte)0,
                 WaypointX = payload.WaypointX,
@@ -96,10 +145,6 @@ namespace TitanOrbit.Game
                 YouNetworkId = payload.YouNetworkId,
                 PlanetId = payload.PlanetId,
                 Everyone = payload.Everyone,
-                Us0 = payload.Us0,
-                Us1 = payload.Us1,
-                Us2 = payload.Us2,
-                Us3 = payload.Us3,
                 MeX = payload.MeX,
                 MeZ = payload.MeZ,
                 YouX = payload.YouX,

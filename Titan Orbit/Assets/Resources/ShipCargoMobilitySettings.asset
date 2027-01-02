@@ -19,8 +19,9 @@ MonoBehaviour:
   massPerPerson: 0.6
   massPerComponentSize: 1
   speedWeightPerMass: 0.005
-  accelWeightPerMass: 0.005
   turnWeightPerMass: 0.01
+  accelSlowdownPerMass: 0.003
+  brakeSlowdownPerMass: 0.003
   minSpeed: 1
   minAccel: 1
   minTurn: 20

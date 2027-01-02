@@ -86,6 +86,10 @@ namespace TitanOrbit.ECS
                     instances[i] = inst;
                     if (damage <= 0.0001f)
                         continue;
+                    // The fire was lit before the truce. It burns on, but it does not hurt.
+                    if (TeamTruces.ShipsAtPeace(
+                            inst.SourceNetworkId, (TeamId)inst.SourceTeam, state.EntityManager, entity, ship.Team))
+                        continue;
 
                     float health = ship.Health;
                     float gems = ship.CurrentGems;
@@ -163,7 +167,8 @@ namespace TitanOrbit.ECS
                             salt: (uint)(entity.Index * 19349663) ^ (uint)(elapsed * 1000.0),
                             PlanetGemMoonOrbitClock.GetElapsedSecondsOrFallback(
                                 state.EntityManager, elapsed),
-                            sourceNetworkId);
+                            sourceNetworkId,
+                            ShipGemExpulsion.ResolveSpillHullRadius(state.EntityManager, entity));
                     }
 
                     if (ship.IsDead)
@@ -266,7 +271,8 @@ namespace TitanOrbit.ECS
             if (well.OwnerNetworkId > 0 && shipNetworkId == well.OwnerNetworkId)
                 return true;
             var wellTeam = (TeamId)well.OwnerTeam;
-            return wellTeam != TeamId.None && wellTeam == shipTeam;
+            return (wellTeam != TeamId.None && wellTeam == shipTeam)
+                   || TeamTruces.ShipsAtPeace(well.OwnerNetworkId, wellTeam, shipNetworkId, shipTeam);
         }
 
         /// <summary>

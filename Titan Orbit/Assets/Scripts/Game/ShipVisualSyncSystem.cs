@@ -231,16 +231,11 @@ namespace TitanOrbit.Game
             // Prediction smoothing on LocalTransform would trail that pose.
             float3 targetPos = lt.Position;
             quaternion targetRot = lt.Rotation;
-            if (EntityManager.HasComponent<ShipInput>(localShip) &&
-                EntityManager.GetComponentData<ShipInput>(localShip).TheatricalAutopilot &&
-                EntityManager.HasComponent<ShipRemoteMotorState>(localShip))
+            if (ShipRemoteMotorSystem.IsFlyingOwnHull(EntityManager, localShip))
             {
                 ShipRemoteMotorState motor = EntityManager.GetComponentData<ShipRemoteMotorState>(localShip);
-                if (motor.Valid != 0)
-                {
-                    targetPos = motor.DisplayPosition;
-                    targetRot = motor.DisplayRotation;
-                }
+                targetPos = motor.DisplayPosition;
+                targetRot = motor.DisplayRotation;
             }
 
             bool shipChanged = _smoothInitialized && _smoothShipEntity != Entity.Null && localShip != _smoothShipEntity;

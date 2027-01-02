@@ -107,8 +107,9 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Store purchase level at buy time: <c>min(ship, docked planet)</c> for drones,
-        /// rockets, mines, and extra components. [TITAN-ORBIT] Drones, rockets, and mines
-        /// lock combat stats to this level and do not auto-upgrade when the ship levels.
+        /// rockets, mines, and extra components. [TITAN-ORBIT] All of them lock their stats
+        /// to this level. A bought part does not grow when the ship levels or its abilities
+        /// are upgraded (<see cref="Data.ShipComponentAbilityStats.LockedAt"/>).
         /// </summary>
         [GhostField] public int ItemLevel;
 
@@ -145,6 +146,20 @@ namespace TitanOrbit.ECS
         /// the roll from the match seed.
         /// </summary>
         [GhostField] public byte SourceFamilyConfigIndex;
+
+        /// <summary>
+        /// Gems actually spent when this row was bought. 0 when free-gear skipped
+        /// the debit. Sell-back returns half of this amount.
+        /// [NETCODE] Quantized to 0.01 so a fractional drone sticker survives the ghost.
+        /// </summary>
+        [GhostField(Quantization = 100)] public float PaidGems;
+
+        /// <summary>
+        /// 1 when <see cref="PaidGems"/> was written at purchase. 0 on older rows
+        /// bought before the stamp — sell-back then recomputes the catalog price
+        /// from <see cref="ItemLevel"/> instead of treating 0 as a free buy.
+        /// </summary>
+        [GhostField] public byte PaidGemsStamped;
     }
 
     /// <summary>

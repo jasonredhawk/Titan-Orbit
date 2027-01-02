@@ -59,7 +59,10 @@ namespace TitanOrbit.ECS
             var bestPeople = new NativeArray<int>(6, Allocator.Temp);
             var killerId = new NativeArray<int>(6, Allocator.Temp);
             var minerId = new NativeArray<int>(6, Allocator.Temp);
+            var minerLevel = new NativeArray<int>(6, Allocator.Temp);
             var troopId = new NativeArray<int>(6, Allocator.Temp);
+            var bestShared = new NativeArray<int>(6, Allocator.Temp);
+            var quartermasterId = new NativeArray<int>(6, Allocator.Temp);
 
             for (int i = 0; i < owners.Length; i++)
             {
@@ -97,6 +100,8 @@ namespace TitanOrbit.ECS
                 {
                     bestGem[team] = row.GemsDeposited;
                     minerId[team] = id;
+                    // Kept with the title: the blue gem bonus grows with this ship's level.
+                    minerLevel[team] = ship.ShipLevel;
                 }
 
                 // --- Top troops ---
@@ -107,6 +112,17 @@ namespace TitanOrbit.ECS
                     bestPeople[team] = row.PeopleDelivered;
                     troopId[team] = id;
                 }
+
+                // --- Quartermaster: most gems given that teammates used, minus gifts they used ---
+                // A player who stops banking and starts giving keeps a command seat this way. Two
+                // players who only swap gems both stay at 0, and 0 never wins a seat.
+                if (row.GemsShared > 0 &&
+                    TeamCommandRoleRules.IsBetterTop(
+                        row.GemsShared, id, bestShared[team], quartermasterId[team]))
+                {
+                    bestShared[team] = row.GemsShared;
+                    quartermasterId[team] = id;
+                }
             }
 
             for (int team = 1; team <= 5; team++)
@@ -115,7 +131,9 @@ namespace TitanOrbit.ECS
                     (TeamId)team,
                     killerId[team],
                     minerId[team],
-                    troopId[team]);
+                    minerLevel[team],
+                    troopId[team],
+                    quartermasterId[team]);
             }
 
             SystemAPI.SetSingleton(snap);
@@ -125,7 +143,10 @@ namespace TitanOrbit.ECS
             bestPeople.Dispose();
             killerId.Dispose();
             minerId.Dispose();
+            minerLevel.Dispose();
             troopId.Dispose();
+            bestShared.Dispose();
+            quartermasterId.Dispose();
         }
     }
 }

@@ -8,41 +8,28 @@ using UnityEngine;
 namespace TitanOrbit.Game
 {
     /// <summary>
-    /// Resolves hold-S keyword sentences into world waypoints and paints a simple
-    /// on/off line between those targets. Sender locks identities (You / Us /
-    /// planet id) onto the RPC so every viewer follows the same movers.
+    /// Draws a Comms Matrix sentence in the world: lines from who to where, and rings around both.
+    /// Targets were already chosen by <see cref="ShipCommsTargets"/> on the speaker's machine and came
+    /// with the message, so every viewer sees the same ones.
     /// <para>
-        /// Word order is the path direction: "Me Planet" is Me → planet; "Planet Me"
-        /// the other way. Consecutive nouns each get a segment ("Me Asteroid Moon"
-        /// is Me → asteroid and asteroid → moon). A lone world noun implies Me,
-        /// unless the sentence named You and nobody was locked — then the
-        /// source stays empty and only the world ring draws ("You Asteroid" is a
-        /// rock circle). Us is the speaker plus friendlies whose hulls are on
-        /// the local camera (and inside <see cref="YouSelectRange"/>), so
-        /// "Us Asteroid" is we → rock even when nobody else is on screen.
-        /// Escort is every teammate with
-        /// troops aboard inside that range of the mouse aim. Team-owned nouns default to the speaker's
-        /// team unless Attack / Enemy / a color word says otherwise. Verbs tint
-        /// the following segment.
-        /// Group words (Us / Escort / Everyone) fan to the next node.
-    /// Lines grow from source to dest and repeat so travel direction is obvious.
-    /// Endpoints are hollow rings sized to each target's collider.
-        /// Top-3 team rank thickens the stroke only — no medal lining.
-    /// Commander-keyword paths linger 10s after the 4s chips fade, thinner and quieter.
-    /// World target rings expire with the chips — only the stroke stays.
-    /// Minimap dest icons stay with the path, including that commander linger.
-    /// Map size from <see cref="ToroidalMap"/>.
+    /// Word order is the direction of the line: "Me Planet" goes from the speaker to the planet. A
+    /// lone place implies the speaker, unless the sentence named someone else: "Enemy Here" is only a
+    /// ring. A team order starts at every teammate, whatever its words are. An order word gives the
+    /// line its color.
     /// </para>
-    /// Client presentation only — no ECS gathers.
+    /// <para>
+    /// Lines grow toward the target and repeat, so the direction is clear. Rings disappear with the
+    /// words after four seconds. The line of a team order stays ten seconds longer, thinner and
+    /// quieter. The top three players of a team get a thicker line.
+    /// </para>
+    /// Map size comes from <see cref="ToroidalMap"/>. Client presentation only, no ECS searches.
     /// </summary>
     public static class ShipCommsCalloutGraphics
     {
         public const float YouSelectRange = 120f;
-        /// <summary>Wire slots <c>Us0</c>–<c>Us3</c>. Identity is locked; pose is live.</summary>
-        public const int MaxUsLocks = 4;
         public const int MaxEveryone = 8;
         /// <summary>
-        /// How many tagged hulls may receive a commander echo chip (Everyone / Us / You).
+        /// How many ships may show the words of an order below them.
         /// Larger than <see cref="MaxEveryone"/> line seats so a full squad still sees the order.
         /// </summary>
         public const int MaxTaggedPlayers = 16;
@@ -82,6 +69,9 @@ namespace TitanOrbit.Game
         /// hint uses the same color as a Comms Matrix Capture order.
         /// </summary>
         public static readonly Color CaptureActionColor = new Color(0.92f, 0.28f, 0.62f, 1f);
+
+        /// <summary>Regroup button, chip and lines.</summary>
+        static readonly Color RegroupActionColor = new Color(0.36f, 0.84f, 0.50f, 1f);
 
         /// <summary>Line grows from source to dest, then repeats so direction is readable.</summary>
         const float PathTravelOnSeconds = 0.55f;
@@ -132,270 +122,34 @@ namespace TitanOrbit.Game
         static bool s_ExtraRockOk;
 
         /// <summary>
-        /// Fills sender-resolved locks on <paramref name="callout"/> from the live
-        /// sentence plus the last play-plane aim. Runs on every send, including
-        /// Recent reuse, so Asteroid / planet / You are chosen again.
-        /// <para>
-        /// [TITAN-ORBIT] "You" is only the hull locked when the player clicked that
-        /// tile. If nobody was under the pointer, You stays empty — we do not invent
-        /// a closest ship and we never fall back to the speaker (Me).
-        /// </para>
+        /// Text for a place word on a chip. "Here" and "Planet" become the planet's own name, because
+        /// "DEFEND HELIOS" says more than "DEFEND PLANET".
         /// </summary>
-        public static void BindResolvedTargets(ref ShipCommsInbox.Callout callout)
+        /// <param name="callout">The message, with the planet it is about.</param>
+        /// <param name="label">Word from the list.</param>
+        /// <param name="display">The planet's name, or the word itself.</param>
+        /// <returns>True when a name replaced the word.</returns>
+        public static bool TryResolvePlaceLabel(in ShipCommsInbox.Callout callout, string label, out string display)
         {
-            ParseWords(in callout, out ParsedWords words);
-            Vector3 aim = ResolveAim(callout.NetworkId);
-            TeamId speakerTeam = ReadSpeakerTeam(callout.NetworkId);
-            // Only a typed Here word keeps a player-picked ping. Leftover waypoints
-            // (Recent reuse, or FocusKind still None) must not freeze the old rock.
-            bool keepMapPing = words.HasHere && callout.HasWaypoint != 0;
-
-            ResolveWorldTeamPref(in words, speakerTeam, out TeamId preferTeam, out TeamId excludeTeam);
-            bool hasWorldNoun = words.HasPlanet || words.HasMoon || words.HasHome
-                || words.HasPad || words.HasTurret || words.HasAsteroid || words.HasGems || words.HasHere;
-
-            bool lockYou = words.HasYou || words.HasShip || words.HasAlly
-                || (words.Hostile && !hasWorldNoun && !words.HasThem && !words.HasUs
-                    && !words.HasEscort && !words.HasEveryone);
-            if (lockYou)
-            {
-                // --- You / ship seat ---
-                // Pending You is the click-lock from the compose matrix. The speaker
-                // can never be "You" — that word means another hull.
-                int locked = 0;
-                if (ShipCommsClientState.HasPendingYou)
-                    locked = ShipCommsClientState.PendingYouNetworkId;
-                if (locked == callout.NetworkId)
-                    locked = 0;
-
-                bool teammatesOnly = words.Friendly && !words.Hostile && !words.HasAlly && !words.HasEnemy;
-                bool enemiesOnly = words.Hostile || words.HasAlly || words.HasEnemy;
-                if (words.HasYou && !words.Hostile && !words.Friendly && !words.HasAlly && !words.HasEnemy)
-                {
-                    teammatesOnly = false;
-                    enemiesOnly = false;
-                }
-
-                // Ship / Ally / a bare hostile verb still pick the closest hull in range.
-                // A typed You word does not — empty means empty.
-                if (locked <= 0 && !words.HasYou)
-                {
-                    int n = CollectClosest(
-                        aim, YouSelectRange, callout.NetworkId, speakerTeam,
-                        teammatesOnly, enemiesOnly, s_IdScratch, 1);
-                    locked = n > 0 ? s_IdScratch[0] : 0;
-                }
-
-                // Click-lock can go stale if that hull leaves the view before release.
-                // You only names a ship the speaker can see.
-                if (words.HasYou && locked > 0 && !IsLockedHullOnLocalScreen(locked))
-                    locked = 0;
-
-                if (locked == callout.NetworkId)
-                    locked = 0;
-                callout.YouNetworkId = locked;
-            }
-
-            callout.Everyone = words.HasEveryone || words.HasTeam ? (byte)1 : (byte)0;
-
-            if (keepMapPing)
-            {
-                callout.FocusKind = ShipCommsInbox.FocusKind.MapPing;
-                BindHerePlanetName(ref callout);
-            }
-            else if (words.HasHere)
-            {
-                callout.HasWaypoint = 1;
-                callout.WaypointX = aim.x;
-                callout.WaypointZ = aim.z;
-                callout.FocusKind = ShipCommsInbox.FocusKind.MapPing;
-                BindHerePlanetName(ref callout);
-            }
-            else
-            {
-                // Gems never fall back to an asteroid. Each world noun binds on its
-                // own so "Asteroid Moon" can store a rock waypoint and a moon planet id.
-                var viz = EcsWorldVisualizer.Active;
-                bool boundPickup = false;
-                if (words.HasGems
-                    && viz != null
-                    && viz.TryFindClosestGem(aim, YouSelectRange, out Vector3 gem, out _))
-                {
-                    callout.HasWaypoint = 1;
-                    callout.WaypointX = gem.x;
-                    callout.WaypointZ = gem.z;
-                    callout.FocusKind = ShipCommsInbox.FocusKind.Gem;
-                    boundPickup = true;
-                }
-                else if (words.HasAsteroid && viz != null)
-                {
-                    // Color words are a hard filter — "Red Asteroid" must not fall back
-                    // to the nearest unowned / other-team rock.
-                    TeamId rockTeam = words.ColorTeam;
-                    TeamId rockExclude = rockTeam == TeamId.None ? excludeTeam : TeamId.None;
-                    bool allowFallback = rockTeam == TeamId.None && rockExclude == TeamId.None;
-                    if (viz.TryFindClosestAsteroid(
-                            aim, rockTeam, out Vector3 rock, out _,
-                            rockExclude, allowFallback))
-                    {
-                        callout.HasWaypoint = 1;
-                        callout.WaypointX = rock.x;
-                        callout.WaypointZ = rock.z;
-                        callout.FocusKind = ShipCommsInbox.FocusKind.Asteroid;
-                        boundPickup = true;
-                    }
-                }
-
-                if (words.HasMoon)
-                {
-                    bool homeMoon = words.HasHome;
-                    if (PlanetGemMoonVisualRegistry.TryFindClosestMoon(
-                        aim, preferTeam, homeMoon, out int moonPlanetId, out Vector3 moonPos,
-                        allowFallback: !homeMoon && preferTeam == TeamId.None && excludeTeam == TeamId.None,
-                        excludeTeam))
-                    {
-                        callout.PlanetId = moonPlanetId;
-                        if (!boundPickup)
-                        {
-                            callout.HasWaypoint = 1;
-                            callout.WaypointX = moonPos.x;
-                            callout.WaypointZ = moonPos.z;
-                            callout.FocusKind = ShipCommsInbox.FocusKind.Moon;
-                        }
-                    }
-                }
-                else if (words.HasTurret)
-                {
-                    if (PlanetaryDefenseVisualDriver.TryFindClosestDefenseSlot(
-                        aim, preferTeam, turretOnly: true,
-                        out int turretPlanetId, out Vector3 turretPos, out _,
-                        excludeTeam, allowFallback: preferTeam == TeamId.None && excludeTeam == TeamId.None))
-                    {
-                        callout.PlanetId = turretPlanetId;
-                        if (!boundPickup)
-                        {
-                            callout.HasWaypoint = 1;
-                            callout.WaypointX = turretPos.x;
-                            callout.WaypointZ = turretPos.z;
-                            callout.FocusKind = ShipCommsInbox.FocusKind.Turret;
-                        }
-                    }
-                }
-                else if (words.HasPad)
-                {
-                    if (PlanetaryDefenseVisualDriver.TryFindClosestDefenseSlot(
-                        aim, preferTeam, turretOnly: false,
-                        out int padPlanetId, out Vector3 padPos, out _,
-                        excludeTeam, allowFallback: preferTeam == TeamId.None && excludeTeam == TeamId.None))
-                    {
-                        callout.PlanetId = padPlanetId;
-                        if (!boundPickup)
-                        {
-                            callout.HasWaypoint = 1;
-                            callout.WaypointX = padPos.x;
-                            callout.WaypointZ = padPos.z;
-                            callout.FocusKind = ShipCommsInbox.FocusKind.Pad;
-                        }
-                    }
-                }
-                else if (words.HasPlanet || words.HasHome)
-                {
-                    if (viz != null
-                        && viz.TryFindClosestPlanet(
-                            aim, preferTeam, words.HasHome, out int planetId, out Vector3 planetPos,
-                            excludeTeam, allowFallback: preferTeam == TeamId.None && excludeTeam == TeamId.None && !words.HasHome))
-                    {
-                        callout.PlanetId = planetId;
-                        if (!boundPickup)
-                        {
-                            callout.HasWaypoint = 1;
-                            callout.WaypointX = planetPos.x;
-                            callout.WaypointZ = planetPos.z;
-                            callout.FocusKind = ShipCommsInbox.FocusKind.Planet;
-                        }
-                    }
-                }
-            }
-
-            SnapshotFrozen(ref callout, in words, speakerTeam, aim);
-        }
-
-        /// <summary>
-        /// Stamps the planet disc the player clicked so Here chips can show Helios
-        /// instead of HERE. Leaves FocusKind as a map ping so Recent still replays
-        /// the point. PlanetId 0 keeps the generic Here word.
-        /// </summary>
-        static void BindHerePlanetName(ref ShipCommsInbox.Callout callout)
-        {
-            if (ShipCommsClientState.PendingPlanetId <= 0)
-                return;
-            callout.PlanetId = ShipCommsClientState.PendingPlanetId;
-        }
-
-        /// <summary>
-        /// Replaces a Here catalog label with the locked planet's world name.
-        /// Compose uses the pending click; live bubbles use the callout PlanetId.
-        /// </summary>
-        public static bool TryResolveHereDisplayLabel(
-            string catalogLabel, int planetId, bool isHomePlanet, int familyIndex, out string display)
-        {
-            display = catalogLabel;
-            if (planetId <= 0 || !Eq(catalogLabel, "Here"))
+            display = label;
+            if (callout.PlanetId <= 0 || (!Eq(label, "Here") && !Eq(label, "Planet")))
                 return false;
-
-            var config = PlanetShipFamilyConfig.LoadDefault();
-            string name = config != null
-                ? config.GetPlanetDisplayName(planetId, isHomePlanet, familyIndex)
-                : PlanetDisplayNames.Resolve(planetId, isHomePlanet);
-            if (string.IsNullOrWhiteSpace(name))
+            string name = ShipCommsTargets.PlanetName(callout.PlanetId);
+            if (name.Length == 0)
                 return false;
-
-            display = name.Trim();
+            display = name;
             return true;
         }
 
         /// <summary>
-        /// Bubble / RPC path: infer home vs neutral from the ghosted PlanetId
-        /// (homes are team ids 1–5, neutrals start at 100).
+        /// Adds the current positions of the ships in a sentence. Viewers follow the live ships and only
+        /// use these when a ship is gone or was never on their screen.
         /// </summary>
-        public static bool TryResolveHereDisplayLabel(
-            in ShipCommsInbox.Callout callout, string catalogLabel, out string display)
+        /// <param name="callout">Message that is about to be sent.</param>
+        /// <param name="team">Speaker's team.</param>
+        public static void StorePositions(ref ShipCommsInbox.Callout callout, TeamId team)
         {
-            bool isHome = callout.PlanetId > 0
-                && callout.PlanetId < PlanetDisplayNames.NeutralPlanetIdBase;
-            return TryResolveHereDisplayLabel(catalogLabel, callout.PlanetId, isHome, -1, out display);
-        }
-
-        /// <summary>Compose-rail path: pending minimap planet click, or catalog Here.</summary>
-        public static bool TryResolvePendingHereDisplayLabel(string catalogLabel, out string display)
-        {
-            return TryResolveHereDisplayLabel(
-                catalogLabel,
-                ShipCommsClientState.PendingPlanetId,
-                ShipCommsClientState.PendingPlanetIsHome,
-                ShipCommsClientState.PendingPlanetFamilyIndex,
-                out display);
-        }
-
-        /// <summary>
-        /// Locks Us network ids at send and writes XZ fallbacks if a hull later despawns.
-        /// Draw follows live proxies — it does not stay on these seats.
-        /// <para>
-        /// [TITAN-ORBIT] Us is the speaker plus teammates on the local camera
-        /// and inside <see cref="YouSelectRange"/> of that hull. Escort is every teammate
-        /// that has troops aboard and sits inside that same range of the
-        /// play-plane mouse aim. Empty Escort stays empty (same as empty You).
-        /// Us is empty only when the speaker hull itself cannot be found.
-        /// </para>
-        /// </summary>
-        static void SnapshotFrozen(
-            ref ShipCommsInbox.Callout callout,
-            in ParsedWords words,
-            TeamId speakerTeam,
-            Vector3 aim)
-        {
-            Vector3 me = default;
-            if (TryHullPos(callout.NetworkId, out me))
+            if (TryHullPos(callout.NetworkId, out Vector3 me))
             {
                 callout.MeX = me.x;
                 callout.MeZ = me.z;
@@ -407,165 +161,52 @@ namespace TitanOrbit.Game
                 callout.YouZ = you.z;
             }
 
-            int n = 0;
-            if (words.HasEveryone || words.HasTeam)
-            {
-                n = ShipWeaponProxyRegistry.CollectHullsOnTeam(
-                    speakerTeam, s_IdScratch, s_PosScratch, MaxEveryone);
-            }
-            else if (words.HasEscort)
-            {
-                // --- Troop carriers around the mouse ---
-                // Exclude nobody: a loaded speaker under the pointer is still an escort.
-                // Cap at MaxEveryone (G0–G7). When You is unused we stash the aim in
-                // YouX/Z so remotes can re-collect the same circle later.
-                n = CollectClosest(
-                    aim, YouSelectRange, exclude: 0, speakerTeam,
-                    teammatesOnly: true, enemiesOnly: false, s_IdScratch, MaxEveryone,
-                    troopCarriersOnly: true);
-                for (int i = 0; i < n; i++)
-                {
-                    if (!TryHullPos(s_IdScratch[i], out s_PosScratch[i]))
-                        s_PosScratch[i] = Vector3.zero;
-                }
-
-                for (int i = 0; i < MaxUsLocks; i++)
-                    SetUsId(ref callout, i, i < n ? s_IdScratch[i] : 0);
-
-                if (callout.YouNetworkId <= 0)
-                {
-                    callout.YouX = aim.x;
-                    callout.YouZ = aim.z;
-                }
-            }
-            else if (words.HasUs)
-            {
-                // --- Speaker plus on-screen friendlies around that hull ---
-                // [TITAN-ORBIT] Us means "we". The speaker is always a target.
-                // Teammates on the local view fill Us0–Us3 so remotes can follow those hulls.
-                // Origin is the speaker pose written above; aim is only a last-ditch
-                // fallback when we have no Me XZ at all.
-                n = CollectUsTargets(
-                    callout.NetworkId, speakerTeam, me, aim, s_TagIdScratch, MaxUsLocks + 1);
-                for (int i = 0; i < n; i++)
-                {
-                    if (!TryHullPos(s_TagIdScratch[i], out s_PosScratch[i]))
-                        s_PosScratch[i] = Vector3.zero;
-                }
-
-                int usSlot = 0;
-                for (int i = 0; i < n && usSlot < MaxUsLocks; i++)
-                {
-                    int id = s_TagIdScratch[i];
-                    if (id <= 0 || id == callout.NetworkId)
-                        continue;
-                    SetUsId(ref callout, usSlot, id);
-                    usSlot++;
-                }
-
-                for (int i = usSlot; i < MaxUsLocks; i++)
-                    SetUsId(ref callout, i, 0);
-            }
-            else if (words.HasThem)
-            {
-                // Stale "Them" label only — the matrix no longer shows that chip.
-                n = CollectClosest(
-                    aim, YouSelectRange, callout.NetworkId, speakerTeam,
-                    teammatesOnly: false, enemiesOnly: true, s_IdScratch, MaxUsLocks);
-                for (int i = 0; i < n; i++)
-                {
-                    if (!TryHullPos(s_IdScratch[i], out s_PosScratch[i]))
-                        s_PosScratch[i] = Vector3.zero;
-                }
-
-                for (int i = 0; i < MaxUsLocks; i++)
-                    SetUsId(ref callout, i, i < n ? s_IdScratch[i] : 0);
-            }
-
+            int n = callout.Everyone != 0
+                ? ShipWeaponProxyRegistry.CollectHullsOnTeam(team, s_IdScratch, s_PosScratch, MaxEveryone)
+                : 0;
             callout.GroupCount = (byte)n;
             for (int i = 0; i < MaxEveryone; i++)
-            {
-                Vector3 p = i < n ? s_PosScratch[i] : Vector3.zero;
-                SetGroup(ref callout, i, p);
-            }
+                SetGroup(ref callout, i, i < n ? s_PosScratch[i] : Vector3.zero);
         }
 
         /// <summary>
-        /// Closest other ship to <paramref name="aim"/> that is on the local camera
-        /// and inside <see cref="YouSelectRange"/>. Never the speaker. Off-screen
-        /// hulls are skipped even when they are the nearest body in that radius.
+        /// The ship "You" means: the closest one to the mouse that is on screen and within
+        /// <see cref="YouSelectRange"/>. Never the speaker.
         /// </summary>
+        /// <param name="aim">World spot the mouse points at.</param>
+        /// <param name="excludeNetworkId">The speaker.</param>
+        /// <param name="networkId">The ship, or 0.</param>
         public static bool TryResolveYou(Vector3 aim, int excludeNetworkId, out int networkId)
         {
-            return TryResolveYou(aim, excludeNetworkId, TeamId.None, false, false, out networkId);
-        }
-
-        public static bool TryResolveYou(
-            Vector3 aim, int excludeNetworkId, TeamId speakerTeam, bool teammatesOnly, bool enemiesOnly,
-            out int networkId)
-        {
-            networkId = 0;
-            int n = CollectClosest(
-                aim, YouSelectRange, excludeNetworkId, speakerTeam, teammatesOnly, enemiesOnly, s_IdScratch, 1,
-                onLocalScreenOnly: true);
-            if (n <= 0)
-                return false;
-            networkId = s_IdScratch[0];
-            return networkId > 0 && networkId != excludeNetworkId;
+            int n = ShipWeaponProxyRegistry.CollectClosestHulls(
+                aim, YouSelectRange, excludeNetworkId, TeamId.None,
+                teammatesOnly: false, enemiesOnly: false, s_IdScratch, 1, onLocalScreenOnly: true);
+            networkId = n > 0 ? s_IdScratch[0] : 0;
+            return networkId > 0;
         }
 
         /// <summary>
-        /// NetworkIds tagged by a commander sentence: Everyone / Team (whole squad),
-        /// Us / Them (locked seats), and You. Never includes the speaker — they already
-        /// have chips above their hull. Used by the bubble presenter to plant echo chips
-        /// under each affected ship.
+        /// Ships that a team order is for, so its words can also show below each of them. Never the
+        /// speaker, who already has the words above their own ship.
         /// </summary>
-        /// <param name="callout">Resolved RPC payload (Us / You already bound on send).</param>
-        /// <param name="dst">Caller buffer. Writes unique ids, speaker excluded.</param>
-        /// <returns>How many ids were written (0 when the sentence tags no other ship).</returns>
+        /// <param name="callout">The order.</param>
+        /// <param name="dst">Receives the network ids, each one once.</param>
+        /// <returns>How many ids were written.</returns>
         public static int CollectTaggedPlayerIds(in ShipCommsInbox.Callout callout, int[] dst)
         {
             if (dst == null || dst.Length == 0)
                 return 0;
 
-            ParseWords(in callout, out ParsedWords words);
             int speaker = callout.NetworkId;
             int n = 0;
-
-            // --- Squad words ---
-            // Everyone / Team re-collect live teammates so a late joiner still gets the echo.
-            if (words.HasEveryone || words.HasTeam)
+            if (callout.Everyone != 0)
             {
-                TeamId team = ReadSpeakerTeam(speaker);
-                int gathered = ShipWeaponProxyRegistry.CollectHullsOnTeam(
-                    team, s_TagIdScratch, s_TagPosScratch, MaxTaggedPlayers);
-                for (int i = 0; i < gathered; i++)
-                    AddUniqueTagged(dst, ref n, s_TagIdScratch[i], speaker);
-                return n;
-            }
-
-            // --- Locked lists ---
-            // Escort re-collects live troop carriers around the stored mouse aim.
-            // Us / Them seats are frozen on send (Us0–Us3). You is a single lock.
-            if (words.HasEscort)
-            {
-                Vector3 origin = ResolveEscortAim(in callout);
-                TeamId team = ReadSpeakerTeam(speaker);
-                int gathered = CollectClosest(
-                    origin, YouSelectRange, exclude: 0, team,
-                    teammatesOnly: true, enemiesOnly: false, s_TagIdScratch, MaxTaggedPlayers,
-                    troopCarriersOnly: true);
-                for (int i = 0; i < gathered; i++)
+                // Looked up again each time, so a teammate who just arrived sees it too.
+                int found = ShipWeaponProxyRegistry.CollectHullsOnTeam(
+                    ReadSpeakerTeam(speaker), s_TagIdScratch, s_TagPosScratch, MaxTaggedPlayers);
+                for (int i = 0; i < found; i++)
                     AddUniqueTagged(dst, ref n, s_TagIdScratch[i], speaker);
             }
-            else if (words.HasUs || words.HasThem)
-            {
-                for (int i = 0; i < MaxUsLocks; i++)
-                    AddUniqueTagged(dst, ref n, GetUsId(in callout, i), speaker);
-            }
-
-            if (callout.YouNetworkId > 0)
-                AddUniqueTagged(dst, ref n, callout.YouNetworkId, speaker);
 
             return n;
         }
@@ -605,27 +246,6 @@ namespace TitanOrbit.Game
             return local != TeamId.None && speaker != TeamId.None && local == speaker;
         }
 
-        static void ResolveWorldTeamPref(
-            in ParsedWords words, TeamId speakerTeam, out TeamId preferTeam, out TeamId excludeTeam)
-        {
-            preferTeam = TeamId.None;
-            excludeTeam = TeamId.None;
-            if (words.ColorTeam != TeamId.None)
-            {
-                preferTeam = words.ColorTeam;
-                return;
-            }
-
-            if (words.Hostile && !words.Friendly)
-                excludeTeam = speakerTeam;
-            else if (words.Friendly && !words.Hostile)
-                preferTeam = speakerTeam;
-            else if (words.Hostile)
-                excludeTeam = speakerTeam;
-            else if (speakerTeam != TeamId.None)
-                preferTeam = speakerTeam;
-        }
-
         /// <summary>Action-word tint used by both path lines and matrix tile fonts.</summary>
         public static readonly Color ChipIdleFill = new Color(0.03f, 0.05f, 0.09f, 0.96f);
         public static readonly Color ChipSelectedFill = new Color(0.05f, 0.12f, 0.22f, 0.98f);
@@ -648,23 +268,19 @@ namespace TitanOrbit.Game
         {
             accent = ChipDefaultAccent;
             bool isTeam = TeamIdExtensions.TryParseColorName(label, out TeamId team);
-            bool isCommander = ShipCommsKeywordCatalog.IsCommanderLabel(label);
             bool isLine = false;
             if (isTeam)
                 accent = team.ToColor();
-            else if (isCommander)
-                accent = TeamCommanderRules.Gold;
             else if (TryActionColor(label, out Color line))
             {
                 accent = line;
                 isLine = true;
             }
 
-            bool wash = isTeam || isCommander;
-            Color idle = wash ? Color.Lerp(ChipIdleFill, accent, 0.28f) : ChipIdleFill;
-            Color picked = wash ? Color.Lerp(ChipSelectedFill, accent, 0.4f) : ChipSelectedFill;
+            Color idle = isTeam ? Color.Lerp(ChipIdleFill, accent, 0.28f) : ChipIdleFill;
+            Color picked = isTeam ? Color.Lerp(ChipSelectedFill, accent, 0.4f) : ChipSelectedFill;
             fill = selected ? picked : idle;
-            labelColor = wash || isLine
+            labelColor = isTeam || isLine
                 ? Color.Lerp(ChipLabel, accent, isLine ? 0.75f : 0.55f)
                 : ChipLabel;
         }
@@ -677,8 +293,6 @@ namespace TitanOrbit.Game
         {
             if (TeamIdExtensions.TryParseColorName(label, out TeamId team))
                 return team.ToColor();
-            if (ShipCommsKeywordCatalog.IsCommanderLabel(label))
-                return TeamCommanderRules.Gold;
             if (TryActionColor(label, out Color line))
                 return line;
             return ChipNeutralFrame;
@@ -692,36 +306,11 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Used by the compose panel to lock targets on click.
+        /// True when the line stays a while after the words fade: for a team order, and for an AI ship
+        /// that says what it is about to do.
         /// </summary>
-        public static bool IsAnchorLabel(string label)
-        {
-            Classify(label, out WordKind kind, out _);
-            return kind != WordKind.None && kind != WordKind.Action && kind != WordKind.Color;
-        }
-
-        /// <summary>
-        /// True when this sentence used a command-deck word (Everyone, Form Up, …)
-        /// so the path may linger after the 4s chip row fades. Channel-only
-        /// commander chrome without those words still expires with the chips.
-        /// </summary>
-        /// <param name="callout">Live inbox row (speaker + keyword bytes).</param>
-        public static bool ShouldLingerCommanderPaths(in ShipCommsInbox.Callout callout)
-        {
-            if (callout.Count < 1)
-                return false;
-            // AI self-orders use the team channel (no gold echo) and still keep the
-            // path up after the chips fade, same window as a commander sentence.
-            if (callout.SelfOrder != 0)
-                return true;
-            if (TeamCommanderRules.Sanitize(callout.TeamOnly) != ShipCommsChannel.Commander)
-                return false;
-
-            var catalog = ShipCommsKeywordCatalog.LoadDefault();
-            return catalog != null
-                && catalog.SequenceUsesCommanderKeyword(
-                    callout.Count, callout.K0, callout.K1, callout.K2, callout.K3, callout.K4);
-        }
+        public static bool ShouldLingerCommanderPaths(in ShipCommsInbox.Callout callout) =>
+            callout.Count > 0 && (callout.SelfOrder != 0 || callout.Everyone != 0);
 
         /// <summary>
         /// How the path should look at <paramref name="age"/>. Before
@@ -1011,6 +600,8 @@ namespace TitanOrbit.Game
                 case BotTaskKind.UnloadTroops:
                 case BotTaskKind.Transport:
                     return CaptureActionColor;
+                case BotTaskKind.Regroup:
+                    return RegroupActionColor;
                 case BotTaskKind.Advance:
                     return new Color(0.70f, 0.72f, 0.78f, 1f);
                 default:
@@ -1077,38 +668,6 @@ namespace TitanOrbit.Game
                 c,
                 ShipCommsClientState.PendingYouNetworkId,
                 RingThicknessPixels);
-        }
-
-        /// <summary>
-        /// Compose-time rings for "Us": this hull plus friendlies on the local
-        /// camera inside <see cref="YouSelectRange"/>. Gathered live so a teammate
-        /// who flies into view while S is held still lights up before send.
-        /// </summary>
-        public static void DrawPendingUs(float alpha)
-        {
-            if (!ShipCommsClientState.HasPendingUs)
-                return;
-
-            int speaker = EcsGameBridge.GetLocalNetworkId();
-            if (speaker <= 0)
-                return;
-
-            // --- Live "we" ---
-            // Same cyan as pending You so compose locks read as one language.
-            // Speaker first, then up to MaxUsLocks teammates around that hull.
-            Vector3 me = Vector3.zero;
-            TryHullPos(speaker, out me);
-            TeamId team = ReadSpeakerTeam(speaker);
-            int n = CollectUsTargets(
-                speaker, team, me, me, s_TagIdScratch, MaxUsLocks + 1);
-            Color c = new Color(0.35f, 0.72f, 0.95f, 0.85f * alpha);
-            for (int i = 0; i < n; i++)
-            {
-                int id = s_TagIdScratch[i];
-                if (id <= 0 || !TryHullPos(id, out Vector3 pos))
-                    continue;
-                DrawHollowRing(Lift(pos), HullRadius(id), c, id, RingThicknessPixels);
-            }
         }
 
         /// <summary>0–1 grow along the path this cycle, or false during the short gap.</summary>
@@ -1274,7 +833,7 @@ namespace TitanOrbit.Game
             int worldN = s_LastNodeCount;
             for (int i = 0; i < worldN && start + written < max; i++)
             {
-                int hits = ExpandAnchor(in callout, in words, s_AnchorScratch[i], s_ExpandA, s_RadiusA);
+                int hits = ExpandAnchor(in callout, s_AnchorScratch[i], s_ExpandA, s_RadiusA);
                 for (int h = 0; h < hits && start + written < max; h++)
                 {
                     TryWriteUniqueTarget(
@@ -1386,8 +945,8 @@ namespace TitanOrbit.Game
             // Word order is direction: first noun → next. "Me Asteroid Moon" is two segments.
             for (int i = 0; i < nodeCount - 1 && written < maxPaths; i++)
             {
-                int fromN = ExpandAnchor(in callout, in words, s_AnchorScratch[i], s_ExpandA, s_RadiusA);
-                int toN = ExpandAnchor(in callout, in words, s_AnchorScratch[i + 1], s_ExpandB, s_RadiusB);
+                int fromN = ExpandAnchor(in callout, s_AnchorScratch[i], s_ExpandA, s_RadiusA);
+                int toN = ExpandAnchor(in callout, s_AnchorScratch[i + 1], s_ExpandB, s_RadiusB);
                 if (fromN <= 0 || toN <= 0)
                     continue;
 
@@ -1431,17 +990,16 @@ namespace TitanOrbit.Game
             }
 
             // Lone world noun still gets Me → target so a solo "Moon" reads.
-            // [TITAN-ORBIT] Empty You is a real choice: "You Asteroid" with no
-            // locked hull must not grow a speaker line. Us includes the speaker,
-            // so NamedShipSourceIsEmpty is false whenever Me is live.
+            // [TITAN-ORBIT] "Enemy Here" is about someone else, so it must not grow a line
+            // from the speaker.
             if (written == 0
-                && !NamedShipSourceIsEmpty(in callout, in words)
+                && !NamesAnotherSpeaker(in callout, in words)
                 && TryLiveMe(in callout, out Vector3 speaker))
             {
                 Color loneColor = fallback;
                 if (nodeCount >= 1 && s_AnchorInbound[0].a > 0.01f)
                     loneColor = s_AnchorInbound[0];
-                if (TryFocusPos(in callout, in words, out Vector3 lone, out float loneR))
+                if (TryFocusPos(in callout, out Vector3 lone, out float loneR))
                 {
                     WritePath(from, to, fromR, toR, ref written,
                         speaker, lone, HullRadius(callout.NetworkId), loneR, loneColor);
@@ -1457,10 +1015,9 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Ordered anchor kinds as bytes (see <see cref="AnchorId"/>). Color / action
-        /// words are skipped so "Me Heal You" is Me then You. Each noun stores the
-        /// last verb color before it so Me Mining Asteroid Deposit Moon can tint
-        /// each segment separately.
+        /// Lists the people and places of a sentence in word order, as <see cref="AnchorId"/> values.
+        /// Order words are not places. They color the next line instead. A team order starts with every
+        /// teammate, and a target that is not in the words (an AI ship's rock) goes last.
         /// </summary>
         static int CollectOrderedAnchors(
             in ShipCommsInbox.Callout callout,
@@ -1469,13 +1026,24 @@ namespace TitanOrbit.Game
             Color[] inbound)
         {
             int n = 0;
+            if (callout.Everyone != 0)
+            {
+                inbound[n] = default;
+                dst[n++] = AnchorId.Everyone;
+            }
+
             Color pending = default;
             var catalog = ShipCommsKeywordCatalog.LoadDefault();
-            CollectWord(catalog, callout.K0, callout.Count >= 1, in words, dst, inbound, ref n, ref pending);
-            CollectWord(catalog, callout.K1, callout.Count >= 2, in words, dst, inbound, ref n, ref pending);
-            CollectWord(catalog, callout.K2, callout.Count >= 3, in words, dst, inbound, ref n, ref pending);
-            CollectWord(catalog, callout.K3, callout.Count >= 4, in words, dst, inbound, ref n, ref pending);
-            CollectWord(catalog, callout.K4, callout.Count >= 5, in words, dst, inbound, ref n, ref pending);
+            CollectWord(catalog, callout.K0, callout.Count >= 1, dst, inbound, ref n, ref pending);
+            CollectWord(catalog, callout.K1, callout.Count >= 2, dst, inbound, ref n, ref pending);
+            CollectWord(catalog, callout.K2, callout.Count >= 3, dst, inbound, ref n, ref pending);
+
+            // "Follow" with nobody named means "follow me".
+            if (callout.Everyone != 0 && n == 1 && words.HasFollow)
+            {
+                inbound[n] = pending;
+                dst[n++] = AnchorId.Me;
+            }
 
             if (callout.HasWaypoint != 0
                 || callout.FocusKind == ShipCommsInbox.FocusKind.Planet
@@ -1515,15 +1083,12 @@ namespace TitanOrbit.Game
                 }
             }
 
-            _ = words;
             return n;
         }
 
         /// <summary>
-        /// Drops nouns that have no live target. A lone world noun (or a chain with
-        /// no speaker word) prepends Me — "Moon" is Me → friendly moon.
-        /// Empty You is the exception: the word stays a missing source, so we
-        /// do not rewrite it as the speaker. Us already includes Me.
+        /// Drops everything that has no position right now, and puts the speaker in front of a lone
+        /// place: "Moon" means "me to the moon".
         /// </summary>
         static int CompactAnchors(
             in ShipCommsInbox.Callout callout,
@@ -1539,7 +1104,7 @@ namespace TitanOrbit.Game
             for (int i = 0; i < n; i++)
             {
                 int a = dst[i];
-                if (ExpandAnchor(in callout, in words, a, s_ExpandA, s_RadiusA) <= 0)
+                if (ExpandAnchor(in callout, a, s_ExpandA, s_RadiusA) <= 0)
                     continue;
                 dst[write] = a;
                 inbound[write] = inbound[i];
@@ -1547,8 +1112,7 @@ namespace TitanOrbit.Game
             }
 
             // --- Classify survivors ---
-            // hasShipSrc is a live You / Us / Everyone seat. Empty You was
-            // already dropped above, so it does not count as a source here.
+            // hasShipSrc is a live You or Everyone. An empty You was already dropped above.
             bool hasMe = false;
             bool hasShipSrc = false;
             bool hasWorld = false;
@@ -1557,21 +1121,20 @@ namespace TitanOrbit.Game
                 int a = dst[i];
                 if (a == AnchorId.Me)
                     hasMe = true;
-                else if (a == AnchorId.You || a == AnchorId.Us || a == AnchorId.Everyone)
+                else if (a == AnchorId.You || a == AnchorId.Everyone)
                     hasShipSrc = true;
                 else if (IsWorldAnchor(a))
                     hasWorld = true;
             }
 
             // --- Optional Me prefix ---
-            // "Asteroid" alone still reads as Me → rock. "You Asteroid" with no
-            // locked hull already named a source — leave Me out. Us keeps Me.
+            // "Moon" alone reads as Me → moon. "Enemy Moon" is about someone else.
             if (!hasMe
                 && hasWorld
                 && !hasShipSrc
-                && !NamedShipSourceIsEmpty(in callout, in words)
+                && !NamesAnotherSpeaker(in callout, in words)
                 && write < dst.Length
-                && ExpandAnchor(in callout, in words, AnchorId.Me, s_ExpandA, s_RadiusA) > 0)
+                && ExpandAnchor(in callout, AnchorId.Me, s_ExpandA, s_RadiusA) > 0)
             {
                 for (int i = write; i > 0; i--)
                 {
@@ -1587,35 +1150,24 @@ namespace TitanOrbit.Game
             return write;
         }
 
+        /// <summary>Adds one word to the list, or remembers its color for the next line.</summary>
         static void CollectWord(
             ShipCommsKeywordCatalog catalog,
             byte index,
             bool live,
-            in ParsedWords words,
             int[] dst,
             Color[] inbound,
             ref int n,
             ref Color pending)
         {
-            if (!live || n >= dst.Length)
+            if (!live || n >= dst.Length || !catalog.TryGetLabel(index, out string label))
                 return;
-            if (!catalog.TryGetLabel(index, out string label))
-                return;
-            Classify(label, out WordKind kind, out Color action);
-            if (kind == WordKind.Action)
-            {
-                if (action.a > 0.01f)
-                    pending = action;
-                return;
-            }
 
-            // "Home Moon" is one home-moon target, not home planet then a moon.
-            if (kind == WordKind.Home && words.HasMoon)
-                return;
-            bool worldNoun = words.HasPlanet || words.HasMoon || words.HasHome
-                || words.HasPad || words.HasTurret || words.HasAsteroid || words.HasGems || words.HasHere;
-            if (worldNoun && (kind == WordKind.Enemy || kind == WordKind.Ally))
-                return;
+            Classify(label, out WordKind kind, out Color color);
+            // An order word always sets the color. "Gems" and "Troops" only do when there is none yet.
+            if (kind == WordKind.Action || pending.a < 0.01f)
+                pending = color.a > 0.01f ? color : pending;
+
             int id = KindToAnchor(kind);
             if (id == 0)
                 return;
@@ -1625,58 +1177,13 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// True when the sentence named You or Us and that seat has no hull.
-        /// [TITAN-ORBIT] Empty You must not become Me — the player asked for
-        /// another ship and got none, so the path has no source. Us includes Me.
+        /// True when the sentence is about someone who has no ship on the map: an enemy, another team,
+        /// or a "You" that nobody was chosen for. Such a sentence gets a ring, but no line from the
+        /// speaker.
         /// </summary>
-        static bool NamedShipSourceIsEmpty(in ShipCommsInbox.Callout callout, in ParsedWords words)
-        {
-            return YouSourceIsEmpty(in callout, in words)
-                || UsSourceIsEmpty(in callout, in words);
-        }
-
-        /// <summary>
-        /// True when the sentence named a You-style ship (You / Ship / Ally / Enemy)
-        /// but that lock is empty or accidentally the speaker.
-        /// </summary>
-        static bool YouSourceIsEmpty(in ShipCommsInbox.Callout callout, in ParsedWords words)
-        {
-            bool namedYou = words.HasYou || words.HasShip || words.HasAlly || words.HasEnemy;
-            if (!namedYou)
-                return false;
-            return callout.YouNetworkId <= 0 || callout.YouNetworkId == callout.NetworkId;
-        }
-
-        /// <summary>
-        /// True when the sentence named Us / Escort and no hull was locked.
-        /// Us always includes the speaker, so a live Me pose fills the word even
-        /// when nobody else is nearby. Escort may include the speaker too, so any
-        /// positive seat counts.
-        /// </summary>
-        static bool UsSourceIsEmpty(in ShipCommsInbox.Callout callout, in ParsedWords words)
-        {
-            if (!words.HasUs && !words.HasEscort)
-                return false;
-
-            // --- Us is "we" ---
-            // [TITAN-ORBIT] Clicking Us targets this hull first. A missing nearby
-            // squad must not drop the speaker the way empty You drops its seat.
-            if (words.HasUs && TryLiveMe(in callout, out _))
-                return false;
-
-            if (words.HasEscort && callout.GroupCount > 0)
-                return false;
-            for (int i = 0; i < MaxUsLocks; i++)
-            {
-                int id = GetUsId(in callout, i);
-                if (id <= 0)
-                    continue;
-                if (words.HasEscort || id != callout.NetworkId)
-                    return false;
-            }
-
-            return true;
-        }
+        static bool NamesAnotherSpeaker(in ShipCommsInbox.Callout callout, in ParsedWords words) =>
+            (words.HasYou || words.HasOther)
+            && (callout.YouNetworkId <= 0 || callout.YouNetworkId == callout.NetworkId);
 
         static bool IsWorldAnchor(int id)
         {
@@ -1697,9 +1204,10 @@ namespace TitanOrbit.Game
             written++;
         }
 
+        /// <summary>Turns one entry of the list into world positions and ring sizes.</summary>
+        /// <returns>How many positions were written. 0 when there is nothing to point at.</returns>
         static int ExpandAnchor(
-            in ShipCommsInbox.Callout callout, in ParsedWords words, int anchor,
-            Vector3[] dst, float[] radii)
+            in ShipCommsInbox.Callout callout, int anchor, Vector3[] dst, float[] radii)
         {
             switch (anchor)
             {
@@ -1713,16 +1221,12 @@ namespace TitanOrbit.Game
                         return 0;
                     radii[0] = HullRadius(callout.YouNetworkId);
                     return 1;
-                case AnchorId.Us:
-                    return words.HasEscort
-                        ? ReadLiveEscort(in callout, dst, radii)
-                        : ReadLiveUs(in callout, dst, radii);
                 case AnchorId.Everyone:
                     return ReadLiveEveryone(in callout, dst, radii);
                 case AnchorId.Here:
                     return TryHerePos(in callout, out dst[0], out radii[0]) ? 1 : 0;
                 case AnchorId.Asteroid:
-                    return TryAsteroidPos(in callout, in words, out dst[0], out radii[0]) ? 1 : 0;
+                    return TryAsteroidPos(in callout, out dst[0], out radii[0]) ? 1 : 0;
                 case AnchorId.Gems:
                     return TryGemPos(in callout, out dst[0], out radii[0]) ? 1 : 0;
                 case AnchorId.Planet:
@@ -1734,7 +1238,6 @@ namespace TitanOrbit.Game
                 case AnchorId.Turret:
                     return TryDefensePos(in callout, turretOnly: true, out dst[0], out radii[0]) ? 1 : 0;
                 default:
-                    _ = words;
                     return 0;
             }
         }
@@ -1756,91 +1259,6 @@ namespace TitanOrbit.Game
                 return true;
             pos = new Vector3(callout.YouX, 0f, callout.YouZ);
             return pos.x != 0f || pos.z != 0f;
-        }
-
-        /// <summary>
-        /// Live troop-carrying teammates inside <see cref="YouSelectRange"/> of the
-        /// stored mouse aim. Falls back to locked Us seats when You was also bound
-        /// (YouX/Z is that hull, not the pointer).
-        /// </summary>
-        static int ReadLiveEscort(in ShipCommsInbox.Callout callout, Vector3[] dst, float[] radii)
-        {
-            if (dst == null)
-                return 0;
-            if (callout.YouNetworkId > 0)
-                return ReadLiveUs(in callout, dst, radii);
-
-            Vector3 origin = ResolveEscortAim(in callout);
-            TeamId team = ReadSpeakerTeam(callout.NetworkId);
-            int n = CollectClosest(
-                origin, YouSelectRange, exclude: 0, team,
-                teammatesOnly: true, enemiesOnly: false, s_IdScratch,
-                Mathf.Min(MaxEveryone, dst.Length), troopCarriersOnly: true);
-            if (n <= 0)
-                return ReadFrozenGroup(in callout, dst, radii);
-
-            for (int i = 0; i < n; i++)
-            {
-                if (!TryHullPos(s_IdScratch[i], out dst[i]))
-                    dst[i] = origin;
-                if (radii != null)
-                    radii[i] = HullRadius(s_IdScratch[i]);
-            }
-
-            return n;
-        }
-
-        /// <summary>
-        /// Mouse aim frozen on send in YouX/Z when You was unused, else the first
-        /// locked escort seat / speaker hull.
-        /// </summary>
-        static Vector3 ResolveEscortAim(in ShipCommsInbox.Callout callout)
-        {
-            if (callout.YouNetworkId <= 0 && (callout.YouX != 0f || callout.YouZ != 0f))
-                return new Vector3(callout.YouX, 0f, callout.YouZ);
-            if (TryGetGroup(in callout, 0, out Vector3 first))
-                return first;
-            if (TryHullPos(callout.NetworkId, out Vector3 me))
-                return me;
-            return new Vector3(callout.MeX, 0f, callout.MeZ);
-        }
-
-        /// <summary>
-        /// Live Us seats: speaker first, then the frozen Us0–Us3 friendlies.
-        /// Pose follows each proxy. Identity stays the send-time locks so every
-        /// viewer draws the same "we" even if someone later flies out of range.
-        /// </summary>
-        static int ReadLiveUs(in ShipCommsInbox.Callout callout, Vector3[] dst, float[] radii)
-        {
-            int written = 0;
-            int cap = dst != null ? Mathf.Min(MaxUsLocks + 1, dst.Length) : 0;
-
-            // --- Speaker is always Us ---
-            // Wire slots hold the other hulls only. Remotes still know the speaker
-            // from NetworkId, so we prepend that pose here.
-            if (cap > 0 && TryLiveMe(in callout, out Vector3 me))
-            {
-                dst[written] = me;
-                if (written < s_IdScratch.Length)
-                    s_IdScratch[written] = callout.NetworkId;
-                if (radii != null)
-                    radii[written] = HullRadius(callout.NetworkId);
-                written++;
-            }
-
-            for (int i = 0; i < MaxUsLocks && written < cap; i++)
-            {
-                int id = GetUsId(in callout, i);
-                if (id <= 0 || id == callout.NetworkId || !TryHullPos(id, out dst[written]))
-                    continue;
-                if (written < s_IdScratch.Length)
-                    s_IdScratch[written] = id;
-                if (radii != null)
-                    radii[written] = HullRadius(id);
-                written++;
-            }
-
-            return written > 0 ? written : ReadFrozenGroup(in callout, dst, radii);
         }
 
         static int ReadLiveEveryone(in ShipCommsInbox.Callout callout, Vector3[] dst, float[] radii)
@@ -1879,29 +1297,6 @@ namespace TitanOrbit.Game
             }
 
             return written;
-        }
-
-        static void SetUsId(ref ShipCommsInbox.Callout callout, int i, int id)
-        {
-            switch (i)
-            {
-                case 0: callout.Us0 = id; break;
-                case 1: callout.Us1 = id; break;
-                case 2: callout.Us2 = id; break;
-                case 3: callout.Us3 = id; break;
-            }
-        }
-
-        static int GetUsId(in ShipCommsInbox.Callout callout, int i)
-        {
-            switch (i)
-            {
-                case 0: return callout.Us0;
-                case 1: return callout.Us1;
-                case 2: return callout.Us2;
-                case 3: return callout.Us3;
-                default: return 0;
-            }
         }
 
         static void SetGroup(ref ShipCommsInbox.Callout callout, int i, Vector3 p)
@@ -2002,8 +1397,7 @@ namespace TitanOrbit.Game
             return true;
         }
 
-        static bool TryFocusPos(
-            in ShipCommsInbox.Callout callout, in ParsedWords words, out Vector3 pos, out float radius)
+        static bool TryFocusPos(in ShipCommsInbox.Callout callout, out Vector3 pos, out float radius)
         {
             radius = DefaultPingRadius;
             if (callout.FocusKind == ShipCommsInbox.FocusKind.Moon)
@@ -2015,26 +1409,27 @@ namespace TitanOrbit.Game
             if (callout.FocusKind == ShipCommsInbox.FocusKind.Turret)
                 return TryDefensePos(in callout, turretOnly: true, out pos, out radius);
             if (callout.FocusKind == ShipCommsInbox.FocusKind.Asteroid)
-                return TryAsteroidPos(in callout, in words, out pos, out radius);
+                return TryAsteroidPos(in callout, out pos, out radius);
             if (callout.FocusKind == ShipCommsInbox.FocusKind.Gem)
                 return TryGemPos(in callout, out pos, out radius);
 
-            _ = words;
             return TryHerePos(in callout, out pos, out radius);
         }
 
+        /// <summary>The marked spot. When it is on a planet, the ring goes around that planet.</summary>
         static bool TryHerePos(in ShipCommsInbox.Callout callout, out Vector3 pos, out float radius)
         {
+            if (TryPlanetBody(callout.PlanetId, out pos, out radius))
+                return true;
             radius = DefaultPingRadius;
             return TryFrozenWaypoint(in callout, out pos);
         }
 
-        static bool TryAsteroidPos(
-            in ShipCommsInbox.Callout callout, in ParsedWords words, out Vector3 pos, out float radius)
+        static bool TryAsteroidPos(in ShipCommsInbox.Callout callout, out Vector3 pos, out float radius)
         {
             pos = default;
             radius = NodeRadius;
-            if (!words.HasAsteroid && callout.FocusKind != ShipCommsInbox.FocusKind.Asteroid)
+            if (callout.FocusKind != ShipCommsInbox.FocusKind.Asteroid)
                 return false;
 
             int key = CalloutDrawKey(in callout);
@@ -2051,11 +1446,9 @@ namespace TitanOrbit.Game
             Vector3 aim = callout.HasWaypoint != 0
                 ? new Vector3(callout.WaypointX, 0f, callout.WaypointZ)
                 : ResolveAim(callout.NetworkId);
-            bool allowFallback = words.ColorTeam == TeamId.None;
             s_ExtraRockOk = viz != null
                 && viz.TryFindClosestAsteroid(
-                    aim, words.ColorTeam, out s_ExtraRock, out s_ExtraRockR,
-                    TeamId.None, allowFallback);
+                    aim, TeamId.None, out s_ExtraRock, out s_ExtraRockR);
             if (s_ExtraRockOk)
             {
                 pos = s_ExtraRock;
@@ -2063,10 +1456,7 @@ namespace TitanOrbit.Game
                 return true;
             }
 
-            if (callout.FocusKind == ShipCommsInbox.FocusKind.Asteroid
-                && TryFrozenWaypoint(in callout, out pos))
-                return true;
-            return false;
+            return TryFrozenWaypoint(in callout, out pos);
         }
 
         static bool TryGemPos(in ShipCommsInbox.Callout callout, out Vector3 pos, out float radius)
@@ -2087,8 +1477,6 @@ namespace TitanOrbit.Game
                 h = h * 31 + callout.K0;
                 h = h * 31 + callout.K1;
                 h = h * 31 + callout.K2;
-                h = h * 31 + callout.K3;
-                h = h * 31 + callout.K4;
                 h = h * 31 + callout.FocusKind;
                 h = h * 31 + callout.PlanetId;
                 h = h * 31 + callout.HasWaypoint;
@@ -2113,18 +1501,11 @@ namespace TitanOrbit.Game
             if (TryLiveYou(in callout, out Vector3 you))
                 DrawHollowRing(Lift(you), HullRadius(callout.YouNetworkId), c, callout.YouNetworkId, RingThicknessPixels);
 
-            int group = 0;
-            if (words.HasEveryone || words.HasTeam)
-                group = ReadLiveEveryone(in callout, s_ExpandA, s_RadiusA);
-            else if (words.HasEscort)
-                group = ReadLiveEscort(in callout, s_ExpandA, s_RadiusA);
-            else if (words.HasUs)
-                group = ReadLiveUs(in callout, s_ExpandA, s_RadiusA);
+            int group = callout.Everyone != 0 ? ReadLiveEveryone(in callout, s_ExpandA, s_RadiusA) : 0;
             for (int i = 0; i < group; i++)
             {
                 int owner = i < s_IdScratch.Length ? s_IdScratch[i] : 0;
-                // ReadLiveUs prepends the speaker. Skip a second ring when Me
-                // or a path endpoint already marked that hull.
+                // The speaker is on the team too and may already have a ring.
                 if (drewSpeaker && owner == callout.NetworkId)
                     continue;
                 DrawHollowRing(Lift(s_ExpandA[i]), s_RadiusA[i], c, owner > 0 ? owner : callout.NetworkId, RingThicknessPixels);
@@ -2134,10 +1515,9 @@ namespace TitanOrbit.Game
             for (int i = 0; i < worldN; i++)
             {
                 int anchor = s_AnchorScratch[i];
-                if (anchor == AnchorId.Me || anchor == AnchorId.You
-                    || anchor == AnchorId.Us || anchor == AnchorId.Everyone)
+                if (anchor == AnchorId.Me || anchor == AnchorId.You || anchor == AnchorId.Everyone)
                     continue;
-                int hits = ExpandAnchor(in callout, in words, anchor, s_ExpandA, s_RadiusA);
+                int hits = ExpandAnchor(in callout, anchor, s_ExpandA, s_RadiusA);
                 for (int h = 0; h < hits; h++)
                     DrawHollowRing(Lift(s_ExpandA[h]), s_RadiusA[h], c, callout.NetworkId, RingThicknessPixels);
             }
@@ -2176,87 +1556,6 @@ namespace TitanOrbit.Game
             if (team == TeamId.None)
                 team = ClientTeamFlowState.ResolvePresentationTeam(TeamId.None);
             return team;
-        }
-
-        static int CollectClosest(
-            Vector3 aim, float range, int exclude, TeamId team,
-            bool teammatesOnly, bool enemiesOnly, int[] dst, int max,
-            bool troopCarriersOnly = false,
-            bool onLocalScreenOnly = false)
-        {
-            return ShipWeaponProxyRegistry.CollectClosestHulls(
-                aim, range, exclude, team, teammatesOnly, enemiesOnly, dst, max,
-                troopCarriersOnly, onLocalScreenOnly);
-        }
-
-        /// <summary>
-        /// True when the locked hull proxy is inside the local gameplay view.
-        /// Missing proxy counts as off screen so a stale id cannot ride the send.
-        /// </summary>
-        static bool IsLockedHullOnLocalScreen(int networkId)
-        {
-            return TryHullPos(networkId, out Vector3 pos)
-                && ShipWeaponProxyRegistry.IsHullCenterOnLocalScreen(pos);
-        }
-
-        /// <summary>
-        /// Fills speaker first, then nearest teammates that are on the local
-        /// camera and inside <see cref="YouSelectRange"/> of that hull.
-        /// Compose preview and send snapshot share this so the rings the player
-        /// saw match the sent path. Off-screen teammates are not named.
-        /// </summary>
-        /// <param name="speakerId">Local / callout NetworkId. Always written first when positive.</param>
-        /// <param name="speakerTeam">Presentation team used to keep Us on friendlies.</param>
-        /// <param name="speakerPos">Live Me pose, or zero when the proxy is gone.</param>
-        /// <param name="aimFallback">Play-plane aim used only when Me XZ is missing.</param>
-        /// <param name="dst">Caller buffer. Must not be <see cref="s_IdScratch"/>.</param>
-        /// <param name="max">Cap including the speaker seat.</param>
-        /// <returns>How many ids were written (at least 1 when speakerId is set).</returns>
-        public static int CollectUsTargets(
-            int speakerId,
-            TeamId speakerTeam,
-            Vector3 speakerPos,
-            Vector3 aimFallback,
-            int[] dst,
-            int max)
-        {
-            if (dst == null || max <= 0)
-                return 0;
-
-            int cap = Mathf.Min(max, dst.Length);
-            int written = 0;
-
-            // --- Speaker ---
-            // [TITAN-ORBIT] Us is "we". This hull is a target even when the
-            // circle around it is empty.
-            if (speakerId > 0 && written < cap)
-                dst[written++] = speakerId;
-
-            // --- On-screen friendlies ---
-            // Origin is the speaker. Aim is only used when we have no pose
-            // (despawned proxy, or a send that ran before the visualizer spawned).
-            // Hulls outside the local camera are skipped — Us is who you can see.
-            Vector3 origin = speakerPos;
-            if (origin.x == 0f && origin.z == 0f && !TryHullPos(speakerId, out origin))
-                origin = aimFallback;
-
-            int othersCap = cap - written;
-            if (othersCap <= 0)
-                return written;
-
-            int n = CollectClosest(
-                origin, YouSelectRange, speakerId, speakerTeam,
-                teammatesOnly: true, enemiesOnly: false, s_IdScratch, othersCap,
-                onLocalScreenOnly: true);
-            for (int i = 0; i < n && written < cap; i++)
-            {
-                int id = s_IdScratch[i];
-                if (id <= 0 || id == speakerId)
-                    continue;
-                dst[written++] = id;
-            }
-
-            return written;
         }
 
         static bool TryHullPos(int networkId, out Vector3 pos)
@@ -2340,6 +1639,7 @@ namespace TitanOrbit.Game
             return Color.white;
         }
 
+        /// <summary>Reads the parts of a sentence that the drawing code asks about more than once.</summary>
         static void ParseWords(in ShipCommsInbox.Callout callout, out ParsedWords words)
         {
             words = default;
@@ -2347,8 +1647,6 @@ namespace TitanOrbit.Game
             ApplyWord(catalog, callout.K0, callout.Count >= 1, ref words);
             ApplyWord(catalog, callout.K1, callout.Count >= 2, ref words);
             ApplyWord(catalog, callout.K2, callout.Count >= 3, ref words);
-            ApplyWord(catalog, callout.K3, callout.Count >= 4, ref words);
-            ApplyWord(catalog, callout.K4, callout.Count >= 5, ref words);
         }
 
         static void ApplyWord(
@@ -2357,90 +1655,50 @@ namespace TitanOrbit.Game
             if (!live || !catalog.TryGetLabel(index, out string label))
                 return;
 
-            Classify(label, out WordKind kind, out Color action);
-            switch (kind)
-            {
-                case WordKind.Me: words.HasMe = true; break;
-                case WordKind.You: words.HasYou = true; break;
-                case WordKind.Us: words.HasUs = true; break;
-                case WordKind.Escort: words.HasEscort = true; break;
-                case WordKind.Everyone: words.HasEveryone = true; break;
-                case WordKind.Team: words.HasTeam = true; break;
-                case WordKind.Them:
-                    words.HasThem = true;
-                    words.Hostile = true;
-                    break;
-                case WordKind.Enemy:
-                    words.HasEnemy = true;
-                    words.Hostile = true;
-                    break;
-                case WordKind.Ally:
-                    words.HasAlly = true;
-                    words.Hostile = true;
-                    break;
-                case WordKind.Ship: words.HasShip = true; break;
-                case WordKind.Here: words.HasHere = true; break;
-                case WordKind.Planet: words.HasPlanet = true; break;
-                case WordKind.Moon: words.HasMoon = true; break;
-                case WordKind.Home: words.HasHome = true; break;
-                case WordKind.Pad: words.HasPad = true; break;
-                case WordKind.Turret: words.HasTurret = true; break;
-                case WordKind.Asteroid: words.HasAsteroid = true; break;
-                case WordKind.Gems: words.HasGems = true; break;
-                case WordKind.Color:
-                    if (TeamIdExtensions.TryParseColorName(label, out TeamId team))
-                        words.ColorTeam = team;
-                    break;
-                case WordKind.Action:
-                    words.HasAction = true;
-                    words.ActionColor = action;
-                    words.Converge |= IsConvergeLabel(label);
-                    if (IsHostileVerb(label))
-                        words.Hostile = true;
-                    if (IsFriendlyVerb(label))
-                        words.Friendly = true;
-                    break;
-            }
+            Classify(label, out WordKind kind, out Color color);
+            if (color.a > 0.01f && (kind == WordKind.Action || words.ActionColor.a < 0.01f))
+                words.ActionColor = color;
+            words.HasMe |= kind == WordKind.Me;
+            words.HasYou |= kind == WordKind.You;
+            words.HasOther |= kind == WordKind.Enemy || kind == WordKind.Other;
+            words.HasFollow |= Eq(label, "Follow");
+            if (TeamIdExtensions.TryParseColorName(label, out TeamId team))
+                words.ColorTeam = team;
         }
 
-        static void Classify(string label, out WordKind kind, out Color action)
+        /// <summary>What a word is for the drawing code, and the line color it brings.</summary>
+        static void Classify(string label, out WordKind kind, out Color color)
         {
-            kind = WordKind.None;
-            action = default;
-            if (string.IsNullOrEmpty(label))
-                return;
-
-            if (Eq(label, "Me")) { kind = WordKind.Me; return; }
-            if (Eq(label, "You")) { kind = WordKind.You; return; }
-            if (Eq(label, "Us")) { kind = WordKind.Us; return; }
-            if (Eq(label, "Escort") || Eq(label, "Wing")) { kind = WordKind.Escort; return; }
-            if (Eq(label, "Everyone")) { kind = WordKind.Everyone; return; }
-            if (Eq(label, "Team")) { kind = WordKind.Team; return; }
-            if (Eq(label, "Them")) { kind = WordKind.Them; return; }
-            if (Eq(label, "Enemy")) { kind = WordKind.Enemy; return; }
-            if (Eq(label, "Ally")) { kind = WordKind.Ally; return; }
-            if (Eq(label, "Ship")) { kind = WordKind.Ship; return; }
-            if (Eq(label, "Here")) { kind = WordKind.Here; return; }
-            if (Eq(label, "Planet")) { kind = WordKind.Planet; return; }
-            if (Eq(label, "Moon")) { kind = WordKind.Moon; return; }
-            if (Eq(label, "Pad")) { kind = WordKind.Pad; return; }
-            if (Eq(label, "Turret")) { kind = WordKind.Turret; return; }
-            if (Eq(label, "Base") || Eq(label, "Home"))
-            {
-                kind = WordKind.Home;
-                return;
-            }
-
-            if (Eq(label, "Asteroid")) { kind = WordKind.Asteroid; return; }
-            if (Eq(label, "Gems")) { kind = WordKind.Gems; return; }
-            if (TeamIdExtensions.TryParseColorName(label, out _))
-            {
-                kind = WordKind.Color;
-                return;
-            }
-
-            if (TryActionColor(label, out action))
+            color = default;
+            if (TryActionColor(label, out color))
                 kind = WordKind.Action;
+            else if (Eq(label, "Me"))
+                kind = WordKind.Me;
+            else if (Eq(label, "You"))
+                kind = WordKind.You;
+            else if (Eq(label, "Enemy"))
+                kind = WordKind.Enemy;
+            else if (Eq(label, "Ally") || Eq(label, "Titan") || TeamIdExtensions.TryParseColorName(label, out _))
+                kind = WordKind.Other;
+            else if (Eq(label, "Here"))
+                kind = WordKind.Here;
+            else if (Eq(label, "Planet"))
+                kind = WordKind.Planet;
+            else if (Eq(label, "Moon"))
+                kind = WordKind.Moon;
+            else if (Eq(label, "Gems"))
+            {
+                kind = WordKind.Gems;
+                color = GemLineColor;
+            }
+            else
+            {
+                // "Turret" is not a place here. The line goes to the planet named beside it, or to the
+                // turret in the message's focus ("Enemy Turret").
+                kind = WordKind.None;
+                if (Eq(label, "Troops"))
+                    color = TroopLineColor;
+            }
         }
 
         static int KindToAnchor(WordKind kind)
@@ -2449,72 +1707,33 @@ namespace TitanOrbit.Game
             {
                 case WordKind.Me: return AnchorId.Me;
                 case WordKind.You:
-                case WordKind.Ship:
-                case WordKind.Ally:
-                case WordKind.Enemy:
-                    return AnchorId.You;
-                case WordKind.Them:
-                case WordKind.Us:
-                case WordKind.Escort:
-                    return AnchorId.Us;
-                case WordKind.Everyone:
-                case WordKind.Team:
-                    return AnchorId.Everyone;
+                case WordKind.Enemy: return AnchorId.You;
                 case WordKind.Here: return AnchorId.Here;
-                case WordKind.Planet:
-                case WordKind.Home:
-                    return AnchorId.Planet;
-                case WordKind.Moon:
-                    return AnchorId.Moon;
-                case WordKind.Pad:
-                    return AnchorId.Pad;
-                case WordKind.Turret:
-                    return AnchorId.Turret;
-                case WordKind.Asteroid:
-                    return AnchorId.Asteroid;
-                case WordKind.Gems:
-                    return AnchorId.Gems;
+                case WordKind.Planet: return AnchorId.Planet;
+                case WordKind.Moon: return AnchorId.Moon;
+                case WordKind.Gems: return AnchorId.Gems;
                 default: return 0;
             }
         }
 
-        static bool IsConvergeLabel(string label)
-        {
-            return Eq(label, "Mining") || Eq(label, "Attack") || Eq(label, "Kill")
-                || Eq(label, "Capture") || Eq(label, "Dock") || Eq(label, "Deposit")
-                || Eq(label, "Transport") || Eq(label, "Upgrade")
-                || Eq(label, "Incoming") || Eq(label, "Defend");
-        }
+        /// <summary>Line of a ship that brings gems to a bank.</summary>
+        static readonly Color GemLineColor = new Color(0.95f, 0.78f, 0.22f);
 
-        static bool IsHostileVerb(string label)
-        {
-            return Eq(label, "Attack") || Eq(label, "Kill")
-                || Eq(label, "Incoming") || Eq(label, "Capture");
-        }
+        /// <summary>Line of a ship that picks up troops.</summary>
+        static readonly Color TroopLineColor = new Color(0.38f, 0.72f, 0.98f);
 
-        static bool IsFriendlyVerb(string label)
-        {
-            return Eq(label, "Defend") || Eq(label, "Hold") || Eq(label, "Help") || Eq(label, "Heal");
-        }
-
+        /// <summary>Color of an order word, on its button and on its line. False for other words.</summary>
         static bool TryActionColor(string label, out Color color)
         {
             color = default;
             if (Eq(label, "Attack")) { color = new Color(0.92f, 0.18f, 0.16f); return true; }
-            if (Eq(label, "Defend")) { color = new Color(0.22f, 0.45f, 0.95f); return true; }
-            if (Eq(label, "Wait")) { color = new Color(0.70f, 0.72f, 0.78f); return true; }
-            if (Eq(label, "Help")) { color = new Color(0.18f, 0.88f, 0.95f); return true; }
-            if (Eq(label, "Follow")) { color = new Color(0.55f, 0.82f, 1f); return true; }
-            if (Eq(label, "Retreat")) { color = new Color(0.65f, 0.40f, 0.78f); return true; }
-            if (Eq(label, "Hold")) { color = new Color(0.16f, 0.30f, 0.72f); return true; }
-            if (Eq(label, "Upgrade") || Eq(label, "Push")) { color = new Color(0.95f, 0.78f, 0.22f); return true; }
-            if (Eq(label, "Incoming")) { color = new Color(1f, 0.42f, 0.10f); return true; }
-            if (Eq(label, "Heal")) { color = new Color(0.20f, 0.85f, 0.32f); return true; }
             if (Eq(label, "Capture")) { color = CaptureActionColor; return true; }
-            if (Eq(label, "Kill")) { color = new Color(0.70f, 0.07f, 0.12f); return true; }
-            if (Eq(label, "Mining")) { color = new Color(0.95f, 0.55f, 0.12f); return true; }
-            if (Eq(label, "Transport")) { color = new Color(0.38f, 0.72f, 0.98f); return true; }
-            if (Eq(label, "Dock") || Eq(label, "Deposit")) { color = new Color(0.95f, 0.78f, 0.22f); return true; }
+            if (Eq(label, "Defend")) { color = new Color(0.22f, 0.45f, 0.95f); return true; }
+            if (Eq(label, "Mine")) { color = new Color(0.95f, 0.55f, 0.12f); return true; }
+            if (Eq(label, "Upgrade")) { color = new Color(0.95f, 0.78f, 0.22f); return true; }
+            if (Eq(label, "Follow")) { color = new Color(0.55f, 0.82f, 1f); return true; }
+            if (Eq(label, "Regroup")) { color = RegroupActionColor; return true; }
+            if (Eq(label, "Help")) { color = new Color(0.18f, 0.88f, 0.95f); return true; }
             return false;
         }
 
@@ -2523,28 +1742,20 @@ namespace TitanOrbit.Game
             return string.Equals(label, word, System.StringComparison.OrdinalIgnoreCase);
         }
 
+        /// <summary>What a word means for drawing.</summary>
         enum WordKind : byte
         {
             None = 0,
             Me,
             You,
-            Us,
-            Escort,
-            Everyone,
-            Team,
-            Them,
             Enemy,
-            Ally,
-            Ship,
+            /// <summary>Someone else without one ship to point at: Ally, Titan, or a team color.</summary>
+            Other,
             Here,
             Planet,
             Moon,
-            Home,
-            Pad,
-            Turret,
-            Asteroid,
             Gems,
-            Color,
+            /// <summary>An order word or "Help". It colors the line.</summary>
             Action,
         }
 
@@ -2552,7 +1763,6 @@ namespace TitanOrbit.Game
         {
             public const int Me = 1;
             public const int You = 2;
-            public const int Us = 3;
             public const int Everyone = 4;
             public const int Here = 5;
             public const int Planet = 6;
@@ -2563,31 +1773,16 @@ namespace TitanOrbit.Game
             public const int Gems = 11;
         }
 
+        /// <summary>Answers about a sentence that several drawing steps need.</summary>
         struct ParsedWords
         {
             public bool HasMe;
             public bool HasYou;
-            public bool HasUs;
-            public bool HasEscort;
-            public bool HasEveryone;
-            public bool HasTeam;
-            public bool HasThem;
-            public bool HasEnemy;
-            public bool HasAlly;
-            public bool HasShip;
-            public bool HasHere;
-            public bool HasPlanet;
-            public bool HasMoon;
-            public bool HasHome;
-            public bool HasPad;
-            public bool HasTurret;
-            public bool HasAsteroid;
-            public bool HasGems;
-            public bool HasAction;
-            public bool Converge;
-            public bool Hostile;
-            public bool Friendly;
+            /// <summary>An enemy, an ally, a Titan or a team color is named.</summary>
+            public bool HasOther;
+            public bool HasFollow;
             public TeamId ColorTeam;
+            /// <summary>Color of the order word. Clear when there is none.</summary>
             public Color ActionColor;
         }
     }

@@ -112,6 +112,7 @@ namespace TitanOrbit.ECS
                 return;
 
             moon.LastShieldHitServerTime = (float)now;
+            TeamTruces.ReportAttack(attackerTeam, moonOwner);
             float remaining = damage;
 
             // --- Shield first ---
@@ -157,7 +158,8 @@ namespace TitanOrbit.ECS
                 intensity: 0.5f,
                 salt,
                 spawnServerTime,
-                sourceShipNetworkId: 0);
+                sourceShipNetworkId: 0,
+                hullRadius: 0f);
         }
     }
 }

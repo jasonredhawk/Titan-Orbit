@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: MeteorMantis_Arm
     displayName: Arm
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -114,14 +114,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 734b5ab02c9ca474a9b76dba61b3b18f, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 734b5ab02c9ca474a9b76dba61b3b18f, type: 3}
@@ -161,7 +161,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Body
     displayName: Body
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -191,14 +191,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 6def4c420b09d024695e9c2602532fec, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6def4c420b09d024695e9c2602532fec, type: 3}
@@ -238,7 +238,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Cockpit
     displayName: Cockpit
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -248,16 +248,16 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 3
-      rammingPowerPerExtraLevel: 0.5
+      rammingPower: 5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -315,7 +315,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Cockpit_Base
     displayName: Cockpit Base
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -325,16 +325,16 @@ MonoBehaviour:
       bulletRangePerExtraLevel: 0
       fireRate: 0
       fireRatePerExtraLevel: 0
-      rammingPower: 3
-      rammingPowerPerExtraLevel: 0.5
+      rammingPower: 5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -409,17 +409,17 @@ MonoBehaviour:
       healthRegen: 0
       healthRegenPerExtraLevel: 0
       energyCap: 18
-      energyCapPerExtraLevel: 6
-      energyRegen: 6
-      energyRegenPerExtraLevel: 2
-      moveSpeed: 5
+      energyCapPerExtraLevel: 4
+      energyRegen: 5
+      energyRegenPerExtraLevel: 1
+      moveSpeed: 4
       moveSpeedPerExtraLevel: 0.025
       accelerationCap: 0
       accelerationCapPerExtraLevel: 0
-      extraSpeedPercent: 0.4
+      extraSpeedPercent: 0.45
       extraSpeedPercentPerExtraLevel: 0.1
       extraSpeedEnergyDrain: 12
-      extraSpeedEnergyDrainPerExtraLevel: 6
+      extraSpeedEnergyDrainPerExtraLevel: 3
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
       maxGems: 0
@@ -469,7 +469,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Joint
     displayName: Joint
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -499,14 +499,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: ff4b23b382a780b4a8e7b63d9c608e31, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: ff4b23b382a780b4a8e7b63d9c608e31, type: 3}
@@ -546,7 +546,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Shell
     displayName: Shell
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -576,14 +576,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 0219a547938c16744a2dba89a9909880, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0219a547938c16744a2dba89a9909880, type: 3}
@@ -651,8 +651,8 @@ MonoBehaviour:
       extraSpeedPercentPerExtraLevel: 0
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
-      turnSpeed: 150
-      turnSpeedPerExtraLevel: 10
+      turnSpeed: 100
+      turnSpeedPerExtraLevel: 5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -777,7 +777,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: MeteorMantis_Wing
     displayName: Wing
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -793,10 +793,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -852,1286 +852,1816 @@ MonoBehaviour:
       sprite: {fileID: 21300000, guid: db8d8ad74ff47424da90a0def1200fce, type: 3}
     enablePropulsionVfx: 0
     propulsionVfxScale: 1
+  shipList:
+  - prefabGuid: 17ceaef1ea989df4eac8f9fb81f2ae3e
+    prefabName: MeteorMantis1
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 5b3f50a67f425c54baae09a3858d946d
+    prefabName: MeteorMantis2
+    leaveOut: 0
+    chassisId: MeteorMantis_03
+    shipName: Meteor Mantis 2
+  - prefabGuid: d63aa7d9a99b3a74393b9924ea28ca3e
+    prefabName: MeteorMantis3
+    leaveOut: 0
+    chassisId: MeteorMantis_06
+    shipName: Meteor Mantis 3
+  - prefabGuid: 742fc4c25db6b0c4f831fd020b653d85
+    prefabName: MeteorMantis4
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: a5da93a7c83d3854a8e428791a82685f
+    prefabName: MeteorMantis5
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: df67acb8a31bffb43be05993eb4d2c2f
+    prefabName: MeteorMantis6
+    leaveOut: 0
+    chassisId: MeteorMantis_16
+    shipName: Meteor Mantis 6
+  - prefabGuid: ba6416acc7a5cb7439753b68d25dcdc2
+    prefabName: MeteorMantis7
+    leaveOut: 0
+    chassisId: MeteorMantis_21
+    shipName: Meteor Mantis 7
+  - prefabGuid: a9c530876f951e04687d83f7473a5258
+    prefabName: MeteorMantis8
+    leaveOut: 0
+    chassisId: MeteorMantis_22
+    shipName: Meteor Mantis 8
+  - prefabGuid: 0671e9543a2369840b53eb8268a55a3f
+    prefabName: MeteorMantis9
+    leaveOut: 0
+    chassisId: MeteorMantis_23
+    shipName: Meteor Mantis 9
+  - prefabGuid: 554de6e8c0ee6ec459bbcf11f1a7388d
+    prefabName: MeteorMantis10
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 0776273998b99b0458cd5351b47e059d
+    prefabName: MeteorMantis11
+    leaveOut: 0
+    chassisId: MeteorMantis_24
+    shipName: Meteor Mantis 11
+  - prefabGuid: 9322dc161eafb204cbf8796ce49ffeb7
+    prefabName: MeteorMantis12
+    leaveOut: 0
+    chassisId: MeteorMantis_25
+    shipName: Meteor Mantis 12
+  - prefabGuid: ebe244142e6883f48b66701ce4bb61b9
+    prefabName: MeteorMantis13
+    leaveOut: 0
+    chassisId: MeteorMantis_26
+    shipName: Meteor Mantis 13
+  - prefabGuid: 3792dd0a332366748a9106de33229c53
+    prefabName: MeteorMantis14
+    leaveOut: 0
+    chassisId: MeteorMantis_27
+    shipName: Meteor Mantis 14
+  - prefabGuid: 5e45e91828164d549a941d942591f8ca
+    prefabName: MeteorMantis15
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: ef99c52c2f856604eb86ca185932f30a
+    prefabName: MeteorMantis16
+    leaveOut: 0
+    chassisId: MeteorMantis_28
+    shipName: Meteor Mantis 16
+  - prefabGuid: ac28a3c8879591e41ba5ae7d7757a6a1
+    prefabName: MeteorMantis17
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 0f518648e01ec7644a9e8a718bafb477
+    prefabName: MeteorMantis18
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 4e15942e4bb742c4bb78d9a544a19184
+    prefabName: MeteorMantis19
+    leaveOut: 0
+    chassisId: MeteorMantis_29
+    shipName: Meteor Mantis 19
+  - prefabGuid: a418268942712c64fb770b97727de92e
+    prefabName: MeteorMantis20
+    leaveOut: 0
+    chassisId: MeteorMantis_30
+    shipName: Meteor Mantis 20
+  - prefabGuid: 5b5bee4b5d5657c47bc52c49d8dee329
+    prefabName: MeteorMantis21
+    leaveOut: 0
+    chassisId: MeteorMantis_31
+    shipName: Meteor Mantis 21
+  - prefabGuid: 91dad31bd67e7894f81314d895a9d806
+    prefabName: MeteorMantis22
+    leaveOut: 0
+    chassisId: MeteorMantis_32
+    shipName: Meteor Mantis 22
+  - prefabGuid: ed21f5865665c8f4cbb99529d6578a98
+    prefabName: MeteorMantis23
+    leaveOut: 0
+    chassisId: MeteorMantis_33
+    shipName: Meteor Mantis 23
+  - prefabGuid: 0979f037773c71b48af9b819e070233f
+    prefabName: MeteorMantis24
+    leaveOut: 0
+    chassisId: MeteorMantis_34
+    shipName: Meteor Mantis 24
+  - prefabGuid: 48cf4b0821b4f7748821410a2f5f2be9
+    prefabName: MeteorMantis25
+    leaveOut: 0
+    chassisId: MeteorMantis_35
+    shipName: Meteor Mantis 25
+  - prefabGuid: 43e1b27002650304bb9ac073785e0c70
+    prefabName: MeteorMantis26
+    leaveOut: 0
+    chassisId: MeteorMantis_36
+    shipName: Meteor Mantis 26
+  - prefabGuid: db5dc96b4c594cf4c9234e39a6ec182c
+    prefabName: MeteorMantis27
+    leaveOut: 0
+    chassisId: MeteorMantis_37
+    shipName: Meteor Mantis 27
+  - prefabGuid: 3033eb254196c5d4caef859858126f21
+    prefabName: MeteorMantis28
+    leaveOut: 0
+    chassisId: MeteorMantis_38
+    shipName: Meteor Mantis 28
+  - prefabGuid: e87d56f15761f004fb2bcb7024b206ac
+    prefabName: MeteorMantis29
+    leaveOut: 0
+    chassisId: 
+    shipName: 
+  - prefabGuid: 26e55d36b972f7c468e2d2187cae34bf
+    prefabName: MeteorMantis30
+    leaveOut: 0
+    chassisId: 
+    shipName: 
   upgradeTree:
-  - chassisId: MeteorMantis_05
-    upgradeTreeShipName: Flare
-    prefab: {fileID: 7539151618137602507, guid: a6098ea9ae8f73d44849b2763edca48c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: e13aaecc07c6aa4409a35e68b53e849d, type: 3}
+  - chassisId: MeteorMantis_37
+    upgradeTreeShipName: Meteor Mantis 27
+    prefab: {fileID: 2351147250876186920, guid: db5dc96b4c594cf4c9234e39a6ec182c, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 4a6311968c6cdc94293eb0f61dac9071, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e13aaecc07c6aa4409a35e68b53e849d, type: 3}
+      sprite: {fileID: 21300000, guid: 4a6311968c6cdc94293eb0f61dac9071, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 104e0ec510498494793c43e5b1907e64, type: 3}
+      sprite: {fileID: 21300000, guid: 20f64075895bf9647ba033b471e3e615, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: e1603a46d3bd6234ca19691cd1a60b48, type: 3}
+      sprite: {fileID: 21300000, guid: 605aa48a6bb2ea547a83ebf09ba19248, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 915f2d0d122595c49a5e6e0d7e388da2, type: 3}
+      sprite: {fileID: 21300000, guid: 625d26d8538276d4094839bd76bef6b1, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: edbff3c5d9ac2dd4487af3da43d11b87, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: e13aaecc07c6aa4409a35e68b53e849d, type: 3}
+      sprite: {fileID: 21300000, guid: 4c9f5da81aef08043b8f8ff1ca75b355, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4a6311968c6cdc94293eb0f61dac9071, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: e13aaecc07c6aa4409a35e68b53e849d, type: 3}
+      sprite: {fileID: 21300000, guid: 4a6311968c6cdc94293eb0f61dac9071, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 104e0ec510498494793c43e5b1907e64, type: 3}
+      sprite: {fileID: 21300000, guid: 20f64075895bf9647ba033b471e3e615, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: e1603a46d3bd6234ca19691cd1a60b48, type: 3}
+      sprite: {fileID: 21300000, guid: 605aa48a6bb2ea547a83ebf09ba19248, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 915f2d0d122595c49a5e6e0d7e388da2, type: 3}
+      sprite: {fileID: 21300000, guid: 625d26d8538276d4094839bd76bef6b1, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: edbff3c5d9ac2dd4487af3da43d11b87, type: 3}
+      sprite: {fileID: 21300000, guid: 4c9f5da81aef08043b8f8ff1ca75b355, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 288.33157
-    powerScoreAtMaxLevel: 414.0425
+    powerScore: 275.62347
+    powerScoreAtMaxLevel: 382.37152
     powerScoreBreakdown:
-      offense: 43.628815
-      defense: 71.264404
-      energy: 74.74
-      mobility: 21.027176
-      capacity: 100
-      firePower: 3.1696038
+      offense: 48.135544
+      defense: 50.989506
+      energy: 70.244514
+      mobility: 21.348001
+      capacity: 113.41185
+      firePower: 3.3829906
       bulletSpeed: 10.200001
-      fireRate: 4.259208
-      sustainedDps: 13.500003
-      rammingPower: 4
-      healthCap: 69.062164
-      healthRegen: 2.2022376
-      energyCap: 62.805
-      energyRegen: 11.935
-      moveSpeed: 6.0271754
-      turnSpeed: 12.599999
-      gemCap: 64
-      peopleCap: 36
+      fireRate: 3.990552
+      sustainedDps: 13.500001
+      rammingPower: 7
+      healthCap: 49.42464
+      healthRegen: 1.5648634
+      energyCap: 60.929947
+      energyRegen: 9.314567
+      moveSpeed: 3.0956006
+      turnSpeed: 14.182
+      gemCap: 71.24453
+      peopleCap: 42.16732
     powerScoreBreakdownAtShipLevel:
-      offense: 43.628815
-      defense: 71.264404
-      energy: 74.74
-      mobility: 21.027176
-      capacity: 100
-      firePower: 3.1696038
+      offense: 48.135544
+      defense: 50.989506
+      energy: 70.244514
+      mobility: 21.348001
+      capacity: 113.41185
+      firePower: 3.3829906
       bulletSpeed: 10.200001
-      fireRate: 4.259208
-      sustainedDps: 13.500003
-      rammingPower: 4
-      healthCap: 69.062164
-      healthRegen: 2.2022376
-      energyCap: 62.805
-      energyRegen: 11.935
-      moveSpeed: 6.0271754
-      turnSpeed: 12.599999
-      gemCap: 64
-      peopleCap: 36
-    componentMass: 13.158913
+      fireRate: 3.990552
+      sustainedDps: 13.500001
+      rammingPower: 7
+      healthCap: 49.42464
+      healthRegen: 1.5648634
+      energyCap: 60.929947
+      energyRegen: 9.314567
+      moveSpeed: 3.0956006
+      turnSpeed: 14.182
+      gemCap: 71.24453
+      peopleCap: 42.16732
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_09
-    upgradeTreeShipName: Skid
-    prefab: {fileID: 2992356408760926301, guid: 0e459eb81426b1d45ac628c7b5a13b98, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 61a4641fde1640340863b60d01d7ae12, type: 3}
+  - chassisId: MeteorMantis_32
+    upgradeTreeShipName: Meteor Mantis 22
+    prefab: {fileID: 1548334372510490945, guid: 91dad31bd67e7894f81314d895a9d806, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 18dcc7a97ed701c40986a8699eb29fd1, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 61a4641fde1640340863b60d01d7ae12, type: 3}
+      sprite: {fileID: 21300000, guid: 18dcc7a97ed701c40986a8699eb29fd1, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: e471777633e604e4898cee61f021fea7, type: 3}
+      sprite: {fileID: 21300000, guid: da7f25d58b015bc499f110fd02af84a1, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 9b4e62900325abc4e9c74b5cf9baa324, type: 3}
+      sprite: {fileID: 21300000, guid: 5ea4e7cea09e3024fbcb5be433b3e9ea, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 6cbdb0404fe5f964b80f7ef30b4ad0aa, type: 3}
+      sprite: {fileID: 21300000, guid: 9cb2334b3e3a08f4aa72bc0bab4e2949, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 70635431f27c0254cbe56f784c58f51e, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 61a4641fde1640340863b60d01d7ae12, type: 3}
+      sprite: {fileID: 21300000, guid: f6a893b9e22db424cb4177c7d89770b6, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 18dcc7a97ed701c40986a8699eb29fd1, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 61a4641fde1640340863b60d01d7ae12, type: 3}
+      sprite: {fileID: 21300000, guid: 18dcc7a97ed701c40986a8699eb29fd1, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: e471777633e604e4898cee61f021fea7, type: 3}
+      sprite: {fileID: 21300000, guid: da7f25d58b015bc499f110fd02af84a1, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 9b4e62900325abc4e9c74b5cf9baa324, type: 3}
+      sprite: {fileID: 21300000, guid: 5ea4e7cea09e3024fbcb5be433b3e9ea, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 6cbdb0404fe5f964b80f7ef30b4ad0aa, type: 3}
+      sprite: {fileID: 21300000, guid: 9cb2334b3e3a08f4aa72bc0bab4e2949, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 70635431f27c0254cbe56f784c58f51e, type: 3}
+      sprite: {fileID: 21300000, guid: f6a893b9e22db424cb4177c7d89770b6, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 308.42917
-    powerScoreAtMaxLevel: 704.7703
+    powerScore: 328.42953
+    powerScoreAtMaxLevel: 765.9427
     powerScoreBreakdown:
-      offense: 45.929996
-      defense: 76.946236
-      energy: 67
-      mobility: 20.05
-      capacity: 123.132935
+      offense: 49.203026
+      defense: 64.88289
+      energy: 84.82014
+      mobility: 22.296923
+      capacity: 136.8
+      firePower: 3.135529
+      bulletSpeed: 10.200001
+      fireRate: 4.305494
+      sustainedDps: 13.500001
+      rammingPower: 8
+      healthCap: 62.89164
+      healthRegen: 1.99125
+      energyCap: 72.1236
+      energyRegen: 12.696539
+      moveSpeed: 4.044523
+      turnSpeed: 14.182
+      gemCap: 88.1
+      peopleCap: 48.7
+    powerScoreBreakdownAtShipLevel:
+      offense: 54.97213
+      defense: 111.43729
+      energy: 112.99227
+      mobility: 22.341446
+      capacity: 204.6
+      firePower: 3.7626348
+      bulletSpeed: 10.200001
+      fireRate: 4.305494
+      sustainedDps: 16.2
+      rammingPower: 11
+      healthCap: 108.01729
+      healthRegen: 3.42
+      energyCap: 95.24719
+      energyRegen: 17.745079
+      moveSpeed: 4.089045
+      turnSpeed: 14.182
+      gemCap: 138.2
+      peopleCap: 66.4
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_30
+    upgradeTreeShipName: Meteor Mantis 20
+    prefab: {fileID: 7539151618137602507, guid: a418268942712c64fb770b97727de92e, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 17793ccd460d3a945bfeb8dd58d0621d, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 17793ccd460d3a945bfeb8dd58d0621d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 94b697e28c701124094d5a330aea2bd5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7ab16e8db5f01114a851851f4786c1e9, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 227062a2af379ce4da4e126993003b7f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c6073210340f33e46a6f598cae4228f9, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 17793ccd460d3a945bfeb8dd58d0621d, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 17793ccd460d3a945bfeb8dd58d0621d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 94b697e28c701124094d5a330aea2bd5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7ab16e8db5f01114a851851f4786c1e9, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 227062a2af379ce4da4e126993003b7f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c6073210340f33e46a6f598cae4228f9, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 344.5608
+    powerScoreAtMaxLevel: 802.1518
+    powerScoreBreakdown:
+      offense: 48.19081
+      defense: 71.757706
+      energy: 90.75391
+      mobility: 23.086075
+      capacity: 139.33353
+      firePower: 3.1696038
+      bulletSpeed: 10.200001
+      fireRate: 4.259208
+      sustainedDps: 13.500003
+      rammingPower: 7
+      healthCap: 69.555466
+      healthRegen: 2.2022376
+      energyCap: 77.031006
+      energyRegen: 13.722901
+      moveSpeed: 4.8336754
+      turnSpeed: 14.182
+      gemCap: 90.59708
+      peopleCap: 48.736443
+    powerScoreBreakdownAtShipLevel:
+      offense: 52.966732
+      defense: 124.12294
+      energy: 120.45187
+      mobility: 23.145752
+      capacity: 206.4743
+      firePower: 3.8035245
+      bulletSpeed: 10.200001
+      fireRate: 4.259208
+      sustainedDps: 16.200003
+      rammingPower: 9
+      healthCap: 120.31362
+      healthRegen: 3.8093219
+      energyCap: 101.579
+      energyRegen: 18.872873
+      moveSpeed: 4.8933506
+      turnSpeed: 14.182
+      gemCap: 141.45267
+      peopleCap: 65.02164
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_34
+    upgradeTreeShipName: Meteor Mantis 24
+    prefab: {fileID: 7120368689780545864, guid: 0979f037773c71b48af9b819e070233f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6777297cbebee904882b81ee0646e44a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6777297cbebee904882b81ee0646e44a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: b2099a502fe092343be40e515f51b5a5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dcc032734e3344d419d255fd7cc5df4a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 085a184c118a6e54dbb196df297cf0d6, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c0d7a51dc9006b44c93fcf02d3848546, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6777297cbebee904882b81ee0646e44a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6777297cbebee904882b81ee0646e44a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: b2099a502fe092343be40e515f51b5a5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dcc032734e3344d419d255fd7cc5df4a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 085a184c118a6e54dbb196df297cf0d6, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: c0d7a51dc9006b44c93fcf02d3848546, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 382.43604
+    powerScoreAtMaxLevel: 1240.2844
+    powerScoreBreakdown:
+      offense: 55.646503
+      defense: 77.712845
+      energy: 108.2456
+      mobility: 22.277401
+      capacity: 144
+      firePower: 6.2645006
+      bulletSpeed: 10.200001
+      fireRate: 8.620002
+      sustainedDps: 27.000004
+      rammingPower: 7
+      healthCap: 75.32784
+      healthRegen: 2.385
+      energyCap: 96.2
+      energyRegen: 12.0456
+      moveSpeed: 4.025
+      turnSpeed: 14.182
+      gemCap: 95.2
+      peopleCap: 48.799995
+    powerScoreBreakdownAtShipLevel:
+      offense: 66.4363
+      defense: 195.01526
+      energy: 175.44081
+      mobility: 22.3274
+      capacity: 289.60004
+      firePower: 8.7703
+      bulletSpeed: 10.200001
+      fireRate: 8.620002
+      sustainedDps: 37.800003
+      rammingPower: 11
+      healthCap: 189.03026
+      healthRegen: 5.9850006
+      energyCap: 154.6
+      energyRegen: 20.8408
+      moveSpeed: 4.075
+      turnSpeed: 14.182
+      gemCap: 207.20001
+      peopleCap: 82.40001
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_36
+    upgradeTreeShipName: Meteor Mantis 26
+    prefab: {fileID: 3836812312875275686, guid: 43e1b27002650304bb9ac073785e0c70, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 7834ede0579b40c4baf8eb229419f5ab, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 7834ede0579b40c4baf8eb229419f5ab, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e5f5a48cdab61f84e9494bb3b1daa42d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 277f5567c1bd78d498f4083e5ace4326, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 0c2206052380fe44eab8d47ee399d8ba, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e16801e1561b03148b94e29f668d804f, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 7834ede0579b40c4baf8eb229419f5ab, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 7834ede0579b40c4baf8eb229419f5ab, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e5f5a48cdab61f84e9494bb3b1daa42d, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 277f5567c1bd78d498f4083e5ace4326, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 0c2206052380fe44eab8d47ee399d8ba, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: e16801e1561b03148b94e29f668d804f, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 387.10123
+    powerScoreAtMaxLevel: 1282.7872
+    powerScoreBreakdown:
+      offense: 55.65642
+      defense: 80.59116
+      energy: 108.30856
+      mobility: 22.277401
+      capacity: 145.69821
+      firePower: 6.238519
+      bulletSpeed: 10.200001
+      fireRate: 8.655901
+      sustainedDps: 27.000002
+      rammingPower: 7
+      healthCap: 78.11783
+      healthRegen: 2.4733355
+      energyCap: 96.2426
+      energyRegen: 12.065964
+      moveSpeed: 4.025
+      turnSpeed: 14.182
+      gemCap: 96.95561
+      peopleCap: 48.7426
+    powerScoreBreakdownAtShipLevel:
+      offense: 66.43583
+      defense: 205.11652
+      energy: 175.6297
+      mobility: 22.3274
+      capacity: 299.09464
+      firePower: 8.733928
+      bulletSpeed: 10.200001
+      fireRate: 8.655901
+      sustainedDps: 37.800007
+      rammingPower: 11
+      healthCap: 198.8215
+      healthRegen: 6.295006
+      energyCap: 154.72781
+      energyRegen: 20.90189
+      moveSpeed: 4.075
+      turnSpeed: 14.182
+      gemCap: 214.86682
+      peopleCap: 84.22781
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_16
+    upgradeTreeShipName: Meteor Mantis 6
+    prefab: {fileID: 2992356408760926301, guid: df67acb8a31bffb43be05993eb4d2c2f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6ce46abe636e77b4baa25a7e5b98d4b6, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6ce46abe636e77b4baa25a7e5b98d4b6, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c633e476696cf4146a651179714421d1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 72b30eeb883c893419087e59f5b55a37, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 06458ea9c7d39794ca52594647103c8c, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a986174d37cc87f43ac189d5e8f5d869, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6ce46abe636e77b4baa25a7e5b98d4b6, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6ce46abe636e77b4baa25a7e5b98d4b6, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c633e476696cf4146a651179714421d1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 72b30eeb883c893419087e59f5b55a37, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 06458ea9c7d39794ca52594647103c8c, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a986174d37cc87f43ac189d5e8f5d869, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 381.8252
+    powerScoreAtMaxLevel: 1207.3894
+    powerScoreBreakdown:
+      offense: 52.24306
+      defense: 77.47887
+      energy: 91.41963
+      mobility: 22.3024
+      capacity: 170.99469
       firePower: 3.7108865
       bulletSpeed: 10.200001
       fireRate: 3.6379452
       sustainedDps: 13.500002
-      rammingPower: 6.3811626
-      healthCap: 74.56841
+      rammingPower: 11.132227
+      healthCap: 75.10104
       healthRegen: 2.3778193
-      energyCap: 57
-      energyRegen: 10
-      moveSpeed: 5.05
-      turnSpeed: 12.599999
-      gemCap: 74.55785
-      peopleCap: 48.575085
+      energyCap: 77.79331
+      energyRegen: 13.626324
+      moveSpeed: 4.05
+      turnSpeed: 14.182
+      gemCap: 106.484436
+      peopleCap: 64.510254
     powerScoreBreakdownAtShipLevel:
-      offense: 50.16304
-      defense: 131.91817
-      energy: 92
-      mobility: 20.1
-      capacity: 171.95807
-      firePower: 4.4530635
+      offense: 63.974888
+      defense: 188.1838
+      energy: 149.8618
+      mobility: 22.402401
+      capacity: 325.5533
+      firePower: 5.195241
       bulletSpeed: 10.200001
       fireRate: 3.6379452
-      sustainedDps: 16.200003
-      rammingPower: 7.872031
-      healthCap: 127.84158
-      healthRegen: 4.0765815
-      energyCap: 78
-      energyRegen: 14
-      moveSpeed: 5.1000004
-      turnSpeed: 12.599999
-      gemCap: 110.44449
-      peopleCap: 61.513577
-    componentMass: 13.888145
+      sustainedDps: 18.900002
+      rammingPower: 17.095701
+      healthCap: 182.40846
+      healthRegen: 5.775343
+      energyCap: 125.743355
+      energyRegen: 24.11844
+      moveSpeed: 4.1499996
+      turnSpeed: 14.182
+      gemCap: 220.93898
+      peopleCap: 104.61433
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_07
-    upgradeTreeShipName: Firefall
-    prefab: {fileID: 5672496216798089599, guid: adb5b30201dd3ba40847484aa7a9de2d, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ad18a976ec868a742bb0b154d3e3433a, type: 3}
+  - chassisId: MeteorMantis_28
+    upgradeTreeShipName: Meteor Mantis 16
+    prefab: {fileID: 5475663384806958609, guid: ef99c52c2f856604eb86ca185932f30a, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6c2874e9b0de4c64bb0b6c847bdd5b00, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ad18a976ec868a742bb0b154d3e3433a, type: 3}
+      sprite: {fileID: 21300000, guid: 6c2874e9b0de4c64bb0b6c847bdd5b00, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6399f2562508cfb42af14eafc718f604, type: 3}
+      sprite: {fileID: 21300000, guid: 135bfa2922b297b45a78e1dd54253bc0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 64c6050197e12f94db1bea4726e5e8af, type: 3}
+      sprite: {fileID: 21300000, guid: 0de2c81b6c9770342a00e535d99f8f4b, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 81d13eebbd20ff540a994afc706646f4, type: 3}
+      sprite: {fileID: 21300000, guid: 5fc3c085005e58342983be625740c348, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: c64b3d1a76b4daa479d8aae0cac6556e, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ad18a976ec868a742bb0b154d3e3433a, type: 3}
+      sprite: {fileID: 21300000, guid: eb80d4292553de142941494b1148d3c1, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6c2874e9b0de4c64bb0b6c847bdd5b00, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ad18a976ec868a742bb0b154d3e3433a, type: 3}
+      sprite: {fileID: 21300000, guid: 6c2874e9b0de4c64bb0b6c847bdd5b00, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6399f2562508cfb42af14eafc718f604, type: 3}
+      sprite: {fileID: 21300000, guid: 135bfa2922b297b45a78e1dd54253bc0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 64c6050197e12f94db1bea4726e5e8af, type: 3}
+      sprite: {fileID: 21300000, guid: 0de2c81b6c9770342a00e535d99f8f4b, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 81d13eebbd20ff540a994afc706646f4, type: 3}
+      sprite: {fileID: 21300000, guid: 5fc3c085005e58342983be625740c348, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: c64b3d1a76b4daa479d8aae0cac6556e, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 306.274
-    powerScoreAtMaxLevel: 670.74384
+      sprite: {fileID: 21300000, guid: eb80d4292553de142941494b1148d3c1, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 441.41064
+    powerScoreAtMaxLevel: 1369.7625
     powerScoreBreakdown:
-      offense: 51.446808
-      defense: 61.44581
-      energy: 101.353004
-      mobility: 20.978317
-      capacity: 91.6693
-      firePower: 9.652267
-      bulletSpeed: 10.200001
-      fireRate: 5.594541
-      sustainedDps: 27.000004
-      rammingPower: 4
-      healthCap: 59.54699
-      healthRegen: 1.89882
-      energyCap: 89.514755
-      energyRegen: 11.83825
-      moveSpeed: 5.978317
-      turnSpeed: 12.599999
-      gemCap: 57.041893
-      peopleCap: 34.627403
-    powerScoreBreakdownAtShipLevel:
-      offense: 56.377262
-      defense: 104.01713
-      energy: 138.2942
-      mobility: 21.037506
-      capacity: 126.29671
-      firePower: 11.582722
-      bulletSpeed: 10.200001
-      fireRate: 5.594541
-      sustainedDps: 32.400005
-      rammingPower: 5
-      healthCap: 100.80276
-      healthRegen: 3.214374
-      energyCap: 121.72065
-      energyRegen: 16.573551
-      moveSpeed: 6.0375075
-      turnSpeed: 12.599999
-      gemCap: 82.72253
-      peopleCap: 43.574177
-    componentMass: 13.250139
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_13
-    upgradeTreeShipName: Strike
-    prefab: {fileID: 3688897530263829303, guid: d3690ef53ac23a0488106647a81d8861, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 49777ed35f9454a4498ded7af565e968, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 49777ed35f9454a4498ded7af565e968, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: dcc427733775efb46a2d4efa8bd512f9, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 105959a5aa65b0e4cb5cddc94c96226b, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: f8196fbb2be51f84dae53e1f01a9274d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1a2ad1e7d60a0664b93a0122955bd24b, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 49777ed35f9454a4498ded7af565e968, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 49777ed35f9454a4498ded7af565e968, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: dcc427733775efb46a2d4efa8bd512f9, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 105959a5aa65b0e4cb5cddc94c96226b, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: f8196fbb2be51f84dae53e1f01a9274d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1a2ad1e7d60a0664b93a0122955bd24b, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 336.13028
-    powerScoreAtMaxLevel: 1054.257
-    powerScoreBreakdown:
-      offense: 52.380207
-      defense: 71.910515
-      energy: 94
-      mobility: 20.05
-      capacity: 121.86975
-      firePower: 9
-      bulletSpeed: 10.200001
-      fireRate: 6
-      sustainedDps: 27.000002
-      rammingPower: 5.180205
-      healthCap: 69.68831
-      healthRegen: 2.2222037
-      energyCap: 84
-      energyRegen: 10
-      moveSpeed: 5.05
-      turnSpeed: 12.599999
-      gemCap: 77.58856
-      peopleCap: 44.281193
-    powerScoreBreakdownAtShipLevel:
-      offense: 62.190277
-      defense: 173.55081
-      energy: 162
-      mobility: 20.15
-      capacity: 224.96014
-      firePower: 12.6
-      bulletSpeed: 10.200001
-      fireRate: 6
-      sustainedDps: 37.800003
-      rammingPower: 7.390275
-      healthCap: 168.18768
-      healthRegen: 5.363128
-      energyCap: 144
-      energyRegen: 18
-      moveSpeed: 5.1499996
-      turnSpeed: 12.599999
-      gemCap: 157.11147
-      peopleCap: 67.84868
-    componentMass: 12.806133
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_04
-    upgradeTreeShipName: Scythe
-    prefab: {fileID: 5475663384806958609, guid: aaf45fc1848ede044b21a66de15725f4, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: aa1cd010d4df875428d8a69346cba28e, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: aa1cd010d4df875428d8a69346cba28e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 40ec39a91bcdcc54e9482b61b5fc6bf5, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: fe22b5821aa2e0947b5ebad9888b8425, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: e482970e621cab2498969948d85cd818, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 568fc87c8e2e0e246af2dd483212fff0, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: aa1cd010d4df875428d8a69346cba28e, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: aa1cd010d4df875428d8a69346cba28e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 40ec39a91bcdcc54e9482b61b5fc6bf5, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: fe22b5821aa2e0947b5ebad9888b8425, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: e482970e621cab2498969948d85cd818, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 568fc87c8e2e0e246af2dd483212fff0, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 433.9485
-    powerScoreAtMaxLevel: 1028.1702
-    powerScoreBreakdown:
-      offense: 50.1976
-      defense: 57.95979
-      energy: 91.8824
-      mobility: 176.15146
-      capacity: 80.38276
+      offense: 53.999546
+      defense: 58.360996
+      energy: 107.067955
+      mobility: 131.04614
+      capacity: 115.55939
       firePower: 6.3274875
       bulletSpeed: 10.200001
       fireRate: 8.534194
       sustainedDps: 27.000002
-      rammingPower: 3.1359196
-      healthCap: 56.168697
+      rammingPower: 5.375862
+      healthCap: 56.569904
       healthRegen: 1.7910937
-      energyCap: 82.411804
-      energyRegen: 9.4706
-      moveSpeed: 5.948721
-      turnSpeed: 167.80273
-      gemCap: 50.87931
-      peopleCap: 29.503448
+      energyCap: 95.795876
+      energyRegen: 11.272082
+      moveSpeed: 4.764896
+      turnSpeed: 122.21085
+      gemCap: 74.10248
+      peopleCap: 41.456905
     powerScoreBreakdownAtShipLevel:
-      offense: 57.624573
-      defense: 136.04666
-      energy: 146.82361
-      mobility: 215.69366
-      capacity: 133.47012
-      firePower: 8.858482
+      offense: 66.909966
+      defense: 176.3021
+      energy: 195.48259
+      mobility: 164.46518
+      capacity: 254.38391
+      firePower: 10.12398
       bulletSpeed: 10.200001
       fireRate: 8.534194
-      sustainedDps: 37.800003
-      rammingPower: 4.0318966
-      healthCap: 131.8425
-      healthRegen: 4.2041607
-      energyCap: 132.6177
-      energyRegen: 14.2059
-      moveSpeed: 6.007912
-      turnSpeed: 207.28575
-      gemCap: 92.79885
-      peopleCap: 40.671265
-    componentMass: 12.165972
+      sustainedDps: 43.2
+      rammingPower: 8.063793
+      healthCap: 170.8914
+      healthRegen: 5.410695
+      energyCap: 175.37764
+      energyRegen: 20.104954
+      moveSpeed: 4.8536825
+      turnSpeed: 155.54109
+      gemCap: 181.3769
+      peopleCap: 73.007
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_17
-    upgradeTreeShipName: Hooktail
-    prefab: {fileID: 5259669648767954279, guid: 926871e94445ce744bef0585a495c19f, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c79bf42fca9bf3540a3e637e361601fc, type: 3}
+  - chassisId: MeteorMantis_27
+    upgradeTreeShipName: Meteor Mantis 14
+    prefab: {fileID: 5672496216798089599, guid: 3792dd0a332366748a9106de33229c53, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: aafa8c23a8757654aba455f7613d354d, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c79bf42fca9bf3540a3e637e361601fc, type: 3}
+      sprite: {fileID: 21300000, guid: aafa8c23a8757654aba455f7613d354d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1402ea1d93bb30d4bb8369094911a00f, type: 3}
+      sprite: {fileID: 21300000, guid: a65a4744f47a9064fa51e9cb7a9f39ce, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 0c8dad0eaaef16c44b4239fba69cdb12, type: 3}
+      sprite: {fileID: 21300000, guid: 22e380074e08e9d478b548b2e3bcb061, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 8a12e94d943111347a3cb2ca284c7a75, type: 3}
+      sprite: {fileID: 21300000, guid: 86269ce226de8334b8cccaab1d2e6b5a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 381c145186d91e64eba6f6560fe2530b, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c79bf42fca9bf3540a3e637e361601fc, type: 3}
+      sprite: {fileID: 21300000, guid: fd32802bf7685784c9a34465d22767fb, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: aafa8c23a8757654aba455f7613d354d, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c79bf42fca9bf3540a3e637e361601fc, type: 3}
+      sprite: {fileID: 21300000, guid: aafa8c23a8757654aba455f7613d354d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1402ea1d93bb30d4bb8369094911a00f, type: 3}
+      sprite: {fileID: 21300000, guid: a65a4744f47a9064fa51e9cb7a9f39ce, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 0c8dad0eaaef16c44b4239fba69cdb12, type: 3}
+      sprite: {fileID: 21300000, guid: 22e380074e08e9d478b548b2e3bcb061, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 8a12e94d943111347a3cb2ca284c7a75, type: 3}
+      sprite: {fileID: 21300000, guid: 86269ce226de8334b8cccaab1d2e6b5a, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 381c145186d91e64eba6f6560fe2530b, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 393.08383
-    powerScoreAtMaxLevel: 1261.3674
-    powerScoreBreakdown:
-      offense: 66.27249
-      defense: 79.54892
-      energy: 135.68071
-      mobility: 18.49469
-      capacity: 128.54424
-      firePower: 14.637795
-      bulletSpeed: 10.200001
-      fireRate: 14.756321
-      sustainedDps: 54.000004
-      rammingPower: 4.6783752
-      healthCap: 77.090675
-      healthRegen: 2.4582481
-      energyCap: 128.76053
-      energyRegen: 6.92018
-      moveSpeed: 3.4946907
-      turnSpeed: 12.599999
-      gemCap: 84.53492
-      peopleCap: 44.009315
-    powerScoreBreakdownAtShipLevel:
-      offense: 78.46381
-      defense: 196.2427
-      energy: 229.8253
-      mobility: 18.563892
-      capacity: 247.31796
-      firePower: 20.492912
-      bulletSpeed: 10.200001
-      fireRate: 14.756321
-      sustainedDps: 75.600006
-      rammingPower: 7.0145807
-      healthCap: 190.17834
-      healthRegen: 6.0643597
-      energyCap: 217.36897
-      energyRegen: 12.456324
-      moveSpeed: 3.5638926
-      turnSpeed: 12.599999
-      gemCap: 176.99614
-      peopleCap: 70.321815
-    componentMass: 14.313509
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_01
-    upgradeTreeShipName: Shardwing
-    prefab: {fileID: 193457954238526299, guid: cbe0a7e2d61eb2749823e7570df772bc, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 91e3ccb363d1c0f4ba9500156a8ed479, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 91e3ccb363d1c0f4ba9500156a8ed479, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: b6ba69d73aea7744a8427fa370d624d5, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 726011577a81a4747bd865f42f626bc8, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: a15b33db39d160a4ca1587228fa97000, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 46ba45afb2a4ab04b82c098ed8156e68, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 91e3ccb363d1c0f4ba9500156a8ed479, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 91e3ccb363d1c0f4ba9500156a8ed479, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: b6ba69d73aea7744a8427fa370d624d5, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 726011577a81a4747bd865f42f626bc8, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: a15b33db39d160a4ca1587228fa97000, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 46ba45afb2a4ab04b82c098ed8156e68, type: 3}
+      sprite: {fileID: 21300000, guid: fd32802bf7685784c9a34465d22767fb, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 466.73376
-    powerScoreAtMaxLevel: 1289.023
+    powerScore: 361.7145
+    powerScoreAtMaxLevel: 1368.5835
     powerScoreBreakdown:
-      offense: 43.2
-      defense: 58.07846
-      energy: 74.20936
-      mobility: 235.37392
-      capacity: 77.772026
+      offense: 56.00881
+      defense: 61.871143
+      energy: 115.670364
+      mobility: 23.046892
+      capacity: 129.07184
+      firePower: 9.652267
+      bulletSpeed: 10.200001
+      fireRate: 5.594541
+      sustainedDps: 27.000004
+      rammingPower: 7
+      healthCap: 59.972324
+      healthRegen: 1.89882
+      energyCap: 102.566536
+      energyRegen: 13.103828
+      moveSpeed: 4.794492
+      turnSpeed: 14.182
+      gemCap: 82.18896
+      peopleCap: 46.88289
+    powerScoreBreakdownAtShipLevel:
+      offense: 74.226166
+      defense: 190.46918
+      energy: 226.80658
+      mobility: 23.224464
+      capacity: 302.55728
+      firePower: 15.443628
+      bulletSpeed: 10.200001
+      fireRate: 5.594541
+      sustainedDps: 43.200005
+      rammingPower: 13
+      healthCap: 184.62369
+      healthRegen: 5.845482
+      energyCap: 199.81866
+      energyRegen: 26.987919
+      moveSpeed: 4.972065
+      turnSpeed: 14.182
+      gemCap: 211.43327
+      peopleCap: 91.12401
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_31
+    upgradeTreeShipName: Meteor Mantis 21
+    prefab: {fileID: 5153645093087345134, guid: 5b5bee4b5d5657c47bc52c49d8dee329, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 71d709ac84b4c744c83ccbe832c15ec4, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 71d709ac84b4c744c83ccbe832c15ec4, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6eb16b64208d55b4793e5a4cdf630c18, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: f36444ffb30bffe40b92535fa4d54f3c, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 211bda5f1f3e8494dad4f898dfcbe703, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: b84ea5f5c435ecf499dcb675df013ba0, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 71d709ac84b4c744c83ccbe832c15ec4, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 71d709ac84b4c744c83ccbe832c15ec4, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6eb16b64208d55b4793e5a4cdf630c18, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: f36444ffb30bffe40b92535fa4d54f3c, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 211bda5f1f3e8494dad4f898dfcbe703, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: b84ea5f5c435ecf499dcb675df013ba0, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 387.91998
+    powerScoreAtMaxLevel: 1511.6056
+    powerScoreBreakdown:
+      offense: 57.22648
+      defense: 70.25105
+      energy: 117.55253
+      mobility: 22.343164
+      capacity: 144.86931
+      firePower: 6.355374
+      bulletSpeed: 10.200001
+      fireRate: 8.496748
+      sustainedDps: 27.000004
+      rammingPower: 8.612356
+      healthCap: 68.095055
+      healthRegen: 2.1559987
+      energyCap: 103.746506
+      energyRegen: 13.806024
+      moveSpeed: 4.090764
+      turnSpeed: 14.182
+      gemCap: 93.33036
+      peopleCap: 51.538948
+    powerScoreBreakdownAtShipLevel:
+      offense: 74.27188
+      defense: 220.1083
+      energy: 236.00362
+      mobility: 22.499691
+      capacity: 340.2301
+      firePower: 10.168598
+      bulletSpeed: 10.200001
+      fireRate: 8.496748
+      sustainedDps: 43.200005
+      rammingPower: 15.418533
+      healthCap: 213.3532
+      healthRegen: 6.755104
+      energyCap: 205.40327
+      energyRegen: 30.600344
+      moveSpeed: 4.247291
+      turnSpeed: 14.182
+      gemCap: 243.19788
+      peopleCap: 97.03224
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_23
+    upgradeTreeShipName: Meteor Mantis 9
+    prefab: {fileID: 3688897530263829303, guid: 0671e9543a2369840b53eb8268a55a3f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: fad0de7d18c9120479cadc39edd24d05, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: fad0de7d18c9120479cadc39edd24d05, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 782208a4a31845f41a57682a0aac212c, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b5375b2d05902d445ab711f6aaea80b5, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 8a35743b1e9221d45a664c6beac1fbb0, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 7024edb62c149044aa6e2e56e7a3cba8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: fad0de7d18c9120479cadc39edd24d05, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: fad0de7d18c9120479cadc39edd24d05, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 782208a4a31845f41a57682a0aac212c, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: b5375b2d05902d445ab711f6aaea80b5, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 8a35743b1e9221d45a664c6beac1fbb0, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 7024edb62c149044aa6e2e56e7a3cba8, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 395.49997
+    powerScoreAtMaxLevel: 1530.3009
+    powerScoreBreakdown:
+      offense: 57.764023
+      defense: 72.40829
+      energy: 117.27056
+      mobility: 22.3024
+      capacity: 150.77936
+      firePower: 9
+      bulletSpeed: 10.200001
+      fireRate: 6
+      sustainedDps: 27.000002
+      rammingPower: 9.00202
+      healthCap: 70.18608
+      healthRegen: 2.2222037
+      energyCap: 103.61233
+      energyRegen: 13.658234
+      moveSpeed: 4.05
+      turnSpeed: 14.182
+      gemCap: 96.34593
+      peopleCap: 54.433426
+    powerScoreBreakdownAtShipLevel:
+      offense: 76.22023
+      defense: 225.9241
+      energy: 233.65675
+      mobility: 22.4524
+      capacity: 349.24622
+      firePower: 14.400001
+      bulletSpeed: 10.200001
+      fireRate: 6
+      sustainedDps: 43.2
+      rammingPower: 15.63223
+      healthCap: 218.99051
+      healthRegen: 6.9335895
+      energyCap: 203.70312
+      energyRegen: 29.953634
+      moveSpeed: 4.2
+      turnSpeed: 14.182
+      gemCap: 248.50374
+      peopleCap: 100.74247
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_26
+    upgradeTreeShipName: Meteor Mantis 13
+    prefab: {fileID: 193457954238526299, guid: ebe244142e6883f48b66701ce4bb61b9, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 992848da4c1aa63479f2689de8fb2975, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 992848da4c1aa63479f2689de8fb2975, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 0223f29c20f024248859e4e5160c344a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: da637a717f28eb049a48d37a4bacdb4c, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: fcc75989213809840b44a7b5cfe9a278, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2ef9ef5d08b1d7e40afc38216815c123, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 992848da4c1aa63479f2689de8fb2975, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 992848da4c1aa63479f2689de8fb2975, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 0223f29c20f024248859e4e5160c344a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: da637a717f28eb049a48d37a4bacdb4c, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: fcc75989213809840b44a7b5cfe9a278, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 2ef9ef5d08b1d7e40afc38216815c123, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 457.70038
+    powerScoreAtMaxLevel: 1631.7054
+    powerScoreBreakdown:
+      offense: 47.262
+      defense: 58.480488
+      energy: 85.6193
+      mobility: 174.1846
+      capacity: 119.786385
       firePower: 4.5
       bulletSpeed: 10.200001
       fireRate: 3
       sustainedDps: 13.500001
-      rammingPower: 3.5
-      healthCap: 56.2837
+      rammingPower: 6
+      healthCap: 56.685726
       healthRegen: 1.7947607
-      energyCap: 62.40702
-      energyRegen: 11.80234
-      moveSpeed: 5.960181
-      turnSpeed: 227.01373
-      gemCap: 47.11586
-      peopleCap: 30.656166
+      energyCap: 73.48961
+      energyRegen: 12.129689
+      moveSpeed: 4.7799473
+      turnSpeed: 165.33426
+      gemCap: 75.600464
+      peopleCap: 44.18592
     powerScoreBreakdownAtShipLevel:
-      offense: 53.4
-      defense: 175.01173
-      energy: 157.8606
-      mobility: 315.6735
-      capacity: 139.74054
-      firePower: 7.2000003
+      offense: 63.43
+      defense: 215.47073
+      energy: 185.85881
+      mobility: 234.5422
+      capacity: 311.2901
+      firePower: 8.1
       bulletSpeed: 10.200001
       fireRate: 3
-      sustainedDps: 21.6
-      rammingPower: 5
-      healthCap: 169.60345
-      healthRegen: 5.4082727
-      energyCap: 131.89545
-      energyRegen: 25.965147
-      moveSpeed: 6.1372166
-      turnSpeed: 307.13626
-      gemCap: 94.23172
-      peopleCap: 45.508812
-    componentMass: 15.083791
+      sustainedDps: 24.300001
+      rammingPower: 10
+      healthCap: 208.85796
+      healthRegen: 6.612777
+      energyCap: 159.06061
+      energyRegen: 26.798203
+      moveSpeed: 5.015994
+      turnSpeed: 225.45581
+      gemCap: 220.0809
+      peopleCap: 91.20921
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_14
-    upgradeTreeShipName: Cometclaw
-    prefab: {fileID: 4545491441829712224, guid: e979f3e2a26824840970db21b909ce75, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 3ae2e6111d086f046a16d71711a18715, type: 3}
+  - chassisId: MeteorMantis_33
+    upgradeTreeShipName: Meteor Mantis 23
+    prefab: {fileID: 8652005448909890807, guid: ed21f5865665c8f4cbb99529d6578a98, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 70bb273ad6b996d438fd371f9e4c80d4, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 3ae2e6111d086f046a16d71711a18715, type: 3}
+      sprite: {fileID: 21300000, guid: 70bb273ad6b996d438fd371f9e4c80d4, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1d1fb7a3ff7797f429aa6888e59392e2, type: 3}
+      sprite: {fileID: 21300000, guid: eaa67ddabb713c8478f6037ce493d628, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 6f8576a58345b944fb121c66929a98c6, type: 3}
+      sprite: {fileID: 21300000, guid: 4e7e6a987f7d75f4191ae4c196c74f34, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 472a330fea0baa6478693540b8ce07fb, type: 3}
+      sprite: {fileID: 21300000, guid: c576463237586e945a67d72e31202bf0, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 23be455ae29e3b848a69442460a0e884, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3ae2e6111d086f046a16d71711a18715, type: 3}
+      sprite: {fileID: 21300000, guid: 7e458a3d35bbd9045a2073b4ff75c01e, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 70bb273ad6b996d438fd371f9e4c80d4, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 3ae2e6111d086f046a16d71711a18715, type: 3}
+      sprite: {fileID: 21300000, guid: 70bb273ad6b996d438fd371f9e4c80d4, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 1d1fb7a3ff7797f429aa6888e59392e2, type: 3}
+      sprite: {fileID: 21300000, guid: eaa67ddabb713c8478f6037ce493d628, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 6f8576a58345b944fb121c66929a98c6, type: 3}
+      sprite: {fileID: 21300000, guid: 4e7e6a987f7d75f4191ae4c196c74f34, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 472a330fea0baa6478693540b8ce07fb, type: 3}
+      sprite: {fileID: 21300000, guid: c576463237586e945a67d72e31202bf0, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 23be455ae29e3b848a69442460a0e884, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 410.01447
-    powerScoreAtMaxLevel: 1488.2943
+      sprite: {fileID: 21300000, guid: 7e458a3d35bbd9045a2073b4ff75c01e, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 403.58255
+    powerScoreAtMaxLevel: 2055.4976
     powerScoreBreakdown:
-      offense: 50.656418
-      defense: 75.725815
-      energy: 84.62664
-      mobility: 128.14456
-      capacity: 96.439545
+      offense: 55.659615
+      defense: 79.97622
+      energy: 121.62017
+      mobility: 23.58677
+      capacity: 145.26979
+      firePower: 6.2303157
+      bulletSpeed: 10.200001
+      fireRate: 8.667299
+      sustainedDps: 27.000004
+      rammingPower: 7
+      healthCap: 77.52176
+      healthRegen: 2.4544628
+      energyCap: 106.91006
+      energyRegen: 14.710116
+      moveSpeed: 5.3343697
+      turnSpeed: 14.182
+      gemCap: 96.45235
+      peopleCap: 48.817448
+    powerScoreBreakdownAtShipLevel:
+      offense: 77.21187
+      defense: 326.5671
+      energy: 280.41653
+      mobility: 23.815847
+      capacity: 450.34897
+      firePower: 11.214567
+      bulletSpeed: 10.200001
+      fireRate: 8.667299
+      sustainedDps: 48.600006
+      rammingPower: 15
+      healthCap: 316.5448
+      healthRegen: 10.022314
+      energyCap: 243.56248
+      energyRegen: 36.854046
+      moveSpeed: 5.563447
+      turnSpeed: 14.182
+      gemCap: 330.26172
+      peopleCap: 120.08724
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_38
+    upgradeTreeShipName: Meteor Mantis 28
+    prefab: {fileID: 1401963720915520331, guid: 3033eb254196c5d4caef859858126f21, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6fbb6a511a885b1499d53c3fc03a75a8, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6fbb6a511a885b1499d53c3fc03a75a8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: adb27d6437ded7448bd154efa68d6635, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 749778b2dea285045b7c5f29d593b839, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 88b68fb9760d77045ad826c87c5d8c92, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 77eae04e75b92f54ca1a2765ec5d5122, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6fbb6a511a885b1499d53c3fc03a75a8, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6fbb6a511a885b1499d53c3fc03a75a8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: adb27d6437ded7448bd154efa68d6635, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 749778b2dea285045b7c5f29d593b839, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 88b68fb9760d77045ad826c87c5d8c92, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 77eae04e75b92f54ca1a2765ec5d5122, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 439.84122
+    powerScoreAtMaxLevel: 2276.7754
+    powerScoreBreakdown:
+      offense: 59.331257
+      defense: 89.218185
+      energy: 117.23049
+      mobility: 22.277401
+      capacity: 177.98553
+      firePower: 6.467281
+      bulletSpeed: 10.200001
+      fireRate: 8.349722
+      sustainedDps: 26.999998
+      rammingPower: 10.752254
+      healthCap: 86.48009
+      healthRegen: 2.7380981
+      energyCap: 103.104515
+      energyRegen: 14.125976
+      moveSpeed: 4.025
+      turnSpeed: 14.182
+      gemCap: 115.672714
+      peopleCap: 62.312824
+    powerScoreBreakdownAtShipLevel:
+      offense: 86.90792
+      defense: 362.2576
+      energy: 268.86865
+      mobility: 22.3774
+      capacity: 546.1342
+      firePower: 11.641106
+      bulletSpeed: 10.200001
+      fireRate: 8.349722
+      sustainedDps: 48.6
+      rammingPower: 24.58709
+      healthCap: 351.13995
+      healthRegen: 11.11765
+      energyCap: 231.57417
+      energyRegen: 37.29448
+      moveSpeed: 4.125
+      turnSpeed: 14.182
+      gemCap: 394.4668
+      peopleCap: 151.66742
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_21
+    upgradeTreeShipName: Meteor Mantis 7
+    prefab: {fileID: 4545491441829712224, guid: ba6416acc7a5cb7439753b68d25dcdc2, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 2987aa664333e6d4b9d33fe4d5419d6a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2987aa664333e6d4b9d33fe4d5419d6a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 30486792276dc744cbae8f2fef85c084, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c640eff879c5a4846bf398242f8018ed, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 35b7a7c94253f7f43ad1408eeb705055, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4b21a6ece7a85684fb18d2cfeb73c5c2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2987aa664333e6d4b9d33fe4d5419d6a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 2987aa664333e6d4b9d33fe4d5419d6a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 30486792276dc744cbae8f2fef85c084, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: c640eff879c5a4846bf398242f8018ed, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 35b7a7c94253f7f43ad1408eeb705055, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4b21a6ece7a85684fb18d2cfeb73c5c2, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 442.50824
+    powerScoreAtMaxLevel: 2065.0615
+    powerScoreBreakdown:
+      offense: 55.01429
+      defense: 76.25
+      energy: 102.754776
+      mobility: 95.93515
+      capacity: 139.2132
       firePower: 7.8384604
       bulletSpeed: 10.200001
       fireRate: 6.889107
       sustainedDps: 26.999996
-      rammingPower: 3.7288485
-      healthCap: 73.38571
+      rammingPower: 6.524722
+      healthCap: 73.9099
       healthRegen: 2.3401058
-      energyCap: 76.96998
-      energyRegen: 7.65666
-      moveSpeed: 3.8666134
-      turnSpeed: 121.87795
-      gemCap: 62.810062
-      peopleCap: 33.629482
+      energyCap: 92.033424
+      energyRegen: 10.72135
+      moveSpeed: 3.1009474
+      turnSpeed: 88.7638
+      gemCap: 91.85663
+      peopleCap: 47.35657
     powerScoreBreakdownAtShipLevel:
-      offense: 64.14926
-      defense: 249.93173
-      energy: 175.37862
-      mobility: 171.27518
-      capacity: 229.63033
-      firePower: 12.541537
+      offense: 77.29245
+      defense: 310.1324
+      energy: 242.60828
+      mobility: 128.36603
+      capacity: 428.5703
+      firePower: 14.109229
       bulletSpeed: 10.200001
       fireRate: 6.889107
-      sustainedDps: 43.199997
-      rammingPower: 6.518619
-      healthCap: 242.20825
-      healthRegen: 7.7234764
-      energyCap: 158.53397
-      energyRegen: 16.844652
-      moveSpeed: 3.9814634
-      turnSpeed: 164.8937
-      gemCap: 165.8145
-      peopleCap: 63.815826
-    componentMass: 16.292568
+      sustainedDps: 48.6
+      rammingPower: 13.96411
+      healthCap: 300.61444
+      healthRegen: 9.517933
+      energyCap: 213.90442
+      energyRegen: 28.703865
+      moveSpeed: 3.2540803
+      turnSpeed: 121.04155
+      gemCap: 313.02295
+      peopleCap: 115.54737
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_18
-    upgradeTreeShipName: Cinder
-    prefab: {fileID: 8810885618950878329, guid: fc782e22d6e6f4f4d9e24364635e4a77, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 67b3a036ba79e2a42b42423de9bf38e4, type: 3}
+  - chassisId: MeteorMantis_22
+    upgradeTreeShipName: Meteor Mantis 8
+    prefab: {fileID: 5259669648767954279, guid: a9c530876f951e04687d83f7473a5258, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 99cdbee81938088488b71f3a72813618, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 67b3a036ba79e2a42b42423de9bf38e4, type: 3}
+      sprite: {fileID: 21300000, guid: 99cdbee81938088488b71f3a72813618, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 201e422eda472e54980553291ad354df, type: 3}
+      sprite: {fileID: 21300000, guid: 33fa83b61a5b15b47bb55d00ec30fc41, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: cf4d6fd7dd5201a458f5ec5e310ef638, type: 3}
+      sprite: {fileID: 21300000, guid: cf96b0cf7b47fca44b7a8cfb7bf606cf, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 1b316cd6a7965d24793c269f1652f14f, type: 3}
+      sprite: {fileID: 21300000, guid: 868b8d1a61a7b144893ef4d6afadc5ce, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: efd6b17e2de596549b339d7621914707, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 67b3a036ba79e2a42b42423de9bf38e4, type: 3}
+      sprite: {fileID: 21300000, guid: 76efec520f613ca4c9bf04e170338082, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 99cdbee81938088488b71f3a72813618, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 67b3a036ba79e2a42b42423de9bf38e4, type: 3}
+      sprite: {fileID: 21300000, guid: 99cdbee81938088488b71f3a72813618, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 201e422eda472e54980553291ad354df, type: 3}
+      sprite: {fileID: 21300000, guid: 33fa83b61a5b15b47bb55d00ec30fc41, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: cf4d6fd7dd5201a458f5ec5e310ef638, type: 3}
+      sprite: {fileID: 21300000, guid: cf96b0cf7b47fca44b7a8cfb7bf606cf, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 1b316cd6a7965d24793c269f1652f14f, type: 3}
+      sprite: {fileID: 21300000, guid: 868b8d1a61a7b144893ef4d6afadc5ce, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: efd6b17e2de596549b339d7621914707, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 388.2385
-    powerScoreAtMaxLevel: 1598.1296
+      sprite: {fileID: 21300000, guid: 76efec520f613ca4c9bf04e170338082, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 454.61816
+    powerScoreAtMaxLevel: 2260.0305
     powerScoreBreakdown:
-      offense: 60.53083
-      defense: 84.79054
-      energy: 129
-      mobility: 20.075
-      capacity: 119.947945
+      offense: 71.34278
+      defense: 80.09958
+      energy: 162.01353
+      mobility: 21.055073
+      capacity: 154.47183
+      firePower: 14.637795
+      bulletSpeed: 10.200001
+      fireRate: 14.756321
+      sustainedDps: 54.000004
+      rammingPower: 8.186661
+      healthCap: 77.64133
+      healthRegen: 2.4582481
+      energyCap: 149.90283
+      energyRegen: 12.110703
+      moveSpeed: 2.8026726
+      turnSpeed: 14.182
+      gemCap: 101.73062
+      peopleCap: 52.74122
+    powerScoreBreakdownAtShipLevel:
+      offense: 100.965836
+      defense: 315.10266
+      energy: 383.60712
+      mobility: 21.193478
+      capacity: 451.72968
+      firePower: 26.348032
+      bulletSpeed: 10.200001
+      fireRate: 14.756321
+      sustainedDps: 97.200005
+      rammingPower: 17.53148
+      healthCap: 305.4322
+      healthRegen: 9.670472
+      energyCap: 349.98276
+      energyRegen: 33.624355
+      moveSpeed: 2.9410765
+      turnSpeed: 14.182
+      gemCap: 331.43585
+      peopleCap: 120.293816
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_35
+    upgradeTreeShipName: Meteor Mantis 25
+    prefab: {fileID: 6964834858916671217, guid: 48cf4b0821b4f7748821410a2f5f2be9, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 9d03bd122c56d224f895b5f40f7910d0, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9d03bd122c56d224f895b5f40f7910d0, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c3e991738c023774794b89a3590b804f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 9a550e810e5c76749b4aa456efa46993, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: b18084d6ae93f004ba9dc7d2fa9f884f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 192bd176319281e4196249754cf20af4, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9d03bd122c56d224f895b5f40f7910d0, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9d03bd122c56d224f895b5f40f7910d0, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c3e991738c023774794b89a3590b804f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 9a550e810e5c76749b4aa456efa46993, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: b18084d6ae93f004ba9dc7d2fa9f884f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 192bd176319281e4196249754cf20af4, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 460.72186
+    powerScoreAtMaxLevel: 2281.902
+    powerScoreBreakdown:
+      offense: 63.623074
+      defense: 61.01605
+      energy: 125.23249
+      mobility: 118.07591
+      capacity: 126.04901
+      firePower: 10.729998
+      bulletSpeed: 10.200001
+      fireRate: 11.66774
+      sustainedDps: 40.5
+      rammingPower: 7.463336
+      healthCap: 59.14347
+      healthRegen: 1.8725768
+      energyCap: 115.44421
+      energyRegen: 9.788286
+      moveSpeed: 2.920363
+      turnSpeed: 111.08515
+      gemCap: 81.05509
+      peopleCap: 44.993923
+    powerScoreBreakdownAtShipLevel:
+      offense: 97.37975
+      defense: 285.04544
+      energy: 325.12933
+      mobility: 167.09239
+      capacity: 437.29858
+      firePower: 21.459995
+      bulletSpeed: 10.200001
+      fireRate: 11.66774
+      sustainedDps: 81
+      rammingPower: 19.780016
+      healthCap: 276.29742
+      healthRegen: 8.748018
+      energyCap: 296.69928
+      energyRegen: 28.430061
+      moveSpeed: 3.0110574
+      turnSpeed: 160.01094
+      gemCap: 313.6669
+      peopleCap: 123.6317
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_06
+    upgradeTreeShipName: Meteor Mantis 3
+    prefab: {fileID: 8810885618950878329, guid: d63aa7d9a99b3a74393b9924ea28ca3e, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: e1f23d0facf6853469256fb416f99b55, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: e1f23d0facf6853469256fb416f99b55, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c68d814a883ffda459fd9a1a9224dff5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6ffc6aaf1ae60b8458a2cc3ba3993b5a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e67b90b4f47e06e4ab287ccb7aabc525, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 212378e21a186df4f9e43c8afdb86103, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: e1f23d0facf6853469256fb416f99b55, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: e1f23d0facf6853469256fb416f99b55, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: c68d814a883ffda459fd9a1a9224dff5, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 6ffc6aaf1ae60b8458a2cc3ba3993b5a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e67b90b4f47e06e4ab287ccb7aabc525, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 212378e21a186df4f9e43c8afdb86103, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 455.93195
+    powerScoreAtMaxLevel: 2707.3416
+    powerScoreBreakdown:
+      offense: 65.62242
+      defense: 85.37747
+      energy: 148.40692
+      mobility: 22.3274
+      capacity: 162.46059
       firePower: 14.668729
       bulletSpeed: 10.200001
       fireRate: 8.910673
       sustainedDps: 40.5
-      rammingPower: 4.7514257
-      healthCap: 82.17032
+      rammingPower: 8.281016
+      healthCap: 82.75725
       healthRegen: 2.6202273
-      energyCap: 117
-      energyRegen: 12
-      moveSpeed: 5.0750003
-      turnSpeed: 12.599999
-      gemCap: 76.65668
-      peopleCap: 43.291267
+      energyCap: 133.91653
+      energyRegen: 14.490386
+      moveSpeed: 4.0750003
+      turnSpeed: 14.182
+      gemCap: 106.29116
+      peopleCap: 56.16943
     powerScoreBreakdownAtShipLevel:
-      offense: 78.58982
-      defense: 273.79184
-      energy: 282
-      mobility: 20.3
-      capacity: 264.54285
-      firePower: 23.469965
+      offense: 101.86033
+      defense: 402.56015
+      energy: 408.63055
+      mobility: 22.7024
+      capacity: 561.0154
+      firePower: 29.337458
       bulletSpeed: 10.200001
       fireRate: 8.910673
-      sustainedDps: 64.8
-      rammingPower: 8.009179
-      healthCap: 265.33102
-      healthRegen: 8.460813
-      energyCap: 252
-      energyRegen: 30
-      moveSpeed: 5.2999997
-      turnSpeed: 12.599999
-      gemCap: 187.56416
-      peopleCap: 76.9787
-    componentMass: 18.63621
+      sustainedDps: 81
+      rammingPower: 19.140196
+      healthCap: 390.20563
+      healthRegen: 12.354534
+      energyCap: 363.3439
+      energyRegen: 45.28666
+      moveSpeed: 4.4500003
+      turnSpeed: 14.182
+      gemCap: 409.30945
+      peopleCap: 151.70596
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_11
-    upgradeTreeShipName: Blazewing
-    prefab: {fileID: 3028100247762755984, guid: df102d12bcd9f9446b47075d61fd9c32, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ed4c06a4d1c868248be090c262ac5cd8, type: 3}
+  - chassisId: MeteorMantis_24
+    upgradeTreeShipName: Meteor Mantis 11
+    prefab: {fileID: 3028100247762755984, guid: 0776273998b99b0458cd5351b47e059d, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 4a008b5ffe791044d82dfa356392495e, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ed4c06a4d1c868248be090c262ac5cd8, type: 3}
+      sprite: {fileID: 21300000, guid: 4a008b5ffe791044d82dfa356392495e, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: fdb3591b160a0dc439254849300947e5, type: 3}
+      sprite: {fileID: 21300000, guid: 18c7d04086798004f95ab4350875c6d5, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 151e694de4a17a84a865c2ffb2c63d4b, type: 3}
+      sprite: {fileID: 21300000, guid: e23701d0df3d39144af5210a5b8da572, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 5d6f33c2b3516614c82016d639f7c471, type: 3}
+      sprite: {fileID: 21300000, guid: 529f819d371202d4d807110564e8d361, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 66a73ac40b888e040811d89e7ec1b640, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ed4c06a4d1c868248be090c262ac5cd8, type: 3}
+      sprite: {fileID: 21300000, guid: fceb0b697f40a6b4d993216daab4e712, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4a008b5ffe791044d82dfa356392495e, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: ed4c06a4d1c868248be090c262ac5cd8, type: 3}
+      sprite: {fileID: 21300000, guid: 4a008b5ffe791044d82dfa356392495e, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: fdb3591b160a0dc439254849300947e5, type: 3}
+      sprite: {fileID: 21300000, guid: 18c7d04086798004f95ab4350875c6d5, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 151e694de4a17a84a865c2ffb2c63d4b, type: 3}
+      sprite: {fileID: 21300000, guid: e23701d0df3d39144af5210a5b8da572, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 5d6f33c2b3516614c82016d639f7c471, type: 3}
+      sprite: {fileID: 21300000, guid: 529f819d371202d4d807110564e8d361, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 66a73ac40b888e040811d89e7ec1b640, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 513.7278
-    powerScoreAtMaxLevel: 1817.564
+      sprite: {fileID: 21300000, guid: fceb0b697f40a6b4d993216daab4e712, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 550.93115
+    powerScoreAtMaxLevel: 2967.6086
     powerScoreBreakdown:
-      offense: 53.1666
-      defense: 90.92707
-      energy: 91.5728
-      mobility: 161.30011
-      capacity: 142.46219
+      offense: 59.51476
+      defense: 91.55648
+      energy: 121.903534
+      mobility: 120.22636
+      capacity: 184.1152
       firePower: 7.062188
       bulletSpeed: 10.200001
       fireRate: 7.6463556
       sustainedDps: 27.000002
-      rammingPower: 6.258054
-      healthCap: 88.11721
+      rammingPower: 11.044214
+      healthCap: 88.74662
       healthRegen: 2.8098598
-      energyCap: 82.179596
-      energyRegen: 9.3932
-      moveSpeed: 5.9001036
-      turnSpeed: 153
-      gemCap: 90.285324
-      peopleCap: 52.176857
+      energyCap: 106.91973
+      energyRegen: 14.9838
+      moveSpeed: 4.7259536
+      turnSpeed: 111.43
+      gemCap: 119.27509
+      peopleCap: 64.84012
     powerScoreBreakdownAtShipLevel:
-      offense: 68.93103
-      defense: 298.79318
-      energy: 173.7524
-      mobility: 215.38817
-      capacity: 339.22144
-      firePower: 11.2995
+      offense: 95.71066
+      defense: 440.39816
+      energy: 310.2395
+      mobility: 171.02313
+      capacity: 665.3124
+      firePower: 14.124376
       bulletSpeed: 10.200001
       fireRate: 7.6463556
-      sustainedDps: 43.2
-      rammingPower: 11.78517
-      healthCap: 289.55978
-      healthRegen: 9.233411
-      energyCap: 157.3143
-      energyRegen: 16.438099
-      moveSpeed: 5.988165
-      turnSpeed: 207
-      gemCap: 236.82764
-      peopleCap: 102.39378
-    componentMass: 17.944273
+      sustainedDps: 54.000004
+      rammingPower: 29.467934
+      healthCap: 426.8824
+      healthRegen: 13.515778
+      energyCap: 267.25018
+      energyRegen: 42.989315
+      moveSpeed: 4.8727226
+      turnSpeed: 162.08
+      gemCap: 478.46112
+      peopleCap: 186.85127
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_11B
-    upgradeTreeShipName: Emberclaw
-    prefab: {fileID: 3028100247762755984, guid: df102d12bcd9f9446b47075d61fd9c32, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 83d3ef0ee4c174846b162a409c512e36, type: 3}
+  - chassisId: MeteorMantis_25
+    upgradeTreeShipName: Meteor Mantis 12
+    prefab: {fileID: 8784030506752188957, guid: 9322dc161eafb204cbf8796ce49ffeb7, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 81a81d8bf8fb362449ebf10afd525a76, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 83d3ef0ee4c174846b162a409c512e36, type: 3}
+      sprite: {fileID: 21300000, guid: 81a81d8bf8fb362449ebf10afd525a76, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 753a4bba47f51fb4f815ac5e4169b69d, type: 3}
+      sprite: {fileID: 21300000, guid: 286d2e088dfef8944a1b3a480dfa50d9, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 130eb32b73e4117488c384d003975a6c, type: 3}
+      sprite: {fileID: 21300000, guid: 88c867ee9dfa8d941924c3aca5627567, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 1c45b64719e3f6d4c84b236593479a8b, type: 3}
+      sprite: {fileID: 21300000, guid: 1afe82e09bb5abd448a11d290236f56d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 4a4527ca4093c5245bab06295d878d40, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 83d3ef0ee4c174846b162a409c512e36, type: 3}
+      sprite: {fileID: 21300000, guid: 5534dac653cac1042a081249c5932786, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 81a81d8bf8fb362449ebf10afd525a76, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 83d3ef0ee4c174846b162a409c512e36, type: 3}
+      sprite: {fileID: 21300000, guid: 81a81d8bf8fb362449ebf10afd525a76, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 753a4bba47f51fb4f815ac5e4169b69d, type: 3}
+      sprite: {fileID: 21300000, guid: 286d2e088dfef8944a1b3a480dfa50d9, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 130eb32b73e4117488c384d003975a6c, type: 3}
+      sprite: {fileID: 21300000, guid: 88c867ee9dfa8d941924c3aca5627567, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 1c45b64719e3f6d4c84b236593479a8b, type: 3}
+      sprite: {fileID: 21300000, guid: 1afe82e09bb5abd448a11d290236f56d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 4a4527ca4093c5245bab06295d878d40, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 513.7278
-    powerScoreAtMaxLevel: 2189.967
+      sprite: {fileID: 21300000, guid: 5534dac653cac1042a081249c5932786, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 533.3319
+    powerScoreAtMaxLevel: 3221.3481
     powerScoreBreakdown:
-      offense: 53.1666
-      defense: 90.92707
-      energy: 91.5728
-      mobility: 161.30011
-      capacity: 142.46219
-      firePower: 7.062188
-      bulletSpeed: 10.200001
-      fireRate: 7.6463556
-      sustainedDps: 27.000002
-      rammingPower: 6.258054
-      healthCap: 88.11721
-      healthRegen: 2.8098598
-      energyCap: 82.179596
-      energyRegen: 9.3932
-      moveSpeed: 5.9001036
-      turnSpeed: 153
-      gemCap: 90.285324
-      peopleCap: 52.176857
-    powerScoreBreakdownAtShipLevel:
-      offense: 74.18584
-      defense: 368.08188
-      energy: 201.1456
-      mobility: 233.41751
-      capacity: 404.80786
-      firePower: 12.711939
-      bulletSpeed: 10.200001
-      fireRate: 7.6463556
-      sustainedDps: 48.600002
-      rammingPower: 13.6275425
-      healthCap: 356.70728
-      healthRegen: 11.374595
-      energyCap: 182.35919
-      energyRegen: 18.7864
-      moveSpeed: 6.0175185
-      turnSpeed: 225
-      gemCap: 285.67508
-      peopleCap: 119.13277
-    componentMass: 17.944273
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_15
-    upgradeTreeShipName: Sparkmantis
-    prefab: {fileID: 8784030506752188957, guid: 9f5c0d446f566774b8a7fe5ff37c6bb3, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 70d86a7c4adf74a41b97ba170da4b800, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 70d86a7c4adf74a41b97ba170da4b800, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3bd2544dc14d5104588f939294b9b220, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 50f1250aabc2b5443bfcc10b41f8ae2a, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: ec00669244949e1439b027a848f8cccb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: ee1cec4bc94c36b4a8666abf816a3398, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 70d86a7c4adf74a41b97ba170da4b800, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 70d86a7c4adf74a41b97ba170da4b800, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3bd2544dc14d5104588f939294b9b220, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 50f1250aabc2b5443bfcc10b41f8ae2a, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: ec00669244949e1439b027a848f8cccb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: ee1cec4bc94c36b4a8666abf816a3398, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 491.31058
-    powerScoreAtMaxLevel: 2224.1245
-    powerScoreBreakdown:
-      offense: 43.55336
-      defense: 107.59993
-      energy: 82.24813
-      mobility: 175.36395
-      capacity: 104.79855
+      offense: 48.11536
+      defense: 108.34476
+      energy: 96.25664
+      mobility: 131.02356
+      capacity: 178.07736
       firePower: 3.5426333
       bulletSpeed: 10.200001
       fireRate: 3.8107247
       sustainedDps: 13.499999
-      rammingPower: 4
-      healthCap: 104.27484
+      rammingPower: 7
+      healthCap: 105.01967
       healthRegen: 3.3250902
-      energyCap: 68.4361
-      energyRegen: 13.812034
-      moveSpeed: 5.955339
-      turnSpeed: 167.00862
-      gemCap: 68.303444
-      peopleCap: 36.495106
+      energyCap: 81.33067
+      energyRegen: 14.925966
+      moveSpeed: 4.781189
+      turnSpeed: 122.171974
+      gemCap: 120.293976
+      peopleCap: 57.783382
     powerScoreBreakdownAtShipLevel:
-      offense: 58.387466
-      defense: 462.15637
-      energy: 226.52228
-      mobility: 242.79134
-      capacity: 295.99124
-      firePower: 6.37674
+      offense: 72.36799
+      defense: 554.60815
+      energy: 275.56262
+      mobility: 178.64178
+      capacity: 710.89703
+      firePower: 7.0852666
       bulletSpeed: 10.200001
       fireRate: 3.8107247
-      sustainedDps: 24.300001
+      sustainedDps: 26.999998
+      rammingPower: 17
+      healthCap: 537.5873
+      healthRegen: 17.020874
+      energyCap: 228.14355
+      energyRegen: 47.41907
+      moveSpeed: 5.2041354
+      turnSpeed: 169.36725
+      gemCap: 525.5149
+      peopleCap: 185.38214
+    lockedInUpgradeTree: 0
+  - chassisId: MeteorMantis_29
+    upgradeTreeShipName: Meteor Mantis 19
+    prefab: {fileID: 8650862563062481924, guid: 4e15942e4bb742c4bb78d9a544a19184, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1fb697806e21d944eb85bf5c73f360a2, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1fb697806e21d944eb85bf5c73f360a2, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 7f9982347bccc3e42b6be47cd11434ae, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 672651cee1ea3654c88ae95c8235189a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e52416d3da98aff47a727e2883746392, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 05d0acbb44b472c468ff4083f6ddfea7, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1fb697806e21d944eb85bf5c73f360a2, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 1fb697806e21d944eb85bf5c73f360a2, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 7f9982347bccc3e42b6be47cd11434ae, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 672651cee1ea3654c88ae95c8235189a, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: e52416d3da98aff47a727e2883746392, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 05d0acbb44b472c468ff4083f6ddfea7, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 577.68304
+    powerScoreAtMaxLevel: 3192.2234
+    powerScoreBreakdown:
+      offense: 56.762
+      defense: 103.231094
+      energy: 136.94972
+      mobility: 122.36816
+      capacity: 182.00446
+      firePower: 9
+      bulletSpeed: 10.200001
+      fireRate: 6
+      sustainedDps: 27.000002
       rammingPower: 8
-      healthCap: 447.87466
-      healthRegen: 14.281718
-      energyCap: 185.64171
-      energyRegen: 40.88057
-      moveSpeed: 6.2936954
-      turnSpeed: 234.09764
-      gemCap: 216.18289
-      peopleCap: 79.80834
-    componentMass: 25.48289
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_19
-    upgradeTreeShipName: Meteorite
-    prefab: {fileID: 8650862563062481924, guid: 655d44976c189db4ca2a8accd7f805eb, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 81d293c9a4107bb43be84097e291b7f5, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 81d293c9a4107bb43be84097e291b7f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 27a5b0f3d15bd624390d5de7dc331990, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 75d93df109535cd4c8308caf7e6edbc7, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: dcbb8f9ba3cb2414bbdfda444c73ae99, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 475b60cce144a274987f61ec1ee1f44a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 81d293c9a4107bb43be84097e291b7f5, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 81d293c9a4107bb43be84097e291b7f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 27a5b0f3d15bd624390d5de7dc331990, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 75d93df109535cd4c8308caf7e6edbc7, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: dcbb8f9ba3cb2414bbdfda444c73ae99, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 475b60cce144a274987f61ec1ee1f44a, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 559.41974
-    powerScoreAtMaxLevel: 2482.3267
-    powerScoreBreakdown:
-      offense: 51.7
-      defense: 102.52143
-      energy: 108.6008
-      mobility: 163.97403
-      capacity: 151.00446
-      firePower: 9
-      bulletSpeed: 10.200001
-      fireRate: 6
-      sustainedDps: 27.000002
-      rammingPower: 4.5
-      healthCap: 99.35328
+      healthCap: 100.06294
       healthRegen: 3.1681528
-      energyCap: 94.9506
-      energyRegen: 13.6502
-      moveSpeed: 8.574032
-      turnSpeed: 153
-      gemCap: 103.08755
-      peopleCap: 47.916904
+      energyCap: 118.15322
+      energyRegen: 18.7965
+      moveSpeed: 6.867757
+      turnSpeed: 111.43
+      gemCap: 124.08755
+      peopleCap: 57.916904
     powerScoreBreakdownAtShipLevel:
-      offense: 72.9
-      defense: 417.4519
-      energy: 235.2016
-      mobility: 236.14465
-      capacity: 467.78064
-      firePower: 16.2
+      offense: 91.472
+      defense: 499.61917
+      energy: 352.8375
+      mobility: 173.23145
+      capacity: 677.9747
+      firePower: 18
       bulletSpeed: 10.200001
       fireRate: 6
-      sustainedDps: 48.600002
-      rammingPower: 10.5
-      healthCap: 404.55167
-      healthRegen: 12.900244
-      energyCap: 207.9012
-      energyRegen: 27.3004
-      moveSpeed: 8.744659
-      turnSpeed: 225
-      gemCap: 350.61
-      peopleCap: 117.17065
-    componentMass: 19.019709
+      sustainedDps: 54.000004
+      rammingPower: 23
+      healthCap: 484.28592
+      healthRegen: 15.333265
+      energyCap: 298.8459
+      energyRegen: 53.9916
+      moveSpeed: 7.0810413
+      turnSpeed: 162.08
+      gemCap: 508.4906
+      peopleCap: 169.48407
     lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_08
-    upgradeTreeShipName: Afterglow
-    prefab: {fileID: 1719554714338871770, guid: 3c2d7306d6eadec4fa1b4b2dd0ecc72d, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c75607c1bcd62a14297e203f7b74fe25, type: 3}
+  - chassisId: MeteorMantis_03
+    upgradeTreeShipName: Meteor Mantis 2
+    prefab: {fileID: 597609249123281421, guid: 5b3f50a67f425c54baae09a3858d946d, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 24f7bae0ef8bee747adfb71f3f5bcd3d, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c75607c1bcd62a14297e203f7b74fe25, type: 3}
+      sprite: {fileID: 21300000, guid: 24f7bae0ef8bee747adfb71f3f5bcd3d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: bd6e10771a8f2574c8ee0b52894d23e6, type: 3}
+      sprite: {fileID: 21300000, guid: c24ff184b33f21d469942012cc6b2495, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 398daea6d803d1d419fee5befc826cec, type: 3}
+      sprite: {fileID: 21300000, guid: 02ee5f57a0f4daf43b039dfe1692a919, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: eb200e632aa3135429e8f74cc2078e84, type: 3}
+      sprite: {fileID: 21300000, guid: 3fdd5b1f71dff294abdfb91fe1825066, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 1d806d6a52d333b43939419f0319d6f2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c75607c1bcd62a14297e203f7b74fe25, type: 3}
+      sprite: {fileID: 21300000, guid: f9b4cff584725cb439652e17c9fae8e8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 24f7bae0ef8bee747adfb71f3f5bcd3d, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: c75607c1bcd62a14297e203f7b74fe25, type: 3}
+      sprite: {fileID: 21300000, guid: 24f7bae0ef8bee747adfb71f3f5bcd3d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: bd6e10771a8f2574c8ee0b52894d23e6, type: 3}
+      sprite: {fileID: 21300000, guid: c24ff184b33f21d469942012cc6b2495, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 398daea6d803d1d419fee5befc826cec, type: 3}
+      sprite: {fileID: 21300000, guid: 02ee5f57a0f4daf43b039dfe1692a919, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: eb200e632aa3135429e8f74cc2078e84, type: 3}
+      sprite: {fileID: 21300000, guid: 3fdd5b1f71dff294abdfb91fe1825066, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 1d806d6a52d333b43939419f0319d6f2, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 495.8529
-    powerScoreAtMaxLevel: 2083.0413
+      sprite: {fileID: 21300000, guid: f9b4cff584725cb439652e17c9fae8e8, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 591.7107
+    powerScoreAtMaxLevel: 3424.4768
     powerScoreBreakdown:
-      offense: 51.147987
-      defense: 71.875336
-      energy: 99.53716
-      mobility: 195.6933
-      capacity: 98.54368
-      firePower: 9
-      bulletSpeed: 10.200001
-      fireRate: 6
-      sustainedDps: 27.000002
-      rammingPower: 3.9479885
-      healthCap: 69.65422
-      healthRegen: 2.2211168
-      energyCap: 88.15287
-      energyRegen: 11.384291
-      moveSpeed: 5.7490664
-      turnSpeed: 187.54424
-      gemCap: 62.95977
-      peopleCap: 35.583908
-    powerScoreBreakdownAtShipLevel:
-      offense: 70.139946
-      defense: 286.5667
-      energy: 244.3966
-      mobility: 353.85297
-      capacity: 260.71838
-      firePower: 16.2
-      bulletSpeed: 10.200001
-      fireRate: 6
-      sustainedDps: 48.600002
-      rammingPower: 7.7399426
-      healthCap: 277.71112
-      healthRegen: 8.855583
-      energyCap: 214.79745
-      energyRegen: 29.599155
-      moveSpeed: 5.9767523
-      turnSpeed: 345.47623
-      gemCap: 186.79886
-      peopleCap: 73.91954
-    componentMass: 19.51114
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_20
-    upgradeTreeShipName: Stonefall
-    prefab: {fileID: 597609249123281421, guid: da9e1418200dd604288d611a6dc25bed, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 3c84adf331bfbb643914fc054a00457b, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 3c84adf331bfbb643914fc054a00457b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5f594ffaf31b8ab4691e6f1df03e40c7, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a0500b90d1c385e4fad74636d508de26, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 448e67c55966e464aa3821732d13c73a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2c2438410b9c7704c82159a441602185, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3c84adf331bfbb643914fc054a00457b, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 3c84adf331bfbb643914fc054a00457b, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 5f594ffaf31b8ab4691e6f1df03e40c7, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a0500b90d1c385e4fad74636d508de26, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 448e67c55966e464aa3821732d13c73a, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 2c2438410b9c7704c82159a441602185, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 574.8482
-    powerScoreAtMaxLevel: 2686.3843
-    powerScoreBreakdown:
-      offense: 50.99582
-      defense: 113.228
-      energy: 101.353004
-      mobility: 176.18105
-      capacity: 153.25856
+      offense: 55.55782
+      defense: 114.01178
+      energy: 128.7997
+      mobility: 131.07574
+      capacity: 184.69388
       firePower: 8.25175
       bulletSpeed: 10.200001
       fireRate: 6.5440674
       sustainedDps: 27.000004
-      rammingPower: 4
-      healthCap: 109.72899
+      rammingPower: 7
+      healthCap: 110.51277
       healthRegen: 3.4990113
-      energyCap: 89.514755
-      energyRegen: 11.83825
-      moveSpeed: 5.978317
-      turnSpeed: 167.80273
-      gemCap: 107.07104
-      peopleCap: 46.187527
+      energyCap: 111.71022
+      energyRegen: 17.089481
+      moveSpeed: 4.794492
+      turnSpeed: 122.21085
+      gemCap: 128.5788
+      peopleCap: 56.115078
     powerScoreBreakdownAtShipLevel:
-      offense: 69.59722
-      defense: 472.59457
-      energy: 249.1178
-      mobility: 255.38382
-      capacity: 480.13052
-      firePower: 14.85315
+      offense: 84.51957
+      defense: 566.3294
+      energy: 363.74094
+      mobility: 186.92209
+      capacity: 699.8915
+      firePower: 16.5035
       bulletSpeed: 10.200001
       fireRate: 6.5440674
-      sustainedDps: 48.600006
-      rammingPower: 8
-      healthCap: 457.9903
-      healthRegen: 14.60428
-      energyCap: 218.33835
-      energyRegen: 30.77945
-      moveSpeed: 6.2150817
-      turnSpeed: 246.76874
-      gemCap: 371.247
-      peopleCap: 108.88351
-    componentMass: 21.383373
-    lockedInUpgradeTree: 0
-  - chassisId: MeteorMantis_12
-    upgradeTreeShipName: Slashorbit
-    prefab: {fileID: 6808959216903272185, guid: bd5bfabbc609e9c4b9798e5d5d4fc7f9, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: ca3906e0bdb03fb42be3078a1cc6e9a9, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ca3906e0bdb03fb42be3078a1cc6e9a9, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 82f10047c003de34ba7a11b1d0aaa60b, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5d3bfef4f4cbde949b88ae431189765c, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 066048a18d915c84d9e8f871269b7140, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: b39a74aef9bf9c941ad8d885532a4dfd, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: ca3906e0bdb03fb42be3078a1cc6e9a9, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: ca3906e0bdb03fb42be3078a1cc6e9a9, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 82f10047c003de34ba7a11b1d0aaa60b, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5d3bfef4f4cbde949b88ae431189765c, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 066048a18d915c84d9e8f871269b7140, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: b39a74aef9bf9c941ad8d885532a4dfd, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 550.06757
-    powerScoreAtMaxLevel: 2546.9924
-    powerScoreBreakdown:
-      offense: 50.746655
-      defense: 67.72481
-      energy: 99.418
-      mobility: 251.66748
-      capacity: 101.09489
-      firePower: 8.27446
-      bulletSpeed: 10.200001
-      fireRate: 6.526106
-      sustainedDps: 27.000002
-      rammingPower: 3.7460876
-      healthCap: 65.63195
-      healthRegen: 2.0928557
-      energyCap: 88.0635
-      energyRegen: 11.3545
-      moveSpeed: 5.734022
-      turnSpeed: 243.53346
-      gemCap: 65.99751
-      peopleCap: 35.097374
-    powerScoreBreakdownAtShipLevel:
-      offense: 73.03629
-      defense: 320.93423
-      energy: 280.254
-      mobility: 474.61807
-      capacity: 320.3659
-      firePower: 16.54892
-      bulletSpeed: 10.200001
-      fireRate: 6.526106
-      sustainedDps: 54.000004
-      rammingPower: 7.7612696
-      healthCap: 311.0166
-      healthRegen: 9.917622
-      energyCap: 246.1905
-      energyRegen: 34.0635
-      moveSpeed: 6.017885
-      turnSpeed: 466.2002
-      gemCap: 237.88336
-      peopleCap: 82.48253
-    componentMass: 18.294838
+      sustainedDps: 54.000008
+      rammingPower: 17
+      healthCap: 548.9488
+      healthRegen: 17.380598
+      energyCap: 307.43323
+      energyRegen: 56.307705
+      moveSpeed: 5.0904474
+      turnSpeed: 177.76125
+      gemCap: 538.75446
+      peopleCap: 161.137
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red
@@ -2155,4 +2685,3 @@ MonoBehaviour:
     materials:
     - {fileID: 2100000, guid: 8ea3e544876702340b6f5bfd3cd6ce70, type: 2}
   upgradeCardDeck: {fileID: 0}
-  TotalComponentMass: 13.158913

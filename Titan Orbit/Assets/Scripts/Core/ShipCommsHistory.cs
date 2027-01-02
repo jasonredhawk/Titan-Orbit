@@ -6,374 +6,233 @@ using UnityEngine;
 namespace TitanOrbit.Core
 {
     /// <summary>
-    /// Client-only ring of recent sentences this player sent from the hold-S comms matrix.
-    /// <c>ShipCommsPanel</c> paints them as quick-select chips on the right rail. Not
-    /// networked — each machine only remembers what <b>this</b> player composed.
+    /// The player's own short list of sentences to say again, shown as the SEND AGAIN column of the
+    /// Comms Matrix.
     /// <para>
-    /// [UNITY] PlayerPrefs (a tiny local key/value store) keeps the list across matches
-    /// and app restarts. Domain Reload clears the in-memory list, then the next read
-    /// reloads the same saved string. MPPM (Multiplayer Play Mode) clones share one
-    /// registry — the compose panel suffixes the key so Player 2 does not overwrite
-    /// Player 1.
+    /// [TITAN-ORBIT] A sentence <b>keeps its number</b>. Sending it again does not move it, and a new
+    /// sentence takes the number that has gone unused the longest. That way "hold C and press 3" stays
+    /// the same sentence all match and fingers can learn it. A newest-first list would shuffle the
+    /// numbers after every message.
+    /// </para>
+    /// <para>
+    /// [UNITY] The words are saved in PlayerPrefs, a small key/value store on the player's own
+    /// machine, so the list is still there next match. Places on the map are not saved, because the
+    /// next match has a different map. Never sent over the network.
     /// </para>
     /// </summary>
     public static class ShipCommsHistory
     {
-        /// <summary>
-        /// [UNITY] PlayerPrefs key for the packed recent-sentence string. A missing key
-        /// means a first-time player with an empty RECENT column.
-        /// </summary>
+        /// <summary>[UNITY] PlayerPrefs key for the saved list.</summary>
         public const string HistoryPrefsKey = "TitanOrbit.ShipComms.History";
 
-        /// <summary>
-        /// Upper bound so a future taller matrix cannot spawn an unbounded chip list.
-        /// The compose panel binds a smaller capacity that fills the card.
-        /// </summary>
-        public const int HardMaxEntries = 48;
+        /// <summary>How many sentences are kept. One number key each, and few enough to read at a glance.</summary>
+        public const int Slots = 5;
 
         /// <summary>
-        /// Fallback slot count until the compose panel measures the card and calls
-        /// <see cref="BindCapacity"/>. Ten matches the original RECENT rail.
+        /// Format of the saved text. Raise it when the format or the word list changes, so an old save
+        /// is dropped instead of showing the wrong words. 2 = three words from the short word list.
         /// </summary>
-        public const int DefaultEntries = 10;
+        const int PersistVersion = 2;
 
-        /// <summary>Packed-string version. Bump this if the line format changes.</summary>
-        const int PersistVersion = 1;
-
-        /// <summary>One 1–5 keyword sentence stored as catalog indices.</summary>
+        /// <summary>One sentence of up to three words, plus the place it was about in this match.</summary>
         public struct Sentence
         {
-            /// <summary>Live keyword count (1–5).</summary>
+            /// <summary>How many words it has. 0 means this number is empty.</summary>
             public byte Count;
 
-            /// <summary>First keyword index.</summary>
+            /// <summary>First word, as a position in the word list.</summary>
             public byte K0;
 
-            /// <summary>Second keyword index. Ignored when <see cref="Count"/> is 1.</summary>
+            /// <summary>Second word.</summary>
             public byte K1;
 
-            /// <summary>Third keyword index. Ignored when <see cref="Count"/> is under 3.</summary>
+            /// <summary>Third word.</summary>
             public byte K2;
 
-            /// <summary>Fourth keyword index. Ignored when <see cref="Count"/> is under 4.</summary>
-            public byte K3;
+            /// <summary>True when the player clicked the map for "Here".</summary>
+            public bool HasPlace;
 
-            /// <summary>Fifth keyword index. Ignored when <see cref="Count"/> is under 5.</summary>
-            public byte K4;
+            /// <summary>That spot in the world.</summary>
+            public Vector3 Place;
 
-            /// <summary>1 when this sentence locked a minimap / Here world point.</summary>
-            public byte HasWaypoint;
+            /// <summary>Planet that was clicked, or 0 for an empty spot.</summary>
+            public int PlanetId;
 
-            /// <summary>World X of the remembered ping.</summary>
-            public float WaypointX;
+            /// <summary>Grows with every message, so the smallest number is the one unused the longest.</summary>
+            public int LastUsed;
 
-            /// <summary>World Z of the remembered ping.</summary>
-            public float WaypointZ;
-
-            /// <summary>True when both sentences use the same indices and the same ping.</summary>
-            public bool EqualsSentence(in Sentence other)
-            {
-                if (Count != other.Count
-                    || K0 != other.K0
-                    || K1 != other.K1
-                    || K2 != other.K2
-                    || K3 != other.K3
-                    || K4 != other.K4
-                    || HasWaypoint != other.HasWaypoint)
-                    return false;
-
-                if (HasWaypoint == 0)
-                    return true;
-
-                return Mathf.Abs(WaypointX - other.WaypointX) < 0.05f
-                    && Mathf.Abs(WaypointZ - other.WaypointZ) < 0.05f;
-            }
+            /// <summary>True when both say the same words. The place does not matter.</summary>
+            public bool SameWords(in Sentence other) =>
+                Count == other.Count && K0 == other.K0
+                && (Count < 2 || K1 == other.K1) && (Count < 3 || K2 == other.K2);
         }
 
-        /// <summary>Newest-first ring. Capacity follows <see cref="MaxEntries"/>.</summary>
-        static readonly List<Sentence> s_Recent = new List<Sentence>(DefaultEntries);
-
-        /// <summary>
-        /// How many recent sentences the compose panel can show. The panel sets this
-        /// at build time so the RECENT column fills the card.
-        /// </summary>
-        static int s_MaxEntries = DefaultEntries;
-
-        /// <summary>
-        /// Active PlayerPrefs key. The compose panel may swap this for an MPPM
-        /// instance suffix so Player 2 does not overwrite Player 1's history.
-        /// </summary>
+        static readonly Sentence[] s_Slots = new Sentence[Slots];
         static string s_PrefsKey = HistoryPrefsKey;
-
-        /// <summary>False until the first load this process (or after Domain Reload).</summary>
         static bool s_Loaded;
+        static int s_Clock;
 
-        /// <summary>How many RECENT rows the compose panel should build.</summary>
-        public static int MaxEntries => s_MaxEntries;
+        /// <summary>Goes up whenever the list changes, so the card knows when to repaint it.</summary>
+        public static int Version { get; private set; }
 
         /// <summary>
-        /// [UNITY] Domain Reload off leaves statics sticky. Drop the in-memory list and
-        /// the load flag so the next Play re-reads PlayerPrefs instead of a stale ring
-        /// or an empty list that would hide the saved sentences.
+        /// [UNITY] With Domain Reload off, static fields keep their value between Play sessions. Start
+        /// clean, then the first read loads the save.
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetStatics()
         {
-            s_Recent.Clear();
-            s_MaxEntries = DefaultEntries;
             s_PrefsKey = HistoryPrefsKey;
-            s_Loaded = false;
-        }
-
-        /// <summary>Newest-first sentences. Count is 0–<see cref="MaxEntries"/>.</summary>
-        public static IReadOnlyList<Sentence> Recent
-        {
-            get
-            {
-                EnsureLoaded();
-                return s_Recent;
-            }
+            Unload();
         }
 
         /// <summary>
-        /// Points later reads/writes at <paramref name="prefsKey"/> (MPPM per-instance
-        /// keys). Call once at panel Awake before the first <see cref="Record"/>.
-        /// Reloads the saved list for that key.
+        /// Uses another save key. Two test players on one PC share PlayerPrefs, so each needs its own.
         /// </summary>
-        /// <param name="prefsKey">PlayerPrefs key for this Editor / player instance.</param>
+        /// <param name="prefsKey">Key for this player.</param>
         public static void BindPrefsKey(string prefsKey)
         {
             if (string.IsNullOrEmpty(prefsKey))
                 return;
-
-            // --- Swap store ---
-            // [TITAN-ORBIT] MPPM clones share one PlayerPrefs file. A new key means a
-            // different player's history — drop the in-memory ring and reload.
             s_PrefsKey = prefsKey;
+            Unload();
+        }
+
+        /// <summary>Reads one number of the list. False when it is empty.</summary>
+        /// <param name="slot">0 for key 1, up to <see cref="Slots"/> minus one.</param>
+        /// <param name="sentence">The sentence when there is one.</param>
+        public static bool TryGet(int slot, out Sentence sentence)
+        {
+            EnsureLoaded();
+            sentence = slot >= 0 && slot < Slots ? s_Slots[slot] : default;
+            return sentence.Count > 0;
+        }
+
+        /// <summary>
+        /// Remembers a sentence that was just sent. One that is already listed keeps its number and
+        /// takes over the newest place. A new one takes an empty number, or the one unused the longest.
+        /// </summary>
+        public static void Record(Sentence sentence)
+        {
+            if (sentence.Count < 1)
+                return;
+
+            EnsureLoaded();
+            int target = 0;
+            for (int i = 0; i < Slots; i++)
+            {
+                if (s_Slots[i].Count > 0 && s_Slots[i].SameWords(sentence))
+                {
+                    target = i;
+                    break;
+                }
+
+                // An empty number has LastUsed 0, so it is always picked before a used one.
+                if (s_Slots[i].LastUsed < s_Slots[target].LastUsed)
+                    target = i;
+            }
+
+            sentence.LastUsed = ++s_Clock;
+            s_Slots[target] = sentence;
+            Version++;
+            Save();
+        }
+
+        /// <summary>
+        /// Fills an empty list with useful first sentences, so the column helps a new player from the
+        /// first minute. Does nothing when the player already has a list.
+        /// </summary>
+        /// <param name="starters">Sentences in the order of their numbers.</param>
+        public static void SeedIfEmpty(IReadOnlyList<Sentence> starters)
+        {
+            EnsureLoaded();
+            for (int i = 0; i < Slots; i++)
+            {
+                if (s_Slots[i].Count > 0)
+                    return;
+            }
+
+            // The last one gets the lowest number, so it is the first to make room for a real message.
+            int count = Mathf.Min(starters.Count, Slots);
+            for (int i = 0; i < count; i++)
+            {
+                s_Slots[i] = starters[i];
+                s_Slots[i].LastUsed = count - i;
+            }
+
+            s_Clock = count;
+            Version++;
+        }
+
+        /// <summary>
+        /// Forgets the places but keeps the words. Called when a match starts or ends, because the old
+        /// planets and map spots mean nothing on a new map.
+        /// </summary>
+        public static void ForgetPlaces()
+        {
+            for (int i = 0; i < Slots; i++)
+            {
+                s_Slots[i].HasPlace = false;
+                s_Slots[i].PlanetId = 0;
+            }
+
+            Version++;
+        }
+
+        /// <summary>Empties the list in memory. The save on disk stays, and the next read loads it.</summary>
+        static void Unload()
+        {
+            for (int i = 0; i < Slots; i++)
+                s_Slots[i] = default;
+            s_Clock = 0;
             s_Loaded = false;
-            s_Recent.Clear();
-            EnsureLoaded();
+            Version++;
         }
 
-        /// <summary>
-        /// Caps the ring to <paramref name="capacity"/> slots so the panel and the
-        /// saved list stay the same length. Extra oldest rows are dropped and written
-        /// back to PlayerPrefs.
-        /// </summary>
-        /// <param name="capacity">Visible RECENT rows (1–<see cref="HardMaxEntries"/>).</param>
-        public static void BindCapacity(int capacity)
-        {
-            EnsureLoaded();
-            int next = Mathf.Clamp(capacity, 1, HardMaxEntries);
-            if (next == s_MaxEntries && s_Recent.Count <= next)
-                return;
-
-            s_MaxEntries = next;
-            TrimToCapacity();
-            SaveToPrefs();
-        }
-
-        /// <summary>
-        /// Pushes a sent sentence to the front. A duplicate is moved to slot 0 instead of
-        /// growing the list. Drops the oldest when over <see cref="MaxEntries"/>, then
-        /// writes PlayerPrefs so the next match still has this chip.
-        /// </summary>
-        public static void Record(
-            byte count, byte k0, byte k1, byte k2, byte k3, byte k4,
-            byte hasWaypoint = 0, float waypointX = 0f, float waypointZ = 0f)
-        {
-            if (count < 1)
-                return;
-
-            EnsureLoaded();
-
-            var sentence = new Sentence
-            {
-                Count = count,
-                K0 = k0,
-                K1 = k1,
-                K2 = k2,
-                K3 = k3,
-                K4 = k4,
-                HasWaypoint = hasWaypoint != 0 ? (byte)1 : (byte)0,
-                WaypointX = waypointX,
-                WaypointZ = waypointZ,
-            };
-
-            // --- Dedup ---
-            // Re-sending "ATTACK · BASE" should bump that chip to the top, not add a twin.
-            for (int i = 0; i < s_Recent.Count; i++)
-            {
-                if (!s_Recent[i].EqualsSentence(sentence))
-                    continue;
-
-                s_Recent.RemoveAt(i);
-                break;
-            }
-
-            s_Recent.Insert(0, sentence);
-            TrimToCapacity();
-            SaveToPrefs();
-        }
-
-        /// <summary>Reads one history slot. Returns false when that slot is empty.</summary>
-        public static bool TryGet(int index, out Sentence sentence)
-        {
-            EnsureLoaded();
-            if (index < 0 || index >= s_Recent.Count)
-            {
-                sentence = default;
-                return false;
-            }
-
-            sentence = s_Recent[index];
-            return true;
-        }
-
-        /// <summary>Drops oldest rows when the ring is longer than <see cref="MaxEntries"/>.</summary>
-        static void TrimToCapacity()
-        {
-            while (s_Recent.Count > s_MaxEntries)
-                s_Recent.RemoveAt(s_Recent.Count - 1);
-        }
-
-        /// <summary>
-        /// Reads the saved string once per process (or after <see cref="BindPrefsKey"/>).
-        /// A missing or corrupt key leaves the ring empty — the player just sees blank rows.
-        /// </summary>
+        /// <summary>Loads the save the first time the list is needed.</summary>
         static void EnsureLoaded()
         {
             if (s_Loaded)
                 return;
-
             s_Loaded = true;
-            LoadFromPrefs();
-        }
 
-        /// <summary>
-        /// [UNITY] PlayerPrefs.GetString of the packed history. One sentence per line
-        /// after a version header. Bad lines are skipped so a partial write cannot wipe
-        /// the whole column.
-        /// </summary>
-        static void LoadFromPrefs()
-        {
-            s_Recent.Clear();
-            string packed = PlayerPrefs.GetString(s_PrefsKey, string.Empty);
-            if (string.IsNullOrEmpty(packed))
-                return;
-
-            // --- Split lines ---
-            // [STANDARD] \n from our writer; tolerate \r\n if a human edited the key.
-            string[] lines = packed.Split('\n');
-            if (lines.Length < 2)
-                return;
-
-            if (!int.TryParse(lines[0].Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out int version)
+            // --- Read the save ---
+            // First line: format number. Then one line per number: "count word word word lastUsed".
+            string[] lines = PlayerPrefs.GetString(s_PrefsKey, string.Empty).Split('\n');
+            if (!int.TryParse(lines[0], NumberStyles.Integer, CultureInfo.InvariantCulture, out int version)
                 || version != PersistVersion)
                 return;
 
-            for (int i = 1; i < lines.Length && s_Recent.Count < HardMaxEntries; i++)
+            for (int i = 1; i < lines.Length && i <= Slots; i++)
             {
-                if (!TryParseSentence(lines[i], out Sentence sentence))
+                string[] parts = lines[i].Split(' ');
+                if (parts.Length != 5
+                    || !byte.TryParse(parts[0], out byte count) || count < 1 || count > 3
+                    || !byte.TryParse(parts[1], out byte k0)
+                    || !byte.TryParse(parts[2], out byte k1)
+                    || !byte.TryParse(parts[3], out byte k2)
+                    || !int.TryParse(parts[4], NumberStyles.Integer, CultureInfo.InvariantCulture, out int used))
                     continue;
-
-                s_Recent.Add(sentence);
+                s_Slots[i - 1] = new Sentence { Count = count, K0 = k0, K1 = k1, K2 = k2, LastUsed = used };
+                s_Clock = Mathf.Max(s_Clock, used);
             }
-
-            TrimToCapacity();
         }
 
-        /// <summary>
-        /// Writes newest-first sentences as an invariant-culture string. Called after
-        /// every send and after a capacity trim — not per frame.
-        /// </summary>
-        static void SaveToPrefs()
+        /// <summary>Writes the words to PlayerPrefs. Runs once per message sent, never every frame.</summary>
+        static void Save()
         {
-            var sb = new StringBuilder(s_Recent.Count * 40);
-            sb.Append(PersistVersion.ToString(CultureInfo.InvariantCulture));
-            for (int i = 0; i < s_Recent.Count; i++)
+            var text = new StringBuilder(96);
+            text.Append(PersistVersion);
+            for (int i = 0; i < Slots; i++)
             {
-                Sentence s = s_Recent[i];
-                sb.Append('\n');
-                sb.Append(s.Count.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.K0.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.K1.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.K2.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.K3.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.K4.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.HasWaypoint.ToString(CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.WaypointX.ToString("R", CultureInfo.InvariantCulture));
-                sb.Append(' ');
-                sb.Append(s.WaypointZ.ToString("R", CultureInfo.InvariantCulture));
+                Sentence s = s_Slots[i];
+                text.Append('\n').Append(s.Count).Append(' ').Append(s.K0).Append(' ').Append(s.K1)
+                    .Append(' ').Append(s.K2).Append(' ')
+                    .Append(s.LastUsed.ToString(CultureInfo.InvariantCulture));
             }
 
-            PlayerPrefs.SetString(s_PrefsKey, sb.ToString());
+            PlayerPrefs.SetString(s_PrefsKey, text.ToString());
             PlayerPrefs.Save();
-        }
-
-        /// <summary>
-        /// Parses one "count k0 k1 k2 k3 k4 hasWp x z" line. False when the row is
-        /// blank, the count is out of range, or a field is not a number.
-        /// </summary>
-        static bool TryParseSentence(string line, out Sentence sentence)
-        {
-            sentence = default;
-            if (string.IsNullOrWhiteSpace(line))
-                return false;
-
-            string[] parts = line.Trim().Split(' ');
-            if (parts.Length < 9)
-                return false;
-
-            if (!TryParseByte(parts[0], out byte count) || count < 1 || count > 5)
-                return false;
-            if (!TryParseByte(parts[1], out byte k0))
-                return false;
-            if (!TryParseByte(parts[2], out byte k1))
-                return false;
-            if (!TryParseByte(parts[3], out byte k2))
-                return false;
-            if (!TryParseByte(parts[4], out byte k3))
-                return false;
-            if (!TryParseByte(parts[5], out byte k4))
-                return false;
-            if (!TryParseByte(parts[6], out byte hasWaypoint))
-                return false;
-            if (!float.TryParse(parts[7], NumberStyles.Float, CultureInfo.InvariantCulture, out float waypointX))
-                return false;
-            if (!float.TryParse(parts[8], NumberStyles.Float, CultureInfo.InvariantCulture, out float waypointZ))
-                return false;
-
-            sentence = new Sentence
-            {
-                Count = count,
-                K0 = k0,
-                K1 = k1,
-                K2 = k2,
-                K3 = k3,
-                K4 = k4,
-                HasWaypoint = hasWaypoint != 0 ? (byte)1 : (byte)0,
-                WaypointX = waypointX,
-                WaypointZ = waypointZ,
-            };
-            return true;
-        }
-
-        /// <summary>Parses a 0–255 field from the packed line. False on garbage text.</summary>
-        static bool TryParseByte(string text, out byte value)
-        {
-            if (byte.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out value))
-                return true;
-
-            value = 0;
-            return false;
         }
     }
 }

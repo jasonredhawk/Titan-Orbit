@@ -22,6 +22,10 @@ namespace TitanOrbit.ECS.Authoring
         public float EngineThrust = 40f;
         public float MaxSpeed = 35f;
         public float RotationSpeed = 180f;
+        /// <summary>
+        /// Bake default only. Live flight reads <c>ShipSpaceBrakeSettings</c>;
+        /// <c>ShipStatApplyLogic</c> overwrites this after spawn.
+        /// </summary>
         public float BrakeDeceleration = 7f;
         public float Mass = 1f;
         public float RecoilDecayPerSecond = 6f;
@@ -108,7 +112,7 @@ namespace TitanOrbit.ECS.Authoring
                 AddComponent(entity, new ShipPreCollisionVelocity());
                 // [TITAN-ORBIT] One positional trim per ship↔ship overlap (not ghosted).
                 AddComponent(entity, new ShipShipSlideLatch());
-                // [TITAN-ORBIT] Previous-tick asteroid contact normal for motor inward-reject (not ghosted).
+                // [TITAN-ORBIT] Previous-tick asteroid contact. The touching flag is ghosted to the owner.
                 AddComponent(entity, new ShipAsteroidContactState());
                 AddComponent(entity, new ShipWeaponConfig
                 {

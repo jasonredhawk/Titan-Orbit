@@ -38,6 +38,34 @@ namespace TitanOrbit.ECS
     }
 
     /// <summary>
+    /// One reason a ship can fire a bullet type: its own gun, or one bought weapon.
+    /// Filled by <see cref="BulletBankOwnership.CollectBankSources"/> for the WEAPONS rollover.
+    /// </summary>
+    public struct BankSource
+    {
+        /// <summary>True for a weapon bought in the Orbit Menu. False for the hull's own gun.</summary>
+        public bool IsPurchased;
+
+        /// <summary>True for the catalog gun built into a Titan.</summary>
+        public bool IsTitanOriginal;
+
+        /// <summary>
+        /// Planet family slot whose bonuses apply (0 = home, no bonuses). The hull's family
+        /// for its own gun, or the purchase stamp for a bought weapon.
+        /// </summary>
+        public int FamilyConfigIndex;
+
+        /// <summary>Planet the weapon was bought at. 0 when nothing stamped it (hull guns, old gear).</summary>
+        public int PlanetId;
+
+        /// <summary>Gun that planet sells. With the family, it can name the planet when there is no stamp.</summary>
+        public int PlanetBankIndex;
+
+        /// <summary>Catalog id of the bought weapon. Null for the hull's own gun.</summary>
+        public string ComponentId;
+    }
+
+    /// <summary>
     /// Owned damage banks. Regular hulls: family fleet gun, then each purchased
     /// weapon. Titans: original catalog Gun bank (Bullets) first, then the
     /// ship-family fleet gun when that type is different, then purchases.
@@ -573,6 +601,82 @@ namespace TitanOrbit.ECS
             // shared per-frame cache and made the server think only the hull gun
             // was owned — B then snapped back to the default type.
             return false;
+        }
+
+        /// <summary>
+        /// Lists where one bullet type on this ship came from: the hull's own gun, each
+        /// bought weapon that fires it, or both. The WEAPONS rollover reads this to name
+        /// the planet and to look up that planet's family bonuses.
+        /// Presentation only. Nothing in combat calls it.
+        /// </summary>
+        /// <param name="em">World that owns <paramref name="shipEntity"/>.</param>
+        /// <param name="shipEntity">Ship whose loadout we read.</param>
+        /// <param name="bankIndex">Bullet type (<c>BulletVfxBank</c> row) being described.</param>
+        /// <param name="dest">Caller-owned list. Cleared, then filled hull first.</param>
+        /// <returns>How many sources were found. 0 for a test-mode type the ship does not own.</returns>
+        public static int CollectBankSources(
+            EntityManager em,
+            Entity shipEntity,
+            int bankIndex,
+            List<BankSource> dest)
+        {
+            if (dest == null)
+                return 0;
+            dest.Clear();
+            if (shipEntity == Entity.Null || em == default || !em.Exists(shipEntity))
+                return 0;
+
+            var config = PlanetShipFamilyConfig.LoadDefault();
+            ResolveHullDefault(em, shipEntity, config, out _, out int hullBank);
+            int hullFamily = em.HasComponent<ShipState>(shipEntity)
+                ? em.GetComponentData<ShipState>(shipEntity).ShipFamilyConfigIndex
+                : PlanetShipFamilyAssignment.HomeFamilyConfigIndex;
+
+            // --- The hull's own gun ---
+            // Same order as MakeVisibleRow: a Titan's catalog gun wins the tile when it
+            // shares a type with the family gun, because that is what the barrels fire.
+            bool titanGun = TryResolveMegaOriginalGunBank(em, shipEntity, out int titanBank)
+                && bankIndex == titanBank;
+            if (titanGun || bankIndex == hullBank)
+            {
+                dest.Add(new BankSource
+                {
+                    IsTitanOriginal = titanGun,
+                    FamilyConfigIndex = hullFamily,
+                    // The hull has no planet stamp. Family plus this gun is the best match.
+                    PlanetBankIndex = hullBank,
+                });
+            }
+
+            // --- Bought weapons ---
+            // Each one keeps the planet and family roll it was bought with.
+            if (em.HasBuffer<EquippedEquipmentElement>(shipEntity))
+            {
+                var equipment = em.GetBuffer<EquippedEquipmentElement>(shipEntity);
+                for (int i = 0; i < equipment.Length; i++)
+                {
+                    EquippedEquipmentElement item = equipment[i];
+                    if ((StoreItemType)item.ItemType != StoreItemType.ShipComponent)
+                        continue;
+
+                    string id = item.ComponentId.ToString();
+                    if (!IsPurchasedWeaponComponent(id))
+                        continue;
+                    if (ResolveEquippedWeaponBank(em, item, id, config, hullBank) != bankIndex)
+                        continue;
+
+                    dest.Add(new BankSource
+                    {
+                        IsPurchased = true,
+                        FamilyConfigIndex = item.SourceFamilyConfigIndex,
+                        PlanetId = item.SourcePlanetId,
+                        PlanetBankIndex = bankIndex,
+                        ComponentId = id,
+                    });
+                }
+            }
+
+            return dest.Count;
         }
 
         /// <summary>

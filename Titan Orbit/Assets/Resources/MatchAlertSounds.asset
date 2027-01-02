@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a33fa9a347f6b915d9dae7728188317a, type: 3}
+  m_Name: MatchAlertSounds
+  m_EditorClassIdentifier: TitanOrbit.Audio::TitanOrbit.Audio.MatchAlertSounds
+  sirenTone: {fileID: 8300000, guid: c2fde9ab51f965246a03688b0f48e9c0, type: 3}
+  sirenVolume: 0.55
+  linkLost: {fileID: 8300000, guid: 08c9db149471da04c8e4e3c62518b141, type: 3}
+  linkLostVolume: 0.6
+  ownCapitalFell: {fileID: 8300000, guid: a8c5cae747949ef4fa8ee54080d43abc, type: 3}
+  ownCapitalFellVolume: 0.9
+  otherCapitalFell: {fileID: 8300000, guid: fbdbfa15384e0f94c8b6a9bd52b1f02f, type: 3}
+  otherCapitalFellVolume: 0.7
+  planetNoteVolume: 0.4

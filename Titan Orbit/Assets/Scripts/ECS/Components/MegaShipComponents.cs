@@ -30,7 +30,7 @@ namespace TitanOrbit.ECS
     /// <summary>
     /// Ghosted MEGA identity on a ship. When <see cref="IsMega"/> is true the hull is a static
     /// endgame ship: no attribute upgrades, gem cargo from cockpit / wing / cargo, auto-fire guns, unique occupancy.
-    /// Previous L6 family/level/branch are stored so death can restore that chassis.
+    /// Previous L6 family/level/branch and hull gun are stored so death can restore that chassis.
     /// The ten ability purchases from that hull live on <see cref="PreTitanAttributeSnapshot"/>
     /// (server only) and come back with the chassis.
     /// <para>
@@ -61,6 +61,14 @@ namespace TitanOrbit.ECS
         [GhostField] public int PreviousBranch;
 
         /// <summary>
+        /// <see cref="ShipState.HullBulletBankIndex"/> of the pre-Titan hull. The purchase
+        /// overwrites the live stamp with the Titan planet's gun, so without this copy the
+        /// restored L6 came back firing that planet's bullets instead of its own.
+        /// Server only (not a GhostField): clients read the restored stamp on ShipState.
+        /// </summary>
+        public byte PreviousHullBulletBankIndex;
+
+        /// <summary>
         /// Cannon lasers went inactive. Cleared only when the pool is strictly
         /// above <c>CannonLaserMath.RechargeRatio</c> of MaxEnergy. Releasing
         /// Fire does not reset it. Ghosted so client beams hide during the wait.
@@ -68,7 +76,7 @@ namespace TitanOrbit.ECS
         [GhostField] public bool CannonLaserLockout;
 
         /// <summary>
-        /// True while at least one cannon is burning a live lock or Shift mouse
+        /// True while at least one cannon is burning a live lock or a point-aim
         /// stream. Ghosted so client beams hide when the last target dies even
         /// if Fire is still held (no interpolation — bool snaps).
         /// </summary>
@@ -99,6 +107,8 @@ namespace TitanOrbit.ECS
     /// when no enemy is in range) and keeps an enemy lock until it dies, leaves
     /// range, or Fire is released. An asteroid lock yields as soon as any enemy
     /// enters that muzzle's range, even if the rock is closer.
+    /// A player's cannon laser is stricter: while Fire is held it stays on its
+    /// target, rocks included, until that target is gone (<see cref="LaserPress"/>).
     /// Target == this hull means no current lock (hull-forward fire).
     /// <para>
     /// [TITAN-ORBIT] <see cref="AimPoint"/> is the lead intercept (target motion +
@@ -131,11 +141,29 @@ namespace TitanOrbit.ECS
         /// Server only — this buffer is not ghosted.
         /// </summary>
         public int Focus;
+
+        /// <summary>
+        /// Cannon laser on a player's titan: whether this Fire press is holding a target.
+        /// <see cref="LaserPressFree"/> or <see cref="LaserPressLocked"/>. Goes back to
+        /// free when Fire is let go or the target is gone, so a held press moves on to
+        /// the next target after a kill.
+        /// Projectile guns, Shift mouse aim, and AI titans stay free.
+        /// </summary>
+        public byte LaserPress;
+
+        /// <summary>No target held. The barrel may pick the closest one.</summary>
+        public const byte LaserPressFree = 0;
+
+        /// <summary>
+        /// <see cref="Target"/> is held by this press. It is kept out of range
+        /// too (the beam is off there), and nothing closer replaces it while it lives.
+        /// </summary>
+        public const byte LaserPressLocked = 1;
     }
 
     /// <summary>
     /// Ghosted aim state for one MEGA weapon mount. Only the MEGA owner aims and fires
-    /// these barrels (auto-aim, or Shift + mouse point). There is no remote gunner occupancy.
+    /// these barrels (mouse point, or auto-aim). There is no remote gunner occupancy.
     /// <para>
     /// [NETCODE] Baked empty on StarshipGhost; length is resized when a MEGA chassis applies.
     /// Ghost buffers require every field to be a GhostField.

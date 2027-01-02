@@ -166,6 +166,60 @@ namespace TitanOrbit.Data
         public float maxPeoplePerExtraLevel;
 
         /// <summary>
+        /// Level this part was bought at, or 0 for a part that belongs to the hull.
+        /// A bought part keeps the stats its store card showed: ship level-ups and ability
+        /// upgrades do not change it. Every Extra Level formula checks this, so a stat row
+        /// only has to be marked once, with <see cref="LockedAt"/>, where the gear is read.
+        /// Runtime only. It is never saved in an asset.
+        /// </summary>
+        [NonSerialized] public int lockedLevel;
+
+        /// <summary>True for a store-bought part, whose stats no longer grow.</summary>
+        public readonly bool IsLocked => lockedLevel > 0;
+
+        /// <summary>This stat row marked as bought at <paramref name="purchaseLevel"/> (at least 1).</summary>
+        public readonly ShipComponentAbilityStats LockedAt(int purchaseLevel)
+        {
+            ShipComponentAbilityStats locked = this;
+            locked.lockedLevel = Mathf.Max(1, purchaseLevel);
+            return locked;
+        }
+
+        /// <summary>Ship level this part scales with: its purchase level once bought.</summary>
+        public readonly int ResolveShipLevel(int shipLevel) => IsLocked ? lockedLevel : shipLevel;
+
+        /// <summary>Ability upgrades this part scales with: none once bought.</summary>
+        public readonly int ResolveAbilityLevel(int abilityLevel) => IsLocked ? 0 : abilityLevel;
+
+        /// <summary>
+        /// Same stats with every per-level step at 0. A bought part gains nothing from the
+        /// next upgrade, so its steps must not count toward the HUD's "+X per upgrade".
+        /// </summary>
+        public readonly ShipComponentAbilityStats WithoutExtraLevelSteps()
+        {
+            ShipComponentAbilityStats s = this;
+            s.firePowerPerExtraLevel = 0f;
+            s.bulletSpeedPerExtraLevel = 0f;
+            s.bulletRangePerExtraLevel = 0f;
+            s.fireRatePerExtraLevel = 0f;
+            s.rammingPowerPerExtraLevel = 0f;
+            s.healthCapPerExtraLevel = 0f;
+            s.healthRegenPerExtraLevel = 0f;
+            s.energyCapPerExtraLevel = 0f;
+            s.energyRegenPerExtraLevel = 0f;
+            s.moveSpeedPerExtraLevel = 0f;
+            s.accelerationCapPerExtraLevel = 0f;
+            s.extraSpeedPercentPerExtraLevel = 0f;
+            s.extraSpeedEnergyDrainPerExtraLevel = 0f;
+            s.turnSpeedPerExtraLevel = 0f;
+            s.maxGemsPerExtraLevel = 0f;
+            s.tractorBeamDistancePerExtraLevel = 0f;
+            s.tractorBeamPowerPerExtraLevel = 0f;
+            s.maxPeoplePerExtraLevel = 0f;
+            return s;
+        }
+
+        /// <summary>
         /// Guesses canonical Part Profile group from component id (see <see cref="ShipFamilyPartTypes"/>).
         /// </summary>
         public static string ResolvePartTypeForSuggestedStats(string componentId)

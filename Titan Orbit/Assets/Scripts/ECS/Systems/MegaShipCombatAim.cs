@@ -50,43 +50,6 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Tight yaw-aligned XZ box for gameplay overlap (moon dock, etc.).
-        /// Unity.Physics <c>Aabb.Extents</c> is the full size (Max−Min); this returns half-extents
-        /// so a part must actually reach the other volume. Same box as
-        /// <see cref="TryGetHitBoxWorld"/>.
-        /// </summary>
-        public static bool TryGetOverlapBoxWorld(
-            EntityManager em,
-            Entity ship,
-            in LocalTransform xf,
-            out float3 worldCenter,
-            out float2 halfExtents,
-            out float yawRadians)
-        {
-            worldCenter = xf.Position;
-            halfExtents = float2.zero;
-            yawRadians = 0f;
-            if (!em.HasComponent<MegaShipState>(ship)
-                || !em.GetComponentData<MegaShipState>(ship).IsMega
-                || !em.HasComponent<PhysicsCollider>(ship))
-                return false;
-
-            var collider = em.GetComponentData<PhysicsCollider>(ship);
-            if (!collider.Value.IsCreated)
-                return false;
-
-            Aabb aabb = collider.Value.Value.CalculateAabb();
-            float3 halfLocal = aabb.Extents * 0.5f;
-            float scale = math.max(0.01f, xf.Scale);
-            worldCenter = xf.Position + math.rotate(xf.Rotation, aabb.Center * scale);
-            worldCenter.y = xf.Position.y;
-            halfExtents = new float2(halfLocal.x, halfLocal.z) * scale;
-            float3 fwd = math.mul(xf.Rotation, new float3(0f, 0f, 1f));
-            yawRadians = math.atan2(fwd.x, fwd.z);
-            return halfExtents.x > 0.01f && halfExtents.y > 0.01f;
-        }
-
-        /// <summary>
         /// Covering yaw-aligned XZ box (compound AABB). Camera, moon-dock, and a cheap
         /// broadphase reject. Bullets must use <see cref="TryHitBulletSegment"/> so they
         /// hit individual part colliders instead of this outer rectangle.

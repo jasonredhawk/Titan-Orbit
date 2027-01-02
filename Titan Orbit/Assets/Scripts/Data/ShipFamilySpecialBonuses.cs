@@ -213,7 +213,7 @@ namespace TitanOrbit.Data
         public float ResolveCameraHeightMul() => Mul(cameraHeightMul);
 
         /// <summary>
-        /// Planet-bonus multiplier for one gear power-bar lane (0 = unused DPS …
+        /// Planet-bonus multiplier for one gear power-bar lane (0 = Fire Power per shot …
         /// 9 = Troop Cap). Zero or unset becomes 1, same as <see cref="Apply"/>.
         /// Hover ranking multiplies the part by this so a stronger planet roll
         /// can outrank a higher base part of the same type.
@@ -223,6 +223,7 @@ namespace TitanOrbit.Data
             float raw;
             switch (statIndex)
             {
+                case 0: raw = firePowerMul; break;
                 case 1: raw = bulletSpeedMul; break;
                 case 2: raw = healthCapMul; break;
                 case 3: raw = healthRegenMul; break;

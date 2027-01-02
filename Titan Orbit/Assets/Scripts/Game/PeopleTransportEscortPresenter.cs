@@ -56,10 +56,16 @@ namespace TitanOrbit.Game
             /// <summary>Last presentation hull used so Instantiates-skip can carry orbs with the ship.</summary>
             public Vector3 LastShipPos;
             public bool HasLastShipPos;
-            /// <summary>Remote-only trail. Stepped from the drawn hull, not the ghost origin.</summary>
+            /// <summary>
+            /// Trail stepped from the drawn hull, not the ghost origin. Drives remote ships and
+            /// the own ship in idle theatrical. While the own ship is predicted this only copies
+            /// the trail on screen, so theatrical continues from it.
+            /// </summary>
             public float3 PresentationOrigin;
             public float3 PresentationHeading;
             public bool HasPresentationFormation;
+            /// <summary>Motor tick the own-ship trail was last stepped to. 0 while it is predicted.</summary>
+            public uint TrailTick;
         }
 
         static PeopleTransportEscortPresenter s_Instance;
@@ -248,7 +254,9 @@ namespace TitanOrbit.Game
             // Owned hull: ghost origin is stepped with prediction, same trail the owner sees.
             // Remote hull: that ghost origin is a snapshot clock and shuttles the pack.
             // Step the same lag here from the drawn pose so other ships ease the same way.
-            bool ownerPredicted = localId > 0 && netId == localId;
+            // Idle theatrical: the server flies the owned hull, so it takes the remote path too.
+            bool isOwn = localId > 0 && netId == localId;
+            bool ownerPredicted = isOwn && !ShipRemoteMotorSystem.IsFlyingOwnHull(em, ship);
             float3 center;
             float3 faceHeading;
             if (ownerPredicted)
@@ -264,10 +272,17 @@ namespace TitanOrbit.Game
                     mapH,
                     out center,
                     out faceHeading);
+                group.PresentationOrigin = center;
+                group.PresentationHeading = faceHeading;
+                group.HasPresentationFormation = true;
+                group.TrailTick = 0;
             }
             else
             {
-                StepRemotePresentationFormation(group, presentPlanar, rot, mapW, mapH);
+                float trailDt = isOwn
+                    ? OwnTrailSeconds(group, em.GetComponentData<ShipRemoteMotorState>(ship).IntegratedTick)
+                    : math.min(0.1f, math.max(0f, Time.deltaTime));
+                StepRemotePresentationFormation(group, presentPlanar, rot, mapW, mapH, trailDt);
                 center = group.PresentationOrigin;
                 faceHeading = group.PresentationHeading;
             }
@@ -320,9 +335,9 @@ namespace TitanOrbit.Game
             float3 hull,
             quaternion hullRot,
             float mapW,
-            float mapH)
+            float mapH,
+            float dt)
         {
-            float dt = math.min(0.1f, math.max(0f, Time.deltaTime));
             if (!group.HasPresentationFormation)
             {
                 group.PresentationOrigin = hull;
@@ -338,10 +353,29 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Lagged seat frame for a remote hull, after parked escorts have been posed
-        /// this session. In-flight hops read it so they join the orb on screen.
+        /// Trail time for the own ship in idle theatrical, in whole motor ticks. The hull only
+        /// moves on those ticks and the camera is locked to it, so easing the pack on the
+        /// frames in between would shimmer against a hull that is standing still.
         /// </summary>
-        public static bool TryGetVisualFormation(int networkId, out float3 center, out float3 heading)
+        static float OwnTrailSeconds(ShipEscortGroup group, uint motorTick)
+        {
+            int ticks = group.TrailTick == 0
+                ? 1
+                : new NetworkTick(motorTick).TicksSince(new NetworkTick(group.TrailTick));
+            group.TrailTick = motorTick;
+            return math.clamp(ticks, 0, 6) / (float)TitanOrbitServerTickRateSystem.SimulationHz;
+        }
+
+        /// <summary>
+        /// Lagged seat frame for a hull drawn from the remote motor, after parked escorts have
+        /// been posed this session. In-flight hops and equipment drones read it, so they share
+        /// the trail of the orbs on screen. Both run before this presenter, so the own ship's
+        /// frame is carried by the hull's move since then. Without that they sit one frame
+        /// behind a hull the camera is locked to. Other ships ease every frame, not every tick,
+        /// so carrying theirs would overshoot on a tick and step back on the frame after it.
+        /// </summary>
+        public static bool TryGetVisualFormation(
+            int networkId, float mapW, float mapH, out float3 center, out float3 heading)
         {
             center = default;
             heading = default;
@@ -351,6 +385,14 @@ namespace TitanOrbit.Game
                 return false;
             center = group.PresentationOrigin;
             heading = group.PresentationHeading;
+            if (group.HasLastShipPos && ShipDisplayPose.HasLocalPose &&
+                networkId == EcsGameBridge.GetLocalNetworkId())
+            {
+                Vector3 hull = ShipDisplayPose.LocalPosition;
+                center = PeopleTransportMath.ApplyFormationLag(
+                    new float3(hull.x, 0f, hull.z), group.LastShipPos, group.PresentationOrigin, 1, mapW, mapH);
+            }
+
             return true;
         }
 
@@ -448,6 +490,10 @@ namespace TitanOrbit.Game
                         int amount = PeopleTransportMath.GetEscortSlotAmount(people, chunk, i);
                         if (amount <= seat.Amount)
                             continue;
+                        // The bar divides by the max for this amount. Grow HP by the same
+                        // step (the server keeps the ratio too), or a healthy seat reads hurt.
+                        seat.Health *= PeopleTransportMath.ComputeMaxHealth(amount) /
+                                       PeopleTransportMath.ComputeMaxHealth(seat.Amount);
                         seat.Amount = amount;
                         _seatsScratch[i] = seat;
                     }

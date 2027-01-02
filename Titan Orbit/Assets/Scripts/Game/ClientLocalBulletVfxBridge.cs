@@ -16,10 +16,6 @@ namespace TitanOrbit.Game
     /// so the barrel that fires is the one the server chose. This bridge does not
     /// pick a weapon or spend a second energy pool.
     /// <para>
-    /// [TITAN-ORBIT] No anticipation while <see cref="ShipOrbitState.InOrbitRing"/> — matches
-    /// server <see cref="BulletSimulationSystem"/> weapons lock in planet orbit rings.
-    /// </para>
-    /// <para>
     /// [UNITY] LateUpdate after <see cref="EcsWorldVisualizer"/> (66000) so the hull / bank pose
     /// is published; velocity uses kinematics or hull pose-delta.
     /// </para>
@@ -278,8 +274,8 @@ namespace TitanOrbit.Game
                 bankIndex = BulletBankFireResolve.ResolveFireBankIndex(
                     em.GetComponentData<ShipLoadoutState>(shipEntity));
 
-            // --- Fire gate: ECS Fire InputEvent when present, else raw input ---
-            if (em.HasComponent<ShipInput>(shipEntity) && em.GetComponentData<ShipInput>(shipEntity).Fire.IsSet)
+            // --- Fire gate: ECS trigger when present, else raw input ---
+            if (em.HasComponent<ShipInput>(shipEntity) && em.GetComponentData<ShipInput>(shipEntity).IsFireDown())
                 fireHeld = true;
             else if (_input != null && _input.ShootPressed)
                 fireHeld = true;

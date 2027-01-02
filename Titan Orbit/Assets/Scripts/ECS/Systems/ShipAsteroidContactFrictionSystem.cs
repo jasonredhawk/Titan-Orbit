@@ -9,22 +9,18 @@ namespace TitanOrbit.ECS
 {
     /// <summary>
     /// After Unity Physics exports contacts:
-    /// <list type="number">
-    /// <item>
-    /// Clears then writes <see cref="ShipAsteroidContactState"/> so the next drive tick can
-    /// reject inward motor velocity into asteroids. An overkill punch-through
-    /// (<see cref="ShipAsteroidContactState.PunchThrough"/>) skips that stick so the next
-    /// drive does not cancel the remaining into-rock speed. Ship↔ship sets
+    /// clears then writes <see cref="ShipAsteroidContactState"/> so the next tick knows the hull
+    /// was on a rock. An overkill punch-through
+    /// (<see cref="ShipAsteroidContactState.PunchThrough"/>) is not marked as touching,
+    /// because that rock is gone. Ship↔ship sets
     /// <see cref="ShipAsteroidContactState.InContactHull"/>. Presentation copies the motor pose.
-    /// </item>
-    /// <item>
-    /// Bleeds ship tangential (slide) velocity using <see cref="AsteroidSettings.Friction"/>.
-    /// Same-tile PhysX often still feels icy because the ship hull uses Friction 0.05 with
-    /// GeometricMean combine — this pass makes the Inspector slider feel immediate for rams/grinds.
-    /// </item>
-    /// </list>
+    /// <para>
+    /// [TITAN-ORBIT] The scrape itself (<see cref="AsteroidSettings.Friction"/>) is part of the
+    /// bounce in <c>ShipCollisionImpulseLogic.ApplyShipVsStaticMassiveImpulse</c>. It used to be
+    /// applied here to <c>PhysicsVelocity</c>, which is always zero for ships, so it did nothing.
+    /// </para>
     /// Consumes <see cref="ShipPhysicsContactElement"/> (one event walk per tick).
-    /// MEGA hulls skip this pass (plow asteroids — no grip, no inward motor reject).
+    /// MEGA hulls skip this pass (plow asteroids — no grip, no contact flag).
     /// Pipeline: Drive → Snapshot → PhysicsSimulation → Export → ContactCollect → Bounce →
     /// Friction/Contact (this) → Wrap → Planar → Kinematics.
     /// </summary>
@@ -55,8 +51,8 @@ namespace TitanOrbit.ECS
             {
                 // Bounce already set PunchThrough this step. Keep it across the clear so
                 // the pair walk below does not arm InContact on a rock this hit destroys.
-                // Ship-hull normal is written by the tick before this system and must
-                // still be there for the next drive. Physics ship pairs are stripped,
+                // Ship-hull normal is written by the tick before this system and must still
+                // be there for the next remote correction. Physics ship pairs are stripped,
                 // so this clear is the only thing that would drop it.
                 byte punchThrough = contact.ValueRO.PunchThrough;
                 byte inContactHull = contact.ValueRO.InContactHull;
@@ -67,13 +63,6 @@ namespace TitanOrbit.ECS
                 contact.ValueRW.HullOutwardNormal = hullNormal;
             }
 
-            var settings = AsteroidSettingsCache.ResolveOrDefault();
-            settings.ClampValues();
-            float friction = settings.Friction;
-
-            float dt = SystemAPI.Time.DeltaTime;
-            if (dt <= 0f)
-                dt = 1f / 60f;
 
             var contactLookup = SystemAPI.GetComponentLookup<ShipAsteroidContactState>(false);
             bool hasPairs = SystemAPI.TryGetSingletonBuffer<ShipPhysicsContactElement>(out var pairs)
@@ -83,7 +72,6 @@ namespace TitanOrbit.ECS
                 var asteroidStateLookup = SystemAPI.GetComponentLookup<AsteroidState>(true);
                 var megaLookup = SystemAPI.GetComponentLookup<MegaShipState>(true);
                 var culledLookup = SystemAPI.GetComponentLookup<AsteroidClientCulledTag>(true);
-                var velocityLookup = SystemAPI.GetComponentLookup<PhysicsVelocity>(false);
 
                 for (int i = 0; i < pairs.Length; i++)
                 {
@@ -104,8 +92,8 @@ namespace TitanOrbit.ECS
                         continue;
 
                     Entity ship = pair.Ship;
-                    // Punch-through already reduced into-rock speed. Do not grip or mark contact —
-                    // next drive would zero the speed this hit left on the hull.
+                    // Punch-through already reduced into-rock speed and the rock is gone.
+                    // Do not grip or mark contact.
                     if (contactLookup.HasComponent(ship) && contactLookup[ship].PunchThrough != 0)
                         continue;
                     Entity other = pair.Other;
@@ -134,14 +122,6 @@ namespace TitanOrbit.ECS
                         rockContact.OutwardNormal = normal;
                         contactLookup[ship] = rockContact;
                     }
-
-                    if (friction <= 0f || !velocityLookup.HasComponent(ship))
-                        continue;
-
-                    var vel = velocityLookup[ship];
-                    vel.Linear = AsteroidColliderMaterialLogic.ApplyTangentialFriction(
-                        vel.Linear, normal, friction, dt);
-                    velocityLookup[ship] = vel;
                 }
             }
 

@@ -101,6 +101,11 @@ namespace TitanOrbit.Data
     /// stand-in (same mapping as cockpit mesh grow in <c>ShipComponentAttributeScaleLogic</c>):
     /// <c>Base + PerExtraLevel × (shipLevel + FirePower)</c>.
     /// </para>
+    /// <para>
+    /// [TITAN-ORBIT] Store-bought parts do not grow. A row marked with
+    /// <see cref="ShipComponentAbilityStats.LockedAt"/> uses the level it was bought at in
+    /// place of <c>shipLevel + abilityLevel</c>, so it keeps the stats its card showed.
+    /// </para>
     /// </summary>
     public static class ShipComponentExtraLevelMath
     {
@@ -295,6 +300,8 @@ namespace TitanOrbit.Data
         /// Pass <paramref name="includeBase"/> false for stacked extras — PerExtra still scales,
         /// Base stays 0 so a second engine does not double Move Base.
         /// <c>*PerExtraLevel</c> fields are copied through unchanged (tooltips / next-buy steps).
+        /// A bought part ignores <paramref name="shipLevel"/> and <paramref name="attrs"/>, uses
+        /// its purchase level, and returns 0 steps because the next upgrade adds nothing to it.
         /// </summary>
         public static ShipComponentAbilityStats EvaluatePool(
             in ShipComponentAbilityStats primary,
@@ -304,6 +311,16 @@ namespace TitanOrbit.Data
             bool isWeaponPool,
             bool includeBase = true)
         {
+            if (primary.IsLocked)
+            {
+                ShipComponentAbilityStats atPurchase = primary;
+                atPurchase.lockedLevel = 0;
+                var noAbilities = default(ShipAbilityLevelCounts);
+                return EvaluatePool(
+                    in atPurchase, componentCount, primary.lockedLevel, in noAbilities,
+                    isWeaponPool, includeBase).WithoutExtraLevelSteps();
+            }
+
             int n = Mathf.Max(0, componentCount);
             // [TITAN-ORBIT] Weapons ignore N — each barrel uses ship+ability only on its own Base.
             bool stackExtras = !isWeaponPool;
@@ -424,7 +441,9 @@ namespace TitanOrbit.Data
         /// A purchase that authors turn owns that Base even when it is lower than the hull.
         /// Among purchases the highest turn wins. Weaker turn parts add PerExtra only.
         /// Chassis weapons keep each barrel’s Base (they fire on their own).
-        /// A moon-store weapon does not: it unlocks a bullet type and adds no damage or cadence.
+        /// A moon-store weapon adds its whole fire power (Base + PerExtra × levels) to the
+        /// hull total but no cadence: it is not another barrel. The live guns share that
+        /// fire power (<see cref="ShipWeaponDpsMath.GearShareMultiplier"/>).
         /// <para>
         /// [TITAN-ORBIT] Move Speed is engines only (primary Engine Move Base + each
         /// engine’s PerExtra × levels). Acceleration is thrusters only. A CosmicShark
@@ -530,12 +549,12 @@ namespace TitanOrbit.Data
                     evaluated.turnSpeed = Evaluate(
                         rawTurn.turnSpeed,
                         rawTurn.turnSpeedPerExtraLevel,
-                        shipLevel,
-                        attrs.RotationSpeed,
+                        rawTurn.ResolveShipLevel(shipLevel),
+                        rawTurn.ResolveAbilityLevel(attrs.RotationSpeed),
                         componentCount: 1,
                         includeExtraComponentLevels: true,
                         includeBase: gi == bestTurnIndex);
-                    evaluated.turnSpeedPerExtraLevel = rawTurn.turnSpeedPerExtraLevel;
+                    evaluated.turnSpeedPerExtraLevel = rawTurn.IsLocked ? 0f : rawTurn.turnSpeedPerExtraLevel;
 
                     // This part's fleet only. Chassis rows carry the hull roll.
                     // Store rows carry the moon they were bought at.
@@ -560,12 +579,10 @@ namespace TitanOrbit.Data
                         evaluated.bulletRange = 0f;
                         evaluated.bulletRangePerExtraLevel = 0f;
 
-                        // A bought gun unlocks a bullet type. The chassis barrels keep
-                        // firing, so this row must not raise hull damage or cadence.
+                        // A bought gun never fires, so it adds no cadence. Its fire power
+                        // stays in the hull total: the chassis barrels share it.
                         if (gi >= storeExtraStartIndex)
                         {
-                            evaluated.firePower = 0f;
-                            evaluated.firePowerPerExtraLevel = 0f;
                             evaluated.fireRate = 0f;
                             evaluated.fireRatePerExtraLevel = 0f;
                         }
@@ -598,6 +615,150 @@ namespace TitanOrbit.Data
             var attrs = default(ShipAbilityLevelCounts);
             return AggregateAndEvaluate(
                 componentIds, perComponentStats, shipLevel, in attrs, storeExtraStartIndex);
+        }
+
+        /// <summary>
+        /// Stats below this do not count as something the part already had, so they
+        /// cannot turn a small gain into a huge percentage.
+        /// </summary>
+        const float AddedFractionMinBaseline = 0.0001f;
+
+        /// <summary>
+        /// How much a set of purchased parts adds to one part type, as a fraction
+        /// (0.25 = 25% more). Each stat the type already has gives its own percentage,
+        /// and those percentages are averaged, so a 100-point health stat does not
+        /// drown out a 3-point ramming stat.
+        /// <para>
+        /// [TITAN-ORBIT] A purchase whose mesh replaced the hull part is the new starting
+        /// point, not growth: the ship already shows that part at its own size. Only the
+        /// purchases stacked on top of it add to the fraction.
+        /// </para>
+        /// <para>
+        /// Both sides use the live stacking rules: the best part owns Base and every
+        /// other part adds PerExtra × level (ship level for hull parts, purchase level for
+        /// bought ones). Bottom-HUD ability purchases are left
+        /// out so upgrading an ability does not change the size gear gave the part.
+        /// </para>
+        /// </summary>
+        /// <param name="componentIds">Whole hull part list, store rows last.</param>
+        /// <param name="perComponentStats">Parallel raw stats.</param>
+        /// <param name="shipLevel">Live ship level.</param>
+        /// <param name="storeExtraStartIndex">First store row. Rows before it are the hull.</param>
+        /// <param name="perComponentFleet">Parallel fleet rolls, or null for 1×.</param>
+        /// <param name="isMember">True for each index that belongs to the part type being measured.</param>
+        /// <param name="isSwappedIn">True for a store row whose mesh took the hull part's place.</param>
+        /// <returns>
+        /// Average added fraction. 0 when the hull has no part of this type, or when nothing
+        /// was bought beyond the swapped-in part.
+        /// </returns>
+        public static float AverageAddedFraction(
+            IReadOnlyList<string> componentIds,
+            IReadOnlyList<ShipComponentAbilityStats> perComponentStats,
+            int shipLevel,
+            int storeExtraStartIndex,
+            IReadOnlyList<ShipFamilySpecialBonuses> perComponentFleet,
+            Func<int, bool> isMember,
+            Func<int, bool> isSwappedIn)
+        {
+            if (componentIds == null || perComponentStats == null || isMember == null || isSwappedIn == null)
+                return 0f;
+
+            int count = Mathf.Min(componentIds.Count, perComponentStats.Count);
+            if (storeExtraStartIndex >= count)
+                return 0f;
+
+            // Move / Accel ownership depends on the whole hull. Decide it here, because an
+            // engine measured on its own would otherwise also be credited with Accel.
+            ShipPropulsionAggregation.ClassifyPropulsionRoles(
+                componentIds, out bool hasEngines, out bool hasThrusters);
+
+            var ids = new List<string>(8);
+            var stats = new List<ShipComponentAbilityStats>(8);
+            var fleets = new List<ShipFamilySpecialBonuses>(8);
+            void AddRow(int i)
+            {
+                ids.Add(componentIds[i]);
+                stats.Add(ShipPropulsionAggregation.MaskAbilityStatsForRole(
+                    componentIds[i], perComponentStats[i], hasEngines, hasThrusters));
+                fleets.Add(perComponentFleet != null && i < perComponentFleet.Count
+                    ? perComponentFleet[i]
+                    : ShipFamilySpecialBonuses.Identity);
+            }
+
+            // --- What counts as 1x: the hull parts, plus a purchase that replaced their mesh ---
+            for (int i = 0; i < storeExtraStartIndex; i++)
+            {
+                if (isMember(i))
+                    AddRow(i);
+            }
+
+            int hullCount = ids.Count;
+            for (int i = storeExtraStartIndex; i < count; i++)
+            {
+                if (isMember(i) && isSwappedIn(i))
+                    AddRow(i);
+            }
+
+            // --- What makes it grow: every other purchase of this type ---
+            int startCount = ids.Count;
+            for (int i = storeExtraStartIndex; i < count; i++)
+            {
+                if (isMember(i) && !isSwappedIn(i))
+                    AddRow(i);
+            }
+
+            if (hullCount == 0 || startCount == ids.Count)
+                return 0f;
+
+            var noAbilities = default(ShipAbilityLevelCounts);
+            ShipComponentAbilityStats before = AggregateAndEvaluate(
+                ids.GetRange(0, startCount),
+                stats.GetRange(0, startCount),
+                shipLevel,
+                in noAbilities,
+                hullCount,
+                fleets.GetRange(0, startCount));
+            ShipComponentAbilityStats after = AggregateAndEvaluate(
+                ids, stats, shipLevel, in noAbilities, hullCount, fleets);
+            return AverageAddedFraction(in before, in after);
+        }
+
+        /// <summary>
+        /// Average of <c>(after − before) / before</c> over every stat present in
+        /// <paramref name="before"/>. OVERDRIVE energy drain is a cost, not value, so it is skipped.
+        /// </summary>
+        public static float AverageAddedFraction(
+            in ShipComponentAbilityStats before,
+            in ShipComponentAbilityStats after)
+        {
+            float sum = 0f;
+            int n = 0;
+            AccumulateAdded(before.firePower, after.firePower, ref sum, ref n);
+            AccumulateAdded(before.fireRate, after.fireRate, ref sum, ref n);
+            AccumulateAdded(before.bulletSpeed, after.bulletSpeed, ref sum, ref n);
+            AccumulateAdded(before.bulletRange, after.bulletRange, ref sum, ref n);
+            AccumulateAdded(before.rammingPower, after.rammingPower, ref sum, ref n);
+            AccumulateAdded(before.healthCap, after.healthCap, ref sum, ref n);
+            AccumulateAdded(before.healthRegen, after.healthRegen, ref sum, ref n);
+            AccumulateAdded(before.energyCap, after.energyCap, ref sum, ref n);
+            AccumulateAdded(before.energyRegen, after.energyRegen, ref sum, ref n);
+            AccumulateAdded(before.moveSpeed, after.moveSpeed, ref sum, ref n);
+            AccumulateAdded(before.accelerationCap, after.accelerationCap, ref sum, ref n);
+            AccumulateAdded(before.extraSpeedPercent, after.extraSpeedPercent, ref sum, ref n);
+            AccumulateAdded(before.turnSpeed, after.turnSpeed, ref sum, ref n);
+            AccumulateAdded(before.maxGems, after.maxGems, ref sum, ref n);
+            AccumulateAdded(before.maxPeople, after.maxPeople, ref sum, ref n);
+            AccumulateAdded(before.tractorBeamDistance, after.tractorBeamDistance, ref sum, ref n);
+            AccumulateAdded(before.tractorBeamPower, after.tractorBeamPower, ref sum, ref n);
+            return n > 0 ? sum / n : 0f;
+        }
+
+        static void AccumulateAdded(float before, float after, ref float sum, ref int n)
+        {
+            if (before <= AddedFractionMinBaseline)
+                return;
+            sum += (after - before) / before;
+            n++;
         }
 
         /// <summary>

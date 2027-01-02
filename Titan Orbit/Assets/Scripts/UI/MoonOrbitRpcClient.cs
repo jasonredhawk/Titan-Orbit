@@ -505,7 +505,11 @@ namespace TitanOrbit.UI
             em.AddComponentData(entity, new SendRpcCommandRequest { TargetConnection = Entity.Null });
         }
 
-        /// <summary>Removes an equipped store item / component at the given buffer index (free discard).</summary>
+        /// <summary>
+        /// Sells an equipped store item / component at the given buffer index for half
+        /// the gems spent at purchase. Local Host writes ServerWorld immediately;
+        /// dedicated clients send <see cref="RemoveEquippedEquipmentCommand"/>.
+        /// </summary>
         public static void RemoveEquippedEquipment(int slotIndex)
         {
             // --- RemoveEquippedEquipment ---

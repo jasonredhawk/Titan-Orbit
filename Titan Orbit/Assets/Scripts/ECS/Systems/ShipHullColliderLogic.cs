@@ -27,12 +27,13 @@ namespace TitanOrbit.ECS
         /// <summary>Last upgrade-tree branch index used for chassis resolve.</summary>
         public int AppliedBranchIndex;
         /// <summary>
-        /// Sum of ghosted <see cref="ShipAttributeUpgradeState"/> levels at last bake.
+        /// Sum of the growth steps at last bake
+        /// (<see cref="ShipComponentAttributeScaleLogic.ReadGrowthSteps"/>: upgrades plus ship levels).
         /// When this changes, part meshes and collider children must grow together.
         /// </summary>
         public int AppliedAttributeSum;
         /// <summary>
-        /// Hash of moon-store ship-component ids + item levels at last bake
+        /// Hash of moon-store ship components, ship level and fleet rolls at last bake
         /// (<see cref="ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey"/>).
         /// 0 = no extras. Purchase / discard must rebuild covering colliders with the new grow.
         /// </summary>
@@ -170,10 +171,10 @@ namespace TitanOrbit.ECS
         /// Replaces the ship's physics collider with a compound built from the chassis prefab.
         /// Falls back to the existing collider when the prefab has no usable collider sources.
         /// <para>
-        /// [TITAN-ORBIT] Bake uses level-1 <see cref="BodyCollisionMath.ShipPresentationScale"/> only
-        /// for the whole-hull presentation shrink. Tier growth lives on <c>LocalTransform.Scale</c>
-        /// (+10%/level via <see cref="BodyCollisionMath.GetShipTierScale"/>).
-        /// Bottom-bar attribute grow and moon-store stat-ratio grow are applied to the
+        /// [TITAN-ORBIT] Bake uses <see cref="BodyCollisionMath.ShipPresentationScale"/> only for the
+        /// whole-hull presentation shrink. A Titan's catalog size lives on <c>LocalTransform.Scale</c>;
+        /// regular ships keep that at 1.
+        /// Ship-level, bottom-bar and purchased-GEAR grow are applied to the
         /// temporary prefab hierarchy first
         /// (<see cref="ShipComponentAttributeScaleLogic.ApplyToHierarchy"/>) so child collider
         /// sizes/poses match the grown proxy meshes on server and client.
@@ -234,7 +235,7 @@ namespace TitanOrbit.ECS
 
         /// <summary>
         /// Writes the covering box (X/Y/Z independent, rounded). Extents and center
-        /// are presentation-space (level-1). Tier scale stays on <c>LocalTransform.Scale</c>.
+        /// are presentation-space. Titan catalog size stays on <c>LocalTransform.Scale</c>.
         /// </summary>
         public static bool EnsureCoveringCollider(
             EntityManager em,
@@ -279,12 +280,12 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Measures chassis part colliders after attribute grow, caches a covering ellipsoid,
-        /// and applies it. GEAR purchases do not resize parts. Uses <paramref name="cachedExtents"/>
+        /// Measures chassis part colliders after attribute and purchased-GEAR grow, caches a
+        /// covering ellipsoid, and applies it. Uses <paramref name="cachedExtents"/>
         /// when the prefab walk fails so a prior bake is not lost.
         /// </summary>
         /// <param name="storeFactors">
-        /// Equipped GEAR scale. Purchases are identity, so the bake stays at attribute size.
+        /// Growth from purchased GEAR (<see cref="ShipComponentStoreVisualScaleLogic.ComputeForShip"/>).
         /// </param>
         public static bool TryApplyCoveringHull(
             EntityManager em,
@@ -349,17 +350,90 @@ namespace TitanOrbit.ECS
             return EnsureCoveringCollider(em, shipEntity, motorMass, usedExtents, usedCenter);
         }
 
+        static readonly List<float3> GrownPositionScratch = new List<float3>(8);
+
+        /// <summary>
+        /// Puts weapon and tractor beam locals on the grown parts, relative to the centered pivot,
+        /// so the server fires and pulls from what the player sees. Call after every hull bake.
+        /// Titans, and hulls whose buffers do not match the prefab, only follow the pivot.
+        /// </summary>
+        /// <param name="chassisPrefab">Null when the hull was not re-measured (parts did not change).</param>
+        /// <param name="attrs">Growth steps from <see cref="ShipComponentAttributeScaleLogic.ReadGrowthSteps"/>.</param>
+        /// <param name="bufferShift">Pivot shift already in the buffers. Zero right after a prefab bake.</param>
+        /// <param name="pivotShift">Pivot shift of the current hull bake.</param>
+        public static void PlaceAttachments(
+            EntityManager em,
+            Entity ship,
+            GameObject chassisPrefab,
+            string familyPrefix,
+            in ShipAttributeUpgradeState attrs,
+            ShipComponentStoreVisualScaleLogic.StoreVisualScaleFactors storeFactors,
+            bool isMega,
+            float3 bufferShift,
+            float3 pivotShift,
+            bool weapons = true,
+            bool wings = true)
+        {
+            if (!em.Exists(ship))
+                return;
+
+            if (chassisPrefab != null && !isMega)
+            {
+                string prefix = ResolveFamilyPrefix(chassisPrefab, familyPrefix);
+                float3 pivot = new float3(pivotShift.x, 0f, pivotShift.z)
+                    / math.max(1e-4f, BodyCollisionMath.ShipPresentationScale);
+
+                if (weapons && em.HasBuffer<ShipWeaponMountElement>(ship)
+                    && ShipChassisPrefabBakeUtility.TryGetGrownWeaponPositions(
+                        chassisPrefab, prefix, attrs, storeFactors, GrownPositionScratch))
+                {
+                    var mounts = em.GetBuffer<ShipWeaponMountElement>(ship);
+                    if (mounts.Length == GrownPositionScratch.Count)
+                    {
+                        for (int i = 0; i < mounts.Length; i++)
+                        {
+                            var mount = mounts[i];
+                            mount.LocalPosition = GrownPositionScratch[i] - pivot;
+                            mounts[i] = mount;
+                        }
+
+                        weapons = false;
+                    }
+                }
+
+                if (wings && em.HasBuffer<ShipWingTractorBeamElement>(ship)
+                    && ShipChassisPrefabBakeUtility.TryGetGrownWingPositions(
+                        chassisPrefab, prefix, attrs, storeFactors, GrownPositionScratch))
+                {
+                    var wingBuffer = em.GetBuffer<ShipWingTractorBeamElement>(ship);
+                    if (wingBuffer.Length == GrownPositionScratch.Count)
+                    {
+                        for (int i = 0; i < wingBuffer.Length; i++)
+                        {
+                            var wing = wingBuffer[i];
+                            wing.LocalPosition = GrownPositionScratch[i] - pivot;
+                            wingBuffer[i] = wing;
+                        }
+
+                        wings = false;
+                    }
+                }
+            }
+
+            OffsetAttachmentPlanar(em, ship, bufferShift - pivotShift, weapons, wings);
+        }
+
         /// <summary>
         /// Adds a presentation-space planar delta to weapon and wing locals.
         /// Pass the full new shift (negated) after a fresh prefab bake, or the
         /// change in shift when the buffers were already centered.
         /// </summary>
-        public static void OffsetAttachmentPlanar(
+        static void OffsetAttachmentPlanar(
             EntityManager em,
             Entity ship,
             float3 deltaPresentation,
-            bool weapons = true,
-            bool wings = true)
+            bool weapons,
+            bool wings)
         {
             if (!em.Exists(ship) || math.lengthsq(deltaPresentation) < 1e-10f)
                 return;
@@ -465,7 +539,7 @@ namespace TitanOrbit.ECS
             if (canRemap)
             {
                 ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                    em, shipEntity, out var extras, out var extraFamilies);
+                    em, shipEntity, out var extras, out var extraFamilies, out _);
                 remap = ShipComponentVisualSwapLogic.WouldRemap(
                     hostFamily, extras, bankIndex, healing, em, shipEntity, extraFamilies);
             }
@@ -804,16 +878,20 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// True when chassis, branch, attribute grow, store extras, or bake revision changed —
-        /// walk the prefab again. Ship level alone is not enough: tier size lives on
-        /// <c>LocalTransform.Scale</c>. Team-only filter updates reuse the cache.
+        /// True when chassis, ship level, branch, attribute grow, store extras, or bake revision
+        /// changed — walk the prefab again. Team-only filter updates reuse the cache.
         /// </summary>
+        /// <param name="shipLevel">
+        /// Checked on its own as well: a new hull can add levels and drop the same number of
+        /// upgrades, which leaves <paramref name="attributeSum"/> unchanged.
+        /// </param>
         /// <param name="equipmentScaleKey">
         /// Current <see cref="ShipComponentStoreVisualScaleLogic.ComputeEquipmentScaleKey"/> (0 = none).
         /// </param>
         public static bool NeedsCoveringRecompute(
             in ShipHullColliderState applied,
             in FixedString64Bytes chassisKey,
+            int shipLevel,
             int branchIndex,
             int attributeSum,
             bool isMega,
@@ -828,7 +906,7 @@ namespace TitanOrbit.ECS
                 return true;
             if (!applied.ChassisId.Equals(chassisKey))
                 return true;
-            if (applied.AppliedBranchIndex != branchIndex)
+            if (applied.AppliedShipLevel != shipLevel || applied.AppliedBranchIndex != branchIndex)
                 return true;
             if (applied.AppliedAttributeSum != attributeSum)
                 return true;
@@ -1065,14 +1143,13 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Heuristic component mass from BoxCollider extents after attribute mesh grow, × ship-tier scale.
+        /// Heuristic component mass from BoxCollider extents after attribute mesh grow.
         /// Instantiates a temporary prefab hierarchy (destroyed before return). Falls back to 0 when
         /// the prefab has no usable boxes (caller may use legacy transform-scale mass).
         /// </summary>
         /// <param name="chassisPrefab">Upgrade-tree hull prefab.</param>
         /// <param name="attrs">Bottom-bar levels used by <see cref="ShipComponentAttributeScaleLogic"/>.</param>
         /// <param name="familyPrefix">USC family token (e.g. AstroEagle); empty → parse from prefab name.</param>
-        /// <param name="shipLevel">Ship tier for <see cref="BodyCollisionMath.GetShipTierScale"/>.</param>
         /// <param name="applyAttributeScale">
         /// When false, skips attribute grow (level-1 / zero-ability reference mass).
         /// </param>
@@ -1080,7 +1157,6 @@ namespace TitanOrbit.ECS
             GameObject chassisPrefab,
             in ShipAttributeUpgradeState attrs,
             string familyPrefix,
-            int shipLevel,
             bool applyAttributeScale)
         {
             if (chassisPrefab == null)
@@ -1137,11 +1213,7 @@ namespace TitanOrbit.ECS
                 if (volumeSum <= 0.0001f)
                     return 0f;
 
-                // [TITAN-ORBIT] Tier scale once (plan: volume × attribute × GetShipTierScale) — not cubed.
-                float tierScale = applyAttributeScale
-                    ? BodyCollisionMath.GetShipTierScale(shipLevel)
-                    : BodyCollisionMath.GetShipTierScale(1);
-                return Mathf.Max(0f, volumeSum * tierScale);
+                return volumeSum;
             }
             finally
             {

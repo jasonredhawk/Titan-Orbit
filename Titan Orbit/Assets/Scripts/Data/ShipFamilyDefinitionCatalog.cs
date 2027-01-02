@@ -4,11 +4,9 @@ using UnityEngine;
 namespace TitanOrbit.Data
 {
     /// <summary>
-    /// Editor authoring hub: lists every <see cref="ShipFamilyDefinition"/> so one inspector
-    /// button can recalculate part profiles and resort every upgrade tree.
-    /// The resort order is total gem cost (prefab scale, then Extra Level, then family bonuses),
-    /// the same order as TitanOrbit → Ship Families → Resort All Upgrade Trees.
-    /// Not used at runtime — combat reads baked family <c>components</c> / <c>upgradeTree</c>.
+    /// Old list of every <see cref="ShipFamilyDefinition"/>. Its buttons moved to the Ship Families
+    /// screen on <see cref="ShipFamilyBalanceRankCatalog"/>, which finds the families by itself.
+    /// Nothing reads this asset any more, in the editor or in the game.
     /// </summary>
     [CreateAssetMenu(fileName = "ShipFamilyDefinitionCatalog", menuName = "Titan Orbit/Ship Family Definition Catalog")]
     public class ShipFamilyDefinitionCatalog : ScriptableObject

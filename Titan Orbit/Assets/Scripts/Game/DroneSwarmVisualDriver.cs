@@ -398,8 +398,25 @@ namespace TitanOrbit.Game
                 }
 
                 float3 present = new float3(shipPos.x, shipPos.y, shipPos.z);
-                Vector3 formationCenter = (Vector3)PeopleTransportMath.ApplyFormationLag(
-                    present, simPos, formationOrigin, centerSeeded, _mapW, _mapH);
+                Vector3 formationCenter;
+                // Own hull under prediction: the ghost origin is on the same tick, so its lag is
+                // the trail. Every other hull, and the own one while the server flies it in idle
+                // theatrical, is drawn from the remote motor. The ghost origin is on another
+                // clock there and shuttles the swarm, so share the trail of the parked troops.
+                bool ownerPredicted = isLocal && !ShipRemoteMotorSystem.IsFlyingOwnHull(em, shipEntity);
+                if (!ownerPredicted &&
+                    PeopleTransportEscortPresenter.TryGetVisualFormation(
+                        netId, _mapW, _mapH, out float3 trailCenter, out float3 trailHeading))
+                {
+                    formationCenter = (Vector3)trailCenter;
+                    formationHeading = (Vector3)trailHeading;
+                }
+                else
+                {
+                    formationCenter = (Vector3)PeopleTransportMath.ApplyFormationLag(
+                        present, simPos, formationOrigin, centerSeeded, _mapW, _mapH);
+                }
+
                 UpdateGroupOrbit(
                     group, buf, shipPos, shipRot, formationHeading, formationCenter, shipScale,
                     coverEx, coverEz, coverCx, coverCz,
@@ -533,20 +550,13 @@ namespace TitanOrbit.Game
                 return false;
             }
 
-            // World hull scale is LocalTransform.Scale — regular ships store tier (+10%/level);
-            // MEGA / Titan hulls store tier-7 × catalog family scale (often ~0.2).
-            // GetShipTierScale(ShipLevel) is wrong for Titans: they stamp ShipLevel 7 (1.6)
-            // while the drawn collider is 1.6 × catalogScale, so drones sat many hull-lengths out.
+            // World hull scale is LocalTransform.Scale: 1 for regular ships, and
+            // TitanHullBaseScale × catalog family scale (often ~0.2) for MEGA / Titan hulls.
             if (em.HasComponent<LocalTransform>(shipEntity))
             {
                 float s = em.GetComponentData<LocalTransform>(shipEntity).Scale;
                 if (s > 0.01f)
                     scale = s;
-            }
-            else if (em.HasComponent<ShipState>(shipEntity))
-            {
-                var st = em.GetComponentData<ShipState>(shipEntity);
-                scale = BodyCollisionMath.GetShipTierScale(Mathf.Max(1, st.ShipLevel));
             }
 
             return true;
@@ -1283,7 +1293,11 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Shared fighter pack target from the owner ship (hull vs pad leash). Same pick as server combat.
+        /// Closest in-range enemy hull or pad from this fighter's idle rear pose.
+        /// Same toroidal surface pick and <see cref="DroneSwarmLogic.FighterEngageRange"/>
+        /// as server <c>DroneSwarmCombatSystem</c>, so the mesh slides toward the shot.
+        /// Range is from the drone, not the hull — trailing slots still need to see
+        /// an enemy sitting in front of the owner.
         /// </summary>
         bool TryGetOwnerFighterSwarmTarget(
             Vector3 ownerPos,
@@ -1298,8 +1312,11 @@ namespace TitanOrbit.Game
             targetStandoff = 0f;
             float bestSurface = float.MaxValue;
             bool found = false;
+            // --- Nearest living enemy hull or pad inside fighter reach ---
+            // Cache is filled once per frame for every visible ship / turret.
             foreach (var kv in _enemyPosByNetId)
             {
+                // Skip self and same-team hulls. Pads use minted ids above GhostOwner range.
                 if (ownerNetId > 0 && kv.Key == ownerNetId)
                     continue;
                 if (_enemyTeamByNetId.TryGetValue(kv.Key, out var team) &&
@@ -1309,6 +1326,7 @@ namespace TitanOrbit.Game
                 bool isPad = DroneSwarmLogic.IsDefensePadEnemyId(kv.Key);
                 float standoff = ResolveCachedStandoff(ownerPos, kv.Key, kv.Value);
                 float hull = DroneSwarmPositioning.HullRadiusFromApproachStandoff(standoff);
+                // Toroidal surface gap from this drone's idle slot — wrap edges stay in range.
                 float surface = DroneSwarmLogic.SurfaceDistanceXZ(
                     ownerPos, kv.Value, hull, _mapW, _mapH);
                 float maxRange = DroneSwarmLogic.FighterEngageRange;

@@ -341,6 +341,10 @@ namespace TitanOrbit.ECS
                     continue;
                 if (ship.Team == ownerTeam)
                     continue;
+                // A truce covers ships. Troop landings below are still shot at: landing troops is an
+                // attack, truce or not.
+                if (TeamTruces.AtPeaceOnServer(ship.Team, ownerTeam))
+                    continue;
 
                 bool moonStowed = ShipMoonDockState.IsFullyLandedOnMoon(EntityManager, e);
                 if (moonStowed)

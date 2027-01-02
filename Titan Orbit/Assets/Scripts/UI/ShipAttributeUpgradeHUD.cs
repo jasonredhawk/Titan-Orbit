@@ -119,6 +119,8 @@ namespace TitanOrbit.UI
         [SerializeField] private bool statsChipsVisible = true;
         [Tooltip("Seconds the pointer must rest on one STATS chip before the calculation card opens. Leaving early cancels. A quick pass across the row does not pop a card.")]
         [SerializeField] private float abilityStatHoverDelaySeconds = 1f;
+        [Tooltip("Tallest a calculation card may get, as a share of the screen height. A longer card scrolls: mouse wheel while resting on the chip, or hold and drag on touch.")]
+        [SerializeField, Range(0.3f, 1f)] private float abilityTipMaxScreenHeight = 0.7f;
         [Tooltip("Width of the small [S]TATS toggle (logical pixels before scale). Layout never draws it narrower than 72.")]
         [SerializeField] private float statsToggleWidth = 72f;
         [Tooltip("Height of the small STATS toggle control (logical pixels before scale).")]
@@ -244,6 +246,17 @@ namespace TitanOrbit.UI
         private TextMeshProUGUI _abilityTipLabel;
         /// <summary>[TITAN-ORBIT] Sci-fi chrome handles — accent stripe recolors per ability category.</summary>
         private ShipStatTooltipChrome.Handles _abilityTipChrome;
+        /// <summary>Card width at build time. A narrow screen shrinks the card, never this.</summary>
+        private float _abilityTipFullWidth;
+        /// <summary>Distance the open card is scrolled down, in canvas units.</summary>
+        private float _abilityTipScroll;
+        /// <summary>Full text height of the open card, in canvas units.</summary>
+        private float _abilityTipContentHeight;
+        /// <summary>
+        /// True while a press that began on the open card's chip is dragging its text.
+        /// The pointer may leave the chip, or cross other chips, without closing the card.
+        /// </summary>
+        private bool _abilityTipDragging;
         private int? _activeAbilityTipIndex;
         private int? _pendingHideAbilityTip;
         /// <summary>
@@ -608,7 +621,9 @@ namespace TitanOrbit.UI
             if (canvasW < 100f || canvasH < 100f)
                 return false;
 
-            _layoutScale = Application.isMobilePlatform ? Mathf.Clamp(mobileHudScale, 1f, 2.25f) : 1f;
+            // Touch play includes WebGL phones, which do not set Application.isMobilePlatform.
+            // Keep the strip on the bottom edge — the stick rest hint sits above it.
+            _layoutScale = TitanOrbitTouchPlay.IsActive ? Mathf.Clamp(mobileHudScale, 1f, 2.25f) : 1f;
             insetL = S(upgradeStripInsetFromLeft);
             insetB = S(upgradeStripInsetFromBottom);
             spacing = S(buttonSpacing);
@@ -1090,11 +1105,9 @@ namespace TitanOrbit.UI
             // Hide any open tip when collapsing the row (hover functionality off).
             if (!visible)
             {
-                _activeAbilityTipIndex = null;
                 _pendingHideAbilityTip = null;
                 _pendingShowAbilityTip = null;
-                if (_abilityTipPanel != null && _abilityTipPanel.activeSelf)
-                    _abilityTipPanel.SetActive(false);
+                HideAbilityTipImmediate();
             }
             else
             {
@@ -1442,13 +1455,23 @@ namespace TitanOrbit.UI
                 E(560f),
                 E(160f),
                 _elementScale);
+            ShipStatTooltipChrome.EnableBodyScroll(
+                ref _abilityTipChrome,
+                _elementScale,
+                TitanOrbitTouchPlay.IsActive ? "DRAG TO SCROLL" : "WHEEL TO SCROLL");
+            _abilityTipFullWidth = E(560f);
             _abilityTipPanel = _abilityTipChrome.Root;
             _abilityTipRect = _abilityTipChrome.RootRect;
             _abilityTipLabel = _abilityTipChrome.BodyLabel;
             if (_abilityTipRect != null)
                 _abilityTipRect.pivot = new Vector2(0.5f, 0f);
             if (_abilityTipLabel != null)
+            {
                 _abilityTipLabel.fontSize = F(11f);
+                // The colours already separate the rows, so the card skips the shared line gap.
+                _abilityTipLabel.lineSpacing = 0f;
+                _abilityTipLabel.paragraphSpacing = 0f;
+            }
 
             ElevateAbilityTipDrawOrder();
         }
@@ -1541,6 +1564,9 @@ namespace TitanOrbit.UI
                 return;
             if (abilityIndex < 0 || abilityIndex > 9)
                 return;
+            // A drag that scrolls the open card can cross other chips. They wait.
+            if (_abilityTipDragging)
+                return;
 
             // Neighbor-chip grace: cancel a hide that was queued when the pointer left the previous chip.
             _pendingHideAbilityTip = null;
@@ -1582,15 +1608,17 @@ namespace TitanOrbit.UI
             ShipStatTooltipChrome.ApplyAccent(
                 in _abilityTipChrome,
                 ShipStatTooltipChrome.AccentForAbilityIndex(abilityIndex));
-            // Build once on enter — not every Update (LIVE vitals removed; body is static until upgrade).
-            RefreshAbilityTipContent();
-            PositionAbilityTipPanel(abilityIndex);
+            _abilityTipChrome.CaptionLabel.text = ShipPowerBarStatCopy.GetTitleLine(abilityIndex);
+            _abilityTipScroll = 0f;
 
-            // --- Show, then re-assert draw order ---
-            // [UNITY] Activate the tip child first. The overlay Canvas is already on (sort 160);
-            // we still call Elevate so a late-spawned HUD cannot steal last-sibling order.
+            // --- Show, then fill, then re-assert draw order ---
+            // [UNITY] Activate the tip child first: TMP only re-measures a label after a width
+            // change while it is active. The overlay Canvas is already on (sort 160); we still
+            // call Elevate so a late-spawned HUD cannot steal last-sibling order.
             if (!_abilityTipPanel.activeSelf)
                 _abilityTipPanel.SetActive(true);
+            // Build once on enter — not every Update (LIVE vitals removed; body is static until upgrade).
+            RefreshAbilityTipContent();
             ElevateAbilityTipDrawOrder();
         }
 
@@ -1601,7 +1629,7 @@ namespace TitanOrbit.UI
         /// <param name="ship">Local ship vitals (level / team / branch / family / cargo).</param>
         /// <param name="attrs">Ghost attribute upgrade levels.</param>
         /// <param name="componentSize">
-        /// Hull ComponentSize used for mass tax. Included so MS/TS chips repaint when
+        /// Hull mass used for mass tax. Included so MS/TS chips repaint when
         /// <see cref="ShipMotorConfig.HullMassReference"/> arrives after the first chassis paint.
         /// </param>
         /// <param name="megaCatalogKey">
@@ -1698,9 +1726,61 @@ namespace TitanOrbit.UI
             if (_pendingShowAbilityTip == abilityIndex)
                 _pendingShowAbilityTip = null;
 
-            if (_activeAbilityTipIndex != abilityIndex)
+            if (_activeAbilityTipIndex != abilityIndex || _abilityTipDragging)
                 return;
             _pendingHideAbilityTip = abilityIndex;
+        }
+
+        /// <summary>
+        /// Mouse wheel over a chip. Scrolls that chip's card when it is open and too tall to fit.
+        /// The pointer stays on the chip, because leaving it closes the card.
+        /// </summary>
+        /// <param name="abilityIndex">Chip under the pointer.</param>
+        /// <param name="wheelTicks">Wheel notches. Positive is up, toward the top of the card.</param>
+        public void ScrollAbilityStatTooltip(int abilityIndex, float wheelTicks)
+        {
+            if (_activeAbilityTipIndex != abilityIndex)
+                return;
+            // About three lines per notch.
+            SetAbilityTipScroll(_abilityTipScroll - wheelTicks * F(11f) * 4f);
+        }
+
+        /// <summary>
+        /// A press on a chip is moving. Touch has no wheel, so this drag scrolls the card.
+        /// </summary>
+        /// <returns>True when that chip's card is open. False leaves the drag unused.</returns>
+        public bool TryBeginAbilityTipDrag(int abilityIndex)
+        {
+            if (_activeAbilityTipIndex != abilityIndex)
+                return false;
+            _abilityTipDragging = true;
+            // A fast flick can leave the chip in the same event pass that starts the drag.
+            _pendingHideAbilityTip = null;
+            return true;
+        }
+
+        /// <summary>Moves the card's text with the finger.</summary>
+        /// <param name="screenDeltaY">Pointer movement in screen pixels. Positive is up.</param>
+        public void DragAbilityTip(float screenDeltaY)
+        {
+            if (!_abilityTipDragging || _layoutCanvasRect == null)
+                return;
+            float pixelsPerUnit = Mathf.Max(0.0001f, _layoutCanvasRect.lossyScale.y);
+            SetAbilityTipScroll(_abilityTipScroll + screenDeltaY / pixelsPerUnit);
+        }
+
+        /// <summary>The drag ended. Closes the card unless the pointer is still on its chip.</summary>
+        public void EndAbilityTipDrag(int abilityIndex, bool pointerOnChip)
+        {
+            _abilityTipDragging = false;
+            if (!pointerOnChip)
+                HideAbilityStatTooltip(abilityIndex);
+        }
+
+        void SetAbilityTipScroll(float offset)
+        {
+            _abilityTipScroll = ShipStatTooltipChrome.SetBodyScroll(
+                in _abilityTipChrome, _abilityTipContentHeight, offset);
         }
 
         /// <summary>
@@ -1734,6 +1814,7 @@ namespace TitanOrbit.UI
         void HideAbilityTipImmediate()
         {
             _activeAbilityTipIndex = null;
+            _abilityTipDragging = false;
             if (_abilityTipPanel != null && _abilityTipPanel.activeSelf)
                 _abilityTipPanel.SetActive(false);
         }
@@ -1746,37 +1827,28 @@ namespace TitanOrbit.UI
         {
             if (_abilityTipLabel == null || !_activeAbilityTipIndex.HasValue)
                 return;
-            if (!TryResolveChipLiveContext(out var parts, out var live, out var attrs))
+
+            int index = _activeAbilityTipIndex.Value;
+            string body = TryResolveChipLiveContext(out var parts, out var live, out var attrs)
+                ? ShipAbilityStatBreakdown.BuildForAbilityIndex(index, in parts, in live, in attrs)
+                : "<color=#5B7A94>// AWAITING SHIP LINK...</color>";
+            if (body != _lastAbilityTipBody)
             {
-                _abilityTipLabel.text = "<color=#5B7A94>// AWAITING SHIP LINK...</color>";
-                return;
+                _lastAbilityTipBody = body;
+                _abilityTipLabel.text = body;
             }
 
-            string body = ShipAbilityStatBreakdown.BuildForAbilityIndex(
-                _activeAbilityTipIndex.Value, in parts, in live, in attrs);
-            if (body == _lastAbilityTipBody)
-                return;
-            _lastAbilityTipBody = body;
-            _abilityTipLabel.text = body;
-            _abilityTipLabel.ForceMeshUpdate(true);
-            if (_abilityTipRect != null)
-            {
-                float tipW = _abilityTipRect.sizeDelta.x;
-                // [TITAN-ORBIT] ExtraHeightPadding covers caption bar + frame insets from chrome.
-                float tipH = Mathf.Max(
-                    E(120f),
-                    _abilityTipLabel.preferredHeight + _abilityTipChrome.ExtraHeightPadding);
-                _abilityTipRect.sizeDelta = new Vector2(tipW, tipH);
-            }
+            LayoutAbilityTipPanel(index);
         }
 
         /// <summary>
-        /// Places the ability calculation card above the hovered chip, then clamps X/Y so the tip
-        /// stays on-screen and clear of the bottom-right minimap (wide tips near slot 0 or 9
-        /// used to spill off the left edge or cover the map).
+        /// Sizes and places the ability calculation card above the hovered chip. X stays on-screen
+        /// and clear of the bottom-right minimap (wide tips near slot 0 or 9 used to spill off the
+        /// left edge or cover the map). Height follows the text up to
+        /// <see cref="abilityTipMaxScreenHeight"/>, and longer text scrolls.
         /// </summary>
         /// <param name="abilityIndex">0–9 chip/button index.</param>
-        void PositionAbilityTipPanel(int abilityIndex)
+        void LayoutAbilityTipPanel(int abilityIndex)
         {
             if (_abilityTipRect == null || _chipRects[abilityIndex] == null || _stripRootRect == null)
                 return;
@@ -1794,8 +1866,8 @@ namespace TitanOrbit.UI
             float preferredX = stripX + chip.anchoredPosition.x + chip.sizeDelta.x * 0.5f;
             float tipBottom = stripY + chip.anchoredPosition.y + chip.sizeDelta.y + E(8f);
 
-            float tipW = _abilityTipRect.sizeDelta.x;
-            float tipH = _abilityTipRect.sizeDelta.y;
+            float tipW = _abilityTipFullWidth;
+            float maxTipH = float.MaxValue;
             float margin = E(8f);
 
             // --- Horizontal clamp (canvas left ↔ minimap left) ---
@@ -1830,7 +1902,6 @@ namespace TitanOrbit.UI
                     float maxTipW = tipW + safeSpan * 2f;
                     maxTipW = Mathf.Max(E(220f), maxTipW);
                     tipW = maxTipW;
-                    _abilityTipRect.sizeDelta = new Vector2(tipW, tipH);
                     halfW = tipW * 0.5f;
                     minCenterX = halfW + margin;
                     if (TryGetMinimapLeftLocalX(_layoutCanvasRect, _cachedMinimapRect, out minimapLeftLocalX))
@@ -1841,14 +1912,26 @@ namespace TitanOrbit.UI
 
                 preferredX = Mathf.Clamp(preferredX, minCenterX, Mathf.Max(minCenterX, maxCenterX));
 
-                // --- Vertical clamp (keep tip under the top of the canvas) ---
-                // Tip top in canvas-local = canvas.yMin + tipBottom + tipH.
-                float maxBottom = canvasRect.height - margin - tipH;
-                if (tipBottom > maxBottom)
-                    tipBottom = Mathf.Max(stripY + chip.sizeDelta.y + E(4f), maxBottom);
+                // --- Vertical limit (space above the chip, and the screen share) ---
+                maxTipH = Mathf.Max(
+                    E(120f),
+                    Mathf.Min(
+                        canvasRect.height - margin - tipBottom,
+                        canvasRect.height * abilityTipMaxScreenHeight));
             }
 
+            // --- Height from the text at the final width ---
+            // Width first: a narrower card wraps more lines.
+            _abilityTipRect.sizeDelta = new Vector2(tipW, _abilityTipRect.sizeDelta.y);
+            _abilityTipLabel.ForceMeshUpdate(true);
+            _abilityTipContentHeight = _abilityTipLabel.preferredHeight;
+            // [TITAN-ORBIT] ExtraHeightPadding covers caption bar + frame insets from chrome.
+            float tipH = Mathf.Min(maxTipH, _abilityTipContentHeight + _abilityTipChrome.ExtraHeightPadding);
+            _abilityTipRect.sizeDelta = new Vector2(tipW, tipH);
             _abilityTipRect.anchoredPosition = new Vector2(preferredX, tipBottom);
+
+            // Re-clamps too, so a card that got shorter cannot stay scrolled past its end.
+            SetAbilityTipScroll(_abilityTipScroll);
         }
 
         /// <summary>
@@ -1878,7 +1961,7 @@ namespace TitanOrbit.UI
                 _cachedSpeedometer = UnityEngine.Object.FindFirstObjectByType<ShipSpeedometerHUD>();
             }
 
-            // --- Hull size for mass tax ---
+            // --- Hull mass for mass tax ---
             // [TITAN-ORBIT] ComponentSize = ShipMotorConfig.HullMassReference. Never fall back to
             // MinMass and latch — that paints nearly untaxed MS/TS until the player toggles [STATS].
             // Leave ComponentSize/Cruise at 0 until motor or speedometer mobility is ready.
@@ -1956,7 +2039,8 @@ namespace TitanOrbit.UI
             live.IsMega = mega;
             if (mega && TrySumLocalMegaWithGear(
                     megaIndex, ship.ShipLevel, ship.ShipFamilyConfigIndex,
-                    out ShipComponentAbilityStats megaStats, out float megaDps))
+                    out ShipComponentAbilityStats megaStats, out float megaDps,
+                    out float megaGearFirePowerMul))
             {
                 // --- MEGA: frozen catalog + PerExtra-only LOADOUT gear ---
                 // [TITAN-ORBIT] Team+level+branch would resolve a regular L7 family chassis
@@ -1965,6 +2049,7 @@ namespace TitanOrbit.UI
                 live.MegaCatalogIndex = megaIndex;
                 live.EffectiveStats = megaStats;
                 live.AllGunDps = megaDps;
+                live.MegaGearFirePowerMul = megaGearFirePowerMul;
                 live.ChassisMaxSpeed = megaStats.moveSpeed;
                 live.ChassisAccel = megaStats.accelerationCap > 0.1f
                     ? megaStats.accelerationCap
@@ -2027,17 +2112,19 @@ namespace TitanOrbit.UI
 
                     ApplyLocalCardStatModifiers(chassisId, ref effective);
 
-                    // --- Chassis-gun DPS for the Fire Power chip ---
-                    // Store weapons sit after StoreExtraStartIndex. They unlock a
-                    // bullet type; ApplyLiveCombatMuls scales this number when selected.
-                    float allGun = ShipWeaponDpsMath.SumAllGunDps(
+                    // --- All-gun DPS for the Fire Power chip ---
+                    // Store weapons sit after StoreExtraStartIndex. They never fire; the
+                    // chassis guns share their fire power. Each row carries its own fleet
+                    // roll, so the family multiplier is already inside these numbers.
+                    // ApplyLiveCombatMuls scales them for the selected bullet type.
+                    List<ShipFamilySpecialBonuses> partFleets = ShipStatApplyLogic.ResolvePartFleets(
+                        parts.Stats.Count, family, parts.ComponentFleetFamilyIndex);
+                    live.AllGunDps = ShipWeaponDpsMath.SumAllGunDps(
                         parts.Ids, parts.Stats, ship.ShipLevel, in abilityCounts,
-                        parts.StoreExtraStartIndex);
-                    float allGunNext = ShipWeaponDpsMath.SumAllGunDpsAtNextFirePower(
+                        parts.StoreExtraStartIndex, partFleets);
+                    live.AllGunDpsNextStep = ShipWeaponDpsMath.SumAllGunDpsAtNextFirePower(
                         parts.Ids, parts.Stats, ship.ShipLevel, in abilityCounts,
-                        parts.StoreExtraStartIndex);
-                    live.AllGunDps = ShipWeaponDpsMath.ApplyFamilyOffenseMuls(allGun, family);
-                    live.AllGunDpsNextStep = ShipWeaponDpsMath.ApplyFamilyOffenseMuls(allGunNext, family);
+                        parts.StoreExtraStartIndex, partFleets);
                 }
                 else if (ShipStatApplyLogic.TryGetBaseStatsForChassis(
                              chassisId, ship.ShipLevel, out ShipComponentAbilityStats levelOneSummed))
@@ -2199,7 +2286,7 @@ namespace TitanOrbit.UI
         /// Reads <see cref="ShipMotorConfig.HullMassReference"/> from the seeded local ship.
         /// Uses Instantiates-hook seed only — no ship archetype gather (Join Team Crash!!! safe).
         /// </summary>
-        /// <param name="componentSize">Hull ComponentSize for mass tax when known.</param>
+        /// <param name="componentSize">Hull mass for mass tax when known.</param>
         /// <returns>True when the motor has a positive HullMassReference.</returns>
         /// <summary>
         /// Hash of the local ship's moon-store gear + cards. Used so buying a component
@@ -2222,36 +2309,45 @@ namespace TitanOrbit.UI
         }
 
         /// <summary>
-        /// Catalog Titan totals plus PerExtra-only moon-store ship components on the local hull.
+        /// Catalog Titan totals plus moon-store ship components, each at the level it was bought at.
         /// Uses the seeded local-ship lookup — no extra archetype gather.
         /// </summary>
         /// <param name="megaIndex">Catalog row for the current Titan.</param>
         /// <param name="shipLevel">Ghosted ship level (7 on a live Titan).</param>
         /// <param name="familyConfigIndex">Planet family slot stamped on the Titan at purchase.</param>
         /// <param name="megaStats">Hull + gear totals when this returns true.</param>
+        /// <param name="megaDps">Every barrel's DPS with its share of the bought weapons.</param>
+        /// <param name="gearFirePowerMul">What the bought weapons multiply each barrel by. 1 with none.</param>
         static bool TrySumLocalMegaWithGear(
             ushort megaIndex,
             int shipLevel,
             int familyConfigIndex,
             out ShipComponentAbilityStats megaStats,
-            out float megaDps)
+            out float megaDps,
+            out float gearFirePowerMul)
         {
             megaStats = default;
             megaDps = 0f;
+            gearFirePowerMul = 1f;
             var extraIds = new List<string>(4);
             var gearFamilies = new List<int>(4);
-            CollectLocalStoreComponents(extraIds, gearFamilies);
+            var gearLevels = new List<int>(4);
+            CollectLocalStoreComponents(extraIds, gearFamilies, gearLevels);
             if (!MegaShipStatsCalculator.TrySumForCatalogIndex(
-                    megaIndex, extraComponentIds: null, shipLevel, out megaStats))
+                    megaIndex, shipLevel, out megaStats))
                 return false;
 
             // Titan roll on the catalog hull only. Each purchased part adds its own.
             megaStats = MegaShipStatsCalculator.ApplyFleetBonuses(megaStats, familyConfigIndex);
+            // Taken before the gear joins the total: this is what the barrels do bare.
+            gearFirePowerMul = ShipWeaponDpsMath.GearShareMultiplier(
+                megaStats.firePower,
+                MegaShipStatsCalculator.SumGearFirePower(extraIds, gearLevels, gearFamilies));
             MegaShipStatsCalculator.AddEquippedStoreComponents(
-                ref megaStats, extraIds, shipLevel, gearFamilies);
+                ref megaStats, extraIds, gearLevels, gearFamilies);
 
-            // Catalog barrels only. A purchased weapon does not add DPS; the
-            // selected bullet type's modifiers scale this after the snapshot fills.
+            // Catalog barrels, each with its share of the bought weapons. The selected
+            // bullet type's modifiers scale this after the snapshot fills.
             // Fire power and fire rate rolls scale the chip the same way shots do.
             var megaCat = MegaShipCatalog.Load();
             if (megaCat != null)
@@ -2259,7 +2355,7 @@ namespace TitanOrbit.UI
             ShipFamilySpecialBonuses fleet = MegaShipStatsCalculator.ResolveFleetBonuses(familyConfigIndex);
             float firePowerMul = fleet.firePowerMul > 0.0001f ? fleet.firePowerMul : 1f;
             float fireRateMul = fleet.fireRateMul > 0.0001f ? fleet.fireRateMul : 1f;
-            megaDps *= firePowerMul * fireRateMul;
+            megaDps *= firePowerMul * fireRateMul * gearFirePowerMul;
             return true;
         }
 
@@ -2267,10 +2363,12 @@ namespace TitanOrbit.UI
         /// Equipped moon-store ship-component ids on the local owner. Empty when the
         /// seed is missing (Join Team Instantiates) — chips then show catalog-only.
         /// </summary>
-        static void CollectLocalStoreComponents(List<string> extraIds, List<int> gearFamilies)
+        static void CollectLocalStoreComponents(
+            List<string> extraIds, List<int> gearFamilies, List<int> gearLevels)
         {
             extraIds.Clear();
             gearFamilies.Clear();
+            gearLevels.Clear();
             var world = EcsGameBridge.GetLocalPlayerShipWorld();
             if (world == null || !world.IsCreated)
                 return;
@@ -2282,18 +2380,19 @@ namespace TitanOrbit.UI
                 return;
 
             ShipComponentStoreVisualScaleLogic.CollectExtraComponents(
-                em, ship, out List<string> ids, out List<int> families);
+                em, ship, out List<string> ids, out List<int> families, out List<int> levels);
             if (ids != null)
                 extraIds.AddRange(ids);
             if (families != null)
                 gearFamilies.AddRange(families);
+            if (levels != null)
+                gearLevels.AddRange(levels);
         }
 
         static List<string> CollectLocalStoreComponentIds()
         {
             var ids = new List<string>(4);
-            var families = new List<int>(4);
-            CollectLocalStoreComponents(ids, families);
+            CollectLocalStoreComponents(ids, new List<int>(4), new List<int>(4));
             return ids;
         }
 
@@ -2767,13 +2866,9 @@ namespace TitanOrbit.UI
                 if (!show)
                 {
                     CancelAbilityResetHold();
-                    if (_abilityTipPanel != null)
-                    {
-                        _activeAbilityTipIndex = null;
-                        _pendingHideAbilityTip = null;
-                        _pendingShowAbilityTip = null;
-                        _abilityTipPanel.SetActive(false);
-                    }
+                    _pendingHideAbilityTip = null;
+                    _pendingShowAbilityTip = null;
+                    HideAbilityTipImmediate();
                 }
             }
 
@@ -2871,9 +2966,14 @@ namespace TitanOrbit.UI
                     _lastSlotVisualState[i] = slotState;
                 }
 
-                // After Ready paint — do not let a mid-press Maxed→Ready flip buy on release.
-                if (_resetPointerBlockIndex == i && buttons[i] != null && buttons[i].interactable)
-                    buttons[i].interactable = false;
+                // After Ready paint — a RESET press turns the button off so its release cannot buy
+                // (including a mid-press Maxed→Ready flip). Set it both ways every frame: the paint
+                // above only runs when the slot state changes, so a RESET tap on a slot that stays
+                // Ready would otherwise leave the button off until gems crossed the cost again.
+                bool canClick = slotState == UpgradeSlotVisualState.Ready
+                    && !ShouldSuppressUpgradeAfterReset(i);
+                if (buttons[i] != null && buttons[i].interactable != canClick)
+                    buttons[i].interactable = canClick;
             }
 
             _lastMaxUpgrades = maxUpgrades;

@@ -108,7 +108,15 @@ namespace TitanOrbit.ECS
             float mapH,
             float dt)
         {
-            if (!orbitLookup.HasComponent(entity) || !orbitLookup[entity].UsingOrbitMotor)
+            // A hit lands after the motor ran, so the hold has to look at the knock itself.
+            if (!orbitLookup.HasComponent(entity)
+                || !orbitLookup[entity].UsingOrbitMotor
+                || orbitLookup[entity].KnockedLoose)
+                return;
+            // A bullet push has to be able to move the hull off the centerline. The hold eases it
+            // back once the push has faded out.
+            if (kinematicsLookup.HasComponent(entity)
+                && math.any(kinematicsLookup[entity].HitPush != float3.zero))
                 return;
             if (moonLookup.HasComponent(entity))
             {

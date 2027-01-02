@@ -1,4 +1,6 @@
+using TitanOrbit.Core;
 using TitanOrbit.Simulation;
+using Unity.Collections;
 using Unity.Entities;
 using Unity.Mathematics;
 using Unity.NetCode;
@@ -43,8 +45,10 @@ namespace TitanOrbit.ECS
     /// Rate is a fixed fraction of the effective max (empty → full in
     /// <see cref="PlanetPopulationMath.FullRefillSeconds"/>). Uses fractional accumulator in
     /// <see cref="PlanetGrowthState"/> for smooth growth; replicates integer
-    /// <see cref="PlanetState.Population"/> to clients. Pauses briefly after hostile population
-    /// events (attacks). Runs after people transport sim updates orbit counts.
+    /// <see cref="PlanetState.Population"/> to clients. Stops while an enemy ship is in the orbit
+    /// ring, and for <see cref="PlanetPopulationMath.PopulationGrowthPauseAfterAttackSeconds"/> after
+    /// the last enemy leaves or the last hostile troops land. Runs after people transport sim updates
+    /// orbit counts.
     /// World: ServerSimulation.
     /// </summary>
     [WorldSystemFilter(WorldSystemFilterFlags.ServerSimulation)]
@@ -59,6 +63,21 @@ namespace TitanOrbit.ECS
             float dt = SystemAPI.Time.DeltaTime;
             float now = (float)SystemAPI.Time.ElapsedTime;
 
+            // --- Who is in orbit where ---
+            // Planet id → one bit per team with a living ship in that ring.
+            var teamsInOrbit = new NativeHashMap<int, int>(16, Allocator.Temp);
+            foreach (var (ship, orbit) in SystemAPI
+                         .Query<RefRO<ShipState>, RefRO<ShipOrbitState>>()
+                         .WithAll<ShipTag>())
+            {
+                int planetId = orbit.ValueRO.OrbitPlanetId;
+                if (!orbit.ValueRO.InOrbitRing || planetId == 0 ||
+                    ship.ValueRO.IsDead || ship.ValueRO.AwaitingTeamSelection)
+                    continue;
+                teamsInOrbit.TryGetValue(planetId, out int teams);
+                teamsInOrbit[planetId] = teams | TeamElimination.Bit(ship.ValueRO.Team);
+            }
+
             foreach (var (planetState, growthState, transform) in SystemAPI
                          .Query<RefRW<PlanetState>, RefRW<PlanetGrowthState>, RefRO<LocalTransform>>()
                          .WithAll<PlanetTag>())
@@ -67,7 +86,7 @@ namespace TitanOrbit.ECS
                 ref var growth = ref growthState.ValueRW;
 
                 // [TITAN-ORBIT] Max population scales with planet visual size and upgrade level.
-                // ConnectionBonusFraction is 10% of base per incident link, including lone edges.
+                // ConnectionBonusFraction is 20% of base per incident link, including lone edges.
                 // Shared helper keeps server growth and planet world labels on the same formula.
                 float planetSize = math.max(0.5f, transform.ValueRO.Scale);
                 int maxPop = PlanetPopulationMath.GetEffectiveMaxPopulation(
@@ -84,9 +103,18 @@ namespace TitanOrbit.ECS
                     continue;
                 }
 
-                // [TITAN-ORBIT] Growth pauses after attacks for a designer-tuned cooldown window.
-                if (now < growth.LastHostilePopulationImpactServerTime +
-                    PlanetPopulationMath.PopulationGrowthPauseAfterAttackSeconds)
+                // [TITAN-ORBIT] No growth while an enemy is in orbit. The cooldown restarts every tick
+                // they stay, so it only counts down once the ring is clear.
+                if (teamsInOrbit.TryGetValue(planet.PlanetId, out int teamsHere) &&
+                    HasEnemy(teamsHere, planet.Ownership))
+                {
+                    growth.LastEnemyInOrbitServerTime = now;
+                    continue;
+                }
+
+                float quietSince = math.max(
+                    growth.LastHostilePopulationImpactServerTime, growth.LastEnemyInOrbitServerTime);
+                if (now < quietSince + PlanetPopulationMath.PopulationGrowthPauseAfterAttackSeconds)
                     continue;
 
                 // [TITAN-ORBIT] Rate from effective max (bonus already baked into maxPop) — do not
@@ -98,6 +126,29 @@ namespace TitanOrbit.ECS
                 growth.FractionalPopulation = math.min(maxPopF, growth.FractionalPopulation + rate * dt);
                 planet.Population = PlanetPopulationMath.FractionalToDisplayPopulation(growth.FractionalPopulation, maxPop);
             }
+
+            teamsInOrbit.Dispose();
+        }
+
+        /// <summary>
+        /// True when any team in <paramref name="teams"/> is an enemy of the planet's owner. Every
+        /// team is an enemy of an unowned planet. A team with a truce is not an enemy, because it
+        /// cannot land troops there.
+        /// </summary>
+        /// <param name="teams">One <see cref="TeamElimination.Bit"/> per team in the orbit ring.</param>
+        /// <param name="owner">Team that owns the planet, or None.</param>
+        static bool HasEnemy(int teams, TeamId owner)
+        {
+            int others = teams & ~TeamElimination.Bit(owner);
+            if (others == 0)
+                return false;
+            for (TeamId team = TeamId.TeamA; team <= TeamId.TeamE; team++)
+            {
+                if ((others & TeamElimination.Bit(team)) != 0 && !TeamTruces.AtPeaceOnServer(team, owner))
+                    return true;
+            }
+
+            return false;
         }
 
         /// <summary>

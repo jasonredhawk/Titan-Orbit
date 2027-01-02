@@ -84,17 +84,17 @@ namespace TitanOrbit
         /// <summary>
         /// When true, Titan projectile mounts auto-aim and fire on living asteroids (damage mode
         /// only, after ships / pads / moon shields). Published from GameManager on the Editor
-        /// host and on the dedicated server. Ignored unless <see cref="MegaShipProjectileAutoAim"/>
-        /// is also on. Cannon lasers acquire rocks even when this is false.
+        /// host and on the dedicated server. Used while a player holds Shift to auto-target.
+        /// Cannon lasers acquire rocks even when this is false.
         /// </summary>
         public static bool MegaShipsAutoFireAsteroids;
 
         /// <summary>
-        /// Titan gun, missile, and sniper mounts aim at the cursor in front of the
-        /// nose while moving and while stopped. This flag no longer replaces that
-        /// with auto-aim while the move button is held. Cannon lasers always
-        /// auto-aim, including while stopped, and mouse-aim only while Shift is held.
-        /// Written by GameManager (<c>Mega Ships — Guns</c>). Honored on the dedicated server.
+        /// When true, holding Shift on a Titan makes its gun, missile, and sniper mounts
+        /// auto-target. When false, Shift puts every gun and laser on the mouse in any
+        /// direction. With Shift up, cannon lasers auto-aim either way. AI Titans
+        /// ignore this. Written by GameManager (<c>Mega Ships — Guns</c>). Client and
+        /// dedicated server must agree, or barrels and shots point different ways.
         /// </summary>
         public static bool MegaShipProjectileAutoAim;
 
@@ -179,8 +179,8 @@ namespace TitanOrbit
         public static bool AiShips;
 
         /// <summary>
-        /// How many AI ships to keep on each team that already has a home planet, before
-        /// human players take those slots. Clamped to <see cref="AiShipsPerTeamCap"/>.
+        /// How many AI ships each team starts with. Every player on the team takes the place of one, so
+        /// 4 here and one player means three AI ships. Clamped to <see cref="AiShipsPerTeamCap"/>.
         /// Ignored when <see cref="AiShips"/> is false.
         /// </summary>
         public static int AiShipsPerTeam;

@@ -42,20 +42,20 @@ namespace TitanOrbit.Simulation
         public const float UnloadDeliveryMinTravelDistance = 0.3f;
         public const float TransportRadius = 0.25f;
         /// <summary>HP per person in sphere (legacy PeopleTransportProjectile.HealthPerShipLevel).</summary>
-        public const float HealthPerPeopleAmount = 4f;
+        public const float HealthPerPeopleAmount = 3f;
 
         /// <summary>
         /// Fraction of <see cref="ComputeMaxHealth"/> restored each second while the
-        /// sphere is in an orbit ring owned by its team. From empty, that is about
-        /// four seconds, after <see cref="FriendlyOrbitHealthRegenDelaySeconds"/>.
+        /// sphere heals in an orbit ring. From empty, that is about four seconds,
+        /// after <see cref="OrbitHealthRegenDelaySeconds"/>.
         /// </summary>
-        public const float FriendlyOrbitHealthRegenFractionPerSecond = 0.25f;
+        public const float OrbitHealthRegenFractionPerSecond = 0.25f;
 
         /// <summary>
-        /// Seconds after the last hull-point drop before friendly-orbit regen runs.
+        /// Seconds after the last hull-point drop before orbit regen runs.
         /// A hit inside the ring does not heal on the same tick.
         /// </summary>
-        public const float FriendlyOrbitHealthRegenDelaySeconds = 1f;
+        public const float OrbitHealthRegenDelaySeconds = 1f;
         /// <summary>Legacy PeopleTransportProjectile amount → scale curve range.</summary>
         public const float PeopleAmountScaleMin = 1f;
         public const float PeopleAmountScaleMax = 36f;
@@ -148,14 +148,22 @@ namespace TitanOrbit.Simulation
         public const float EscortFollowCruiseMax = 6f;
 
         /// <summary>
-        /// Load and unload hops travel at 70% of drone formation speed.
+        /// Load and unload hops travel at 52.5% of drone formation speed.
         /// The ship↔planet gap is only a few world units, so the ramp off the hull
         /// sets the speed; acceleration scales with the square of this factor
-        /// inside the formation step so that ramp slows by the same 30%.
+        /// inside the formation step so that ramp slows by the same amount.
         /// An inbound load whose ship sits in its own team triangle multiplies this
         /// by <see cref="TeamTriangleLoadSpeedMultiplier"/> (50% faster).
         /// </summary>
-        public const float LoadUnloadSpeedMultiplier = 0.7f;
+        public const float LoadUnloadSpeedMultiplier = 0.525f;
+
+        /// <summary>
+        /// Formation speed for a hold-X or death drop drifting to its rest point.
+        /// Kept apart from <see cref="LoadUnloadSpeedMultiplier"/>: a slower drift
+        /// leaves the pod close to the hull when the self-scoop block ends, so a
+        /// ship that stays put could pull its own drop back in.
+        /// </summary>
+        public const float SpaceDropSpeedMultiplier = 0.7f;
 
         /// <summary>
         /// Extra cruise for a load hop flying onto a ship inside that ship's own
@@ -426,6 +434,37 @@ namespace TitanOrbit.Simulation
         public static int GetUnloadChunk(int shipLevel, int planetLevel)
         {
             return GetTransferChunk(shipLevel, planetLevel);
+        }
+
+        /// <summary>
+        /// Troops a ship can put down each second, per ship level. A level 3 ship lands 6 a second and
+        /// a Titan (level 7) lands 14, so a hold of 470 takes at least 32 seconds. At one launch per
+        /// second it took 11 to 30, depending on how big its transports were. The extra seconds are
+        /// the time defenders have to answer the siren.
+        /// </summary>
+        public const float UnloadTroopsPerSecondPerShipLevel = 2f;
+
+        /// <summary>
+        /// Shortest wait between two unload launches, in seconds. It keeps small transports at the old
+        /// one-per-second pace; without it a level 6 ship with a few troops would fire them all at once.
+        /// </summary>
+        public const float MinUnloadIntervalSeconds = 1f;
+
+        /// <summary>
+        /// Seconds to wait after launching one unload transport before the next may leave.
+        /// <para>
+        /// [TITAN-ORBIT] Transports keep their size, so a bigger load means a longer wait, not smaller
+        /// spheres: 40 troops from a Titan is 40 / (2 × 7) = 2.9 seconds. Shared by
+        /// <c>PeopleTransportDispatchSystem</c> (which enforces it) and <c>BotShipBrainSystem</c> (which
+        /// plans how long a landing stays under turret fire), so the two can never disagree.
+        /// </para>
+        /// </summary>
+        /// <param name="peopleInTransport">Troops inside the transport that just launched.</param>
+        /// <param name="shipLevel">Level of the ship unloading. Titans are level 7.</param>
+        public static float GetUnloadIntervalSeconds(int peopleInTransport, int shipLevel)
+        {
+            float troopsPerSecond = UnloadTroopsPerSecondPerShipLevel * math.max(1, shipLevel);
+            return math.max(MinUnloadIntervalSeconds, math.max(0, peopleInTransport) / troopsPerSecond);
         }
 
         /// <summary>
@@ -1050,16 +1089,16 @@ namespace TitanOrbit.Simulation
         }
 
         /// <summary>
-        /// Integer HP gained this tick at <see cref="FriendlyOrbitHealthRegenFractionPerSecond"/>
+        /// Integer HP gained this tick at <see cref="OrbitHealthRegenFractionPerSecond"/>
         /// of <paramref name="maxHp"/>, and at least 1 HP/s so a one-person sphere still moves.
         /// Clock edges (not a stored fraction) so a quiet period does not dump a catch-up burst.
         /// </summary>
-        public static int FriendlyOrbitRegenHpThisTick(double now, float dt, float maxHp)
+        public static int OrbitRegenHpThisTick(double now, float dt, float maxHp)
         {
             if (dt <= 0f || maxHp <= 1f)
                 return 0;
 
-            double perSecond = math.max(1d, (double)maxHp * FriendlyOrbitHealthRegenFractionPerSecond);
+            double perSecond = math.max(1d, (double)maxHp * OrbitHealthRegenFractionPerSecond);
             double prev = math.max(0d, now - dt);
             long stepsNow = (long)math.floor(now * perSecond);
             long stepsPrev = (long)math.floor(prev * perSecond);
@@ -1074,13 +1113,15 @@ namespace TitanOrbit.Simulation
         /// <summary>
         /// One regen step. A drop versus the previous sample restarts the quiet period.
         /// The first sample of an already-hurt sphere does too, so a hit we have not
-        /// seen yet cannot heal on the tick we notice it. <paramref name="inFriendlyOrbit"/>
-        /// false still updates the clock — damage outside the ring counts.
+        /// seen yet cannot heal on the tick we notice it. <paramref name="inHealingOrbit"/>
+        /// false still updates the clock — damage outside the ring counts. The caller
+        /// decides which rings heal: any ring for a seat riding a ship, the team's own
+        /// rings for a sphere in flight.
         /// </summary>
-        public static float StepFriendlyOrbitRegen(
+        public static float StepOrbitRegen(
             float health,
             float maxHealth,
-            bool inFriendlyOrbit,
+            bool inHealingOrbit,
             double now,
             float dt,
             ref TroopHealthRegenClock clock)
@@ -1091,10 +1132,10 @@ namespace TitanOrbit.Simulation
             if (fell || firstHurt)
                 clock.LastDamageTime = now;
 
-            bool quietOver = now >= clock.LastDamageTime + FriendlyOrbitHealthRegenDelaySeconds;
-            if (inFriendlyOrbit && quietOver && health < maxHp - 0.01f && health > 0.01f)
+            bool quietOver = now >= clock.LastDamageTime + OrbitHealthRegenDelaySeconds;
+            if (inHealingOrbit && quietOver && health < maxHp - 0.01f && health > 0.01f)
             {
-                int steps = FriendlyOrbitRegenHpThisTick(now, dt, maxHp);
+                int steps = OrbitRegenHpThisTick(now, dt, maxHp);
                 if (steps > 0)
                     health = math.min(maxHp, health + steps);
             }
