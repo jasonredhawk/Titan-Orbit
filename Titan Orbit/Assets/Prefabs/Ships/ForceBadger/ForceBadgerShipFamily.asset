@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: ForceBadger_Cockpit
     displayName: Cockpit
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -95,15 +95,15 @@ MonoBehaviour:
       fireRate: 0
       fireRatePerExtraLevel: 0
       rammingPower: 5
-      rammingPowerPerExtraLevel: 0.5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -315,7 +315,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ForceBadger_Sensor
     displayName: Sensor
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -345,14 +345,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 0cc5f67e9b33b484d866fde77aba3aff, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0cc5f67e9b33b484d866fde77aba3aff, type: 3}
@@ -392,7 +392,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ForceBadger_Support
     displayName: Support
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -422,14 +422,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 83be94afa1e8f1249add8f0323fde82c, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 83be94afa1e8f1249add8f0323fde82c, type: 3}
@@ -469,7 +469,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ForceBadger_Wing_Large
     displayName: Wing Large
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -485,10 +485,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -574,8 +574,8 @@ MonoBehaviour:
       extraSpeedPercentPerExtraLevel: 0
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
-      turnSpeed: 30
-      turnSpeedPerExtraLevel: 2
+      turnSpeed: 50
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -700,7 +700,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ForceBadger_Wing
     displayName: Wing
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -716,10 +716,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -1015,46 +1015,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 39f7465b55c240348a033bb31506c71a, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 290.13144
-    powerScoreAtMaxLevel: 402.85062
+    powerScore: 355.57507
+    powerScoreAtMaxLevel: 492.10144
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 68.1867
-      energy: 82
-      mobility: 21.425
-      capacity: 95.81973
+      energy: 110.66778
+      mobility: 22.699
+      capacity: 124.32161
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 66.18356
       healthRegen: 2.0031347
-      energyCap: 76
-      energyRegen: 6
+      energyCap: 94.40282
+      energyRegen: 16.26496
       moveSpeed: 4.025
-      turnSpeed: 12.599999
-      gemCap: 62.416916
-      peopleCap: 33.402817
+      turnSpeed: 13.874
+      gemCap: 81.916916
+      peopleCap: 42.40469
     powerScoreBreakdownAtShipLevel:
-      offense: 53
+      offense: 47.934
       defense: 68.1867
-      energy: 82
-      mobility: 21.425
-      capacity: 95.81973
+      energy: 110.66778
+      mobility: 22.699
+      capacity: 124.32161
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 66.18356
       healthRegen: 2.0031347
-      energyCap: 76
-      energyRegen: 6
+      energyCap: 94.40282
+      energyRegen: 16.26496
       moveSpeed: 4.025
-      turnSpeed: 12.599999
-      gemCap: 62.416916
-      peopleCap: 33.402817
+      turnSpeed: 13.874
+      gemCap: 81.916916
+      peopleCap: 42.40469
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_28
     upgradeTreeShipName: Force Badger 11
@@ -1094,46 +1094,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 76021ccdc8ce0a945a7105f272b5b0c0, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 375.83752
-    powerScoreAtMaxLevel: 765.8304
+    powerScore: 418.3905
+    powerScoreAtMaxLevel: 849.0114
     powerScoreBreakdown:
-      offense: 46.25
+      offense: 41.184
       defense: 66.4221
-      energy: 71.062195
-      mobility: 104.707634
-      capacity: 115.195595
+      energy: 105.73681
+      mobility: 114.262634
+      capacity: 113.51898
       firePower: 3.75
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 11.25
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 64.4708
       healthRegen: 1.9512956
-      energyCap: 61.715668
-      energyRegen: 9.346525
+      energyCap: 83.022385
+      energyRegen: 22.714424
       moveSpeed: 5.407633
-      turnSpeed: 94.5
+      turnSpeed: 104.055
       gemCap: 77.93743
-      peopleCap: 37.258163
+      peopleCap: 35.581547
     powerScoreBreakdownAtShipLevel:
-      offense: 49.5
+      offense: 44.428
       defense: 115.097176
-      energy: 93.414375
-      mobility: 109.27439
-      capacity: 166.68254
+      energy: 141.59766
+      mobility: 119.28439
+      capacity: 164.58493
       firePower: 4.5
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 13.5
-      rammingPower: 6
+      rammingPower: 7
       healthCap: 111.71594
       healthRegen: 3.3812332
-      energyCap: 81.397415
-      energyRegen: 12.016961
+      energyCap: 110.0594
+      energyRegen: 31.538246
       moveSpeed: 5.474394
-      turnSpeed: 99
+      turnSpeed: 109.01
       gemCap: 120.0691
-      peopleCap: 46.613445
+      peopleCap: 44.51584
+    lockedInUpgradeTree: 0
+  - chassisId: ForceBadger_25
+    upgradeTreeShipName: Force Badger 8
+    prefab: {fileID: 1340269927485462586, guid: ab274c3986e11974d9e99dc32527791c, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 52a701e7595432d4a861cac4c10a9dc6, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5c21d0291fb474b46a456a105a142995, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 5805bbf0b03fd504e82f9b861f8d3067, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 334bf5a68cd0f764a9d55999086f980b, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 52a701e7595432d4a861cac4c10a9dc6, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5c21d0291fb474b46a456a105a142995, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 5805bbf0b03fd504e82f9b861f8d3067, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 334bf5a68cd0f764a9d55999086f980b, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 366.7783
+    powerScoreAtMaxLevel: 870.2726
+    powerScoreBreakdown:
+      offense: 41.184
+      defense: 82.15088
+      energy: 103.86125
+      mobility: 22.774
+      capacity: 139.54214
+      firePower: 3.75
+      bulletSpeed: 12
+      fireRate: 3
+      sustainedDps: 11.25
+      rammingPower: 6
+      healthCap: 79.73752
+      healthRegen: 2.4133635
+      energyCap: 81.77655
+      energyRegen: 22.084705
+      moveSpeed: 4.1000004
+      turnSpeed: 13.874
+      gemCap: 94.20487
+      peopleCap: 45.337276
+    powerScoreBreakdownAtShipLevel:
+      offense: 44.428
+      defense: 141.51816
+      energy: 147.60251
+      mobility: 22.874
+      capacity: 201.24837
+      firePower: 4.5
+      bulletSpeed: 12
+      fireRate: 3
+      sustainedDps: 13.5
+      rammingPower: 7
+      healthCap: 137.36075
+      healthRegen: 4.1574078
+      energyCap: 114.5531
+      energyRegen: 33.04941
+      moveSpeed: 4.200001
+      turnSpeed: 13.874
+      gemCap: 144.7127
+      peopleCap: 56.535664
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_43
     upgradeTreeShipName: Force Badger 33
@@ -1172,47 +1251,47 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: d5c6e3bdc6060f84c98adb0f228eb1b8, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 363.06592
-    powerScoreAtMaxLevel: 673.0168
+    minHomePlanetLevel: 3
+    powerScore: 417.5841
+    powerScoreAtMaxLevel: 999.7174
     powerScoreBreakdown:
-      offense: 52.94648
+      offense: 47.88048
       defense: 47.082756
-      energy: 91.799995
-      mobility: 113.73375
-      capacity: 84.68692
+      energy: 118.58435
+      mobility: 124.198746
+      capacity: 98.01825
       firePower: 6.2738376
       bulletSpeed: 12
       fireRate: 7.1726437
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 45.699596
       healthRegen: 1.3831595
-      energyCap: 83.7
-      energyRegen: 8.1
+      energyCap: 100.42107
+      energyRegen: 18.163284
       moveSpeed: 5.43375
-      turnSpeed: 103.5
-      gemCap: 53.605324
-      peopleCap: 31.081596
+      turnSpeed: 113.965
+      gemCap: 62.605324
+      peopleCap: 35.41292
     powerScoreBreakdownAtShipLevel:
-      offense: 56.70125
-      defense: 76.650566
-      energy: 116.55
-      mobility: 127.2675
-      capacity: 115.21065
-      firePower: 7.5286055
+      offense: 55.378014
+      defense: 106.21838
+      energy: 183.91956
+      mobility: 153.99625
+      capacity: 166.40324
+      firePower: 8.783373
       bulletSpeed: 12
       fireRate: 7.1726437
-      sustainedDps: 27.000002
-      rammingPower: 6
-      healthCap: 74.39879
-      healthRegen: 2.2517793
-      energyCap: 107.100006
-      energyRegen: 9.45
-      moveSpeed: 5.4675
-      turnSpeed: 117
-      gemCap: 77.76852
-      peopleCap: 37.44213
+      sustainedDps: 31.500002
+      rammingPower: 8
+      healthCap: 103.097984
+      healthRegen: 3.120399
+      energyCap: 155.94214
+      energyRegen: 27.97742
+      moveSpeed: 5.5012503
+      turnSpeed: 143.69499
+      gemCap: 116.9317
+      peopleCap: 49.47154
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_30
     upgradeTreeShipName: Force Badger 13
@@ -1252,125 +1331,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5ab17a88270f99043a4a4117823a13e3, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 397.8632
-    powerScoreAtMaxLevel: 994.3986
+    powerScore: 462.99066
+    powerScoreAtMaxLevel: 1153.996
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 62.02528
-      energy: 97.53607
-      mobility: 115.6145
-      capacity: 95.21477
+      energy: 127.3205
+      mobility: 126.27884
+      capacity: 117.66603
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 60.20315
       healthRegen: 1.8221294
-      energyCap: 88.30115
-      energyRegen: 9.234925
+      energyCap: 106.638275
+      energyRegen: 20.682228
       moveSpeed: 5.343064
-      turnSpeed: 105.471436
-      gemCap: 61.732517
-      peopleCap: 33.48225
+      turnSpeed: 116.13577
+      gemCap: 76.95429
+      peopleCap: 40.711742
     powerScoreBreakdownAtShipLevel:
-      offense: 61
+      offense: 55.921997
       defense: 144.29811
-      energy: 159.92157
-      mobility: 125.79133
-      capacity: 167.90282
+      energy: 209.36499
+      mobility: 137.47131
+      capacity: 208.3584
       firePower: 10.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 31.5
-      rammingPower: 6.5
+      rammingPower: 8
       healthCap: 140.05904
       healthRegen: 4.239075
-      energyCap: 145.40955
-      energyRegen: 14.512026
+      energyCap: 174.1307
+      energyRegen: 35.23428
       moveSpeed: 5.4749913
-      turnSpeed: 115.516335
-      gemCap: 120.03656
-      peopleCap: 47.866257
-    lockedInUpgradeTree: 0
-  - chassisId: ForceBadger_25
-    upgradeTreeShipName: Force Badger 8
-    prefab: {fileID: 1340269927485462586, guid: ab274c3986e11974d9e99dc32527791c, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 52a701e7595432d4a861cac4c10a9dc6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5c21d0291fb474b46a456a105a142995, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 5805bbf0b03fd504e82f9b861f8d3067, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 334bf5a68cd0f764a9d55999086f980b, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 856db3d66f9f26d48ba6c680d4c7534d, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 52a701e7595432d4a861cac4c10a9dc6, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5c21d0291fb474b46a456a105a142995, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 5805bbf0b03fd504e82f9b861f8d3067, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 334bf5a68cd0f764a9d55999086f980b, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 304.53674
-    powerScoreAtMaxLevel: 1033.3025
-    powerScoreBreakdown:
-      offense: 46.25
-      defense: 82.15088
-      energy: 70
-      mobility: 21.5
-      capacity: 112.43587
-      firePower: 3.75
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 11.25
-      rammingPower: 5.5
-      healthCap: 79.73752
-      healthRegen: 2.4133635
-      energyCap: 61
-      energyRegen: 9
-      moveSpeed: 4.1000004
-      turnSpeed: 12.599999
-      gemCap: 76.65932
-      peopleCap: 35.77655
-    powerScoreBreakdownAtShipLevel:
-      offense: 52.75
-      defense: 200.88544
-      energy: 128
-      mobility: 21.699999
-      capacity: 221.30762
-      firePower: 5.25
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 15.75
-      rammingPower: 6.5
-      healthCap: 194.98398
-      healthRegen: 5.901451
-      energyCap: 111
-      energyRegen: 17
-      moveSpeed: 4.299999
-      turnSpeed: 12.599999
-      gemCap: 165.97797
-      peopleCap: 55.32966
+      turnSpeed: 127.19632
+      gemCap: 149.40619
+      peopleCap: 58.9522
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_29
     upgradeTreeShipName: Force Badger 12
@@ -1410,125 +1410,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: ad36fe88a62500548814ed20cb200af8, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 404.2807
-    powerScoreAtMaxLevel: 1146.7692
+    powerScore: 450.69333
+    powerScoreAtMaxLevel: 1260.5093
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 69.29754
-      energy: 90.512024
-      mobility: 103.78102
-      capacity: 115.39926
+      energy: 124.60443
+      mobility: 113.33602
+      capacity: 113.75534
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 67.26177
       healthRegen: 2.035768
-      energyCap: 82.76705
-      energyRegen: 7.744976
+      energyCap: 104.00841
+      energyRegen: 20.596022
       moveSpeed: 4.481022
-      turnSpeed: 94.5
+      turnSpeed: 104.055
       gemCap: 78.86765
-      peopleCap: 36.53161
+      peopleCap: 34.887684
     powerScoreBreakdownAtShipLevel:
-      offense: 61
+      offense: 55.921997
       defense: 175.77463
-      energy: 148.64052
-      mobility: 112.89166
-      capacity: 226.71477
+      energy: 211.41321
+      mobility: 123.35666
+      capacity: 224.17525
       firePower: 10.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 31.5
-      rammingPower: 6.5
+      rammingPower: 8
       healthCap: 170.61086
       healthRegen: 5.1637664
-      energyCap: 136.46985
-      energyRegen: 12.170675
+      energyCap: 173.61343
+      energyRegen: 37.799778
       moveSpeed: 4.5916643
-      turnSpeed: 103.5
+      turnSpeed: 113.965
       gemCap: 170.28094
-      peopleCap: 56.433826
-    lockedInUpgradeTree: 0
-  - chassisId: ForceBadger_33
-    upgradeTreeShipName: Force Badger 17
-    prefab: {fileID: 4391627003011600428, guid: b2495e4dd02e1a34abb49a14ed109f21, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ebdc4ac0d40d1fc40bbb50fd37a6b6d0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ee6e3b054c312974b8f11645cd468901, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: a37bf7a48586a764bbe307687738c339, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 22d2efb3c41f1e14f9431f44527414ba, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ebdc4ac0d40d1fc40bbb50fd37a6b6d0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ee6e3b054c312974b8f11645cd468901, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: a37bf7a48586a764bbe307687738c339, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 22d2efb3c41f1e14f9431f44527414ba, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 330.66425
-    powerScoreAtMaxLevel: 1001.7502
-    powerScoreBreakdown:
-      offense: 52.698242
-      defense: 52.243053
-      energy: 113.94615
-      mobility: 64.55781
-      capacity: 78.21417
-      firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 5.1982427
-      healthCap: 50.708298
-      healthRegen: 1.5347549
-      energyCap: 101.2303
-      energyRegen: 12.715851
-      moveSpeed: 7.357028
-      turnSpeed: 44.40384
-      gemCap: 47.921402
-      peopleCap: 30.292767
-    powerScoreBreakdownAtShipLevel:
-      offense: 64.615944
-      defense: 145.01808
-      energy: 222.44266
-      mobility: 74.54363
-      capacity: 140.73842
-      firePower: 12
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 36
-      rammingPower: 6.615945
-      healthCap: 140.75786
-      healthRegen: 4.260226
-      energyCap: 198.8275
-      energyRegen: 23.61515
-      moveSpeed: 7.62951
-      turnSpeed: 52.72956
-      gemCap: 95.842804
-      peopleCap: 44.89561
+      peopleCap: 53.894302
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_24
     upgradeTreeShipName: Force Badger 7
@@ -1568,46 +1489,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: b2ae7a386c686db469ce75fe8f10520f, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 364.44562
-    powerScoreAtMaxLevel: 1077.769
+    powerScore: 440.9564
+    powerScoreAtMaxLevel: 1277.9028
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 55.080727
-      energy: 92.108406
-      mobility: 107.2213
-      capacity: 82.36119
+      energy: 118.32662
+      mobility: 117.46906
+      capacity: 118.49266
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 53.46261
       healthRegen: 1.6181177
-      energyCap: 84.0248
-      energyRegen: 8.0836
+      energyCap: 100.46039
+      energyRegen: 17.866236
       moveSpeed: 4.6769404
-      turnSpeed: 99.63166
-      gemCap: 51.237667
-      peopleCap: 31.12352
+      turnSpeed: 109.879425
+      gemCap: 74.16966
+      peopleCap: 44.323
     powerScoreBreakdownAtShipLevel:
-      offense: 65
+      offense: 59.916
       defense: 147.48631
-      energy: 180.75241
-      mobility: 136.60536
-      capacity: 161.06198
+      energy: 228.72969
+      mobility: 150.29639
+      capacity: 226.64955
       firePower: 12
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 36
-      rammingPower: 7
+      rammingPower: 9
       healthCap: 143.15358
       healthRegen: 4.332736
-      energyCap: 165.74
-      energyRegen: 15.0124
+      energyCap: 193.41856
+      energyRegen: 35.31113
       moveSpeed: 4.85016
-      turnSpeed: 128.52667
-      gemCap: 112.695496
-      peopleCap: 48.36649
+      turnSpeed: 142.2177
+      gemCap: 158.5595
+      peopleCap: 68.09006
+    lockedInUpgradeTree: 0
+  - chassisId: ForceBadger_33
+    upgradeTreeShipName: Force Badger 17
+    prefab: {fileID: 4391627003011600428, guid: b2495e4dd02e1a34abb49a14ed109f21, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ebdc4ac0d40d1fc40bbb50fd37a6b6d0, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ee6e3b054c312974b8f11645cd468901, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: a37bf7a48586a764bbe307687738c339, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 22d2efb3c41f1e14f9431f44527414ba, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 93b9dd4a52b5adc418a760f27c2a14fd, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ebdc4ac0d40d1fc40bbb50fd37a6b6d0, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ee6e3b054c312974b8f11645cd468901, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: a37bf7a48586a764bbe307687738c339, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 22d2efb3c41f1e14f9431f44527414ba, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 424.02188
+    powerScoreAtMaxLevel: 1257.177
+    powerScoreBreakdown:
+      offense: 47.60481
+      defense: 52.243053
+      energy: 140.80302
+      mobility: 100.36997
+      capacity: 108.90278
+      firePower: 7.5
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 22.5
+      rammingPower: 5.67081
+      healthCap: 50.708298
+      healthRegen: 1.5347549
+      energyCap: 116.92023
+      energyRegen: 23.882795
+      moveSpeed: 7.357028
+      turnSpeed: 80.216
+      gemCap: 68.968796
+      peopleCap: 39.933983
+    powerScoreBreakdownAtShipLevel:
+      offense: 59.422215
+      defense: 145.01808
+      energy: 268.69006
+      mobility: 113.4895
+      capacity: 218.361
+      firePower: 12
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 36
+      rammingPower: 8.506215
+      healthCap: 140.75786
+      healthRegen: 4.260226
+      energyCap: 223.44946
+      energyRegen: 45.24059
+      moveSpeed: 7.62951
+      turnSpeed: 91.67543
+      gemCap: 152.98964
+      peopleCap: 65.37135
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_45
     upgradeTreeShipName: Force Badger 37
@@ -1647,46 +1647,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: de9ed2b062cffd8479cc2c8654b5d768, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 393.82608
-    powerScoreAtMaxLevel: 1301.1907
+    powerScore: 458.6088
+    powerScoreAtMaxLevel: 1488.479
     powerScoreBreakdown:
-      offense: 52.537544
+      offense: 47.421547
       defense: 67.23209
-      energy: 94.024055
-      mobility: 109.51204
-      capacity: 100.17619
+      energy: 124.415054
+      mobility: 119.744545
+      capacity: 121.0171
       firePower: 5.7189035
       bulletSpeed: 12
       fireRate: 7.8686414
       sustainedDps: 22.5
-      rammingPower: 4.95
+      rammingPower: 5.4
       healthCap: 65.257
       healthRegen: 1.975091
-      energyCap: 85.5341
-      energyRegen: 8.48995
+      energyCap: 104.22192
+      energyRegen: 20.193134
       moveSpeed: 4.912042
-      turnSpeed: 96.299995
-      gemCap: 67.04982
-      peopleCap: 33.12637
+      turnSpeed: 106.5325
+      gemCap: 80.69438
+      peopleCap: 40.322716
     powerScoreBreakdownAtShipLevel:
-      offense: 63.318886
+      offense: 58.03489
       defense: 202.96414
-      energy: 184.40955
-      mobility: 129.49397
-      capacity: 227.21086
+      energy: 248.39914
+      mobility: 143.12398
+      capacity: 264.9802
       firePower: 9.150246
       bulletSpeed: 12
       fireRate: 7.8686414
       sustainedDps: 36
-      rammingPower: 6.3
+      rammingPower: 8.1
       healthCap: 197.00162
       healthRegen: 5.9625187
-      energyCap: 168.6425
-      energyRegen: 15.76705
+      energyCap: 205.47812
+      energyRegen: 42.92103
       moveSpeed: 5.09397
-      turnSpeed: 115.2
-      gemCap: 170.53668
-      peopleCap: 56.674183
+      turnSpeed: 128.83
+      gemCap: 197.8258
+      peopleCap: 67.15439
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_36
     upgradeTreeShipName: Force Badger 20
@@ -1726,125 +1726,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 909c42f84008d2a4c8d65cc3af6bec2e, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 397.19443
-    powerScoreAtMaxLevel: 1348.6055
+    powerScore: 464.45688
+    powerScoreAtMaxLevel: 1576.0826
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 72.97718
-      energy: 87
-      mobility: 104.11232
-      capacity: 107.968216
+      energy: 119.00964
+      mobility: 114.30682
+      capacity: 127.52652
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 70.83331
       healthRegen: 2.143865
-      energyCap: 80
-      energyRegen: 7
+      energyCap: 100.2773
+      energyRegen: 18.732342
       moveSpeed: 4.05
-      turnSpeed: 96.19904
-      gemCap: 71.718056
-      peopleCap: 36.250156
+      turnSpeed: 106.39355
+      gemCap: 85.82689
+      peopleCap: 41.699635
     powerScoreBreakdownAtShipLevel:
-      offense: 65
+      offense: 59.916
       defense: 228.12015
-      energy: 171
-      mobility: 123.70899
-      capacity: 240.36139
+      energy: 237.40771
+      mobility: 137.187
+      capacity: 293.15155
       firePower: 12
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 36
-      rammingPower: 7
+      rammingPower: 9
       healthCap: 221.41861
       healthRegen: 6.7015314
-      energyCap: 158
-      energyRegen: 13
+      energyCap: 197.19061
+      energyRegen: 40.217094
       moveSpeed: 4.2
-      turnSpeed: 114.79619
-      gemCap: 179.19792
-      peopleCap: 61.163467
-    lockedInUpgradeTree: 0
-  - chassisId: ForceBadger_37
-    upgradeTreeShipName: Force Badger 21
-    prefab: {fileID: 5893729581169638964, guid: 752d57adf2fe0e8469da9f0f6e89e38a, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ffa13accb45c1574bab2af1538e9d315, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: fa413c7b71a16a34bbde946342187a6d, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 1c4b0c3d9b141da438215fc7eb43d548, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 3779bbaf4b4f8cf4b9b3ec01d7951c34, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ffa13accb45c1574bab2af1538e9d315, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: fa413c7b71a16a34bbde946342187a6d, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 1c4b0c3d9b141da438215fc7eb43d548, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 3779bbaf4b4f8cf4b9b3ec01d7951c34, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 346.50388
-    powerScoreAtMaxLevel: 1284.7731
-    powerScoreBreakdown:
-      offense: 46.25
-      defense: 56.77257
-      energy: 68.25
-      mobility: 116.2625
-      capacity: 90.56882
-      firePower: 3.75
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 11.25
-      rammingPower: 5.5
-      healthCap: 55.10475
-      healthRegen: 1.6678195
-      energyCap: 59.5
-      energyRegen: 8.75
-      moveSpeed: 5.0625
-      turnSpeed: 102.6
-      gemCap: 57.91613
-      peopleCap: 32.652687
-    powerScoreBreakdownAtShipLevel:
-      offense: 59.25
-      defense: 195.63359
-      energy: 154.25
-      mobility: 169.3125
-      capacity: 220.84409
-      firePower: 6.75
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 20.25
-      rammingPower: 7.5
-      healthCap: 189.88643
-      healthRegen: 5.747168
-      energyCap: 135.5
-      energyRegen: 18.75
-      moveSpeed: 5.3125
-      turnSpeed: 153
-      gemCap: 161.58064
-      peopleCap: 59.26344
+      turnSpeed: 128.2742
+      gemCap: 219.36464
+      peopleCap: 73.78693
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_07
     upgradeTreeShipName: Force Badger 2
@@ -1884,46 +1805,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: cff5477c556c7b4499c2581d3960a7da, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 347.6296
-    powerScoreAtMaxLevel: 1318.7527
+    powerScore: 406.26703
+    powerScoreAtMaxLevel: 1557.513
     powerScoreBreakdown:
-      offense: 52.698242
+      offense: 47.60481
       defense: 52.542175
-      energy: 97
-      mobility: 87.636635
-      capacity: 83.90426
+      energy: 123.78557
+      mobility: 95.85728
+      capacity: 105.03547
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.1982427
+      rammingPower: 5.67081
       healthCap: 50.998634
       healthRegen: 1.5435421
-      energyCap: 88
-      energyRegen: 9
+      energyCap: 104.50371
+      energyRegen: 19.28186
       moveSpeed: 4.1000004
-      turnSpeed: 78.08318
-      gemCap: 52.79129
-      peopleCap: 31.112967
+      turnSpeed: 86.303825
+      gemCap: 67.70883
+      peopleCap: 37.326637
     powerScoreBreakdownAtShipLevel:
-      offense: 68.58852
+      offense: 63.36135
       defense: 185.0686
-      energy: 249
-      mobility: 108.20349
-      capacity: 189.87633
+      energy: 307.68594
+      mobility: 119.68577
+      capacity: 257.01123
       firePower: 13.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 40.5
-      rammingPower: 7.0885124
+      rammingPower: 9.45135
       healthCap: 179.6318
       healthRegen: 5.4367976
-      energyCap: 224
-      energyRegen: 25
+      energyCap: 255.64258
+      energyRegen: 52.04337
       moveSpeed: 4.5
-      turnSpeed: 97.46159
-      gemCap: 136.06342
-      peopleCap: 53.812912
+      turnSpeed: 108.94387
+      gemCap: 186.65115
+      peopleCap: 70.36009
+    lockedInUpgradeTree: 0
+  - chassisId: ForceBadger_37
+    upgradeTreeShipName: Force Badger 21
+    prefab: {fileID: 5893729581169638964, guid: 752d57adf2fe0e8469da9f0f6e89e38a, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ffa13accb45c1574bab2af1538e9d315, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: fa413c7b71a16a34bbde946342187a6d, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 1c4b0c3d9b141da438215fc7eb43d548, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 3779bbaf4b4f8cf4b9b3ec01d7951c34, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: b7f7996d58ebaac4eb3edb46012b5f88, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ffa13accb45c1574bab2af1538e9d315, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: fa413c7b71a16a34bbde946342187a6d, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 1c4b0c3d9b141da438215fc7eb43d548, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 3779bbaf4b4f8cf4b9b3ec01d7951c34, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 410.7908
+    powerScoreAtMaxLevel: 1509.144
+    powerScoreBreakdown:
+      offense: 41.184
+      defense: 56.77257
+      energy: 96.7188
+      mobility: 127.627495
+      capacity: 115.02193
+      firePower: 3.75
+      bulletSpeed: 12
+      fireRate: 3
+      sustainedDps: 11.25
+      rammingPower: 6
+      healthCap: 55.10475
+      healthRegen: 1.6678195
+      energyCap: 77.15269
+      energyRegen: 19.566118
+      moveSpeed: 5.0625
+      turnSpeed: 113.965
+      gemCap: 73.754715
+      peopleCap: 41.267216
+    powerScoreBreakdownAtShipLevel:
+      offense: 54.16
+      defense: 195.63359
+      energy: 218.16403
+      mobility: 189.7375
+      capacity: 271.94043
+      firePower: 6.75
+      bulletSpeed: 12
+      fireRate: 3
+      sustainedDps: 20.25
+      rammingPower: 10
+      healthCap: 189.88643
+      healthRegen: 5.747168
+      energyCap: 171.76344
+      energyRegen: 46.400593
+      moveSpeed: 5.3125
+      turnSpeed: 173.425
+      gemCap: 198.53734
+      peopleCap: 73.40309
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_46
     upgradeTreeShipName: Force Badger 39
@@ -1963,125 +1963,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: adbd823605ba89741ac74939bdd22cb9, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 371.80057
-    powerScoreAtMaxLevel: 1541.2693
+    powerScore: 444.56995
+    powerScoreAtMaxLevel: 1859.8369
     powerScoreBreakdown:
-      offense: 51.406483
+      offense: 46.20048
       defense: 67.570564
-      energy: 87
-      mobility: 112.35
-      capacity: 80.67999
+      energy: 111.52539
+      mobility: 122.814995
+      capacity: 112.958984
       firePower: 6.2738376
       bulletSpeed: 12
       fireRate: 7.1726437
       sustainedDps: 22.5
-      rammingPower: 3.96
+      rammingPower: 4.32
       healthCap: 65.58553
       healthRegen: 1.9850341
-      energyCap: 80
-      energyRegen: 7
+      energyCap: 95.03999
+      energyRegen: 16.485397
       moveSpeed: 4.05
-      turnSpeed: 103.5
-      gemCap: 53.999996
-      peopleCap: 26.679998
+      turnSpeed: 113.965
+      gemCap: 76.244255
+      peopleCap: 36.71473
     powerScoreBreakdownAtShipLevel:
-      offense: 65.865555
+      offense: 60.07555
       defense: 262.94778
-      energy: 199
-      mobility: 166.55
-      capacity: 216.2
+      energy: 259.4606
+      mobility: 182.475
+      capacity: 318.7719
       firePower: 11.292908
       bulletSpeed: 12
       fireRate: 7.1726437
       sustainedDps: 40.5
-      rammingPower: 5.4
+      rammingPower: 7.2000003
       healthCap: 255.22311
       healthRegen: 7.724671
-      energyCap: 184
-      energyRegen: 15
+      energyCap: 218.4
+      energyRegen: 41.0606
       moveSpeed: 4.25
-      turnSpeed: 157.5
-      gemCap: 164.4
-      peopleCap: 51.800003
-    lockedInUpgradeTree: 0
-  - chassisId: ForceBadger_22
-    upgradeTreeShipName: Force Badger 5
-    prefab: {fileID: 4426889034956034690, guid: 2ce43509b2850374ca82cc87a69c19c5, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: e7162ea98bc17104e9ad2d6ec42a7281, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: d6cda48cb5db27249afaa8f4cb7b8df4, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 3ac030da6d2273a429fd57e05eaa2318, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7fed1cb3e9e3117429fc09597a03dcbf, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: e7162ea98bc17104e9ad2d6ec42a7281, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: d6cda48cb5db27249afaa8f4cb7b8df4, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 3ac030da6d2273a429fd57e05eaa2318, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7fed1cb3e9e3117429fc09597a03dcbf, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 349.21338
-    powerScoreAtMaxLevel: 1537.2766
-    powerScoreBreakdown:
-      offense: 53.31094
-      defense: 70.461914
-      energy: 108.391426
-      mobility: 46.598793
-      capacity: 97.964615
-      firePower: 5.2667146
-      bulletSpeed: 12
-      fireRate: 8.544226
-      sustainedDps: 22.499998
-      rammingPower: 5.5
-      healthCap: 68.39194
-      healthRegen: 2.0699744
-      energyCap: 96.85385
-      energyRegen: 11.537575
-      moveSpeed: 6.6753106
-      turnSpeed: 31.220129
-      gemCap: 63.923676
-      peopleCap: 34.040943
-    powerScoreBreakdownAtShipLevel:
-      offense: 67.524315
-      defense: 270.23615
-      energy: 246.32042
-      mobility: 66.622375
-      capacity: 250.8571
-      firePower: 9.480086
-      bulletSpeed: 12
-      fireRate: 8.544226
-      sustainedDps: 40.5
-      rammingPower: 7.5
-      healthCap: 262.29736
-      healthRegen: 7.9387827
-      energyCap: 221.59705
-      energyRegen: 24.723375
-      moveSpeed: 7.004956
-      turnSpeed: 48.100643
-      gemCap: 186.97438
-      peopleCap: 63.882725
+      turnSpeed: 173.425
+      gemCap: 240.82123
+      peopleCap: 77.95067
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_34
     upgradeTreeShipName: Force Badger 18
@@ -2121,14 +2042,14 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 07d87241be8915940ac109045d9246fb, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 268.52222
-    powerScoreAtMaxLevel: 1217.3939
+    powerScore: 339.8078
+    powerScoreAtMaxLevel: 1421.3546
     powerScoreBreakdown:
-      offense: 50.418808
+      offense: 44.852806
       defense: 48.473427
-      energy: 93.666595
-      mobility: 61.677734
-      capacity: 46
+      energy: 108.1181
+      mobility: 95.95708
+      capacity: 65.12543
       firePower: 11.508732
       bulletSpeed: 12
       fireRate: 3.910075
@@ -2136,18 +2057,18 @@ MonoBehaviour:
       rammingPower: 1
       healthCap: 47.04941
       healthRegen: 1.4240139
-      energyCap: 85.25247
-      energyRegen: 8.414125
+      energyCap: 92.25247
+      energyRegen: 15.865634
       moveSpeed: 4.8681726
-      turnSpeed: 44.44333
-      gemCap: 36
-      peopleCap: 10
+      turnSpeed: 78.72267
+      gemCap: 47.96055
+      peopleCap: 17.164883
     powerScoreBreakdownAtShipLevel:
-      offense: 67.62579
+      offense: 60.035793
       defense: 191.37428
-      energy: 213.74731
-      mobility: 90.796
-      capacity: 158
+      energy: 259.06912
+      mobility: 134.39188
+      capacity: 197.42943
       firePower: 20.715717
       bulletSpeed: 12
       fireRate: 3.910075
@@ -2155,12 +2076,91 @@ MonoBehaviour:
       rammingPower: 1
       healthCap: 185.75224
       healthRegen: 5.622041
-      energyCap: 195.71704
-      energyRegen: 18.03027
+      energyCap: 218.71704
+      energyRegen: 40.352074
       moveSpeed: 5.108577
-      turnSpeed: 69.19578
-      gemCap: 132
-      peopleCap: 26
+      turnSpeed: 112.79166
+      gemCap: 159.90796
+      peopleCap: 37.521473
+    lockedInUpgradeTree: 0
+  - chassisId: ForceBadger_31
+    upgradeTreeShipName: Force Badger 14
+    prefab: {fileID: 2186047619121251155, guid: 020a0224a86561749993dfb9e7c8b387, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 3dbb710a33af96f418185a7527d55f31, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5b690b5ca68059d4c8c5d302b8851f8e, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 0276dacbb9e1dca4092696170657da02, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a889e400a7ccb964792f5030380d3703, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 3dbb710a33af96f418185a7527d55f31, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5b690b5ca68059d4c8c5d302b8851f8e, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 0276dacbb9e1dca4092696170657da02, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: a889e400a7ccb964792f5030380d3703, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 437.65878
+    powerScoreAtMaxLevel: 2301.595
+    powerScoreBreakdown:
+      offense: 47.934
+      defense: 92.95943
+      energy: 142.73294
+      mobility: 24.145432
+      capacity: 148.12099
+      firePower: 7.5
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 22.5
+      rammingPower: 6
+      healthCap: 90.22854
+      healthRegen: 2.730888
+      energyCap: 117.50616
+      energyRegen: 25.226784
+      moveSpeed: 5.471431
+      turnSpeed: 13.874
+      gemCap: 101.565186
+      peopleCap: 46.5558
+    powerScoreBreakdownAtShipLevel:
+      offense: 63.91
+      defense: 379.31506
+      energy: 364.84152
+      mobility: 24.613155
+      capacity: 447.38284
+      firePower: 13.5
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 40.5
+      rammingPower: 10
+      healthCap: 368.17184
+      healthRegen: 11.143214
+      energyCap: 293.40826
+      energyRegen: 71.43325
+      moveSpeed: 5.9391556
+      turnSpeed: 13.874
+      gemCap: 341.8939
+      peopleCap: 105.48896
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_42
     upgradeTreeShipName: Force Badger 32
@@ -2200,46 +2200,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 596e8d0e6db70f04b805234edaf21f66, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 374.82645
-    powerScoreAtMaxLevel: 1498.2948
+    powerScore: 427.2119
+    powerScoreAtMaxLevel: 1695.6202
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 44.764706
-      energy: 103.5
-      mobility: 113.37341
-      capacity: 84.91303
+      energy: 131.2818
+      mobility: 124.30507
+      capacity: 98.21002
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 43.449642
       healthRegen: 1.3150618
-      energyCap: 93
-      energyRegen: 10.5
+      energyCap: 109.84472
+      energyRegen: 21.43708
       moveSpeed: 6.075
-      turnSpeed: 101.448715
-      gemCap: 53.068314
-      peopleCap: 31.844719
+      turnSpeed: 112.38038
+      gemCap: 62.068314
+      peopleCap: 36.141705
     powerScoreBreakdownAtShipLevel:
-      offense: 73
+      offense: 67.904
       defense: 172.85072
-      energy: 268.5
-      mobility: 173.03255
-      capacity: 219.4782
+      energy: 334.71576
+      mobility: 193.12254
+      capacity: 251.23512
       firePower: 15
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 45
-      rammingPower: 8
+      rammingPower: 11
       healthCap: 167.77286
       healthRegen: 5.077871
-      energyCap: 243
-      energyRegen: 25.5
+      energyCap: 279.0683
+      energyRegen: 55.647476
       moveSpeed: 6.45
-      turnSpeed: 158.69226
-      gemCap: 158.40988
-      peopleCap: 61.068314
+      turnSpeed: 178.78226
+      gemCap: 182.40988
+      peopleCap: 68.82524
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_44
     upgradeTreeShipName: Force Badger 34
@@ -2279,46 +2279,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: c36ada83e16ff42409b8d54fef8dbdba, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 357.6511
-    powerScoreAtMaxLevel: 1728.953
+    powerScore: 398.4919
+    powerScoreAtMaxLevel: 1918.6987
     powerScoreBreakdown:
-      offense: 46.15
+      offense: 41.484
       defense: 54.965225
-      energy: 60
-      mobility: 116.85
-      capacity: 107.38587
+      energy: 91.560005
+      mobility: 127.77
+      capacity: 105.74667
       firePower: 3.75
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 11.25
-      rammingPower: 5.3999996
+      rammingPower: 6.3
       healthCap: 53.350502
       healthRegen: 1.6147248
-      energyCap: 53
-      energyRegen: 7
+      energyCap: 72.77655
+      energyRegen: 18.783455
       moveSpeed: 4.05
-      turnSpeed: 108
+      turnSpeed: 118.92
       gemCap: 70.95932
-      peopleCap: 36.42655
+      peopleCap: 34.787357
     powerScoreBreakdownAtShipLevel:
-      offense: 64.4
+      offense: 61.704
       defense: 243.62762
-      energy: 155
-      mobility: 207.1
-      capacity: 342.81525
+      energy: 247.46754
+      mobility: 227.12001
+      capacity: 338.85257
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 22.5
-      rammingPower: 9.9
+      rammingPower: 15.299999
       healthCap: 236.47052
       healthRegen: 7.157098
-      energyCap: 138
-      energyRegen: 17
+      energyCap: 191.40932
+      energyRegen: 56.058224
       moveSpeed: 4.3
-      turnSpeed: 198
+      turnSpeed: 218.02
       gemCap: 254.75594
-      peopleCap: 88.05931
+      peopleCap: 84.09664
+    lockedInUpgradeTree: 0
+  - chassisId: ForceBadger_22
+    upgradeTreeShipName: Force Badger 5
+    prefab: {fileID: 4426889034956034690, guid: 2ce43509b2850374ca82cc87a69c19c5, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e7162ea98bc17104e9ad2d6ec42a7281, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: d6cda48cb5db27249afaa8f4cb7b8df4, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 3ac030da6d2273a429fd57e05eaa2318, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 7fed1cb3e9e3117429fc09597a03dcbf, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 9d03e72a113ba604ea543721a3232e90, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: e7162ea98bc17104e9ad2d6ec42a7281, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: d6cda48cb5db27249afaa8f4cb7b8df4, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 3ac030da6d2273a429fd57e05eaa2318, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 7fed1cb3e9e3117429fc09597a03dcbf, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 432.01517
+    powerScoreAtMaxLevel: 2192.9927
+    powerScoreBreakdown:
+      offense: 48.24494
+      defense: 70.461914
+      energy: 139.74126
+      mobility: 70.737206
+      capacity: 125.27817
+      firePower: 5.2667146
+      bulletSpeed: 12
+      fireRate: 8.544226
+      sustainedDps: 22.499998
+      rammingPower: 6
+      healthCap: 68.39194
+      healthRegen: 2.0699744
+      energyCap: 115.60454
+      energyRegen: 24.136719
+      moveSpeed: 6.6753106
+      turnSpeed: 55.35854
+      gemCap: 83.27324
+      peopleCap: 42.004932
+    powerScoreBreakdownAtShipLevel:
+      offense: 65.98165
+      defense: 320.1797
+      energy: 364.85785
+      mobility: 103.708725
+      capacity: 396.2061
+      firePower: 10.533429
+      bulletSpeed: 12
+      fireRate: 8.544226
+      sustainedDps: 44.999996
+      rammingPower: 11
+      healthCap: 310.7737
+      healthRegen: 9.405985
+      energyCap: 298.83575
+      energyRegen: 66.0221
+      moveSpeed: 7.0873675
+      turnSpeed: 84.40123
+      gemCap: 298.9002
+      peopleCap: 97.30588
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_01
     upgradeTreeShipName: Force Badger 1
@@ -2358,46 +2437,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 77f782ed1b881374e829169661e4982c, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 370.8598
-    powerScoreAtMaxLevel: 1766.742
+    powerScore: 443.8397
+    powerScoreAtMaxLevel: 2198.4072
     powerScoreBreakdown:
-      offense: 46.25
+      offense: 41.184
       defense: 71.00453
-      energy: 80.61387
-      mobility: 109.667114
-      capacity: 93
+      energy: 110.658745
+      mobility: 120.273926
+      capacity: 125.3282
       firePower: 3.75
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 11.25
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 68.91862
       healthRegen: 2.0859146
-      energyCap: 69.33214
-      energyRegen: 11.281731
+      energyCap: 87.33214
+      energyRegen: 23.326605
       moveSpeed: 5.6969295
-      turnSpeed: 97.29448
-      gemCap: 60
-      peopleCap: 33
+      turnSpeed: 107.90129
+      gemCap: 83.11781
+      peopleCap: 42.21039
     powerScoreBreakdownAtShipLevel:
-      offense: 62.5
+      offense: 57.404
       defense: 327.14044
-      energy: 232.98337
-      mobility: 149.00511
-      capacity: 268
+      energy: 313.77808
+      mobility: 167.14598
+      capacity: 405.08313
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 3
       sustainedDps: 22.5
-      rammingPower: 8
+      rammingPower: 11
       healthCap: 317.52997
       healthRegen: 9.61047
-      energyCap: 200.22774
-      energyRegen: 32.75563
+      energyCap: 243.22775
+      energyRegen: 70.55032
       moveSpeed: 6.2337775
-      turnSpeed: 133.76689
-      gemCap: 200
-      peopleCap: 68
+      turnSpeed: 151.90776
+      gemCap: 303.7726
+      peopleCap: 101.3105
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_06
     upgradeTreeShipName: Force Badger 23
@@ -2437,125 +2516,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 99603b0162ba1ca49b0e69ef13c779b1, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 397.0881
-    powerScoreAtMaxLevel: 1988.1432
+    powerScore: 456.9376
+    powerScoreAtMaxLevel: 2249.5322
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 68.90269
-      energy: 82
-      mobility: 121.72913
-      capacity: 108.62898
+      energy: 113.76945
+      mobility: 133.14694
+      capacity: 118.291214
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 66.87852
       healthRegen: 2.0241683
-      energyCap: 76
-      energyRegen: 6
+      energyCap: 96.23271
+      energyRegen: 17.536734
       moveSpeed: 4.025
-      turnSpeed: 106.031425
-      gemCap: 73.39627
-      peopleCap: 35.232708
+      turnSpeed: 117.449234
+      gemCap: 80.2686
+      peopleCap: 38.022617
     powerScoreBreakdownAtShipLevel:
-      offense: 73
+      offense: 67.904
       defense: 322.20523
-      energy: 197
-      mobility: 204.12082
-      capacity: 361.77386
+      energy: 292.01666
+      mobility: 227.12762
+      capacity: 384.45874
       firePower: 15
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 45
-      rammingPower: 8
+      rammingPower: 11
       healthCap: 312.73975
       healthRegen: 9.465488
-      energyCap: 186
-      energyRegen: 11
+      energyCap: 242.39627
+      energyRegen: 49.620407
       moveSpeed: 4.15
-      turnSpeed: 186.18858
-      gemCap: 280.3776
-      peopleCap: 81.39627
-    lockedInUpgradeTree: 0
-  - chassisId: ForceBadger_31
-    upgradeTreeShipName: Force Badger 14
-    prefab: {fileID: 2186047619121251155, guid: 020a0224a86561749993dfb9e7c8b387, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3dbb710a33af96f418185a7527d55f31, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5b690b5ca68059d4c8c5d302b8851f8e, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 0276dacbb9e1dca4092696170657da02, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: a889e400a7ccb964792f5030380d3703, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c7b9ec10243c31940ba54513dccf96f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3dbb710a33af96f418185a7527d55f31, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5b690b5ca68059d4c8c5d302b8851f8e, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 0276dacbb9e1dca4092696170657da02, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: a889e400a7ccb964792f5030380d3703, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 365.18344
-    powerScoreAtMaxLevel: 2224.2192
-    powerScoreBreakdown:
-      offense: 53
-      defense: 92.95943
-      energy: 108.17462
-      mobility: 22.87143
-      capacity: 111.47797
-      firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 5.5
-      healthCap: 90.22854
-      healthRegen: 2.730888
-      energyCap: 96.804245
-      energyRegen: 11.370375
-      moveSpeed: 5.471431
-      turnSpeed: 12.599999
-      gemCap: 75.34068
-      peopleCap: 36.137283
-    powerScoreBreakdownAtShipLevel:
-      offense: 73
-      defense: 450.904
-      energy: 315.10587
-      mobility: 23.456087
-      capacity: 365.80655
-      firePower: 15
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 45
-      rammingPower: 8
-      healthCap: 437.65768
-      healthRegen: 13.246296
-      energyCap: 280.34924
-      energyRegen: 34.756622
-      moveSpeed: 6.0560875
-      turnSpeed: 12.599999
-      gemCap: 283.3366
-      peopleCap: 82.46993
+      turnSpeed: 209.19539
+      gemCap: 298.70377
+      peopleCap: 85.754974
     lockedInUpgradeTree: 0
   - chassisId: ForceBadger_04
     upgradeTreeShipName: Force Badger 10
@@ -2595,46 +2595,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: ca52f0f571a4ae240bc8bb26a66ee3fe, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 486.8417
-    powerScoreAtMaxLevel: 2325.3137
+    powerScore: 564.01526
+    powerScoreAtMaxLevel: 2698.1067
     powerScoreBreakdown:
-      offense: 53
+      offense: 47.934
       defense: 85.14186
-      energy: 100.879074
-      mobility: 154.1665
-      capacity: 116.907196
+      energy: 136.20094
+      mobility: 169.22305
+      capacity: 142.51328
       firePower: 7.5
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.5
+      rammingPower: 6
       healthCap: 82.64063
       healthRegen: 2.50123
-      energyCap: 90.93503
-      energyRegen: 9.944046
+      energyCap: 112.48303
+      energyRegen: 23.71791
       moveSpeed: 5.7533407
-      turnSpeed: 144.8493
-      gemCap: 79.4304
-      peopleCap: 37.4768
+      turnSpeed: 159.90585
+      gemCap: 96.950264
+      peopleCap: 45.563004
     powerScoreBreakdownAtShipLevel:
-      offense: 73
+      offense: 67.904
       defense: 394.36548
-      energy: 261.90796
-      mobility: 228.38658
-      capacity: 383.57922
+      energy: 367.34283
+      mobility: 252.83937
+      capacity: 464.58902
       firePower: 15
       bulletSpeed: 12
       fireRate: 6
       sustainedDps: 45
-      rammingPower: 8
+      rammingPower: 11
       healthCap: 382.78012
       healthRegen: 11.585354
-      energyCap: 237.75815
-      energyRegen: 24.149826
+      energyCap: 297.40216
+      energyRegen: 69.94067
       moveSpeed: 6.108485
-      turnSpeed: 217.47102
-      gemCap: 298.0064
-      peopleCap: 85.5728
+      turnSpeed: 241.92381
+      gemCap: 359.19357
+      peopleCap: 105.39545
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red

@@ -599,10 +599,13 @@ namespace TitanOrbit.Editor
                 ShipFamilyDefinition.NormalizeComponentId(entry.componentId), name,
                 StringComparison.OrdinalIgnoreCase));
 
+        /// <param name="a">The family's row today.</param>
+        /// <param name="b">The row it should have.</param>
         static bool Matches(ShipFamilyComponentEntry a, ShipFamilyComponentEntry b)
         {
             if (a.enablePropulsionVfx != b.enablePropulsionVfx
-                || !Mathf.Approximately(a.propulsionVfxScale, b.propulsionVfxScale))
+                || !Mathf.Approximately(a.propulsionVfxScale, b.propulsionVfxScale)
+                || !SameCategories(a.statCategories, b.statCategories))
                 return false;
 
             // Reflection covers every stat, including ones added later.
@@ -615,6 +618,19 @@ namespace TitanOrbit.Editor
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// True when both lists hold the same categories, in any order. The store colors its cards by them.
+        /// </summary>
+        static bool SameCategories(List<ShipComponentStatCategory> today, List<ShipComponentStatCategory> wanted)
+        {
+            // Covers want none, but the family file fills an empty list with a guess from the name.
+            if (wanted == null || wanted.Count == 0)
+                return true;
+            return today != null
+                && wanted.TrueForAll(today.Contains)
+                && today.TrueForAll(wanted.Contains);
         }
 
         // --- Apply ----------------------------------------------------------------------------

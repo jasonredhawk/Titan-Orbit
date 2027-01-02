@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: StriderOx_Arm
     displayName: Arm
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -114,14 +114,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 796034eda9d6e4f4fbd48ded25c86783, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 796034eda9d6e4f4fbd48ded25c86783, type: 3}
@@ -161,7 +161,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StriderOx_Cockpit
     displayName: Cockpit
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -172,15 +172,15 @@ MonoBehaviour:
       fireRate: 0
       fireRatePerExtraLevel: 0
       rammingPower: 5
-      rammingPowerPerExtraLevel: 0.5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -238,7 +238,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StriderOx_Core
     displayName: Core
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -268,14 +268,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 22ca31f314853db44a8fe07a2d016651, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 22ca31f314853db44a8fe07a2d016651, type: 3}
@@ -546,7 +546,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StriderOx_Support
     displayName: Support
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -576,14 +576,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 5b87a21c43fe8fc43b64a7c9d8245cd3, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5b87a21c43fe8fc43b64a7c9d8245cd3, type: 3}
@@ -651,8 +651,8 @@ MonoBehaviour:
       extraSpeedPercentPerExtraLevel: 0
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
-      turnSpeed: 30
-      turnSpeedPerExtraLevel: 2
+      turnSpeed: 50
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -777,7 +777,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: StriderOx_Wing
     displayName: Wing
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -793,10 +793,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -1092,46 +1092,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 6ec60a4f5c8bb4241a6a274ba0be78b0, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 244.46384
-    powerScoreAtMaxLevel: 316.877
+    powerScore: 324.28378
+    powerScoreAtMaxLevel: 420.76718
     powerScoreBreakdown:
-      offense: 47.605522
-      defense: 46.771347
-      energy: 60
-      mobility: 43.7425
-      capacity: 79
+      offense: 49.268524
+      defense: 56.908897
+      energy: 80.5
+      mobility: 64.2425
+      capacity: 105.91838
       firePower: 3.091425
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3.6390986
       sustainedDps: 11.25
-      rammingPower: 6.875
-      healthCap: 45.36257
+      rammingPower: 7.5
+      healthCap: 55.500122
       healthRegen: 1.4087757
-      energyCap: 53
-      energyRegen: 7
+      energyCap: 69
+      energyRegen: 11.5
       moveSpeed: 3.4425004
-      turnSpeed: 32
-      gemCap: 48
-      peopleCap: 31
+      turnSpeed: 52.5
+      gemCap: 65.35103
+      peopleCap: 40.56735
     powerScoreBreakdownAtShipLevel:
-      offense: 47.605522
-      defense: 46.771347
-      energy: 60
-      mobility: 43.7425
-      capacity: 79
+      offense: 49.268524
+      defense: 56.908897
+      energy: 80.5
+      mobility: 64.2425
+      capacity: 105.91838
       firePower: 3.091425
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3.6390986
       sustainedDps: 11.25
-      rammingPower: 6.875
-      healthCap: 45.36257
+      rammingPower: 7.5
+      healthCap: 55.500122
       healthRegen: 1.4087757
-      energyCap: 53
-      energyRegen: 7
+      energyCap: 69
+      energyRegen: 11.5
       moveSpeed: 3.4425004
-      turnSpeed: 32
-      gemCap: 48
-      peopleCap: 31
+      turnSpeed: 52.5
+      gemCap: 65.35103
+      peopleCap: 40.56735
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_45
     upgradeTreeShipName: Strider Ox 33
@@ -1171,46 +1171,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 33b6a88fc3f0b094ca33dcc655f43a37, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 304.83664
-    powerScoreAtMaxLevel: 503.00052
+    powerScore: 357.8708
+    powerScoreAtMaxLevel: 611.5316
     powerScoreBreakdown:
-      offense: 47.625
-      defense: 41.141953
-      energy: 54.020615
-      mobility: 116.16658
-      capacity: 76.5953
+      offense: 49.288002
+      defense: 50.059345
+      energy: 73.991585
+      mobility: 116.54838
+      capacity: 98.5953
       firePower: 3.75
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3
       sustainedDps: 11.25
-      rammingPower: 6.875
-      healthCap: 39.902737
+      rammingPower: 7.5
+      healthCap: 48.82013
       healthRegen: 1.2392155
-      energyCap: 48.230484
-      energyRegen: 5.790132
+      energyCap: 63.845734
+      energyRegen: 10.14585
       moveSpeed: 3.3015816
-      turnSpeed: 106.52718
-      gemCap: 46.268616
-      peopleCap: 30.326683
+      turnSpeed: 106.90898
+      gemCap: 60.068615
+      peopleCap: 38.526684
     powerScoreBreakdownAtShipLevel:
-      offense: 51
-      defense: 63.580425
-      energy: 67.845726
-      mobility: 122.943344
-      capacity: 96.92198
+      offense: 53.222
+      defense: 77.36129
+      energy: 92.17241
+      mobility: 123.70694
+      capacity: 127.721985
       firePower: 4.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3
       sustainedDps: 13.5
-      rammingPower: 7.5
-      healthCap: 61.66535
+      rammingPower: 8.75
+      healthCap: 75.44622
       healthRegen: 1.9150732
-      energyCap: 61.090572
-      energyRegen: 6.755154
+      energyCap: 79.609634
+      energyRegen: 12.5627775
       moveSpeed: 3.3220885
-      turnSpeed: 113.05437
-      gemCap: 61.69149
-      peopleCap: 35.230495
+      turnSpeed: 113.81796
+      gemCap: 82.09149
+      peopleCap: 45.630497
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_29
     upgradeTreeShipName: Strider Ox 11
@@ -1250,46 +1250,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: d59dbb2190abddb4c8ca19cb031b2f0b, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 254.95894
-    powerScoreAtMaxLevel: 544.4073
+    powerScore: 328.05234
+    powerScoreAtMaxLevel: 726.5965
     powerScoreBreakdown:
-      offense: 53.3553
-      defense: 58.5424
-      energy: 76.38693
+      offense: 54.9256
+      defense: 71.23129
+      energy: 96.16214
       mobility: 18.735365
-      capacity: 77.99072
+      capacity: 110.39848
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 5.8553
-      healthCap: 56.779076
+      rammingPower: 6.3876
+      healthCap: 69.467964
       healthRegen: 1.7633256
-      energyCap: 71.63819
-      energyRegen: 4.748744
+      energyCap: 86.85835
+      energyRegen: 9.303783
       moveSpeed: 2.3353646
       turnSpeed: 14
-      gemCap: 49.5504
-      peopleCap: 28.44032
+      gemCap: 71.497375
+      peopleCap: 38.901104
     powerScoreBreakdownAtShipLevel:
-      offense: 57.3876
-      defense: 99.337074
-      energy: 101.17085
+      offense: 59.424202
+      defense: 120.86809
+      energy: 126.50109
       mobility: 18.764196
-      capacity: 103.91424
+      capacity: 157.19763
       firePower: 9
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 27
-      rammingPower: 6.3876
-      healthCap: 96.34499
+      rammingPower: 7.4522
+      healthCap: 117.87601
       healthRegen: 2.9920807
-      energyCap: 95.06532
-      energyRegen: 6.105528
+      energyCap: 113.988846
+      energyRegen: 12.512248
       moveSpeed: 2.364196
       turnSpeed: 14
-      gemCap: 70.0672
-      peopleCap: 33.84704
+      gemCap: 107.670906
+      peopleCap: 49.526733
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_42
     upgradeTreeShipName: Strider Ox 30
@@ -1329,46 +1329,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 69a707e4d257093489990be5232fac4f, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 340.82617
-    powerScoreAtMaxLevel: 825.4196
+    powerScore: 408.48474
+    powerScoreAtMaxLevel: 1038.3158
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 54.310604
-      energy: 83.4
-      mobility: 95.75898
-      capacity: 86
+      offense: 56.038002
+      defense: 66.08227
+      energy: 105.4
+      mobility: 96.15542
+      capacity: 111.16397
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 52.674744
+      rammingPower: 7.5
+      healthCap: 64.4464
       healthRegen: 1.6358618
-      energyCap: 77.1
-      energyRegen: 6.3
+      energyCap: 94.1
+      energyRegen: 11.3
       moveSpeed: 3.5923123
-      turnSpeed: 85.58576
-      gemCap: 54
-      peopleCap: 32
+      turnSpeed: 85.9822
+      gemCap: 70.62298
+      peopleCap: 40.540993
     powerScoreBreakdownAtShipLevel:
-      offense: 62.625
-      defense: 125.58183
-      energy: 129.9
-      mobility: 107.45085
-      capacity: 142
+      offense: 65.406
+      defense: 152.8013
+      energy: 163.9
+      mobility: 108.640175
+      capacity: 195.49191
       firePower: 10.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 31.5
-      rammingPower: 8.125
-      healthCap: 121.79925
+      rammingPower: 10
+      healthCap: 149.01872
       healthRegen: 3.782585
-      energyCap: 121.5
-      energyRegen: 8.4
+      energyCap: 146.5
+      energyRegen: 17.4
       moveSpeed: 3.6369376
-      turnSpeed: 96.75728
-      gemCap: 98
-      peopleCap: 44
+      turnSpeed: 97.9466
+      gemCap: 135.86894
+      peopleCap: 59.62298
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_44
     upgradeTreeShipName: Strider Ox 32
@@ -1408,46 +1408,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: d4a93b5a78e15434e8bb1c23029cbdd6, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 329.48593
-    powerScoreAtMaxLevel: 723.5279
+    powerScore: 382.34543
+    powerScoreAtMaxLevel: 853.94214
     powerScoreBreakdown:
-      offense: 54.296143
-      defense: 37.350002
-      energy: 72.39141
-      mobility: 124.8472
-      capacity: 79
+      offense: 55.959145
+      defense: 45.4455
+      energy: 92.89141
+      mobility: 125.8472
+      capacity: 94
       firePower: 6.5323186
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6.8888245
       sustainedDps: 22.499998
-      rammingPower: 6.875
-      healthCap: 36.225002
+      rammingPower: 7.5
+      healthCap: 44.3205
       healthRegen: 1.125
-      energyCap: 68.45039
-      energyRegen: 3.941016
+      energyCap: 84.45039
+      energyRegen: 8.441016
       moveSpeed: 2.2472
-      turnSpeed: 114
-      gemCap: 48
-      peopleCap: 31
+      turnSpeed: 115
+      gemCap: 57
+      peopleCap: 37
     powerScoreBreakdownAtShipLevel:
-      offense: 62.159073
-      defense: 74.700005
-      energy: 114.95976
-      mobility: 154.07512
-      capacity: 121
+      offense: 64.94007
+      defense: 90.891
+      energy: 144.45976
+      mobility: 157.07512
+      capacity: 144
       firePower: 9.1452465
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6.8888245
       sustainedDps: 31.499998
-      rammingPower: 8.125
-      healthCap: 72.450005
+      rammingPower: 10
+      healthCap: 88.641
       healthRegen: 2.25
-      energyCap: 109.70508
-      energyRegen: 5.254688
+      energyCap: 131.70508
+      energyRegen: 12.754688
       moveSpeed: 2.2751157
-      turnSpeed: 142
-      gemCap: 80
-      peopleCap: 41
+      turnSpeed: 145
+      gemCap: 95
+      peopleCap: 49
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_36
     upgradeTreeShipName: Strider Ox 20
@@ -1487,283 +1487,204 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: e9a73bcad146901468597197691cdb99, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 341.28574
-    powerScoreAtMaxLevel: 786.82715
+    powerScore: 404.02826
+    powerScoreAtMaxLevel: 969.9539
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 45.564556
-      energy: 77.14653
-      mobility: 118.70065
-      capacity: 79
+      offense: 56.038002
+      defense: 55.440536
+      energy: 97.64653
+      mobility: 119.005806
+      capacity: 102.79738
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 44.19213
+      rammingPower: 7.5
+      healthCap: 54.06811
       healthRegen: 1.3724265
-      energyCap: 72.236664
-      energyRegen: 4.9098697
+      energyCap: 88.23666
+      energyRegen: 9.40987
       moveSpeed: 2.414604
-      turnSpeed: 111.22059
-      gemCap: 48
-      peopleCap: 31
+      turnSpeed: 111.52574
+      gemCap: 63.598038
+      peopleCap: 39.199345
     powerScoreBreakdownAtShipLevel:
-      offense: 62.625
-      defense: 99.34367
-      energy: 127.17473
-      mobility: 141.56763
-      capacity: 121
+      offense: 65.406
+      defense: 120.876114
+      energy: 156.67473
+      mobility: 142.48308
+      capacity: 170.39215
       firePower: 10.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 31.5
-      rammingPower: 8.125
-      healthCap: 96.351395
+      rammingPower: 10
+      healthCap: 117.883835
       healthRegen: 2.992279
-      energyCap: 119.45922
-      energyRegen: 7.71551
+      energyCap: 141.45921
+      energyRegen: 15.21551
       moveSpeed: 2.474224
-      turnSpeed: 133.66177
-      gemCap: 80
-      peopleCap: 41
+      turnSpeed: 134.57722
+      gemCap: 114.79411
+      peopleCap: 55.598038
     lockedInUpgradeTree: 0
-  - chassisId: StriderOx_39
-    upgradeTreeShipName: Strider Ox 23
-    prefab: {fileID: 5045694031736599087, guid: 5c4e38230ed8a26498d5333f762c40aa, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+  - chassisId: StriderOx_35
+    upgradeTreeShipName: Strider Ox 19
+    prefab: {fileID: 5499001691281685970, guid: cdce6a9abc4ef08448ebba6ef33cd880, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+      sprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 2440d68b5a6a74b40a1fea267f423808, type: 3}
+      sprite: {fileID: 21300000, guid: 124a966b49a6764418e813acf8c60c76, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 1898efb1ab6289d4d9db020ff4f1ace0, type: 3}
+      sprite: {fileID: 21300000, guid: ca78683c62ee78748800c51dcfb93a48, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 27d77b9b3ee91fb47a14195001877cf5, type: 3}
+      sprite: {fileID: 21300000, guid: 90195b4068533cb43b6c479eaae6f03f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 1d2cc265e9b6c784d9215b50d0c18f2a, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+      sprite: {fileID: 21300000, guid: 823ea1b4503041340845c56f11096ae2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+      sprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 2440d68b5a6a74b40a1fea267f423808, type: 3}
+      sprite: {fileID: 21300000, guid: 124a966b49a6764418e813acf8c60c76, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 1898efb1ab6289d4d9db020ff4f1ace0, type: 3}
+      sprite: {fileID: 21300000, guid: ca78683c62ee78748800c51dcfb93a48, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 27d77b9b3ee91fb47a14195001877cf5, type: 3}
+      sprite: {fileID: 21300000, guid: 90195b4068533cb43b6c479eaae6f03f, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 1d2cc265e9b6c784d9215b50d0c18f2a, type: 3}
+      sprite: {fileID: 21300000, guid: 823ea1b4503041340845c56f11096ae2, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 364.18915
-    powerScoreAtMaxLevel: 1077.7383
+    powerScore: 433.1485
+    powerScoreAtMaxLevel: 1346.8635
     powerScoreBreakdown:
-      offense: 54.66358
-      defense: 52.02168
-      energy: 82
-      mobility: 123.64687
-      capacity: 86
-      firePower: 5.303301
-      bulletSpeed: 12
-      fireRate: 8.485281
+      offense: 58.13813
+      defense: 68.027626
+      energy: 102.99331
+      mobility: 118.61589
+      capacity: 115.7884
+      firePower: 11.780143
+      bulletSpeed: 13.764
+      fireRate: 3.8199873
       sustainedDps: 22.499998
-      rammingPower: 6.875
-      healthCap: 50.45476
-      healthRegen: 1.566918
-      energyCap: 76
-      energyRegen: 6
-      moveSpeed: 3.42125
-      turnSpeed: 113.24623
-      gemCap: 54
-      peopleCap: 32
+      rammingPower: 7.5
+      healthCap: 66.343605
+      healthRegen: 1.684019
+      energyCap: 92.267456
+      energyRegen: 10.725853
+      moveSpeed: 2.8158927
+      turnSpeed: 107.5
+      gemCap: 73.15524
+      peopleCap: 42.633156
     powerScoreBreakdownAtShipLevel:
-      offense: 65.720566
-      defense: 152.0617
-      energy: 151
-      mobility: 164.91011
-      capacity: 170
-      firePower: 8.485281
-      bulletSpeed: 12
-      fireRate: 8.485281
+      offense: 74.75822
+      defense: 198.2703
+      energy: 199.53268
+      mobility: 142.12018
+      capacity: 242.42477
+      firePower: 18.848228
+      bulletSpeed: 13.764
+      fireRate: 3.8199873
       sustainedDps: 35.999996
-      rammingPower: 8.75
-      healthCap: 147.48154
-      healthRegen: 4.580172
-      energyCap: 142
-      energyRegen: 9
-      moveSpeed: 3.4850001
-      turnSpeed: 152.98492
-      gemCap: 120
-      peopleCap: 50
+      rammingPower: 11.25
+      healthCap: 193.36212
+      healthRegen: 4.908167
+      energyCap: 177.89896
+      energyRegen: 21.633726
+      moveSpeed: 2.9201849
+      turnSpeed: 130
+      gemCap: 171.13252
+      peopleCap: 71.29225
     lockedInUpgradeTree: 0
-  - chassisId: StriderOx_24
-    upgradeTreeShipName: Strider Ox 6
-    prefab: {fileID: 7361958943603416556, guid: 87e356398310af6499083fbc669b82bb, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+  - chassisId: StriderOx_26
+    upgradeTreeShipName: Strider Ox 8
+    prefab: {fileID: 5580504212120642270, guid: 4a640e1ba4d1cf746a54f3db53e67eae, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+      sprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: d9c0bbfcd6e151d4689294ef1f2ec0dc, type: 3}
+      sprite: {fileID: 21300000, guid: 9635f02287e003149830e5d52e5a11fb, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 3db6b3e958ba03a4fa71f174cd165cbe, type: 3}
+      sprite: {fileID: 21300000, guid: 3d73152dc48788c4ab42d7e7d166e59b, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 4622dfc158d9aea43b9b86f0b32d0fe3, type: 3}
+      sprite: {fileID: 21300000, guid: 0abfa0c60c3b0f44a8829331e9c12c30, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 832e2bf8d5b78bc40890e0e16f1aae54, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+      sprite: {fileID: 21300000, guid: 94984348737017c479c91fcafd7c6461, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+      sprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: d9c0bbfcd6e151d4689294ef1f2ec0dc, type: 3}
+      sprite: {fileID: 21300000, guid: 9635f02287e003149830e5d52e5a11fb, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 3db6b3e958ba03a4fa71f174cd165cbe, type: 3}
+      sprite: {fileID: 21300000, guid: 3d73152dc48788c4ab42d7e7d166e59b, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 4622dfc158d9aea43b9b86f0b32d0fe3, type: 3}
+      sprite: {fileID: 21300000, guid: 0abfa0c60c3b0f44a8829331e9c12c30, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 832e2bf8d5b78bc40890e0e16f1aae54, type: 3}
+      sprite: {fileID: 21300000, guid: 94984348737017c479c91fcafd7c6461, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 317.177
-    powerScoreAtMaxLevel: 1015.5672
+    powerScore: 375.05933
+    powerScoreAtMaxLevel: 1269.448
     powerScoreBreakdown:
-      offense: 47.625
-      defense: 57.98451
-      energy: 60
-      mobility: 98.5425
-      capacity: 86
-      firePower: 3.75
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 11.25
-      rammingPower: 6.875
-      healthCap: 56.237988
-      healthRegen: 1.7465215
-      energyCap: 53
-      energyRegen: 7
-      moveSpeed: 3.4425004
-      turnSpeed: 86.5
-      gemCap: 54
-      peopleCap: 32
-    powerScoreBreakdownAtShipLevel:
-      offense: 57.75
-      defense: 173.20282
-      energy: 117
-      mobility: 134.97
-      capacity: 170
-      firePower: 6
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 18
-      rammingPower: 8.75
-      healthCap: 167.98587
-      healthRegen: 5.216953
-      energyCap: 104
-      energyRegen: 13
-      moveSpeed: 3.57
-      turnSpeed: 121
-      gemCap: 120
-      peopleCap: 50
-    lockedInUpgradeTree: 0
-  - chassisId: StriderOx_43
-    upgradeTreeShipName: Strider Ox 31
-    prefab: {fileID: 4775943310385718787, guid: 78b7c456263719c49bcf9fd087a2bf3f, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 931896763b9844a43af9a825e5d8042d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 7416b7bcd9da3cc45bb642ea6d59e744, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 7875f64baf1bb11429074e2791e266dc, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 77903702619ea0341aee6754515f25ac, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 931896763b9844a43af9a825e5d8042d, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 7416b7bcd9da3cc45bb642ea6d59e744, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 7875f64baf1bb11429074e2791e266dc, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 77903702619ea0341aee6754515f25ac, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 344.31198
-    powerScoreAtMaxLevel: 1116.1818
-    powerScoreBreakdown:
-      offense: 54.375
-      defense: 64.99001
-      energy: 75.814224
-      mobility: 100.452156
-      capacity: 86
-      firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
+      offense: 57.203712
+      defense: 62.267662
+      energy: 92.677155
+      mobility: 87.45516
+      capacity: 106.539665
+      firePower: 10.29441
+      bulletSpeed: 13.764
+      fireRate: 4.3713045
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 63.032482
-      healthRegen: 1.9575309
-      energyCap: 71.186966
-      energyRegen: 4.6272593
-      moveSpeed: 2.2756202
-      turnSpeed: 89.7065
-      gemCap: 54
-      peopleCap: 32
+      rammingPower: 7.5
+      healthCap: 60.72623
+      healthRegen: 1.5414314
+      energyCap: 84.290924
+      energyRegen: 8.386227
+      moveSpeed: 1.9542696
+      turnSpeed: 78.934
+      gemCap: 66.80645
+      peopleCap: 39.733215
     powerScoreBreakdownAtShipLevel:
-      offense: 66.75
-      defense: 201.69408
-      energy: 149.64532
-      mobility: 123.71484
-      capacity: 170
-      firePower: 12
-      bulletSpeed: 12
-      fireRate: 6
+      offense: 72.93236
+      defense: 186.803
+      energy: 179.06364
+      mobility: 120.84207
+      capacity: 229.91534
+      firePower: 16.471056
+      bulletSpeed: 13.764
+      fireRate: 4.3713045
       sustainedDps: 36
-      rammingPower: 8.75
-      healthCap: 195.61896
-      healthRegen: 6.075123
-      energyCap: 141.05185
-      energyRegen: 8.593481
-      moveSpeed: 2.3599021
-      turnSpeed: 111.47479
-      gemCap: 120
-      peopleCap: 50
+      rammingPower: 11.25
+      healthCap: 182.1787
+      healthRegen: 4.6242943
+      energyCap: 162.15268
+      energyRegen: 16.910967
+      moveSpeed: 2.0266497
+      turnSpeed: 110.87406
+      gemCap: 161.01613
+      peopleCap: 68.89922
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_46
     upgradeTreeShipName: Strider Ox 34
@@ -1803,204 +1724,283 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 651bed2de8f2f564fae488fd133c998a, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 338.52322
-    powerScoreAtMaxLevel: 1111.6135
+    powerScore: 419.5105
+    powerScoreAtMaxLevel: 1470.2091
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 63.109005
-      energy: 80.436485
-      mobility: 89.153725
-      capacity: 86
+      offense: 56.038002
+      defense: 76.78768
+      energy: 102.436485
+      mobility: 89.5867
+      capacity: 121.986626
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 61.20813
+      rammingPower: 7.5
+      healthCap: 74.88681
       healthRegen: 1.900874
-      energyCap: 74.77152
-      energyRegen: 5.66496
+      energyCap: 91.77152
+      energyRegen: 10.66496
       moveSpeed: 3.2302074
-      turnSpeed: 78.73612
-      gemCap: 54
-      peopleCap: 32
+      turnSpeed: 79.1691
+      gemCap: 78.28997
+      peopleCap: 43.696655
     powerScoreBreakdownAtShipLevel:
-      offense: 66.75
-      defense: 194.17003
-      energy: 148.59888
-      mobility: 125.32106
-      capacity: 170
+      offense: 70.09
+      defense: 236.2558
+      energy: 188.59888
+      mobility: 127.05296
+      capacity: 274.3465
       firePower: 12
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 36
-      rammingPower: 8.75
-      healthCap: 188.32153
+      rammingPower: 11.25
+      healthCap: 230.4073
       healthRegen: 5.848496
-      energyCap: 140.10144
-      energyRegen: 8.49744
+      energyCap: 169.10144
+      energyRegen: 19.49744
       moveSpeed: 3.2903976
-      turnSpeed: 114.06391
-      gemCap: 120
-      peopleCap: 50
+      turnSpeed: 115.795815
+      gemCap: 195.55988
+      peopleCap: 78.78662
     lockedInUpgradeTree: 0
-  - chassisId: StriderOx_35
-    upgradeTreeShipName: Strider Ox 19
-    prefab: {fileID: 5499001691281685970, guid: cdce6a9abc4ef08448ebba6ef33cd880, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
+  - chassisId: StriderOx_43
+    upgradeTreeShipName: Strider Ox 31
+    prefab: {fileID: 4775943310385718787, guid: 78b7c456263719c49bcf9fd087a2bf3f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
+      sprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 124a966b49a6764418e813acf8c60c76, type: 3}
+      sprite: {fileID: 21300000, guid: 931896763b9844a43af9a825e5d8042d, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ca78683c62ee78748800c51dcfb93a48, type: 3}
+      sprite: {fileID: 21300000, guid: 7416b7bcd9da3cc45bb642ea6d59e744, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 90195b4068533cb43b6c479eaae6f03f, type: 3}
+      sprite: {fileID: 21300000, guid: 7875f64baf1bb11429074e2791e266dc, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 823ea1b4503041340845c56f11096ae2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
+      sprite: {fileID: 21300000, guid: 77903702619ea0341aee6754515f25ac, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 15d53c5fa4bcc1542af9dee680a03c1d, type: 3}
+      sprite: {fileID: 21300000, guid: 2c0b7efe79b051a4cb3fec7006f2946e, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 124a966b49a6764418e813acf8c60c76, type: 3}
+      sprite: {fileID: 21300000, guid: 931896763b9844a43af9a825e5d8042d, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: ca78683c62ee78748800c51dcfb93a48, type: 3}
+      sprite: {fileID: 21300000, guid: 7416b7bcd9da3cc45bb642ea6d59e744, type: 3}
     - variantName: Orange
       team: 4
-      sprite: {fileID: 21300000, guid: 90195b4068533cb43b6c479eaae6f03f, type: 3}
+      sprite: {fileID: 21300000, guid: 7875f64baf1bb11429074e2791e266dc, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 823ea1b4503041340845c56f11096ae2, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 359.8529
-    powerScoreAtMaxLevel: 1279.2445
+      sprite: {fileID: 21300000, guid: 77903702619ea0341aee6754515f25ac, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 428.07187
+    powerScoreAtMaxLevel: 1494.4757
     powerScoreBreakdown:
-      offense: 56.47513
-      defense: 55.909424
-      energy: 80.99331
-      mobility: 118.11589
-      capacity: 86
-      firePower: 11.780143
-      bulletSpeed: 12
-      fireRate: 3.8199873
-      sustainedDps: 22.499998
-      rammingPower: 6.875
-      healthCap: 54.225407
-      healthRegen: 1.684019
-      energyCap: 75.267456
-      energyRegen: 5.7258525
-      moveSpeed: 2.8158927
-      turnSpeed: 107
-      gemCap: 54
-      peopleCap: 32
-    powerScoreBreakdownAtShipLevel:
-      offense: 76.39925
-      defense: 198.6317
-      energy: 185.71246
-      mobility: 147.45496
-      capacity: 198
-      firePower: 21.204258
-      bulletSpeed: 12
-      fireRate: 3.8199873
-      sustainedDps: 40.499996
-      rammingPower: 9.375
-      healthCap: 192.64882
-      healthRegen: 5.9828825
-      energyCap: 173.44278
-      energyRegen: 12.269684
-      moveSpeed: 2.9549494
-      turnSpeed: 135
-      gemCap: 142
-      peopleCap: 56
-    lockedInUpgradeTree: 0
-  - chassisId: StriderOx_26
-    upgradeTreeShipName: Strider Ox 8
-    prefab: {fileID: 5580504212120642270, guid: 4a640e1ba4d1cf746a54f3db53e67eae, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 9635f02287e003149830e5d52e5a11fb, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 3d73152dc48788c4ab42d7e7d166e59b, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 0abfa0c60c3b0f44a8829331e9c12c30, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 94984348737017c479c91fcafd7c6461, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 14f9c83ba1e34264ea6b4cbde892e308, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 9635f02287e003149830e5d52e5a11fb, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 3d73152dc48788c4ab42d7e7d166e59b, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 0abfa0c60c3b0f44a8829331e9c12c30, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 94984348737017c479c91fcafd7c6461, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 305.20123
-    powerScoreAtMaxLevel: 1170.0703
-    powerScoreBreakdown:
-      offense: 55.540714
-      defense: 51.17552
-      energy: 72.73374
-      mobility: 86.69157
-      capacity: 76.598465
-      firePower: 10.29441
-      bulletSpeed: 12
-      fireRate: 4.3713045
+      offense: 56.038002
+      defense: 79.0764
+      energy: 97.814224
+      mobility: 101.23555
+      capacity: 124.00109
+      firePower: 7.5
+      bulletSpeed: 13.764
+      fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 49.63409
-      healthRegen: 1.5414314
-      energyCap: 68.75992
-      energyRegen: 3.9738228
-      moveSpeed: 1.9542696
-      turnSpeed: 78.1704
-      gemCap: 46.94885
-      peopleCap: 29.649614
+      rammingPower: 7.5
+      healthCap: 77.11887
+      healthRegen: 1.9575309
+      energyCap: 88.186966
+      energyRegen: 9.627258
+      moveSpeed: 2.2756202
+      turnSpeed: 90.48989
+      gemCap: 79.80082
+      peopleCap: 44.20027
     powerScoreBreakdownAtShipLevel:
-      offense: 74.276245
-      defense: 187.64359
-      energy: 167.4413
-      mobility: 128.15308
-      capacity: 172.14578
-      firePower: 18.529938
-      bulletSpeed: 12
-      fireRate: 4.3713045
-      sustainedDps: 40.5
-      rammingPower: 9.375
-      healthCap: 181.99167
-      healthRegen: 5.6519146
-      energyCap: 158.92596
-      energyRegen: 8.515335
-      moveSpeed: 2.0507767
-      turnSpeed: 117.70278
-      gemCap: 120.84654
-      peopleCap: 51.299232
+      offense: 70.09
+      defense: 245.41064
+      energy: 189.64532
+      mobility: 126.84843
+      capacity: 282.40436
+      firePower: 12
+      bulletSpeed: 13.764
+      fireRate: 6
+      sustainedDps: 36
+      rammingPower: 11.25
+      healthCap: 239.33553
+      healthRegen: 6.075123
+      energyCap: 170.05185
+      energyRegen: 19.593481
+      moveSpeed: 2.3599021
+      turnSpeed: 114.608376
+      gemCap: 201.60327
+      peopleCap: 80.80109
+    lockedInUpgradeTree: 0
+  - chassisId: StriderOx_39
+    upgradeTreeShipName: Strider Ox 23
+    prefab: {fileID: 5045694031736599087, guid: 5c4e38230ed8a26498d5333f762c40aa, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2440d68b5a6a74b40a1fea267f423808, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 1898efb1ab6289d4d9db020ff4f1ace0, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 27d77b9b3ee91fb47a14195001877cf5, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1d2cc265e9b6c784d9215b50d0c18f2a, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 24f42aae95019f54f96b4a633e1d5aa3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 2440d68b5a6a74b40a1fea267f423808, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 1898efb1ab6289d4d9db020ff4f1ace0, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 27d77b9b3ee91fb47a14195001877cf5, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1d2cc265e9b6c784d9215b50d0c18f2a, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 429.7529
+    powerScoreAtMaxLevel: 1586.2832
+    powerScoreBreakdown:
+      offense: 56.326584
+      defense: 63.297222
+      energy: 104
+      mobility: 124.45843
+      capacity: 108.71265
+      firePower: 5.303301
+      bulletSpeed: 13.764
+      fireRate: 8.485281
+      sustainedDps: 22.499998
+      rammingPower: 7.5
+      healthCap: 61.730305
+      healthRegen: 1.566918
+      energyCap: 93
+      energyRegen: 11
+      moveSpeed: 3.42125
+      turnSpeed: 114.057785
+      gemCap: 68.784485
+      peopleCap: 39.92816
+    powerScoreBreakdownAtShipLevel:
+      offense: 73.30522
+      defense: 225.59511
+      energy: 220
+      mobility: 182.72232
+      capacity: 267.5632
+      firePower: 9.545941
+      bulletSpeed: 13.764
+      fireRate: 8.485281
+      sustainedDps: 40.499996
+      rammingPower: 12.5
+      healthCap: 220.01051
+      healthRegen: 5.58459
+      energyCap: 197
+      energyRegen: 23
+      moveSpeed: 3.5062501
+      turnSpeed: 170.28894
+      gemCap: 191.9224
+      peopleCap: 75.6408
+    lockedInUpgradeTree: 0
+  - chassisId: StriderOx_24
+    upgradeTreeShipName: Strider Ox 6
+    prefab: {fileID: 7361958943603416556, guid: 87e356398310af6499083fbc669b82bb, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d9c0bbfcd6e151d4689294ef1f2ec0dc, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3db6b3e958ba03a4fa71f174cd165cbe, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 4622dfc158d9aea43b9b86f0b32d0fe3, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 832e2bf8d5b78bc40890e0e16f1aae54, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 068ffd62776241c48b428825e0c922c3, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: d9c0bbfcd6e151d4689294ef1f2ec0dc, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 3db6b3e958ba03a4fa71f174cd165cbe, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 4622dfc158d9aea43b9b86f0b32d0fe3, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 832e2bf8d5b78bc40890e0e16f1aae54, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 385.30063
+    powerScoreAtMaxLevel: 1575.9221
+    powerScoreBreakdown:
+      offense: 49.288002
+      defense: 70.552475
+      energy: 82
+      mobility: 99.5425
+      capacity: 116.791664
+      firePower: 3.75
+      bulletSpeed: 13.764
+      fireRate: 3
+      sustainedDps: 11.25
+      rammingPower: 7.5
+      healthCap: 68.805954
+      healthRegen: 1.7465215
+      energyCap: 70
+      energyRegen: 12
+      moveSpeed: 3.4425004
+      turnSpeed: 87.5
+      gemCap: 74.29953
+      peopleCap: 42.492134
+    powerScoreBreakdownAtShipLevel:
+      offense: 65.024
+      defense: 257.47452
+      energy: 182
+      mobility: 152.1125
+      capacity: 297.3158
+      firePower: 6.75
+      bulletSpeed: 13.764
+      fireRate: 3
+      sustainedDps: 20.25
+      rammingPower: 12.5
+      healthCap: 251.10075
+      healthRegen: 6.373763
+      energyCap: 154
+      energyRegen: 28
+      moveSpeed: 3.6125002
+      turnSpeed: 137.5
+      gemCap: 213.69263
+      peopleCap: 83.62317
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_31
     upgradeTreeShipName: Strider Ox 13
@@ -2040,46 +2040,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 531322a8e0f0f524694eb14ff2432ab8, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 368.00784
-    powerScoreAtMaxLevel: 1318.4033
+    powerScore: 445.39856
+    powerScoreAtMaxLevel: 1742.7399
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 57.565327
-      energy: 87
-      mobility: 123.7425
-      capacity: 79
+      offense: 56.038002
+      defense: 70.042435
+      energy: 107.5
+      mobility: 124.2425
+      capacity: 115.64961
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 55.831432
+      rammingPower: 7.5
+      healthCap: 68.30854
       healthRegen: 1.7338955
-      energyCap: 80
-      energyRegen: 7
+      energyCap: 96
+      energyRegen: 11.5
       moveSpeed: 3.4425004
-      turnSpeed: 112
-      gemCap: 48
-      peopleCap: 31
+      turnSpeed: 112.5
+      gemCap: 73.23721
+      peopleCap: 42.412403
     powerScoreBreakdownAtShipLevel:
-      offense: 70.875
-      defense: 213.12666
-      energy: 199
-      mobility: 173.1125
-      capacity: 163
+      offense: 74.774
+      defense: 259.3212
+      energy: 237.5
+      mobility: 175.6125
+      capacity: 302.24808
       firePower: 13.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 40.5
-      rammingPower: 9.375
-      healthCap: 206.70718
+      rammingPower: 12.5
+      healthCap: 252.90173
       healthRegen: 6.419477
-      energyCap: 184
-      energyRegen: 15
+      energyCap: 212
+      energyRegen: 25.5
       moveSpeed: 3.6125002
-      turnSpeed: 160
-      gemCap: 112
-      peopleCap: 51
+      turnSpeed: 162.5
+      gemCap: 214.18607
+      peopleCap: 88.06202
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_41
     upgradeTreeShipName: Strider Ox 28
@@ -2119,46 +2119,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: f3514f7a7005a2940855124d928d0fb9, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 347.89108
-    powerScoreAtMaxLevel: 1437.4587
+    powerScore: 424.8113
+    powerScoreAtMaxLevel: 1865.7223
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 63.862213
-      energy: 77.14653
-      mobility: 103.41005
-      capacity: 85.832825
+      offense: 56.038002
+      defense: 77.704155
+      energy: 99.0667
+      mobility: 103.91005
+      capacity: 117.545364
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 61.938652
+      rammingPower: 7.5
+      healthCap: 75.780594
       healthRegen: 1.9235604
-      energyCap: 72.236664
-      energyRegen: 4.9098697
+      energyCap: 89.08078
+      energyRegen: 9.985925
       moveSpeed: 2.414604
-      turnSpeed: 92.69544
-      gemCap: 54.912643
-      peopleCap: 30.920181
+      turnSpeed: 93.19544
+      gemCap: 76.44705
+      peopleCap: 41.098312
     powerScoreBreakdownAtShipLevel:
-      offense: 70.875
-      defense: 253.81355
-      energy: 177.20293
-      mobility: 145.70944
-      capacity: 219.33884
+      offense: 74.774
+      defense: 308.82687
+      energy: 227.73152
+      mobility: 148.20944
+      capacity: 333.90155
       firePower: 13.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 40.5
-      rammingPower: 9.375
-      healthCap: 246.16856
+      rammingPower: 12.5
+      healthCap: 301.1819
       healthRegen: 7.644985
-      energyCap: 166.68178
-      energyRegen: 10.521151
+      energyCap: 202.59818
+      energyRegen: 25.13335
       moveSpeed: 2.5338438
-      turnSpeed: 133.6756
-      gemCap: 161.34637
-      peopleCap: 57.99247
+      turnSpeed: 136.1756
+      gemCap: 245.01842
+      peopleCap: 88.88315
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_21
     upgradeTreeShipName: Strider Ox 3
@@ -2198,46 +2198,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5fb2918c095cd094886ff0303ff41a6f, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 316.17337
-    powerScoreAtMaxLevel: 1331.651
+    powerScore: 396.9672
+    powerScoreAtMaxLevel: 1757.4681
     powerScoreBreakdown:
-      offense: 57.919365
-      defense: 66.60517
-      energy: 70.5
-      mobility: 66.04321
-      capacity: 95.6
+      offense: 59.582367
+      defense: 81.04164
+      energy: 94.6
+      mobility: 66.79321
+      capacity: 127.43085
       firePower: 13.77838
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3.2659864
       sustainedDps: 22.500002
-      rammingPower: 6.875
-      healthCap: 64.59899
+      rammingPower: 7.5
+      healthCap: 79.03546
       healthRegen: 2.00618
-      energyCap: 67
-      energyRegen: 3.5
+      energyCap: 85.5
+      energyRegen: 9.099999
       moveSpeed: 1.7212502
-      turnSpeed: 57.87196
-      gemCap: 61.2
-      peopleCap: 34.399998
+      turnSpeed: 58.62196
+      gemCap: 82.59814
+      peopleCap: 44.83271
     powerScoreBreakdownAtShipLevel:
-      offense: 79.44207
-      defense: 247.86787
-      energy: 162.5
-      mobility: 99.88165
-      capacity: 224.40001
+      offense: 83.34107
+      defense: 301.5925
+      energy: 214.2
+      mobility: 103.63165
+      capacity: 335.15424
       firePower: 24.801085
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3.2659864
       sustainedDps: 40.500004
-      rammingPower: 9.375
-      healthCap: 240.40198
+      rammingPower: 12.5
+      healthCap: 294.1266
       healthRegen: 7.4659
-      energyCap: 155
-      energyRegen: 7.5
+      energyCap: 191.9
+      energyRegen: 22.3
       moveSpeed: 1.8062501
-      turnSpeed: 89.8254
-      gemCap: 163.6
-      peopleCap: 60.8
+      turnSpeed: 93.5754
+      gemCap: 244.19067
+      peopleCap: 90.96356
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_32
     upgradeTreeShipName: Strider Ox 14
@@ -2277,46 +2277,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 49b4ceebc47c1384ba830c7f745c2462, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 290.34055
-    powerScoreAtMaxLevel: 1107.4316
+    powerScore: 343.5972
+    powerScoreAtMaxLevel: 1448.2742
     powerScoreBreakdown:
-      offense: 47.625
-      defense: 34.288055
-      energy: 60
-      mobility: 127.6065
-      capacity: 54
+      offense: 49.288002
+      defense: 41.719887
+      energy: 75
+      mobility: 128.9465
+      capacity: 81.72081
       firePower: 3.75
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3
       sustainedDps: 11.25
-      rammingPower: 6.875
-      healthCap: 33.255283
+      rammingPower: 7.5
+      healthCap: 40.687115
       healthRegen: 1.0327728
-      energyCap: 53
-      energyRegen: 7
+      energyCap: 65
+      energyRegen: 10
       moveSpeed: 3.4425004
-      turnSpeed: 115.36
-      gemCap: 30
-      peopleCap: 24
+      turnSpeed: 116.7
+      gemCap: 48.540604
+      peopleCap: 33.180202
     powerScoreBreakdownAtShipLevel:
-      offense: 64.5
-      defense: 149.70334
-      energy: 155
-      mobility: 208.639
-      capacity: 124
+      offense: 68.958
+      defense: 182.15108
+      energy: 185
+      mobility: 216.679
+      capacity: 235.32483
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 3
       sustainedDps: 22.5
-      rammingPower: 10
-      healthCap: 145.1942
+      rammingPower: 13.75
+      healthCap: 177.64194
       healthRegen: 4.509136
-      energyCap: 138
-      energyRegen: 17
+      energyCap: 160
+      energyRegen: 25
       moveSpeed: 3.6550002
-      turnSpeed: 192.16
-      gemCap: 80
-      peopleCap: 44
+      turnSpeed: 200.2
+      gemCap: 161.24362
+      peopleCap: 74.08121
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_40
     upgradeTreeShipName: Strider Ox 27
@@ -2356,46 +2356,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5864acabcc8b72446ba3366284a9dc1c, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 343.89975
-    powerScoreAtMaxLevel: 1505.1805
+    powerScore: 404.23175
+    powerScoreAtMaxLevel: 1803.1176
     powerScoreBreakdown:
-      offense: 54.375
-      defense: 49.857533
-      energy: 87
-      mobility: 99.42163
-      capacity: 87.22058
+      offense: 56.038002
+      defense: 60.664
+      energy: 109.26155
+      mobility: 100.42163
+      capacity: 106.22058
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 48.3558
+      rammingPower: 7.5
+      healthCap: 59.16227
       healthRegen: 1.501733
-      energyCap: 80
-      energyRegen: 7
+      energyCap: 97.17436
+      energyRegen: 12.087185
       moveSpeed: 3.4425004
-      turnSpeed: 87.37913
-      gemCap: 55.04621
-      peopleCap: 32.17437
+      turnSpeed: 88.37913
+      gemCap: 67.04621
+      peopleCap: 39.17437
     powerScoreBreakdownAtShipLevel:
-      offense: 75
-      defense: 205.77017
-      energy: 227
-      mobility: 160.53372
-      capacity: 233.32346
+      offense: 79.458
+      defense: 250.37024
+      energy: 280.5693
+      mobility: 166.53372
+      capacity: 292.32346
       firePower: 15
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 45
-      rammingPower: 10
-      healthCap: 199.57228
+      rammingPower: 13.75
+      healthCap: 244.17235
       healthRegen: 6.197897
-      energyCap: 210
-      energyRegen: 17
+      energyCap: 248.0462
+      energyRegen: 32.523106
       moveSpeed: 3.6550002
-      turnSpeed: 145.27872
-      gemCap: 170.27725
-      peopleCap: 63.04621
+      turnSpeed: 151.27872
+      gemCap: 212.27725
+      peopleCap: 80.0462
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_30
     upgradeTreeShipName: Strider Ox 12
@@ -2435,125 +2435,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 8ac9b1b8ee0a9f5448196255d2191260, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 364.85364
-    powerScoreAtMaxLevel: 1516.5273
+    powerScore: 423.8057
+    powerScoreAtMaxLevel: 1805.3949
     powerScoreBreakdown:
-      offense: 54.03125
-      defense: 47.808002
-      energy: 87
-      mobility: 128.86348
-      capacity: 83.3
+      offense: 55.663002
+      defense: 58.170242
+      energy: 108.25
+      mobility: 129.93927
+      capacity: 102.3
       firePower: 7.5
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 22.5
-      rammingPower: 6.53125
-      healthCap: 46.368004
+      rammingPower: 7.125
+      healthCap: 56.730244
       healthRegen: 1.44
-      energyCap: 80
-      energyRegen: 7
+      energyCap: 96.4
+      energyRegen: 11.85
       moveSpeed: 3.4425004
-      turnSpeed: 114.30315
-      gemCap: 52.5
-      peopleCap: 30.8
+      turnSpeed: 115.37894
+      gemCap: 64.5
+      peopleCap: 37.8
     powerScoreBreakdownAtShipLevel:
-      offense: 74.5
-      defense: 195.3405
-      energy: 227
-      mobility: 203.8191
-      capacity: 219.8
+      offense: 78.7705
+      defense: 237.67996
+      energy: 277.5
+      mobility: 210.27383
+      capacity: 278.8
       firePower: 15
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 6
       sustainedDps: 45
-      rammingPower: 9.5
-      healthCap: 189.45676
+      rammingPower: 13.0625
+      healthCap: 231.79622
       healthRegen: 5.8837495
-      energyCap: 210
-      energyRegen: 17
+      energyCap: 245.9
+      energyRegen: 31.6
       moveSpeed: 3.6550002
-      turnSpeed: 185.81891
-      gemCap: 160
-      peopleCap: 59.8
-    lockedInUpgradeTree: 0
-  - chassisId: StriderOx_37
-    upgradeTreeShipName: Strider Ox 21
-    prefab: {fileID: 5681755305526821210, guid: 8b2ce2a432d5c334eb5d5c18e0aeb3cb, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ad6635948c1e2b74cb38d637e9947d66, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5f439a2b519b8fb43a914503918c9449, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 9014dc4263302fd419f0efd2a6f23af4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: ac551447ca5731d44a5973db702603f8, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: ad6635948c1e2b74cb38d637e9947d66, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 5f439a2b519b8fb43a914503918c9449, type: 3}
-    - variantName: Orange
-      team: 4
-      sprite: {fileID: 21300000, guid: 9014dc4263302fd419f0efd2a6f23af4, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: ac551447ca5731d44a5973db702603f8, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 388.8985
-    powerScoreAtMaxLevel: 1744.0347
-    powerScoreBreakdown:
-      offense: 54.375
-      defense: 70.86162
-      energy: 87
-      mobility: 121.61478
-      capacity: 86
-      firePower: 7.5
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 22.5
-      rammingPower: 6.875
-      healthCap: 68.727234
-      healthRegen: 2.1343863
-      energyCap: 80
-      energyRegen: 7
-      moveSpeed: 3.4425004
-      turnSpeed: 112.594376
-      gemCap: 54
-      peopleCap: 32
-    powerScoreBreakdownAtShipLevel:
-      offense: 75
-      defense: 315.921
-      energy: 227
-      mobility: 186.7449
-      capacity: 226
-      firePower: 15
-      bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 45
-      rammingPower: 10
-      healthCap: 306.4053
-      healthRegen: 9.515692
-      energyCap: 210
-      energyRegen: 17
-      moveSpeed: 3.6550002
-      turnSpeed: 175.56622
-      gemCap: 164
-      peopleCap: 62
+      turnSpeed: 192.27364
+      gemCap: 202
+      peopleCap: 76.8
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_27
     upgradeTreeShipName: Strider Ox 9
@@ -2593,46 +2514,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 05bb2f600ab3eb646b993f9be80214d7, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 398.88916
-    powerScoreAtMaxLevel: 1747.2372
+    powerScore: 469.60373
+    powerScoreAtMaxLevel: 2155.5347
     powerScoreBreakdown:
-      offense: 61.257324
-      defense: 58.770275
-      energy: 100.799995
-      mobility: 124.6655
-      capacity: 94.9784
+      offense: 62.920326
+      defense: 71.50856
+      energy: 124.76402
+      mobility: 125.6655
+      capacity: 118.36513
       firePower: 9.794804
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 10.587522
       sustainedDps: 33.75
-      rammingPower: 6.875
-      healthCap: 57.000088
+      rammingPower: 7.5
+      healthCap: 69.73837
       healthRegen: 1.770189
-      energyCap: 96.6
-      energyRegen: 4.2
+      energyCap: 115.00288
+      energyRegen: 9.761149
       moveSpeed: 2.0655003
-      turnSpeed: 114
-      gemCap: 60.7338
-      peopleCap: 34.244602
+      turnSpeed: 115
+      gemCap: 75.965836
+      peopleCap: 42.399296
     powerScoreBreakdownAtShipLevel:
-      offense: 84.17713
-      defense: 248.2857
-      energy: 265.80002
-      mobility: 197.793
-      capacity: 254.61865
+      offense: 88.63513
+      defense: 302.10086
+      energy: 323.97266
+      mobility: 203.793
+      capacity: 338.52103
       firePower: 19.589607
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 10.587522
       sustainedDps: 67.5
-      rammingPower: 10
-      healthCap: 240.80722
+      rammingPower: 13.75
+      healthCap: 294.62238
       healthRegen: 7.4784856
-      energyCap: 255.6
-      energyRegen: 10.200001
+      energyCap: 296.80862
+      energyRegen: 27.164024
       moveSpeed: 2.193
-      turnSpeed: 184
-      gemCap: 187.5683
-      peopleCap: 67.050354
+      turnSpeed: 190
+      gemCap: 248.18707
+      peopleCap: 90.33395
+    lockedInUpgradeTree: 0
+  - chassisId: StriderOx_37
+    upgradeTreeShipName: Strider Ox 21
+    prefab: {fileID: 5681755305526821210, guid: 8b2ce2a432d5c334eb5d5c18e0aeb3cb, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ad6635948c1e2b74cb38d637e9947d66, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5f439a2b519b8fb43a914503918c9449, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 9014dc4263302fd419f0efd2a6f23af4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ac551447ca5731d44a5973db702603f8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 67b25279ce935914091a291fedd182ec, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: ad6635948c1e2b74cb38d637e9947d66, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 5f439a2b519b8fb43a914503918c9449, type: 3}
+    - variantName: Orange
+      team: 4
+      sprite: {fileID: 21300000, guid: 9014dc4263302fd419f0efd2a6f23af4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: ac551447ca5731d44a5973db702603f8, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 483.0094
+    powerScoreAtMaxLevel: 2336.8992
+    powerScoreBreakdown:
+      offense: 56.038002
+      defense: 86.22066
+      energy: 109
+      mobility: 122.26337
+      capacity: 134.8393
+      firePower: 7.5
+      bulletSpeed: 13.764
+      fireRate: 6
+      sustainedDps: 22.5
+      rammingPower: 7.5
+      healthCap: 84.08627
+      healthRegen: 2.1343863
+      energyCap: 97
+      energyRegen: 12
+      moveSpeed: 3.4425004
+      turnSpeed: 113.242966
+      gemCap: 86.466965
+      peopleCap: 48.372322
+    powerScoreBreakdownAtShipLevel:
+      offense: 79.458
+      defense: 384.3959
+      energy: 279
+      mobility: 190.63647
+      capacity: 417.28577
+      firePower: 15
+      bulletSpeed: 13.764
+      fireRate: 6
+      sustainedDps: 45
+      rammingPower: 13.75
+      healthCap: 374.88022
+      healthRegen: 9.515692
+      energyCap: 247
+      energyRegen: 32
+      moveSpeed: 3.6550002
+      turnSpeed: 179.4578
+      gemCap: 303.30182
+      peopleCap: 113.98393
     lockedInUpgradeTree: 0
   - chassisId: StriderOx_47
     upgradeTreeShipName: Strider Ox 38
@@ -2672,46 +2672,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: c23b95aab9d39874ebe83d485ec4925a, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 417.45245
-    powerScoreAtMaxLevel: 2002.0323
+    powerScore: 490.76337
+    powerScoreAtMaxLevel: 2470.8408
     powerScoreBreakdown:
-      offense: 67.875
-      defense: 67.23
-      energy: 136
-      mobility: 85.132454
-      capacity: 100
+      offense: 69.538
+      defense: 81.8019
+      energy: 161
+      mobility: 85.73246
+      capacity: 123
       firePower: 15
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 12
       sustainedDps: 45
-      rammingPower: 6.875
-      healthCap: 65.205
+      rammingPower: 7.5
+      healthCap: 79.7769
       healthRegen: 2.025
-      energyCap: 130
-      energyRegen: 6
+      energyCap: 149
+      energyRegen: 12
       moveSpeed: 3.42125
-      turnSpeed: 76.5512
-      gemCap: 66
-      peopleCap: 34
+      turnSpeed: 77.15121
+      gemCap: 81
+      peopleCap: 42
     powerScoreBreakdownAtShipLevel:
-      offense: 96
-      defense: 310.005
-      energy: 341
-      mobility: 116.69375
-      capacity: 310
+      offense: 100.458
+      defense: 377.19763
+      energy: 411
+      mobility: 120.293755
+      capacity: 393
       firePower: 30
-      bulletSpeed: 12
+      bulletSpeed: 13.764
       fireRate: 12
       sustainedDps: 90
-      rammingPower: 10
-      healthCap: 300.6675
+      rammingPower: 13.75
+      healthCap: 367.86014
       healthRegen: 9.3375
-      energyCap: 330
-      energyRegen: 11
+      energyCap: 379
+      energyRegen: 32
       moveSpeed: 3.5275002
-      turnSpeed: 106.206245
-      gemCap: 236
-      peopleCap: 74
+      turnSpeed: 109.80625
+      gemCap: 296
+      peopleCap: 97
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red

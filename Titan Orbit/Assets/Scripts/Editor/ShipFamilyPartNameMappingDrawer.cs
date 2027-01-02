@@ -379,9 +379,13 @@ namespace TitanOrbit.Editor
                 return Array.Empty<string>();
 
             string componentId = nameProp != null ? nameProp.stringValue : partType;
-            List<ShipComponentStatCategory> categories = primaryContributes
-                ? ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(partType, componentId)
-                : new List<ShipComponentStatCategory>();
+            // The type's own category list, so a category added on the Part Types tab shows up here.
+            var set = property.serializedObject.targetObject as ShipFamilyPartCalcProfileSet;
+            List<ShipComponentStatCategory> categories = !primaryContributes
+                ? new List<ShipComponentStatCategory>()
+                : set != null
+                    ? set.GetPartTypeCategories(partType, componentId)
+                    : ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(partType, componentId);
             if (categories == null)
                 categories = new List<ShipComponentStatCategory>();
             if (extraTypesProp != null && extraTypesProp.isArray)

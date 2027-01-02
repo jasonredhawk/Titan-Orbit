@@ -383,14 +383,25 @@ namespace TitanOrbit.Data
             }
         }
 
+        /// <summary>
+        /// Categories the shared Part Profile lists for this type, so a category added there counts
+        /// everywhere. Falls back to the built-in list when the shared asset is missing.
+        /// </summary>
+        static List<ShipComponentStatCategory> CategoriesForPartType(string partType)
+        {
+            ShipFamilyPartCalcProfileSet set = ShipFamilyPartCalcProfileSet.LoadShared();
+            return set != null
+                ? set.GetPartTypeCategories(partType)
+                : InferDefaultStatCategoriesForPartType(partType, null);
+        }
+
         /// <summary>Every field one Part Profile authors, in display order.</summary>
         public static string[] GetAuthoringStatFieldNamesForExplicitPartType(string partType)
         {
             partType = ShipFamilyPartTypes.Normalize(
                 string.IsNullOrEmpty(partType) ? string.Empty : partType,
                 null);
-            List<ShipComponentStatCategory> categories =
-                InferDefaultStatCategoriesForPartType(partType, null);
+            List<ShipComponentStatCategory> categories = CategoriesForPartType(partType);
             var seen = new HashSet<string>(StringComparer.Ordinal);
             var ordered = new List<string>();
             AppendExplicitPartTypeFields(seen, ordered, categories, partType);
@@ -406,7 +417,7 @@ namespace TitanOrbit.Data
                 return;
 
             string normalized = ShipFamilyPartTypes.Normalize(partType, null);
-            List<ShipComponentStatCategory> extra = InferDefaultStatCategoriesForPartType(normalized, null);
+            List<ShipComponentStatCategory> extra = CategoriesForPartType(normalized);
             if (extra == null)
                 return;
             for (int i = 0; i < extra.Count; i++)
@@ -496,8 +507,7 @@ namespace TitanOrbit.Data
             if (seen == null || ordered == null || !ShipFamilyPartTypes.IsContributingProfile(partType))
                 return;
 
-            List<ShipComponentStatCategory> typeCategories =
-                InferDefaultStatCategoriesForPartType(partType, null);
+            List<ShipComponentStatCategory> typeCategories = CategoriesForPartType(partType);
             for (int i = 0; i < CategoryDisplayOrder.Length; i++)
             {
                 ShipComponentStatCategory category = CategoryDisplayOrder[i];

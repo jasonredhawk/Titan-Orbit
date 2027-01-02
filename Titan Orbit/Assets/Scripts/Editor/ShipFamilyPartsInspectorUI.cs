@@ -50,6 +50,8 @@ namespace TitanOrbit.Editor
                 MessageType.None);
 
             _serialized.Update();
+            // [UNITY] Undo swaps the rows behind the quick lookups, and each part asks for its type's categories.
+            _set.InvalidateLookups();
             EditorGUI.BeginChangeCheck();
             SerializedProperty list = _serialized.FindProperty("nameMappings");
             string needle = (search ?? string.Empty).Trim();

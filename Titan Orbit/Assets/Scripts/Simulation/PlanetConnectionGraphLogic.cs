@@ -18,7 +18,7 @@ namespace TitanOrbit.Simulation
     /// <b>short-embeddable facial</b> 3-cliques (all three sides are shortest geodesics in one chart,
     /// and no other same-team planet sits inside) so drawers never invent a long opposite-side chord
     /// and never stack overlapping fills when an interior capture subdivides a larger triangle.
-    /// Troop cap is a flat +15% of base per incident edge, including a lone edge (four links = +60%,
+    /// Troop cap is a flat +20% of base per incident edge, including a lone edge (four links = +80%,
     /// not scaled by planet level and not stacked per triangle). Gem yield, territory speed, and
     /// comms jam still need a filled embeddable face.
     /// </para>
@@ -48,10 +48,10 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// [TITAN-ORBIT] Flat troop-cap bonus per incident link, including a lone edge.
-        /// Four links add 60% of the base cap (<c>base × (1 + 0.15 × linkCount)</c>). Not multiplied
+        /// Four links add 80% of the base cap (<c>base × (1 + 0.20 × linkCount)</c>). Not multiplied
         /// by planet level and not stacked once per triangle.
         /// </summary>
-        public const float PerLinkPlanetBonusFraction = 0.15f;
+        public const float PerLinkPlanetBonusFraction = 0.20f;
 
         /// <summary>One owned planet fed into <see cref="RebuildFullGraph"/>.</summary>
         public struct PlanetInput
@@ -702,7 +702,7 @@ namespace TitanOrbit.Simulation
 
         /// <summary>
         /// Troop-cap fraction for a planet with <paramref name="linkCount"/> incident edges.
-        /// <c>4</c> links → <c>0.40</c> (40% of base cap). No per-triangle or per-level multiply.
+        /// <c>4</c> links → <c>0.80</c> (80% of base cap). No per-triangle or per-level multiply.
         /// </summary>
         public static float GetLinkBonusFraction(int linkCount) =>
             math.max(0, linkCount) * PerLinkPlanetBonusFraction;

@@ -103,7 +103,7 @@ namespace TitanOrbit.Game
             public int SourcePlanetId;
             public int TargetPlanetId;
             public int TargetShipNetworkId;
-            /// <summary>Seeded escort seat. 255 = unknown (fly the ship-center fallback).</summary>
+            /// <summary>Seeded escort seat, fixed at spawn. 255 = unknown (fly the ship-center fallback).</summary>
             public byte SeatId;
             /// <summary>Planet owner latched at spawn (255 = unknown). Capture flips this and recalls.</summary>
             public byte TargetOwnerAtSpawn;
@@ -763,7 +763,7 @@ namespace TitanOrbit.Game
             f.LogicalPos = pos;
             // Facing and thrust only. The hull moves in whole ticks, so distance over frame
             // time flickers between zero and double speed on a sphere that rides along with it.
-            f.Velocity = intent.HoldWorld ? offsetVel : offsetVel + hullVelocity;
+            f.Velocity = offsetVel + hullVelocity * (intent.HoldWorld ? intent.SeatCarry : 1f);
         }
 
         /// <summary>
@@ -991,8 +991,7 @@ namespace TitanOrbit.Game
                     // An Active pose must not become a spawn: its XZ is the ship, and
                     // TryEnqueue would consume the sequence so the planet/seat launch
                     // is dropped. Late join already sends SpawnRpc.
-                    if (pose.Status == PeopleTransportPoseStatus.Active &&
-                        !IsSeatRetargetPose(in pose))
+                    if (pose.Status == PeopleTransportPoseStatus.Active)
                         continue;
 
                     _pendingPoses[pose.Sequence] = pose;
@@ -1016,7 +1015,7 @@ namespace TitanOrbit.Game
         }
 
         /// <summary>
-        /// Snaps / ends one flight from an authoritative pose update.
+        /// Ends one flight from an authoritative pose update.
         /// On Consumed / Returned: shows the arrive +N float (ship or planet) and plays
         /// the people transfer SFX (load vs unload + N-based pitch) before destroying
         /// the cosmetic sphere.
@@ -1069,36 +1068,10 @@ namespace TitanOrbit.Game
                 return;
             }
 
-            // In-flight load switched seats. Rebase from the current spot — do not snap
-            // XZ, and do not clear formation speed (StepTroopDrone keeps it).
-            // Any other Active packet is ignored. Streaming the ship position here used
-            // to lerp the sphere onto the hull, so the planet→seat and seat→planet
-            // flights never played while the server still delivered on its own clock.
-            if (pose.Status == PeopleTransportPoseStatus.Active)
-            {
-                if (IsSeatRetargetPose(in pose) && pose.Position.y >= 0.5f)
-                {
-                    byte seat = (byte)math.clamp((int)math.round(pose.Position.y) - 1, 0, 15);
-                    if (f.SeatId != seat)
-                    {
-                        f.SeatId = seat;
-                        f.FormationReady = 0;
-                    }
-                }
-
-                _flights[index] = f;
-                return;
-            }
-        }
-
-        /// <summary>
-        /// Active pose that only changes the escort seat. Velocity Y is the sentinel;
-        /// position Y is <c>seatId + 1</c>.
-        /// </summary>
-        static bool IsSeatRetargetPose(in PeopleTransportVfxBridge.PoseUpdate pose)
-        {
-            return pose.Status == PeopleTransportPoseStatus.Active &&
-                   pose.Velocity.y <= PeopleTransportPoseStatus.SeatRetargetVelocityY + 0.01f;
+            // An Active packet is ignored. The seat came with the spawn and never changes.
+            // Streaming the ship position here used to lerp the sphere onto the hull, so
+            // the planet→seat and seat→planet flights never played while the server still
+            // delivered on its own clock.
         }
 
         /// <summary>Budgeted Instantiates from the VFX bridge; shows leave (−N) at spawn.</summary>

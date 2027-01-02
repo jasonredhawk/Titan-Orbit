@@ -84,7 +84,7 @@ MonoBehaviour:
   components:
   - componentId: ProtonLegacy_Arm
     displayName: Arm
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -114,14 +114,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: c95240e92c4ca8a459724b1f8aaf027e, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: c95240e92c4ca8a459724b1f8aaf027e, type: 3}
@@ -161,7 +161,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ProtonLegacy_Cockpit
     displayName: Cockpit
-    statCategories: 000000000100000004000000
+    statCategories: 00000000010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -172,15 +172,15 @@ MonoBehaviour:
       fireRate: 0
       fireRatePerExtraLevel: 0
       rammingPower: 5
-      rammingPowerPerExtraLevel: 0.5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 10
+      energyCapPerExtraLevel: 2
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -238,7 +238,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ProtonLegacy_Core
     displayName: Core
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -268,14 +268,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: d52afc7e98a4a024bbcec46a838568eb, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: d52afc7e98a4a024bbcec46a838568eb, type: 3}
@@ -469,7 +469,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ProtonLegacy_Ring
     displayName: Ring
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -499,14 +499,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 5726bb3c4b28c7848b87df4d2d48bb39, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 5726bb3c4b28c7848b87df4d2d48bb39, type: 3}
@@ -546,7 +546,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ProtonLegacy_Solar
     displayName: Solar
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -576,14 +576,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: fa0ec057fb208ca42ab9d652fba5edfb, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: fa0ec057fb208ca42ab9d652fba5edfb, type: 3}
@@ -700,7 +700,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: ProtonLegacy_Wing
     displayName: Wing
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -716,10 +716,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -1015,42 +1015,42 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: ece927365793582448c39f927802fa74, type: 3}
     minHomePlanetLevel: 1
-    powerScore: 186.42995
-    powerScoreAtMaxLevel: 249.11143
+    powerScore: 212.01784
+    powerScoreAtMaxLevel: 281.70108
     powerScoreBreakdown:
-      offense: 46.263527
+      offense: 42.858578
       defense: 26.045902
-      energy: 37.252216
+      energy: 58.793427
       mobility: 17.827862
       capacity: 88.90564
-      firePower: 2.6483204
+      firePower: 2.8366454
       bulletSpeed: 12
       fireRate: 3.8231778
-      sustainedDps: 10.125
-      rammingPower: 5.792029
+      sustainedDps: 10.845
+      rammingPower: 6.5327535
       healthCap: 25.147768
       healthRegen: 0.8981346
-      energyCap: 34.804455
-      energyRegen: 2.4477613
+      energyCap: 50.067745
+      energyRegen: 8.725683
       moveSpeed: 1.4278607
       turnSpeed: 14
       gemCap: 58.774624
       peopleCap: 30.131014
     powerScoreBreakdownAtShipLevel:
-      offense: 46.263527
+      offense: 42.858578
       defense: 26.045902
-      energy: 37.252216
+      energy: 58.793427
       mobility: 17.827862
       capacity: 88.90564
-      firePower: 2.6483204
+      firePower: 2.8366454
       bulletSpeed: 12
       fireRate: 3.8231778
-      sustainedDps: 10.125
-      rammingPower: 5.792029
+      sustainedDps: 10.845
+      rammingPower: 6.5327535
       healthCap: 25.147768
       healthRegen: 0.8981346
-      energyCap: 34.804455
-      energyRegen: 2.4477613
+      energyCap: 50.067745
+      energyRegen: 8.725683
       moveSpeed: 1.4278607
       turnSpeed: 14
       gemCap: 58.774624
@@ -1094,46 +1094,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5e08257595aaaf04a9fa70dba993eaf5, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 235.30513
-    powerScoreAtMaxLevel: 467.15656
+    powerScore: 301.17615
+    powerScoreAtMaxLevel: 631.4919
     powerScoreBreakdown:
-      offense: 52.25
+      offense: 48.896
       defense: 37.655125
-      energy: 88.05
+      energy: 104.608
       mobility: 20.45
-      capacity: 61.5
-      firePower: 6.75
+      capacity: 107.17302
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 5.5
+      sustainedDps: 21.69
+      rammingPower: 6
       healthCap: 36.35667
       healthRegen: 1.2984525
-      energyCap: 80
-      energyRegen: 8.05
+      energyCap: 91.448
+      energyRegen: 13.16
       moveSpeed: 4.05
       turnSpeed: 14
-      gemCap: 37.5
-      peopleCap: 24
+      gemCap: 70.54762
+      peopleCap: 36.6254
     powerScoreBreakdownAtShipLevel:
-      offense: 56.1
+      offense: 52.947998
       defense: 64.63894
-      energy: 116.35
+      energy: 136.388
       mobility: 20.5
-      capacity: 78
-      firePower: 8.099999
+      capacity: 153.45981
+      firePower: 8.676
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 24.3
-      rammingPower: 6
+      sustainedDps: 26.028
+      rammingPower: 7
       healthCap: 62.410007
       healthRegen: 2.2289288
-      energyCap: 106
-      energyRegen: 10.349999
+      energyCap: 119.28
+      energyRegen: 17.108
       moveSpeed: 4.1000004
       turnSpeed: 14
-      gemCap: 50
-      peopleCap: 28
+      gemCap: 106.5635
+      peopleCap: 46.8963
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_05
     upgradeTreeShipName: Proton Legacy 2
@@ -1173,46 +1173,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 3e1c2ebee1e62584994ca1c5f02a2fdf, type: 3}
     minHomePlanetLevel: 2
-    powerScore: 245.13522
-    powerScoreAtMaxLevel: 497.266
+    powerScore: 324.42496
+    powerScoreAtMaxLevel: 728.30206
     powerScoreBreakdown:
-      offense: 45.51832
+      offense: 41.891895
       defense: 52.857765
-      energy: 49.365265
+      energy: 66.61097
       mobility: 56.175533
-      capacity: 67.011665
-      firePower: 3.375
+      capacity: 128.33566
+      firePower: 3.615
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 10.125
-      rammingPower: 5.1433196
+      sustainedDps: 10.845
+      rammingPower: 5.610894
       healthCap: 51.035084
       healthRegen: 1.8226813
-      energyCap: 44.077736
-      energyRegen: 5.2875295
+      energyCap: 56.210228
+      energyRegen: 10.400742
       moveSpeed: 2.6601856
       turnSpeed: 51.11535
-      gemCap: 42.56809
-      peopleCap: 24.443577
+      gemCap: 88.152145
+      peopleCap: 40.18352
     powerScoreBreakdownAtShipLevel:
-      offense: 48.660892
+      offense: 45.156044
       defense: 94.08461
-      energy: 65.13068
+      energy: 86.42465
       mobility: 60.85523
-      capacity: 86.69162
-      firePower: 4.0499997
+      capacity: 194.40547
+      firePower: 4.338
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 12.15
-      rammingPower: 5.610894
+      sustainedDps: 13.014
+      rammingPower: 6.546043
       healthCap: 90.84032
       healthRegen: 3.2442968
-      energyCap: 58.332424
-      energyRegen: 6.798252
+      energyCap: 72.735466
+      energyRegen: 13.689189
       moveSpeed: 2.6930273
       turnSpeed: 55.7622
-      gemCap: 58.00745
-      peopleCap: 28.684172
+      gemCap: 140.21507
+      peopleCap: 54.1904
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_30
     upgradeTreeShipName: Proton Legacy 32
@@ -1252,46 +1252,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: e90ce86a70fb66347a4c52dcc9c9ee73, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 349.33282
-    powerScoreAtMaxLevel: 830.1959
+    powerScore: 412.47635
+    powerScoreAtMaxLevel: 1024.4213
     powerScoreBreakdown:
-      offense: 52.450546
+      offense: 48.992
       defense: 48.47227
-      energy: 82.9
+      energy: 106.385864
       mobility: 95.12056
-      capacity: 96.840004
-      firePower: 5.279795
+      capacity: 131.20766
+      firePower: 5.655247
       bulletSpeed: 12
       fireRate: 7.6707525
-      sustainedDps: 20.250002
-      rammingPower: 5.5
+      sustainedDps: 21.690002
+      rammingPower: 6
       healthCap: 46.80081
       healthRegen: 1.6714575
-      energyCap: 76
-      energyRegen: 6.8999996
+      energyCap: 92.0941
+      energyRegen: 14.29176
       moveSpeed: 4.025
       turnSpeed: 88.69556
-      gemCap: 65.4
-      peopleCap: 31.44
+      gemCap: 89.690254
+      peopleCap: 41.5174
     powerScoreBreakdownAtShipLevel:
-      offense: 59.562466
+      offense: 56.466095
       defense: 112.4003
-      energy: 129.2
+      energy: 165.50731
       mobility: 103.61776
-      capacity: 161.46
-      firePower: 7.391713
+      capacity: 234.56296
+      firePower: 7.917346
       bulletSpeed: 12
       fireRate: 7.6707525
-      sustainedDps: 28.35
-      rammingPower: 6.5
+      sustainedDps: 30.366001
+      rammingPower: 8
       healthCap: 108.52443
       healthRegen: 3.8758721
-      energyCap: 120
-      energyRegen: 9.2
+      energyCap: 143.50378
+      energyRegen: 22.00352
       moveSpeed: 4.075
       turnSpeed: 97.14276
-      gemCap: 118.3
-      peopleCap: 43.16
+      gemCap: 173.17076
+      peopleCap: 61.3922
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_08
     upgradeTreeShipName: Proton Legacy 5
@@ -1331,46 +1331,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 5088d8625f338c14198101100669fd5e, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 309.39346
-    powerScoreAtMaxLevel: 802.4358
+    powerScore: 374.6251
+    powerScoreAtMaxLevel: 1030.4385
     powerScoreBreakdown:
-      offense: 50.14674
+      offense: 46.601536
       defense: 51.447834
-      energy: 74.18468
+      energy: 92.776115
       mobility: 80.17066
-      capacity: 80.541725
-      firePower: 6.75
+      capacity: 119.54242
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 3.3967395
+      sustainedDps: 21.69
+      rammingPower: 3.705534
       healthCap: 49.67377
       healthRegen: 1.7740631
-      energyCap: 69.412674
-      energyRegen: 4.7719994
+      energyCap: 81.92921
+      energyRegen: 10.8469095
       moveSpeed: 2.4008198
       turnSpeed: 75.36984
-      gemCap: 56.759586
-      peopleCap: 23.782137
+      gemCap: 85.18119
+      peopleCap: 34.36123
     powerScoreBreakdownAtShipLevel:
-      offense: 57.46433
+      offense: 53.940712
       defense: 125.14296
-      energy: 122.39625
+      energy: 152.59038
       mobility: 87.40802
-      capacity: 139.00217
-      firePower: 9.45
+      capacity: 231.00427
+      firePower: 10.122
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 28.349998
-      rammingPower: 4.0143285
+      sustainedDps: 30.366
+      rammingPower: 4.940712
       healthCap: 120.82768
       healthRegen: 4.3152742
-      energyCap: 114.89739
-      energyRegen: 7.498857
+      energyCap: 134.04967
+      energyRegen: 18.540716
       moveSpeed: 2.4600992
       turnSpeed: 82.54792
-      gemCap: 105.79932
-      peopleCap: 33.202847
+      gemCap: 176.06413
+      peopleCap: 54.940132
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_09
     upgradeTreeShipName: Proton Legacy 6
@@ -1410,46 +1410,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 86f655b7e5a99af4c9f6f0533e282dfa, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 305.0094
-    powerScoreAtMaxLevel: 988.0805
+    powerScore: 383.67957
+    powerScoreAtMaxLevel: 1245.237
     powerScoreBreakdown:
-      offense: 51.321236
+      offense: 47.882805
       defense: 71.40134
-      energy: 75.81082
+      energy: 102.0334
       mobility: 18.99424
-      capacity: 115.21474
-      firePower: 6.75
+      capacity: 159.9606
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 4.571237
+      sustainedDps: 21.69
+      rammingPower: 4.986804
       healthCap: 68.939224
       healthRegen: 2.4621153
-      energyCap: 70.65437
-      energyRegen: 5.1564517
+      energyCap: 88.24531
+      energyRegen: 13.788093
       moveSpeed: 2.5942397
       turnSpeed: 14
-      gemCap: 83.66752
-      peopleCap: 31.547216
+      gemCap: 115.27816
+      peopleCap: 44.682434
     powerScoreBreakdownAtShipLevel:
-      offense: 58.85237
+      offense: 55.64907
       defense: 178.11528
-      energy: 125.006226
+      energy: 172.39757
       mobility: 19.058296
-      capacity: 222.54218
-      firePower: 9.45
+      capacity: 317.56546
+      firePower: 10.122
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 28.349998
-      rammingPower: 5.4023714
+      sustainedDps: 30.366
+      rammingPower: 6.649072
       healthCap: 171.97337
       healthRegen: 6.1419067
-      energyCap: 116.90323
-      energyRegen: 8.102995
+      energyCap: 146.86487
+      energyRegen: 25.532705
       moveSpeed: 2.6582952
       turnSpeed: 14
-      gemCap: 174.94589
-      peopleCap: 47.596287
+      gemCap: 246.24922
+      peopleCap: 71.31623
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_23
     upgradeTreeShipName: Proton Legacy 16
@@ -1489,125 +1489,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: dae6022dcb6b06142a2e6515a02a103e, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 269.9863
-    powerScoreAtMaxLevel: 675.4339
+    powerScore: 306.96106
+    powerScoreAtMaxLevel: 801.0633
     powerScoreBreakdown:
-      offense: 45.020954
+      offense: 41.349316
       defense: 20.81108
-      energy: 61.05
+      energy: 75.304756
       mobility: 116.45
-      capacity: 51.95022
-      firePower: 3.375
+      capacity: 73.95022
+      firePower: 3.615
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 10.125
-      rammingPower: 4.6459546
+      sustainedDps: 10.845
+      rammingPower: 5.068314
       healthCap: 20.093458
       healthRegen: 0.7176236
-      energyCap: 53
-      energyRegen: 8.05
+      energyCap: 62.75781
+      energyRegen: 12.54695
       moveSpeed: 4.05
       turnSpeed: 110
-      gemCap: 31.676964
-      peopleCap: 20.273256
+      gemCap: 46.676964
+      peopleCap: 27.273256
     powerScoreBreakdownAtShipLevel:
-      offense: 54.313034
+      offense: 50.870472
       defense: 56.92146
-      energy: 118.95
+      energy: 142.26761
       mobility: 146.6
-      capacity: 93.76381
-      firePower: 5.3999996
+      capacity: 144.26381
+      firePower: 5.784
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 16.199999
-      rammingPower: 5.913033
+      sustainedDps: 17.352
+      rammingPower: 7.6024714
       healthCap: 54.95865
       healthRegen: 1.9628088
-      energyCap: 104
-      energyRegen: 14.95
+      energyCap: 118.489716
+      energyRegen: 23.7779
       moveSpeed: 4.2
       turnSpeed: 140
-      gemCap: 63.353928
-      peopleCap: 30.409885
-    lockedInUpgradeTree: 0
-  - chassisId: ProtonLegacy_28
-    upgradeTreeShipName: Proton Legacy 29
-    prefab: {fileID: 8492361124317714382, guid: fa1b2b0e0e4ef114a8d21bc17ad47f1f, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f95d91b31ca70ea4e8fbd1cbeed4f036, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 0811d0b1dc5f8674aaa7a515efe77618, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 7be73a768095c9f4eb8f20014bb7c703, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7c643663c89fbbe4e87b647149944fb4, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: f95d91b31ca70ea4e8fbd1cbeed4f036, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 0811d0b1dc5f8674aaa7a515efe77618, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 7be73a768095c9f4eb8f20014bb7c703, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7c643663c89fbbe4e87b647149944fb4, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 256.22266
-    powerScoreAtMaxLevel: 949.3917
-    powerScoreBreakdown:
-      offense: 45.875
-      defense: 45.295643
-      energy: 75.84855
-      mobility: 21.493015
-      capacity: 93.86046
-      firePower: 3.375
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 10.125
-      rammingPower: 5.5
-      healthCap: 43.733723
-      healthRegen: 1.5619185
-      energyCap: 64.38237
-      energyRegen: 11.466181
-      moveSpeed: 5.0930147
-      turnSpeed: 14
-      gemCap: 63.97674
-      peopleCap: 29.883717
-    powerScoreBreakdownAtShipLevel:
-      offense: 55.4
-      defense: 140.30267
-      energy: 160.3317
-      mobility: 21.77206
-      capacity: 203.3744
-      firePower: 5.3999996
-      bulletSpeed: 12
-      fireRate: 3
-      sustainedDps: 16.199999
-      rammingPower: 7
-      healthCap: 135.46465
-      healthRegen: 4.8380227
-      energyCap: 136.02948
-      energyRegen: 24.302223
-      moveSpeed: 5.3720593
-      turnSpeed: 14
-      gemCap: 154.43022
-      peopleCap: 48.944187
+      gemCap: 100.85393
+      peopleCap: 43.409885
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_36
     upgradeTreeShipName: Proton Legacy 40
@@ -1647,125 +1568,204 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 4ca554267ef7c0d4a97bf624b769ab58, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 286.0175
-    powerScoreAtMaxLevel: 872.14124
+    powerScore: 337.3577
+    powerScoreAtMaxLevel: 1082.1023
     powerScoreBreakdown:
-      offense: 51.346775
+      offense: 47.985165
       defense: 37.1925
-      energy: 88.05
+      energy: 105.200195
       mobility: 64.2
-      capacity: 68.924995
-      firePower: 8.400812
+      capacity: 99.475
+      firePower: 8.998203
       bulletSpeed: 12
       fireRate: 4.8209624
-      sustainedDps: 20.25
-      rammingPower: 4.125
+      sustainedDps: 21.69
+      rammingPower: 4.5
       healthCap: 35.91
       healthRegen: 1.2825
-      energyCap: 80
-      energyRegen: 8.05
+      energyCap: 91.448
+      energyRegen: 13.752199
       moveSpeed: 4.05
       turnSpeed: 57.75
-      gemCap: 46.124996
-      peopleCap: 22.800001
+      gemCap: 67.875
+      peopleCap: 31.6
     powerScoreBreakdownAtShipLevel:
-      offense: 63.51226
+      offense: 60.452087
       defense: 112.55625
-      energy: 172.95
+      energy: 204.00938
       mobility: 72.6
-      capacity: 136.65
-      firePower: 13.441299
+      capacity: 221.34999
+      firePower: 14.397125
       bulletSpeed: 12
       fireRate: 4.8209624
-      sustainedDps: 32.399998
-      rammingPower: 5.25
+      sustainedDps: 34.704
+      rammingPower: 6.75
       healthCap: 108.675
       healthRegen: 3.88125
-      energyCap: 158
-      energyRegen: 14.95
+      energyCap: 177.03139
+      energyRegen: 26.978
       moveSpeed: 4.2
       turnSpeed: 66
-      gemCap: 101.25
-      peopleCap: 35.4
+      gemCap: 165.74998
+      peopleCap: 55.600002
     lockedInUpgradeTree: 0
-  - chassisId: ProtonLegacy_07
-    upgradeTreeShipName: Proton Legacy 4
-    prefab: {fileID: 7438283547493393758, guid: ebd75bd0f6ad5304b884811e678fbd6b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+  - chassisId: ProtonLegacy_28
+    upgradeTreeShipName: Proton Legacy 29
+    prefab: {fileID: 8492361124317714382, guid: fa1b2b0e0e4ef114a8d21bc17ad47f1f, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+      sprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 52045eac2c9e6e94da42a7ff05ca61c6, type: 3}
+      sprite: {fileID: 21300000, guid: f95d91b31ca70ea4e8fbd1cbeed4f036, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 8fdafd00561ff0645b82041cafd161cb, type: 3}
+      sprite: {fileID: 21300000, guid: 0811d0b1dc5f8674aaa7a515efe77618, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: dd1e2e36f2cb4f84087994cc09fbb6cf, type: 3}
+      sprite: {fileID: 21300000, guid: 7be73a768095c9f4eb8f20014bb7c703, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 3dcc8ba0a132ebc4796a285a466486a4, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+      sprite: {fileID: 21300000, guid: 7c643663c89fbbe4e87b647149944fb4, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+      sprite: {fileID: 21300000, guid: 3f9eb03df7eaaa94a99895a730cc9df2, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 52045eac2c9e6e94da42a7ff05ca61c6, type: 3}
+      sprite: {fileID: 21300000, guid: f95d91b31ca70ea4e8fbd1cbeed4f036, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 8fdafd00561ff0645b82041cafd161cb, type: 3}
+      sprite: {fileID: 21300000, guid: 0811d0b1dc5f8674aaa7a515efe77618, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: dd1e2e36f2cb4f84087994cc09fbb6cf, type: 3}
+      sprite: {fileID: 21300000, guid: 7be73a768095c9f4eb8f20014bb7c703, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 3dcc8ba0a132ebc4796a285a466486a4, type: 3}
+      sprite: {fileID: 21300000, guid: 7c643663c89fbbe4e87b647149944fb4, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 324.84897
-    powerScoreAtMaxLevel: 1077.3204
+    powerScore: 307.25427
+    powerScoreAtMaxLevel: 1154.8452
     powerScoreBreakdown:
-      offense: 51.80945
-      defense: 55.679787
-      energy: 76.22702
-      mobility: 74.64195
-      capacity: 94.573845
-      firePower: 6.75
+      offense: 42.281002
+      defense: 45.295643
+      energy: 99.41016
+      mobility: 21.493015
+      capacity: 120.61046
+      firePower: 3.615
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 5.05945
-      healthCap: 53.759792
-      healthRegen: 1.9199926
-      energyCap: 70.972176
-      energyRegen: 5.254847
-      moveSpeed: 2.643743
-      turnSpeed: 69.598206
-      gemCap: 64.49625
-      peopleCap: 30.0776
+      fireRate: 3
+      sustainedDps: 10.845
+      rammingPower: 6
+      healthCap: 43.733723
+      healthRegen: 1.5619185
+      energyCap: 80.01797
+      energyRegen: 19.39219
+      moveSpeed: 5.0930147
+      turnSpeed: 14
+      gemCap: 82.726746
+      peopleCap: 37.883717
     powerScoreBreakdownAtShipLevel:
-      offense: 63.2393
-      defense: 173.4557
-      energy: 150.3978
-      mobility: 93.7212
-      capacity: 191.10889
-      firePower: 10.799999
+      offense: 52.267998
+      defense: 140.30267
+      energy: 206.89218
+      mobility: 21.77206
+      capacity: 272.8744
+      firePower: 5.784
       bulletSpeed: 12
-      fireRate: 6
-      sustainedDps: 32.399998
-      rammingPower: 6.4393
-      healthCap: 167.47447
-      healthRegen: 5.981231
-      energyCap: 140.6388
-      energyRegen: 9.759001
-      moveSpeed: 2.7416592
-      turnSpeed: 88.57954
-      gemCap: 143.9925
-      peopleCap: 47.1164
+      fireRate: 3
+      sustainedDps: 17.352
+      rammingPower: 9
+      healthCap: 135.46465
+      healthRegen: 4.8380227
+      energyCap: 164.2173
+      energyRegen: 42.674873
+      moveSpeed: 5.3720593
+      turnSpeed: 14
+      gemCap: 206.93022
+      peopleCap: 65.94418
+    lockedInUpgradeTree: 0
+  - chassisId: ProtonLegacy_22
+    upgradeTreeShipName: Proton Legacy 14
+    prefab: {fileID: 1939597167849495495, guid: 1cfd69499cc7cea4c9b5ad0c766bc85b, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 88c5700a03524ff448340f05fb78b9bf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dc807c9fced318043b4be587965fa7db, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: ccd1fd295116bbd478adf9f7c39e5db5, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 970d7f715c99f574abd0d0b2533f9df8, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 88c5700a03524ff448340f05fb78b9bf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: dc807c9fced318043b4be587965fa7db, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: ccd1fd295116bbd478adf9f7c39e5db5, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 970d7f715c99f574abd0d0b2533f9df8, type: 3}
+    minHomePlanetLevel: 4
+    powerScore: 368.4241
+    powerScoreAtMaxLevel: 1240.4008
+    powerScoreBreakdown:
+      offense: 60.108673
+      defense: 40.93674
+      energy: 156.36626
+      mobility: 19.966867
+      capacity: 110.31348
+      firePower: 14.46
+      bulletSpeed: 12
+      fireRate: 12
+      sustainedDps: 43.38
+      rammingPower: 3.9826741
+      healthCap: 39.525127
+      healthRegen: 1.4116118
+      energyCap: 143.00058
+      energyRegen: 13.36568
+      moveSpeed: 3.5668674
+      turnSpeed: 14
+      gemCap: 75.77979
+      peopleCap: 34.53368
+    powerScoreBreakdownAtShipLevel:
+      offense: 75.59401
+      defense: 114.75888
+      energy: 308.17386
+      mobility: 20.098974
+      capacity: 225.73335
+      firePower: 23.136
+      bulletSpeed: 12
+      fireRate: 12
+      sustainedDps: 69.408
+      rammingPower: 5.9740114
+      healthCap: 110.80168
+      healthRegen: 3.957203
+      energyCap: 281.28552
+      energyRegen: 26.88835
+      moveSpeed: 3.6989737
+      turnSpeed: 14
+      gemCap: 170.58952
+      peopleCap: 55.14383
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_26
     upgradeTreeShipName: Proton Legacy 25
@@ -1805,125 +1805,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0b8ea6cb0c8b3e149aef2551ebff99ae, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 316.0387
-    powerScoreAtMaxLevel: 1054.5013
+    powerScore: 369.74292
+    powerScoreAtMaxLevel: 1330.919
     powerScoreBreakdown:
-      offense: 45.875
+      offense: 42.281002
       defense: 39.578518
-      energy: 61.05
+      energy: 81.571
       mobility: 115.18517
-      capacity: 80.5
-      firePower: 3.375
+      capacity: 112.9632
+      firePower: 3.615
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 10.125
-      rammingPower: 5.5
+      sustainedDps: 10.845
+      rammingPower: 6
       healthCap: 38.21374
       healthRegen: 1.3647764
-      energyCap: 53
-      energyRegen: 8.05
+      energyCap: 67.095
+      energyRegen: 14.476
       moveSpeed: 4.05
       turnSpeed: 108.735176
-      gemCap: 52.5
-      peopleCap: 28
+      gemCap: 75.65673
+      peopleCap: 37.306473
     powerScoreBreakdownAtShipLevel:
-      offense: 58.575
+      offense: 55.597
       defense: 145.12123
-      energy: 138.25
+      energy: 179.51501
       mobility: 150.32587
-      capacity: 180.5
-      firePower: 6.075
+      capacity: 290.62692
+      firePower: 6.507
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 18.225
-      rammingPower: 7.5
+      sustainedDps: 19.521
+      rammingPower: 10
       healthCap: 140.11705
       healthRegen: 5.0041804
-      energyCap: 121
-      energyRegen: 17.25
+      energyCap: 146.615
+      energyRegen: 32.9
       moveSpeed: 4.25
       turnSpeed: 143.67587
-      gemCap: 132.5
-      peopleCap: 48
-    lockedInUpgradeTree: 0
-  - chassisId: ProtonLegacy_22
-    upgradeTreeShipName: Proton Legacy 14
-    prefab: {fileID: 1939597167849495495, guid: 1cfd69499cc7cea4c9b5ad0c766bc85b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 88c5700a03524ff448340f05fb78b9bf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: dc807c9fced318043b4be587965fa7db, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: ccd1fd295116bbd478adf9f7c39e5db5, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 970d7f715c99f574abd0d0b2533f9df8, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 6146ecf796ca7a043b17f51ab9874324, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 88c5700a03524ff448340f05fb78b9bf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: dc807c9fced318043b4be587965fa7db, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: ccd1fd295116bbd478adf9f7c39e5db5, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 970d7f715c99f574abd0d0b2533f9df8, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 310.7661
-    powerScoreAtMaxLevel: 1261.4987
-    powerScoreBreakdown:
-      offense: 63.150784
-      defense: 40.93674
-      energy: 137.9881
-      mobility: 19.966867
-      capacity: 78.8224
-      firePower: 13.5
-      bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 40.5
-      rammingPower: 3.6507845
-      healthCap: 39.525127
-      healthRegen: 1.4116118
-      energyCap: 130.8984
-      energyRegen: 7.0896983
-      moveSpeed: 3.5668674
-      turnSpeed: 14
-      gemCap: 54.89171
-      peopleCap: 23.930696
-    powerScoreBreakdownAtShipLevel:
-      offense: 83.27834
-      defense: 139.36627
-      energy: 318.27325
-      mobility: 20.14301
-      capacity: 190.63182
-      firePower: 24.3
-      bulletSpeed: 12
-      fireRate: 12
-      sustainedDps: 72.9
-      rammingPower: 4.9783425
-      healthCap: 134.56053
-      healthRegen: 4.805733
-      energyCap: 303.08105
-      energyRegen: 15.192211
-      moveSpeed: 3.743009
-      turnSpeed: 14
-      gemCap: 148.08066
-      peopleCap: 42.551163
+      gemCap: 216.97018
+      peopleCap: 73.65673
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_31
     upgradeTreeShipName: Proton Legacy 33
@@ -1963,46 +1884,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: e151022c61158a9438101aca3c0f02be, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 332.9327
-    powerScoreAtMaxLevel: 1386.9147
+    powerScore: 391.9525
+    powerScoreAtMaxLevel: 1676.1505
     powerScoreBreakdown:
-      offense: 52.8691
+      offense: 49.48662
       defense: 52.199997
-      energy: 88.05
+      energy: 113.82979
       mobility: 58.88271
-      capacity: 106.15
-      firePower: 5.646454
+      capacity: 135.75
+      firePower: 6.0479794
       bulletSpeed: 12
       fireRate: 7.1726437
-      sustainedDps: 20.25
-      rammingPower: 6.05
+      sustainedDps: 21.69
+      rammingPower: 6.6
       healthCap: 50.399998
       healthRegen: 1.8000002
-      energyCap: 80
-      energyRegen: 8.05
+      energyCap: 97.51139
+      energyRegen: 16.318401
       moveSpeed: 4.05
       turnSpeed: 52.43271
-      gemCap: 72.75
-      peopleCap: 33.4
+      gemCap: 93.74999
+      peopleCap: 42.000004
     powerScoreBreakdownAtShipLevel:
-      offense: 67.58626
+      offense: 65.14901
       defense: 200.97
-      energy: 201.25
+      energy: 260.7738
       mobility: 78.149155
-      capacity: 273.95
-      firePower: 10.163617
+      capacity: 371.95
+      firePower: 10.886363
       bulletSpeed: 12
       fireRate: 7.1726437
-      sustainedDps: 36.45
-      rammingPower: 8.25
+      sustainedDps: 39.042
+      rammingPower: 11
       healthCap: 194.04001
       healthRegen: 6.93
-      energyCap: 184
-      energyRegen: 17.25
+      energyCap: 220.76741
+      energyRegen: 40.0064
       moveSpeed: 4.25
       turnSpeed: 71.49915
-      gemCap: 211.75
-      peopleCap: 62.2
+      gemCap: 286.75
+      peopleCap: 85.2
+    lockedInUpgradeTree: 0
+  - chassisId: ProtonLegacy_07
+    upgradeTreeShipName: Proton Legacy 4
+    prefab: {fileID: 7438283547493393758, guid: ebd75bd0f6ad5304b884811e678fbd6b, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 52045eac2c9e6e94da42a7ff05ca61c6, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8fdafd00561ff0645b82041cafd161cb, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: dd1e2e36f2cb4f84087994cc09fbb6cf, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 3dcc8ba0a132ebc4796a285a466486a4, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 09c7952b4eaac6b49bba8adb4b59777d, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 52045eac2c9e6e94da42a7ff05ca61c6, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8fdafd00561ff0645b82041cafd161cb, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: dd1e2e36f2cb4f84087994cc09fbb6cf, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 3dcc8ba0a132ebc4796a285a466486a4, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 399.2895
+    powerScoreAtMaxLevel: 1688.5734
+    powerScoreBreakdown:
+      offense: 48.4154
+      defense: 55.679787
+      energy: 98.766045
+      mobility: 74.64195
+      capacity: 138.91173
+      firePower: 7.23
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 21.69
+      rammingPower: 5.5194
+      healthCap: 53.759792
+      healthRegen: 1.9199926
+      energyCap: 86.48891
+      energyRegen: 12.277138
+      moveSpeed: 2.643743
+      turnSpeed: 69.598206
+      gemCap: 96.67313
+      peopleCap: 42.2386
+    powerScoreBreakdownAtShipLevel:
+      offense: 64.303
+      defense: 212.71436
+      energy: 223.34337
+      mobility: 100.08095
+      capacity: 385.30164
+      firePower: 13.014
+      bulletSpeed: 12
+      fireRate: 6
+      sustainedDps: 39.042
+      rammingPower: 9.199
+      healthCap: 205.37938
+      healthRegen: 7.3349776
+      energyCap: 194.08745
+      energyRegen: 29.255917
+      moveSpeed: 2.7742982
+      turnSpeed: 94.90665
+      gemCap: 295.57065
+      peopleCap: 89.731
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_33
     upgradeTreeShipName: Proton Legacy 36
@@ -2042,46 +2042,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 870844b0024e8c54f99c1448c06cd552, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 328.6098
-    powerScoreAtMaxLevel: 1262.4866
+    powerScore: 405.55582
+    powerScoreAtMaxLevel: 1713.512
     powerScoreBreakdown:
-      offense: 52.25
+      offense: 48.896
       defense: 53.010925
-      energy: 76.948616
+      energy: 97.73983
       mobility: 90.384415
-      capacity: 84.299995
-      firePower: 6.75
+      capacity: 133.13066
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 5.5
+      sustainedDps: 21.69
+      rammingPower: 6
       healthCap: 51.18296
       healthRegen: 1.8279629
-      energyCap: 71.52317
-      energyRegen: 5.425442
+      energyCap: 86.004036
+      energyRegen: 11.735793
       moveSpeed: 2.7295706
       turnSpeed: 85.254845
-      gemCap: 55.499996
-      peopleCap: 28.800001
+      gemCap: 91.6821
+      peopleCap: 41.44856
     powerScoreBreakdownAtShipLevel:
-      offense: 67.65
+      offense: 65.104004
       defense: 210.24463
-      energy: 176.7161
+      energy: 218.98654
       mobility: 121.520966
-      capacity: 191.1
-      firePower: 12.15
+      capacity: 385.2533
+      firePower: 13.014
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 36.45
-      rammingPower: 7.5
+      sustainedDps: 39.042
+      rammingPower: 10
       healthCap: 202.99481
       healthRegen: 7.2498145
-      energyCap: 165.09015
-      energyRegen: 11.625948
+      energyCap: 191.73282
+      energyRegen: 27.253729
       moveSpeed: 2.864364
       turnSpeed: 116.2566
-      gemCap: 141.5
-      peopleCap: 49.6
+      gemCap: 292.4105
+      peopleCap: 92.8428
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_27
     upgradeTreeShipName: Proton Legacy 26
@@ -2121,46 +2121,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: b4ab5d90d92b446448a8b053f0882a6e, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 365.3088
-    powerScoreAtMaxLevel: 1423.9487
+    powerScore: 434.86954
+    powerScoreAtMaxLevel: 1826.7793
     powerScoreBreakdown:
-      offense: 52.25
+      offense: 48.896
       defense: 57.718693
-      energy: 88.05
+      energy: 112.03956
       mobility: 93.02292
-      capacity: 98.86719
-      firePower: 6.75
+      capacity: 140.79837
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 5.5
+      sustainedDps: 21.69
+      rammingPower: 6
       healthCap: 55.728394
       healthRegen: 1.9902999
-      energyCap: 80
-      energyRegen: 8.05
+      energyCap: 96.2287
+      energyRegen: 15.810858
       moveSpeed: 4.05
       turnSpeed: 86.57292
-      gemCap: 67.714935
-      peopleCap: 31.152256
+      gemCap: 98.45007
+      peopleCap: 42.34829
     powerScoreBreakdownAtShipLevel:
-      offense: 67.65
+      offense: 65.104004
       defense: 229.06206
-      energy: 201.25
+      energy: 255.46056
       mobility: 109.713005
-      capacity: 248.74042
-      firePower: 12.15
+      capacity: 408.3963
+      firePower: 13.014
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 36.45
-      rammingPower: 7.5
+      sustainedDps: 39.042
+      rammingPower: 10
       healthCap: 221.16336
       healthRegen: 7.8986907
-      energyCap: 184
-      energyRegen: 17.25
+      energyCap: 217.36493
+      energyRegen: 38.09563
       moveSpeed: 4.25
       turnSpeed: 103.063
-      gemCap: 191.72073
-      peopleCap: 57.01969
+      gemCap: 315.39642
+      peopleCap: 92.99988
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_29
     upgradeTreeShipName: Proton Legacy 31
@@ -2200,46 +2200,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 1390145e815f57c46b34df6c705e6004, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 336.095
-    powerScoreAtMaxLevel: 1612.1276
+    powerScore: 394.493
+    powerScoreAtMaxLevel: 2024.0215
     powerScoreBreakdown:
-      offense: 46.875
+      offense: 44.281002
       defense: 44.37
-      energy: 61.05
+      energy: 84.378
       mobility: 116.45
-      capacity: 94.5
-      firePower: 3.375
+      capacity: 128.85
+      firePower: 3.615
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 10.125
-      rammingPower: 6.5
+      sustainedDps: 10.845
+      rammingPower: 8
       healthCap: 42.84
       healthRegen: 1.5300001
-      energyCap: 53
-      energyRegen: 8.05
+      energyCap: 68.586
+      energyRegen: 15.792
       moveSpeed: 4.05
       turnSpeed: 110
-      gemCap: 62.5
-      peopleCap: 32
+      gemCap: 87.25
+      peopleCap: 41.6
     powerScoreBreakdownAtShipLevel:
-      offense: 67.75
+      offense: 70.926
       defense: 217.2825
-      energy: 157.55
+      energy: 231.588
       mobility: 166.7
-      capacity: 342
-      firePower: 6.75
+      capacity: 485.6
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 3
-      sustainedDps: 20.25
-      rammingPower: 14
+      sustainedDps: 21.69
+      rammingPower: 23
       healthCap: 209.79001
       healthRegen: 7.4925
-      energyCap: 138
-      energyRegen: 19.55
+      energyCap: 182.896
+      energyRegen: 48.692
       moveSpeed: 4.3
       turnSpeed: 160
-      gemCap: 250
-      peopleCap: 92
+      gemCap: 361
+      peopleCap: 124.6
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_13
     upgradeTreeShipName: Proton Legacy 8
@@ -2279,125 +2279,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 918f5768f6359e841895aaa585b0598d, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 372.57416
-    powerScoreAtMaxLevel: 1979.2916
+    powerScore: 435.11026
+    powerScoreAtMaxLevel: 2361.8071
     powerScoreBreakdown:
-      offense: 52.25
+      offense: 48.896
       defense: 67.01185
-      energy: 91.673775
+      energy: 120.99625
       mobility: 59.63592
-      capacity: 125.40001
-      firePower: 6.75
+      capacity: 156.17625
+      firePower: 7.23
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 5.5
+      sustainedDps: 21.69
+      rammingPower: 6
       healthCap: 64.701096
       healthRegen: 2.3107533
-      energyCap: 82.76705
-      energyRegen: 8.906722
+      energyCap: 102.249855
+      energyRegen: 18.746387
       moveSpeed: 4.481022
       turnSpeed: 52.754898
-      gemCap: 90.00001
-      peopleCap: 35.4
+      gemCap: 111.77242
+      peopleCap: 44.403828
     powerScoreBreakdownAtShipLevel:
-      offense: 71.5
+      offense: 69.156
       defense: 316.17038
-      energy: 238.65466
+      energy: 325.17624
       mobility: 83.89203
-      capacity: 411.9
-      firePower: 13.5
+      capacity: 529.93567
+      firePower: 14.46
       bulletSpeed: 12
       fireRate: 6
-      sustainedDps: 40.5
-      rammingPower: 8
+      sustainedDps: 43.38
+      rammingPower: 11
       healthCap: 305.26794
       healthRegen: 10.902424
-      energyCap: 217.02405
-      energyRegen: 21.630608
+      energyCap: 269.49728
+      energyRegen: 55.678944
       moveSpeed: 4.7576275
       turnSpeed: 76.7344
-      gemCap: 332.5
-      peopleCap: 79.4
-    lockedInUpgradeTree: 0
-  - chassisId: ProtonLegacy_35
-    upgradeTreeShipName: Proton Legacy 38
-    prefab: {fileID: 1841800099593923416, guid: e33803ebb1d8e8d41baf4460e1f4615b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3931a010acf99c4449134bcd017a977a, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 8cb08e71325b4964c90bfd2c1dad5926, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 975c56bdbafd133468cfa54df95f2340, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 6f864700a03c50646b9575c65589b8f9, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 3931a010acf99c4449134bcd017a977a, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 8cb08e71325b4964c90bfd2c1dad5926, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 975c56bdbafd133468cfa54df95f2340, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 6f864700a03c50646b9575c65589b8f9, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 399.02344
-    powerScoreAtMaxLevel: 1905.3618
-    powerScoreBreakdown:
-      offense: 61.592285
-      defense: 53.829117
-      energy: 104.119995
-      mobility: 81.72934
-      capacity: 131.9
-      firePower: 10.611379
-      bulletSpeed: 12
-      fireRate: 8.880907
-      sustainedDps: 30.375
-      rammingPower: 8.1
-      healthCap: 51.97294
-      healthRegen: 1.8561766
-      energyCap: 98.6
-      energyRegen: 5.52
-      moveSpeed: 3.22
-      turnSpeed: 76.10934
-      gemCap: 88.49999
-      peopleCap: 43.400005
-    powerScoreBreakdownAtShipLevel:
-      offense: 88.95367
-      defense: 239.78094
-      energy: 259.72
-      mobility: 116.424484
-      capacity: 414.15
-      firePower: 21.222757
-      bulletSpeed: 12
-      fireRate: 8.880907
-      sustainedDps: 60.75
-      rammingPower: 14.85
-      healthCap: 231.51263
-      healthRegen: 8.268309
-      energyCap: 249.6
-      energyRegen: 10.12
-      moveSpeed: 3.3200002
-      turnSpeed: 110.70448
-      gemCap: 309.75
-      peopleCap: 104.4
+      gemCap: 423.16144
+      peopleCap: 106.77423
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_24
     upgradeTreeShipName: Proton Legacy 20
@@ -2437,46 +2358,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 7ba0c7b58d01a434e917de077dc99e25, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 433.10104
-    powerScoreAtMaxLevel: 1766.1969
+    powerScore: 481.98917
+    powerScoreAtMaxLevel: 1946.6567
     powerScoreBreakdown:
-      offense: 64.38552
+      offense: 61.45566
       defense: 37.692017
-      energy: 148.86
+      energy: 171.12349
       mobility: 117.26
-      capacity: 92.629036
-      firePower: 13.5
+      capacity: 109.879036
+      firePower: 14.46
       bulletSpeed: 12
       fireRate: 12
-      sustainedDps: 40.5
-      rammingPower: 4.8855233
+      sustainedDps: 43.38
+      rammingPower: 5.329662
       healthCap: 36.392292
       healthRegen: 1.2997247
-      energyCap: 139.2
-      energyRegen: 9.659999
+      energyCap: 153.93018
+      energyRegen: 17.193317
       moveSpeed: 4.8600006
       turnSpeed: 110
-      gemCap: 63.310387
-      peopleCap: 29.318647
+      gemCap: 74.56039
+      peopleCap: 35.31865
     powerScoreBreakdownAtShipLevel:
-      offense: 90.10622
+      offense: 88.38705
       defense: 148.23456
-      energy: 390.66
+      energy: 444.74185
       mobility: 167.56
-      capacity: 250.91188
-      firePower: 27
+      capacity: 291.91187
+      firePower: 28.92
       bulletSpeed: 12
       fireRate: 12
-      sustainedDps: 81
-      rammingPower: 7.106216
+      sustainedDps: 86.76
+      rammingPower: 9.771047
       healthCap: 143.12302
       healthRegen: 5.111536
-      energyCap: 367.2
-      energyRegen: 23.460001
+      energyCap: 399.33167
+      energyRegen: 45.410183
       moveSpeed: 5.16
       turnSpeed: 160
-      gemCap: 193.8277
-      peopleCap: 57.084187
+      gemCap: 223.8277
+      peopleCap: 68.08418
+    lockedInUpgradeTree: 0
+  - chassisId: ProtonLegacy_35
+    upgradeTreeShipName: Proton Legacy 38
+    prefab: {fileID: 1841800099593923416, guid: e33803ebb1d8e8d41baf4460e1f4615b, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 3931a010acf99c4449134bcd017a977a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8cb08e71325b4964c90bfd2c1dad5926, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 975c56bdbafd133468cfa54df95f2340, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 6f864700a03c50646b9575c65589b8f9, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 0b0e257b310e27940aa8c2aac79135db, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 3931a010acf99c4449134bcd017a977a, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 8cb08e71325b4964c90bfd2c1dad5926, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 975c56bdbafd133468cfa54df95f2340, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 6f864700a03c50646b9575c65589b8f9, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 470.59482
+    powerScoreAtMaxLevel: 2289.3035
+    powerScoreBreakdown:
+      offense: 59.362873
+      defense: 53.829117
+      energy: 135.5396
+      mobility: 81.72934
+      capacity: 159.5969
+      firePower: 11.365965
+      bulletSpeed: 12
+      fireRate: 8.880907
+      sustainedDps: 32.535
+      rammingPower: 9.450001
+      healthCap: 51.97294
+      healthRegen: 1.8561766
+      energyCap: 120.274
+      energyRegen: 15.265601
+      moveSpeed: 3.22
+      turnSpeed: 76.10934
+      gemCap: 107.99754
+      peopleCap: 51.599346
+    powerScoreBreakdownAtShipLevel:
+      offense: 92.258835
+      defense: 239.78094
+      energy: 347.0656
+      mobility: 116.424484
+      capacity: 517.83136
+      firePower: 22.73193
+      bulletSpeed: 12
+      fireRate: 8.880907
+      sustainedDps: 65.07
+      rammingPower: 22.95
+      healthCap: 231.51263
+      healthRegen: 8.268309
+      energyCap: 304.164
+      energyRegen: 42.901596
+      moveSpeed: 3.3200002
+      turnSpeed: 110.70448
+      gemCap: 389.2353
+      peopleCap: 128.59608
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_11
     upgradeTreeShipName: Proton Legacy 7
@@ -2516,46 +2516,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 15f0fa8ec89e5aa4e9e8463bb25343f5, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 382.79807
-    powerScoreAtMaxLevel: 2190.757
+    powerScore: 473.21814
+    powerScoreAtMaxLevel: 2826.7234
     powerScoreBreakdown:
-      offense: 65.30925
+      offense: 62.241573
       defense: 77.22582
-      energy: 133.62173
+      energy: 161.38524
       mobility: 19.44752
-      capacity: 120.90001
-      firePower: 10.776399
+      capacity: 172.13574
+      firePower: 11.542721
       bulletSpeed: 12
       fireRate: 15.032852
-      sustainedDps: 40.500004
-      rammingPower: 5.5
+      sustainedDps: 43.380005
+      rammingPower: 6
       healthCap: 74.56287
       healthRegen: 2.6629596
-      energyCap: 127.56432
-      energyRegen: 6.0574155
+      energyCap: 146.24161
+      energyRegen: 15.14363
       moveSpeed: 3.04752
       turnSpeed: 14
-      gemCap: 86.100006
-      peopleCap: 34.800007
+      gemCap: 123.76839
+      peopleCap: 48.36736
     powerScoreBreakdownAtShipLevel:
-      offense: 88.58565
+      offense: 86.81429
       defense: 376.34164
-      energy: 352.37415
+      energy: 432.32935
       mobility: 19.63564
-      capacity: 387
-      firePower: 21.552797
+      capacity: 621.03
+      firePower: 23.085442
       bulletSpeed: 12
       fireRate: 15.032852
-      sustainedDps: 81.00001
-      rammingPower: 8
+      sustainedDps: 86.76001
+      rammingPower: 11
       healthCap: 363.36435
       healthRegen: 12.977297
-      energyCap: 337.66327
-      energyRegen: 14.710866
+      energyCap: 386.49036
+      energyRegen: 45.83899
       moveSpeed: 3.2356384
       turnSpeed: 14
-      gemCap: 310.6
-      peopleCap: 76.4
+      gemCap: 492.57965
+      peopleCap: 128.45035
     lockedInUpgradeTree: 0
   - chassisId: ProtonLegacy_01
     upgradeTreeShipName: Proton Legac 10
@@ -2595,46 +2595,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 634d58f6f95799842acd71388ad2647f, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 426.6154
-    powerScoreAtMaxLevel: 2597.79
+    powerScore: 495.01492
+    powerScoreAtMaxLevel: 3097.3755
     powerScoreBreakdown:
-      offense: 77.3887
+      offense: 74.955025
       defense: 68.14189
-      energy: 185.42612
+      energy: 211.31621
       mobility: 18.178926
-      capacity: 117.34549
-      firePower: 16.316616
+      capacity: 148.76062
+      firePower: 17.47691
       bulletSpeed: 12
       fireRate: 22.343033
-      sustainedDps: 60.75
-      rammingPower: 4.7290497
+      sustainedDps: 65.07
+      rammingPower: 5.469084
       healthCap: 65.79217
       healthRegen: 2.3497205
-      energyCap: 180.0036
-      energyRegen: 5.422511
+      energyCap: 196.91309
+      energyRegen: 14.403126
       moveSpeed: 1.7789266
       turnSpeed: 14
-      gemCap: 85.751785
-      peopleCap: 31.593708
+      gemCap: 108.82145
+      peopleCap: 39.939163
     powerScoreBreakdownAtShipLevel:
-      offense: 107.40549
+      offense: 107.86228
       defense: 343.08344
-      energy: 521.6536
+      energy: 610.21704
       mobility: 18.50042
-      capacity: 435.05664
-      firePower: 32.633232
+      capacity: 577.8486
+      firePower: 34.95382
       bulletSpeed: 12
       fireRate: 22.343033
-      sustainedDps: 121.5
-      rammingPower: 8.429222
+      sustainedDps: 130.14
+      rammingPower: 12.869429
       healthCap: 331.25296
       healthRegen: 11.8304615
-      energyCap: 501.44244
-      energyRegen: 20.211176
+      energyCap: 554.0095
+      energyRegen: 56.207523
       moveSpeed: 2.1004193
       turnSpeed: 14
-      gemCap: 350.84915
-      peopleCap: 84.207504
+      gemCap: 461.84787
+      peopleCap: 116.0007
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red

@@ -14,7 +14,8 @@ namespace TitanOrbit.ECS
     /// Server bookkeeping for troop escort drones. Parked seats are a cheap skin on the
     /// ship ghost (<see cref="PeopleEscortVitalElement"/> + the same slot pose drones use).
     /// Load hops join that slot when the batch opens a new escort. A batch that only
-    /// tops up cargo homes on the parked capsule that grows. Unload hops leave a slot
+    /// tops up cargo homes on the capsule that grows. Either way the seat is chosen once,
+    /// at launch, and never changes in flight. Unload hops leave a slot
     /// toward the planet at <see cref="PeopleTransportMath.LoadUnloadSpeedMultiplier"/> of
     /// drone formation speed, and a capture coasts them back.
     /// </summary>
@@ -112,6 +113,12 @@ namespace TitanOrbit.ECS
                     continue;
                 }
 
+                // Every seat is parked or promised to a sphere still in the air. The
+                // landing that frees its promise fills this slot; a 13th entry would
+                // have to double up on a seat that is already taken.
+                if (buf.Length >= PeopleTransportMath.MaxEscortVisualSlots)
+                    break;
+
                 byte seat = (byte)PeopleTransportMath.AllocateEscortSeatId(usedMask);
                 usedMask |= 1UL << (seat & 15);
                 float hp = PeopleTransportMath.ComputeMaxHealth(amount);
@@ -130,12 +137,18 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// Home for a planet→ship hop. <paramref name="peopleBefore"/> is crew
-        /// already committed ahead of this sphere (aboard plus earlier inbound).
-        /// The sphere flies to the parked capsule whose packed count grows when
-        /// <paramref name="incomingAmount"/> is added on top of that. A new seat
-        /// is reserved only when no parked capsule gains troops, so the next
-        /// sphere does not follow one that is about to fill.
+        /// Pick the one escort seat a planet→ship hop flies to. Called once, at launch.
+        /// The sphere keeps this seat until it lands, so every later landing, and every
+        /// turn of the ship, leaves its path alone.
+        /// <paramref name="peopleBefore"/> is crew already committed ahead of this
+        /// sphere (aboard plus earlier inbound), so the choice already counts the
+        /// spheres in front of it.
+        /// <list type="bullet">
+        /// <item>A batch that needs another capsule reserves its own seat and parks there.</item>
+        /// <item>A batch that only tops one up flies to that capsule, parked or still inbound.</item>
+        /// <item>Past 12 capsules the extra people spread over all of them, so it takes
+        /// the seat nearest the planet.</item>
+        /// </list>
         /// </summary>
         public static void ResolveLoadHomeSeat(
             EntityManager em,
@@ -143,37 +156,60 @@ namespace TitanOrbit.ECS
             int peopleBefore,
             int incomingAmount,
             int chunk,
+            in LocalTransform shipTransform,
+            int shipNetworkId,
+            float3 planetPos,
+            double timeSeconds,
+            float mapW,
+            float mapH,
             out byte seatId,
             out bool ownsSeat)
         {
             seatId = 0;
             ownsSeat = false;
-            incomingAmount = math.max(0, incomingAmount);
+            incomingAmount = math.max(1, incomingAmount);
             chunk = math.max(1, chunk);
             int before = math.max(0, peopleBefore);
             int after = before + incomingAmount;
 
-            if (TryPickGrowingSeat(em, ship, before, after, chunk, out seatId))
-                return;
-
-            if (TryReserveLoadSeat(em, ship, math.max(1, incomingAmount), out seatId))
+            bool opensSlot = PeopleTransportMath.GetEscortSlotCount(after, chunk) >
+                             PeopleTransportMath.GetEscortSlotCount(before, chunk);
+            if (opensSlot && TryReserveLoadSeat(em, ship, incomingAmount, out seatId))
             {
                 ownsSeat = true;
                 return;
             }
 
-            // Visual cap is full and packing did not flag a gain. Still join a
-            // parked capsule instead of an empty seat hash.
-            if (TryNthParkedSeat(em, ship, 0, out seatId))
+            if (IsEscortOverflow(after, chunk) &&
+                TryPickClosestSeat(
+                    em, ship, shipTransform, shipNetworkId, planetPos,
+                    timeSeconds, mapW, mapH, out seatId))
                 return;
 
-            seatId = 0;
+            if (TryPickGrowingSeat(em, ship, before, after, chunk, out seatId))
+                return;
+
+            // Packing did not flag a gain. Take a free seat, and if there is none
+            // join the first capsule instead of an empty seat hash.
+            if (TryReserveLoadSeat(em, ship, incomingAmount, out seatId))
+            {
+                ownsSeat = true;
+                return;
+            }
+
+            if (em.HasBuffer<PeopleEscortVitalElement>(ship))
+            {
+                var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
+                if (buf.Length > 0)
+                    seatId = buf[0].SeatId;
+            }
         }
 
         /// <summary>
-        /// Parked capsule whose packed troop count grows the most from
+        /// Capsule whose packed troop count grows the most from
         /// <paramref name="peopleBefore"/> to <paramref name="peopleAfter"/>.
-        /// False when every parked amount stays the same (this batch opens a new slot).
+        /// Seats still in the air count too: those spheres left earlier and are part
+        /// of <paramref name="peopleBefore"/>. False when no seat on the ship grows.
         /// Ties keep the earliest seat, matching how leftover people are spread.
         /// </summary>
         static bool TryPickGrowingSeat(
@@ -189,217 +225,73 @@ namespace TitanOrbit.ECS
                 return false;
 
             var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
-            int parked = 0;
-            for (int i = 0; i < buf.Length; i++)
-            {
-                if (buf[i].InFlight == 0)
-                    parked++;
-            }
-
-            if (parked <= 0)
-                return false;
-
-            chunk = math.max(1, chunk);
-            int bestSlot = -1;
             int bestGain = 0;
-            int limit = math.min(parked, PeopleTransportMath.MaxEscortVisualSlots);
+            int limit = math.min(buf.Length, PeopleTransportMath.MaxEscortVisualSlots);
             for (int slot = 0; slot < limit; slot++)
             {
                 int beforeAmt = PeopleTransportMath.GetEscortSlotAmount(peopleBefore, chunk, slot);
                 int afterAmt = PeopleTransportMath.GetEscortSlotAmount(peopleAfter, chunk, slot);
                 int gain = afterAmt - beforeAmt;
-                if (gain > bestGain)
-                {
-                    bestGain = gain;
-                    bestSlot = slot;
-                }
+                if (gain <= bestGain)
+                    continue;
+                bestGain = gain;
+                seatId = buf[slot].SeatId;
             }
 
-            if (bestSlot < 0)
-                return false;
-
-            return TryNthParkedSeat(em, ship, bestSlot, out seatId);
+            return bestGain > 0;
         }
 
         /// <summary>
-        /// Extra distance a new seat must beat the current one by before every
-        /// in-flight load switches. Buzz on the parked orbs is smaller than this,
-        /// so a yaw that actually brings another seat closer still switches.
-        /// </summary>
-        const float ClosestSeatSwitchSlack = 0.45f;
-
-        /// <summary>
-        /// True when cargo already needs more than 12 escort slots, so leftovers
+        /// True when this many people need more than 12 escort slots, so leftovers
         /// are spread across the existing seats instead of opening another one.
         /// </summary>
-        public static bool IsEscortOverflow(int currentPeople, int chunk)
+        static bool IsEscortOverflow(int people, int chunk)
         {
-            chunk = math.max(1, chunk);
-            if (currentPeople <= 0)
+            if (people <= 0)
                 return false;
-            int raw = (currentPeople + chunk - 1) / chunk;
+            int raw = (people + chunk - 1) / chunk;
             return raw > PeopleTransportMath.MaxEscortVisualSlots;
         }
 
         /// <summary>
-        /// Keep a load on the seat chosen for <paramref name="peopleBefore"/>
-        /// (aboard plus earlier inbound). Later spheres already carry a higher
-        /// total, so a capsule filling does not pull the whole flight onto one
-        /// new seat. A hop moves when that claim now grows a different parked
-        /// capsule, or when it still needs a seat of its own. Past 12 seats,
-        /// leftovers rotate, so the hop homes on the parked capsule closest to
-        /// <paramref name="approachPos"/> and follows it as the ship rotates.
-        /// <paramref name="ownsNewSeat"/> is set when this call reserved the
-        /// returned seat.
+        /// Escort seat whose world pose is nearest <paramref name="approachPos"/> right now.
         /// </summary>
-        public static bool TryRetargetLoadSeat(
-            EntityManager em,
-            Entity ship,
-            int peopleBefore,
-            int incomingAmount,
-            int chunk,
-            byte currentSeat,
-            bool ownsSeat,
-            float3 approachPos,
-            in LocalTransform shipTransform,
-            int shipNetworkId,
-            double timeSeconds,
-            float mapW,
-            float mapH,
-            out byte newSeat,
-            out bool ownsNewSeat)
-        {
-            newSeat = currentSeat;
-            ownsNewSeat = ownsSeat;
-            if (incomingAmount <= 0 || ship == Entity.Null || !em.Exists(ship))
-                return false;
-
-            // Past 12 seats the packed "+1" index rotates. Aim at the seated
-            // transport nearest the planet instead, and move only when rotation
-            // makes a different one clearly closer.
-            if (IsEscortOverflow(peopleBefore, chunk) &&
-                TryPickClosestParkedSeat(
-                    em, ship, shipTransform, shipNetworkId, approachPos, currentSeat,
-                    timeSeconds, mapW, mapH, out byte closest))
-            {
-                if (closest == currentSeat)
-                    return false;
-                newSeat = closest;
-                ownsNewSeat = false;
-                return true;
-            }
-
-            if (!em.HasBuffer<PeopleEscortVitalElement>(ship))
-                return false;
-
-            int before = math.max(0, peopleBefore);
-            int after = before + incomingAmount;
-            if (TryPickGrowingSeat(em, ship, before, after, chunk, out byte growing))
-            {
-                if (growing == currentSeat)
-                    return false;
-                newSeat = growing;
-                ownsNewSeat = false;
-                return true;
-            }
-
-            // This claim opens a slot. The hop that already reserved it stays.
-            if (ownsSeat)
-                return false;
-
-            if (!TryReserveLoadSeat(em, ship, math.max(1, incomingAmount), out byte reserved))
-                return false;
-
-            newSeat = reserved;
-            ownsNewSeat = true;
-            return true;
-        }
-
-        /// <summary>
-        /// Parked escort whose world pose is nearest <paramref name="approachPos"/>.
-        /// Keeps <paramref name="currentSeat"/> when it is still within
-        /// <see cref="ClosestSeatSwitchSlack"/> of that nearest pose.
-        /// </summary>
-        static bool TryPickClosestParkedSeat(
+        static bool TryPickClosestSeat(
             EntityManager em,
             Entity ship,
             in LocalTransform shipTransform,
             int shipNetworkId,
             float3 approachPos,
-            byte currentSeat,
             double timeSeconds,
             float mapW,
             float mapH,
             out byte seatId)
-        {
-            seatId = currentSeat;
-            if (!em.HasBuffer<PeopleEscortVitalElement>(ship))
-                return false;
-
-            var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
-            GetEscortHullExtents(em, ship, shipTransform.Scale, out float extX, out float extZ);
-            float3 heading = float3.zero;
-            if (em.HasComponent<ShipKinematics>(ship))
-                heading = em.GetComponentData<ShipKinematics>(ship).FormationHeading;
-
-            approachPos.y = 0f;
-            float bestDist = float.MaxValue;
-            byte bestSeat = 0;
-            bool found = false;
-            float currentDist = float.MaxValue;
-            bool haveCurrent = false;
-
-            for (int i = 0; i < buf.Length; i++)
-            {
-                var vital = buf[i];
-                if (vital.InFlight != 0 || vital.Amount <= 0)
-                    continue;
-
-                float3 pose = PeopleTransportMath.EvaluateEscortSwarmPose(
-                    FormationCenter(em, ship, shipTransform.Position, mapW, mapH),
-                    shipTransform.Rotation, extX, extZ,
-                    vital.SeatId, vital.Amount, shipNetworkId,
-                    timeSeconds, mapW, mapH, heading);
-                float dist = ToroidalMapEcs.ToroidalDistance(pose, approachPos, mapW, mapH);
-                if (vital.SeatId == currentSeat)
-                {
-                    currentDist = dist;
-                    haveCurrent = true;
-                }
-
-                if (dist >= bestDist)
-                    continue;
-                bestDist = dist;
-                bestSeat = vital.SeatId;
-                found = true;
-            }
-
-            if (!found)
-                return false;
-            if (haveCurrent && currentDist <= bestDist + ClosestSeatSwitchSlack)
-            {
-                seatId = currentSeat;
-                return true;
-            }
-
-            seatId = bestSeat;
-            return true;
-        }
-
-        /// <summary>Seat id of the nth parked escort (in-flight reservations skipped).</summary>
-        static bool TryNthParkedSeat(EntityManager em, Entity ship, int slot, out byte seatId)
         {
             seatId = 0;
             if (!em.HasBuffer<PeopleEscortVitalElement>(ship))
                 return false;
 
             var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
-            int index = FindNthParked(buf, slot);
-            if (index < 0)
-                return false;
+            approachPos.y = 0f;
+            float bestDist = float.MaxValue;
+            bool found = false;
+            for (int i = 0; i < buf.Length; i++)
+            {
+                var vital = buf[i];
+                if (!TryEvaluateTroopSlot(
+                        em, ship, shipTransform, shipNetworkId, vital.SeatId, vital.Amount,
+                        timeSeconds, mapW, mapH, out float3 pose))
+                    return false;
 
-            seatId = buf[index].SeatId;
-            return true;
+                float dist = ToroidalMapEcs.ToroidalDistance(pose, approachPos, mapW, mapH);
+                if (dist >= bestDist)
+                    continue;
+                bestDist = dist;
+                seatId = vital.SeatId;
+                found = true;
+            }
+
+            return found;
         }
 
         /// <summary>Reserve a seat for a planet→ship hop. False when the 12-seat cap is full.</summary>
@@ -428,26 +320,58 @@ namespace TitanOrbit.ECS
             return true;
         }
 
-        /// <summary>Load hop arrived — the reserved seat parks around the hull.</summary>
-        public static void MarkSeatParked(EntityManager em, Entity ship, byte seatId)
+        /// <summary>
+        /// Load hop arrived, so its seat parks around the hull. When the sphere that
+        /// reserved this seat was shot down on the way, the one that followed it opens the
+        /// seat here. The orb then shows up where the sphere landed, not on another seat.
+        /// </summary>
+        /// <param name="cargoPeople">Crew aboard with this landing already counted.</param>
+        public static void ParkLoadSeat(
+            EntityManager em,
+            Entity ship,
+            byte seatId,
+            int amount,
+            int cargoPeople,
+            int chunk)
         {
             if (!em.HasBuffer<PeopleEscortVitalElement>(ship))
                 return;
 
             var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
+            int parked = 0;
             for (int i = 0; i < buf.Length; i++)
             {
                 var v = buf[i];
-                if (v.SeatId != seatId)
-                    continue;
-                v.InFlight = 0;
-                buf[i] = v;
-                return;
+                if (v.SeatId == seatId)
+                {
+                    v.InFlight = 0;
+                    buf[i] = v;
+                    return;
+                }
+
+                if (v.InFlight == 0)
+                    parked++;
             }
+
+            if (amount <= 0 ||
+                buf.Length >= PeopleTransportMath.MaxEscortVisualSlots ||
+                parked >= PeopleTransportMath.GetEscortSlotCount(cargoPeople, chunk))
+                return;
+
+            buf.Add(new PeopleEscortVitalElement
+            {
+                SeatId = seatId,
+                Amount = (byte)math.clamp(amount, 1, 255),
+                Health = PackSeatHealth(PeopleTransportMath.ComputeMaxHealth(amount)),
+                InFlight = 0,
+            });
         }
 
-        /// <summary>Remove a reserved in-flight seat (shot down or refunded).</summary>
-        public static void RemoveSeat(EntityManager em, Entity ship, byte seatId)
+        /// <summary>
+        /// Free the seat a load reserved (shot down or refunded). A seat that is already
+        /// parked stays: a sphere topping it up can land before the one that reserved it.
+        /// </summary>
+        public static void ReleaseReservedSeat(EntityManager em, Entity ship, byte seatId)
         {
             if (!em.HasBuffer<PeopleEscortVitalElement>(ship))
                 return;
@@ -455,7 +379,7 @@ namespace TitanOrbit.ECS
             var buf = em.GetBuffer<PeopleEscortVitalElement>(ship);
             for (int i = 0; i < buf.Length; i++)
             {
-                if (buf[i].SeatId != seatId)
+                if (buf[i].SeatId != seatId || buf[i].InFlight == 0)
                     continue;
                 buf.RemoveAt(i);
                 return;
@@ -620,6 +544,19 @@ namespace TitanOrbit.ECS
         /// <summary>Formation home is a planet surface point (load refund).</summary>
         public const byte TroopAnchorPlanet = 2;
 
+        /// <summary>Inside this distance an inbound load moves fully with its seat.</summary>
+        const float TroopSeatRideDistance = 1.5f;
+
+        /// <summary>
+        /// Distance an inbound load needs to stop from cruise (v² / 2a, the same at every
+        /// speed scale). From here in it eases onto its seat's own motion. Braking toward a
+        /// seat that swings along with an orbiting ship used to leave the sphere trailing
+        /// about 2 units behind, where it never landed.
+        /// </summary>
+        const float TroopSeatBrakeDistance =
+            DroneSwarmLogic.FormationAnchorSpeed * DroneSwarmLogic.FormationAnchorSpeed /
+            (2f * DroneSwarmLogic.FormationAnchorAccel);
+
         /// <summary>
         /// Where a troop sphere should fly this tick. Same struct on the server
         /// entity and the client VFX so both use drone formation motion.
@@ -630,6 +567,12 @@ namespace TitanOrbit.ECS
             public float3 DesiredOffset;
             public byte Anchor;
             public bool HoldWorld;
+
+            /// <summary>
+            /// 0..1 share of the seat's own motion a world-held sphere already copies.
+            /// See <see cref="TroopSeatBrakeDistance"/>.
+            /// </summary>
+            public float SeatCarry;
             public bool HasHome;
         }
 
@@ -697,7 +640,10 @@ namespace TitanOrbit.ECS
                 intent.Home = slot;
                 intent.DesiredOffset = float3.zero;
                 intent.Anchor = TroopAnchorSlot;
-                intent.HoldWorld = ToroidalMapEcs.ToroidalDistance(world, slot, mapW, mapH) > 1.5f;
+                float gap = ToroidalMapEcs.ToroidalDistance(world, slot, mapW, mapH);
+                intent.HoldWorld = gap > TroopSeatRideDistance;
+                intent.SeatCarry = math.saturate(
+                    (TroopSeatBrakeDistance - gap) / (TroopSeatBrakeDistance - TroopSeatRideDistance));
                 intent.HasHome = true;
                 return true;
             }
@@ -806,9 +752,9 @@ namespace TitanOrbit.ECS
         }
 
         /// <summary>
-        /// One drone formation step. A new home rebases the offset so the sphere
-        /// stays where it is and curves onto that home. Speed is kept — clearing
-        /// it on a seat change braked every inbound load to a stop.
+        /// One drone formation step. A new home (ship slot to planet, or back) rebases
+        /// the offset so the sphere stays where it is and curves onto that home. Speed
+        /// is kept, so turning around does not brake it to a stop first.
         /// <paramref name="speedScale"/> is the formation cap (the load/unload speed, ×1.5
         /// inside a team triangle). Acceleration still scales with its square.
         /// </summary>
@@ -844,6 +790,12 @@ namespace TitanOrbit.ECS
                 ready = 1;
                 anchor = intent.Anchor;
             }
+
+            // A held sphere ignores how its home moved since the last step. Shrinking that
+            // move lets it copy part of it, so it closes on a seat that is swinging.
+            if (intent.HoldWorld && intent.SeatCarry > 0f)
+                previousIdle = home + ToroidalMapEcs.ShortestOffsetXZ(home, previousIdle, mapW, mapH) *
+                               (1f - intent.SeatCarry);
 
             var state = new DroneSwarmLogic.FormationAnchorState
             {

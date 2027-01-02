@@ -397,7 +397,7 @@ MonoBehaviour:
       energyCap: 100
       energyRegen: 20
       moveSpeed: 4
-      accelerationCap: 2
+      accelerationCap: 3
       turnSpeed: 0
       weaponRotationSpeed: 0
       maxPeople: 0
@@ -420,7 +420,7 @@ MonoBehaviour:
       energyCap: 100
       energyRegen: 20
       moveSpeed: 4
-      accelerationCap: 2
+      accelerationCap: 3
       turnSpeed: 0
       weaponRotationSpeed: 0
       maxPeople: 0
@@ -443,7 +443,7 @@ MonoBehaviour:
       energyCap: 100
       energyRegen: 20
       moveSpeed: 4
-      accelerationCap: 2
+      accelerationCap: 3
       turnSpeed: 0
       weaponRotationSpeed: 0
       maxPeople: 0
@@ -466,7 +466,7 @@ MonoBehaviour:
       energyCap: 100
       energyRegen: 20
       moveSpeed: 4
-      accelerationCap: 2
+      accelerationCap: 3
       turnSpeed: 0
       weaponRotationSpeed: 0
       maxPeople: 0
@@ -1246,7 +1246,7 @@ MonoBehaviour:
       energyRegen: 0
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 20
+      turnSpeed: 50
       weaponRotationSpeed: 0
       maxPeople: 0
       maxGems: 0
@@ -1269,7 +1269,7 @@ MonoBehaviour:
       energyRegen: 0
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 20
+      turnSpeed: 50
       weaponRotationSpeed: 0
       maxPeople: 0
       maxGems: 0
@@ -1292,7 +1292,7 @@ MonoBehaviour:
       energyRegen: 5
       moveSpeed: 3
       accelerationCap: 2
-      turnSpeed: 10
+      turnSpeed: 20
       weaponRotationSpeed: 0
       maxPeople: 0
       maxGems: 0
@@ -1315,7 +1315,7 @@ MonoBehaviour:
       energyRegen: 5
       moveSpeed: 3
       accelerationCap: 2
-      turnSpeed: 10
+      turnSpeed: 20
       weaponRotationSpeed: 0
       maxPeople: 0
       maxGems: 0
@@ -1338,7 +1338,7 @@ MonoBehaviour:
       energyRegen: 3
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 6
+      turnSpeed: 15
       weaponRotationSpeed: 0
       maxPeople: 6
       maxGems: 4
@@ -1361,7 +1361,7 @@ MonoBehaviour:
       energyRegen: 3
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 6
+      turnSpeed: 15
       weaponRotationSpeed: 0
       maxPeople: 6
       maxGems: 4
@@ -1384,7 +1384,7 @@ MonoBehaviour:
       energyRegen: 3
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 6
+      turnSpeed: 15
       weaponRotationSpeed: 0
       maxPeople: 6
       maxGems: 4
@@ -1407,7 +1407,7 @@ MonoBehaviour:
       energyRegen: 3
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 6
+      turnSpeed: 15
       weaponRotationSpeed: 0
       maxPeople: 6
       maxGems: 4
@@ -1430,7 +1430,7 @@ MonoBehaviour:
       energyRegen: 3
       moveSpeed: 0.5
       accelerationCap: 0
-      turnSpeed: 6
+      turnSpeed: 15
       weaponRotationSpeed: 0
       maxPeople: 6
       maxGems: 4
@@ -1561,8 +1561,8 @@ MonoBehaviour:
       energyCap: 536.72894
       energyRegen: 50.637463
       moveSpeed: 3.3833039
-      accelerationCap: 3.0634356
-      turnSpeed: 40.006214
+      accelerationCap: 4.595153
+      turnSpeed: 100.01553
       weaponRotationSpeed: 90
       maxPeople: 187.05617
       maxGems: 124.704124
@@ -1657,8 +1657,8 @@ MonoBehaviour:
       energyCap: 389.41193
       energyRegen: 40.300003
       moveSpeed: 3.6225002
-      accelerationCap: 3.4
-      turnSpeed: 12.600005
+      accelerationCap: 5.1000004
+      turnSpeed: 31.500013
       weaponRotationSpeed: 90
       maxPeople: 120.49432
       maxGems: 80.32955
@@ -1764,8 +1764,8 @@ MonoBehaviour:
       energyCap: 314.9392
       energyRegen: 35.323925
       moveSpeed: 3.9875343
-      accelerationCap: 1.9268703
-      turnSpeed: 32.110443
+      accelerationCap: 2.8903055
+      turnSpeed: 80.276115
       weaponRotationSpeed: 90
       maxPeople: 109.29393
       maxGems: 72.862625
@@ -1859,8 +1859,8 @@ MonoBehaviour:
       energyCap: 313.40427
       energyRegen: 34.36891
       moveSpeed: 2.3835025
-      accelerationCap: 2.471222
-      turnSpeed: 19.313385
+      accelerationCap: 3.706833
+      turnSpeed: 48.283463
       weaponRotationSpeed: 90
       maxPeople: 70.38503
       maxGems: 46.923355
@@ -1936,8 +1936,8 @@ MonoBehaviour:
       energyCap: 214.43964
       energyRegen: 26.944803
       moveSpeed: 2.5728884
-      accelerationCap: 1.2252252
-      turnSpeed: 29.385105
+      accelerationCap: 1.8378378
+      turnSpeed: 73.46275
       weaponRotationSpeed: 90
       maxPeople: 67.443825
       maxGems: 44.962547
@@ -2048,8 +2048,8 @@ MonoBehaviour:
       energyCap: 284.31287
       energyRegen: 26.006586
       moveSpeed: 2.042252
-      accelerationCap: 1.8884778
-      turnSpeed: 14.243614
+      accelerationCap: 2.8327167
+      turnSpeed: 35.609035
       weaponRotationSpeed: 90
       maxPeople: 110.57957
       maxGems: 73.71972
@@ -2147,8 +2147,8 @@ MonoBehaviour:
       energyCap: 347.3737
       energyRegen: 35.373116
       moveSpeed: 2.1263871
-      accelerationCap: 1.894765
-      turnSpeed: 32.850925
+      accelerationCap: 2.8421474
+      turnSpeed: 82.12732
       weaponRotationSpeed: 90
       maxPeople: 88.66073
       maxGems: 59.10715
@@ -2278,8 +2278,8 @@ MonoBehaviour:
       energyCap: 462.96277
       energyRegen: 41.060352
       moveSpeed: 2.432726
-      accelerationCap: 3.0384235
-      turnSpeed: 21.352228
+      accelerationCap: 4.5576353
+      turnSpeed: 53.38057
       weaponRotationSpeed: 90
       maxPeople: 167.34546
       maxGems: 111.56367
@@ -2354,8 +2354,8 @@ MonoBehaviour:
       energyCap: 275.3812
       energyRegen: 27.523518
       moveSpeed: 1.9471021
-      accelerationCap: 2.1943517
-      turnSpeed: 11.160009
+      accelerationCap: 3.2915273
+      turnSpeed: 27.90002
       weaponRotationSpeed: 90
       maxPeople: 27.676311
       maxGems: 18.450874
@@ -2457,8 +2457,8 @@ MonoBehaviour:
       energyCap: 363.19153
       energyRegen: 41.650658
       moveSpeed: 2.348138
-      accelerationCap: 1.0440257
-      turnSpeed: 62.420803
+      accelerationCap: 1.5660385
+      turnSpeed: 156.052
       weaponRotationSpeed: 90
       maxPeople: 116.34664
       maxGems: 77.56443
@@ -2561,8 +2561,8 @@ MonoBehaviour:
       energyCap: 342.38773
       energyRegen: 36.13646
       moveSpeed: 1.74056
-      accelerationCap: 1.4890492
-      turnSpeed: 42.491932
+      accelerationCap: 2.233574
+      turnSpeed: 106.22983
       weaponRotationSpeed: 90
       maxPeople: 90.13855
       maxGems: 60.09236
@@ -2649,8 +2649,8 @@ MonoBehaviour:
       energyCap: 342.04453
       energyRegen: 52.503468
       moveSpeed: 3.353382
-      accelerationCap: 3.016397
-      turnSpeed: 44.678997
+      accelerationCap: 4.5245953
+      turnSpeed: 111.697495
       weaponRotationSpeed: 90
       maxPeople: 81.311615
       maxGems: 54.20774
@@ -2759,8 +2759,8 @@ MonoBehaviour:
       energyCap: 394.9627
       energyRegen: 37.368984
       moveSpeed: 1.4434134
-      accelerationCap: 1.1710303
-      turnSpeed: 51.317364
+      accelerationCap: 1.7565454
+      turnSpeed: 128.29341
       weaponRotationSpeed: 90
       maxPeople: 93.4587
       maxGems: 62.3058
@@ -2890,8 +2890,8 @@ MonoBehaviour:
       energyCap: 611.49634
       energyRegen: 77.3744
       moveSpeed: 2.6911032
-      accelerationCap: 4.161999
-      turnSpeed: 71.50881
+      accelerationCap: 6.242999
+      turnSpeed: 178.77203
       weaponRotationSpeed: 90
       maxPeople: 252.25804
       maxGems: 168.17201
@@ -2987,8 +2987,8 @@ MonoBehaviour:
       energyCap: 406.40704
       energyRegen: 45.41491
       moveSpeed: 4.3837748
-      accelerationCap: 4.1434317
-      turnSpeed: 7.961179
+      accelerationCap: 6.2151475
+      turnSpeed: 19.902948
       weaponRotationSpeed: 90
       maxPeople: 89.96021
       maxGems: 59.97347
@@ -3094,8 +3094,8 @@ MonoBehaviour:
       energyCap: 631.5914
       energyRegen: 87.13845
       moveSpeed: 4.2784367
-      accelerationCap: 6.5238748
-      turnSpeed: 43.799408
+      accelerationCap: 9.785812
+      turnSpeed: 109.49851
       weaponRotationSpeed: 90
       maxPeople: 161.27843
       maxGems: 107.51896
@@ -3192,8 +3192,8 @@ MonoBehaviour:
       energyCap: 439.98157
       energyRegen: 56.911102
       moveSpeed: 3.8328457
-      accelerationCap: 3.4743998
-      turnSpeed: 44.334213
+      accelerationCap: 5.2116
+      turnSpeed: 110.83552
       weaponRotationSpeed: 90
       maxPeople: 142.04549
       maxGems: 94.697
@@ -3314,8 +3314,8 @@ MonoBehaviour:
       energyCap: 499.9765
       energyRegen: 41.248077
       moveSpeed: 3.5439422
-      accelerationCap: 3.3105586
-      turnSpeed: 16.284985
+      accelerationCap: 4.9658375
+      turnSpeed: 40.712463
       weaponRotationSpeed: 90
       maxPeople: 219.96828
       maxGems: 146.64551
@@ -3437,8 +3437,8 @@ MonoBehaviour:
       energyCap: 675.44464
       energyRegen: 71.516235
       moveSpeed: 5.7837515
-      accelerationCap: 2.7066693
-      turnSpeed: 88.899086
+      accelerationCap: 4.060004
+      turnSpeed: 222.24771
       weaponRotationSpeed: 90
       maxPeople: 323.93527
       maxGems: 215.9568
@@ -3548,8 +3548,8 @@ MonoBehaviour:
       energyCap: 561.92944
       energyRegen: 61.000004
       moveSpeed: 4.1775
-      accelerationCap: 4.6899996
-      turnSpeed: 28.200012
+      accelerationCap: 7.035
+      turnSpeed: 70.50003
       weaponRotationSpeed: 90
       maxPeople: 188.91531
       maxGems: 125.94354
@@ -3690,7 +3690,7 @@ MonoBehaviour:
       energyRegen: 76
       moveSpeed: 4.725
       accelerationCap: 8
-      turnSpeed: 72
+      turnSpeed: 160
       weaponRotationSpeed: 90
       maxPeople: 597.72394
       maxGems: 331.81604
@@ -3818,7 +3818,7 @@ MonoBehaviour:
       energyRegen: 73.26912
       moveSpeed: 4.3915143
       accelerationCap: 1.78
-      turnSpeed: 20.9
+      turnSpeed: 47.8
       weaponRotationSpeed: 90
       maxPeople: 529.18567
       maxGems: 294.07666
@@ -3962,7 +3962,7 @@ MonoBehaviour:
       energyRegen: 144.1
       moveSpeed: 5.3325
       accelerationCap: 6.4799995
-      turnSpeed: 32.4
+      turnSpeed: 64.8
       weaponRotationSpeed: 90
       maxPeople: 725.20807
       maxGems: 421.472
@@ -4068,7 +4068,7 @@ MonoBehaviour:
       energyRegen: 91.26489
       moveSpeed: 4.497273
       accelerationCap: 5.369328
-      turnSpeed: 26.846642
+      turnSpeed: 53.693283
       weaponRotationSpeed: 90
       maxPeople: 1178.6697
       maxGems: 612.7984
@@ -4204,7 +4204,7 @@ MonoBehaviour:
       energyRegen: 60.210125
       moveSpeed: 4.3013096
       accelerationCap: 2.3967
-      turnSpeed: 31.341503
+      turnSpeed: 72.36201
       weaponRotationSpeed: 90
       maxPeople: 498.43784
       maxGems: 277.76
@@ -4335,7 +4335,7 @@ MonoBehaviour:
       energyRegen: 53.54718
       moveSpeed: 4.3484564
       accelerationCap: 3.759448
-      turnSpeed: 39.79724
+      turnSpeed: 90.09448
       weaponRotationSpeed: 90
       maxPeople: 504.46216
       maxGems: 282.64465
@@ -4474,7 +4474,7 @@ MonoBehaviour:
       energyRegen: 80.74948
       moveSpeed: 3.501249
       accelerationCap: 4
-      turnSpeed: 20
+      turnSpeed: 40
       weaponRotationSpeed: 90
       maxPeople: 810.9061
       maxGems: 445.60538
@@ -4632,7 +4632,7 @@ MonoBehaviour:
       energyRegen: 71.228264
       moveSpeed: 4.6868477
       accelerationCap: 8.491304
-      turnSpeed: 42.45652
+      turnSpeed: 84.91304
       weaponRotationSpeed: 90
       maxPeople: 714.69586
       maxGems: 409.79736
@@ -4762,7 +4762,7 @@ MonoBehaviour:
       energyRegen: 116.18402
       moveSpeed: 5.514056
       accelerationCap: 3.3
-      turnSpeed: 36.5
+      turnSpeed: 83
       weaponRotationSpeed: 90
       maxPeople: 504.1848
       maxGems: 280.7143
@@ -4902,7 +4902,7 @@ MonoBehaviour:
       energyRegen: 54.77738
       moveSpeed: 4.3129625
       accelerationCap: 3.6
-      turnSpeed: 18
+      turnSpeed: 36
       weaponRotationSpeed: 90
       maxPeople: 568.5211
       maxGems: 321.73102
@@ -5015,7 +5015,7 @@ MonoBehaviour:
       energyRegen: 57.620102
       moveSpeed: 4.2941227
       accelerationCap: 3.04804
-      turnSpeed: 27.65606
+      turnSpeed: 61.52005
       weaponRotationSpeed: 90
       maxPeople: 524.84015
       maxGems: 283.22678
@@ -5155,7 +5155,7 @@ MonoBehaviour:
       energyRegen: 69.11565
       moveSpeed: 5.3561254
       accelerationCap: 6
-      turnSpeed: 59.360302
+      turnSpeed: 133.40076
       weaponRotationSpeed: 90
       maxPeople: 562.6848
       maxGems: 318.45633
@@ -5294,7 +5294,7 @@ MonoBehaviour:
       energyRegen: 50.52348
       moveSpeed: 4.236887
       accelerationCap: 2.376498
-      turnSpeed: 26.02599
+      turnSpeed: 59.12373
       weaponRotationSpeed: 90
       maxPeople: 555.4758
       maxGems: 315.6902
@@ -5441,7 +5441,7 @@ MonoBehaviour:
       energyRegen: 128.03302
       moveSpeed: 5.5990186
       accelerationCap: 5.584528
-      turnSpeed: 87.37241
+      turnSpeed: 204.46971
       weaponRotationSpeed: 90
       maxPeople: 623.56903
       maxGems: 349.04614
@@ -5575,7 +5575,7 @@ MonoBehaviour:
       energyRegen: 99.04228
       moveSpeed: 4.9518633
       accelerationCap: 4.336442
-      turnSpeed: 44.004208
+      turnSpeed: 99.16941
       weaponRotationSpeed: 90
       maxPeople: 833.13684
       maxGems: 448.3108
@@ -5718,7 +5718,7 @@ MonoBehaviour:
       energyRegen: 130.24327
       moveSpeed: 4.862968
       accelerationCap: 4.168568
-      turnSpeed: 48.52947
+      turnSpeed: 110.90226
       weaponRotationSpeed: 90
       maxPeople: 946.999
       maxGems: 506.93597
@@ -5847,7 +5847,7 @@ MonoBehaviour:
       energyRegen: 81.898155
       moveSpeed: 4.581173
       accelerationCap: 4.195128
-      turnSpeed: 32.3258
+      turnSpeed: 70.32668
       weaponRotationSpeed: 90
       maxPeople: 582.71893
       maxGems: 318.67862
@@ -5985,7 +5985,7 @@ MonoBehaviour:
       energyRegen: 47.664833
       moveSpeed: 4.347207
       accelerationCap: 4
-      turnSpeed: 25.329662
+      turnSpeed: 53.324154
       weaponRotationSpeed: 90
       maxPeople: 379.9025
       maxGems: 219.93504
@@ -6107,7 +6107,7 @@ MonoBehaviour:
       energyRegen: 33.61298
       moveSpeed: 4.630325
       accelerationCap: 2.695544
-      turnSpeed: 23.355965
+      turnSpeed: 51.651054
       weaponRotationSpeed: 90
       maxPeople: 166.41696
       maxGems: 110.944626
@@ -6278,7 +6278,7 @@ MonoBehaviour:
       energyRegen: 86.05672
       moveSpeed: 4.8029017
       accelerationCap: 4
-      turnSpeed: 70.55672
+      turnSpeed: 166.3918
       weaponRotationSpeed: 90
       maxPeople: 722.92883
       maxGems: 415.28598
@@ -6420,7 +6420,7 @@ MonoBehaviour:
       energyRegen: 68.22726
       moveSpeed: 4.4155264
       accelerationCap: 4.7314935
-      turnSpeed: 23.657467
+      turnSpeed: 47.314934
       weaponRotationSpeed: 90
       maxPeople: 749.8164
       maxGems: 418.992
@@ -6544,7 +6544,7 @@ MonoBehaviour:
       energyRegen: 45.02294
       moveSpeed: 4.682057
       accelerationCap: 3.235178
-      turnSpeed: 38.110886
+      turnSpeed: 87.18927
       weaponRotationSpeed: 90
       maxPeople: 337.65283
       maxGems: 191.76854
@@ -6702,7 +6702,7 @@ MonoBehaviour:
       energyRegen: 62.990627
       moveSpeed: 3.484776
       accelerationCap: 4
-      turnSpeed: 28.937515
+      turnSpeed: 62.34379
       weaponRotationSpeed: 90
       maxPeople: 567.5682
       maxGems: 328.3303
@@ -6858,7 +6858,7 @@ MonoBehaviour:
       energyRegen: 127.31091
       moveSpeed: 6.031716
       accelerationCap: 6.72648
-      turnSpeed: 58.469894
+      turnSpeed: 129.35855
       weaponRotationSpeed: 90
       maxPeople: 800.0416
       maxGems: 445.92392
@@ -7071,7 +7071,7 @@ MonoBehaviour:
       energyRegen: 183.45184
       moveSpeed: 5.919163
       accelerationCap: 10.372033
-      turnSpeed: 160.12943
+      turnSpeed: 374.3935
       weaponRotationSpeed: 90
       maxPeople: 1394.3179
       maxGems: 790.41425
@@ -7170,7 +7170,7 @@ MonoBehaviour:
       energyRegen: 58.917168
       moveSpeed: 4.567742
       accelerationCap: 2.67725
-      turnSpeed: 77.834335
+      turnSpeed: 187.8927
       weaponRotationSpeed: 90
       maxPeople: 119.53126
       maxGems: 79.6875
@@ -7292,7 +7292,7 @@ MonoBehaviour:
       energyRegen: 43.112206
       moveSpeed: 4.14896
       accelerationCap: 1.33454
-      turnSpeed: 11.4456215
+      turnSpeed: 25.277704
       weaponRotationSpeed: 90
       maxPeople: 396.4133
       maxGems: 225.63242
@@ -7531,7 +7531,7 @@ MonoBehaviour:
       energyRegen: 6.3061247
       moveSpeed: 3.783675
       accelerationCap: 2.52245
-      turnSpeed: 12.612249
+      turnSpeed: 25.224499
       weaponRotationSpeed: 90
       maxPeople: 148.46686
       maxGems: 98.9779
@@ -7662,7 +7662,7 @@ MonoBehaviour:
       energyRegen: 90
       moveSpeed: 6.8
       accelerationCap: 4
-      turnSpeed: 20
+      turnSpeed: 40
       weaponRotationSpeed: 90
       maxPeople: 223.81744
       maxGems: 149.21161
@@ -7798,7 +7798,7 @@ MonoBehaviour:
       energyRegen: 51.88669
       moveSpeed: 4.604601
       accelerationCap: 5.7946763
-      turnSpeed: 83.77338
+      turnSpeed: 194.94675
       weaponRotationSpeed: 90
       maxPeople: 200.85402
       maxGems: 133.90265
@@ -7934,8 +7934,8 @@ MonoBehaviour:
       energyCap: 501.01456
       energyRegen: 74.58155
       moveSpeed: 4.2881794
-      accelerationCap: 4
-      turnSpeed: 9.163104
+      accelerationCap: 6
+      turnSpeed: 22.90776
       weaponRotationSpeed: 90
       maxPeople: 639.6914
       maxGems: 359.79428
@@ -8098,7 +8098,7 @@ MonoBehaviour:
       energyRegen: 151
       moveSpeed: 5.825
       accelerationCap: 14
-      turnSpeed: 142
+      turnSpeed: 320
       weaponRotationSpeed: 90
       maxPeople: 682.6155
       maxGems: 388.41028
@@ -8239,7 +8239,7 @@ MonoBehaviour:
       energyRegen: 58.413826
       moveSpeed: 4.3855786
       accelerationCap: 3.7066667
-      turnSpeed: 48.73333
+      turnSpeed: 112.56665
       weaponRotationSpeed: 90
       maxPeople: 536.67163
       maxGems: 304.34302
@@ -8403,7 +8403,7 @@ MonoBehaviour:
       energyRegen: 51.795
       moveSpeed: 4.4738503
       accelerationCap: 2.318
-      turnSpeed: 63.589996
+      turnSpeed: 153.18
       weaponRotationSpeed: 90
       maxPeople: 268.85004
       maxGems: 179.23334
@@ -8524,7 +8524,7 @@ MonoBehaviour:
       energyRegen: 38.7
       moveSpeed: 4.4375
       accelerationCap: 5.2
-      turnSpeed: 37.4
+      turnSpeed: 80.5
       weaponRotationSpeed: 90
       maxPeople: 188.4468
       maxGems: 125.631195
@@ -8719,7 +8719,7 @@ MonoBehaviour:
       energyRegen: 56.300003
       moveSpeed: 4.28375
       accelerationCap: 2.4
-      turnSpeed: 33.6
+      turnSpeed: 78
       weaponRotationSpeed: 90
       maxPeople: 844.6373
       maxGems: 509.75815
@@ -8876,7 +8876,7 @@ MonoBehaviour:
       energyRegen: 46.949966
       moveSpeed: 3.1279087
       accelerationCap: 3.328464
-      turnSpeed: 27.810135
+      turnSpeed: 61.20417
       weaponRotationSpeed: 90
       maxPeople: 597.4732
       maxGems: 355.99353
@@ -8998,7 +8998,7 @@ MonoBehaviour:
       energyRegen: 61.78513
       moveSpeed: 4.571054
       accelerationCap: 6.5140514
-      turnSpeed: 44.57026
+      turnSpeed: 95.14052
       weaponRotationSpeed: 90
       maxPeople: 386.08414
       maxGems: 214.05618
@@ -9103,7 +9103,7 @@ MonoBehaviour:
       energyRegen: 11.465806
       moveSpeed: 2.1231487
       accelerationCap: 2.644696
-      turnSpeed: 22.931612
+      turnSpeed: 50.71729
       weaponRotationSpeed: 90
       maxPeople: 117.222275
       maxGems: 78.148186
@@ -9242,7 +9242,7 @@ MonoBehaviour:
       energyRegen: 111.01148
       moveSpeed: 4.390012
       accelerationCap: 2.217472
-      turnSpeed: 51.69012
+      turnSpeed: 123.68164
       weaponRotationSpeed: 90
       maxPeople: 527.4634
       maxGems: 295.93924
@@ -9355,7 +9355,7 @@ MonoBehaviour:
       energyRegen: 92.837585
       moveSpeed: 4.0926285
       accelerationCap: 3.328636
-      turnSpeed: 63.071545
+      turnSpeed: 149.35728
       weaponRotationSpeed: 90
       maxPeople: 299.54718
       maxGems: 166.36482
@@ -9505,7 +9505,7 @@ MonoBehaviour:
       energyRegen: 94.1971
       moveSpeed: 4.023801
       accelerationCap: 1.330584
-      turnSpeed: 60.500874
+      turnSpeed: 147.92572
       weaponRotationSpeed: 90
       maxPeople: 425.26028
       maxGems: 250.17354
@@ -9622,7 +9622,7 @@ MonoBehaviour:
       energyRegen: 72.243744
       moveSpeed: 5.064058
       accelerationCap: 5.815264
-      turnSpeed: 62.056778
+      turnSpeed: 140.60379
       weaponRotationSpeed: 90
       maxPeople: 328.9922
       maxGems: 185.99477
@@ -9720,7 +9720,7 @@ MonoBehaviour:
       energyRegen: 74.08573
       moveSpeed: 5.64759
       accelerationCap: 2.157796
-      turnSpeed: 40.31149
+      turnSpeed: 95.38423
       weaponRotationSpeed: 90
       maxPeople: 293.04956
       maxGems: 162.03302
@@ -9824,8 +9824,8 @@ MonoBehaviour:
       energyCap: 427.92313
       energyRegen: 69.96748
       moveSpeed: 4.297345
-      accelerationCap: 3.996748
-      turnSpeed: 40.607918
+      accelerationCap: 5.995122
+      turnSpeed: 101.5198
       weaponRotationSpeed: 90
       maxPeople: 500.53815
       maxGems: 267.02545
@@ -9976,7 +9976,7 @@ MonoBehaviour:
       energyRegen: 101.31049
       moveSpeed: 5.040017
       accelerationCap: 5.05477
-      turnSpeed: 112.21536
+      turnSpeed: 267.90146
       weaponRotationSpeed: 90
       maxPeople: 422.97003
       maxGems: 256.71362
@@ -10079,8 +10079,8 @@ MonoBehaviour:
       energyCap: 477.0173
       energyRegen: 73.745094
       moveSpeed: 4.648613
-      accelerationCap: 4.312852
-      turnSpeed: 20.727245
+      accelerationCap: 6.469278
+      turnSpeed: 51.818115
       weaponRotationSpeed: 90
       maxPeople: 418.0227
       maxGems: 233.67523
@@ -10212,7 +10212,7 @@ MonoBehaviour:
       energyRegen: 49.325436
       moveSpeed: 3.3405538
       accelerationCap: 2
-      turnSpeed: 33.24079
+      turnSpeed: 78.10198
       weaponRotationSpeed: 90
       maxPeople: 383.52908
       maxGems: 222.35272
@@ -10370,7 +10370,7 @@ MonoBehaviour:
       energyRegen: 114.14938
       moveSpeed: 5.057361
       accelerationCap: 4.888356
-      turnSpeed: 71.20021
+      turnSpeed: 165.77965
       weaponRotationSpeed: 90
       maxPeople: 640.2061
       maxGems: 372.5372
@@ -10485,8 +10485,8 @@ MonoBehaviour:
       energyCap: 567.1903
       energyRegen: 87.04555
       moveSpeed: 4.573455
-      accelerationCap: 7.051736
-      turnSpeed: 29.38652
+      accelerationCap: 10.577604
+      turnSpeed: 73.4663
       weaponRotationSpeed: 90
       maxPeople: 278.1553
       maxGems: 162.04092
@@ -10630,7 +10630,7 @@ MonoBehaviour:
       energyRegen: 70.79805
       moveSpeed: 4.5227356
       accelerationCap: 2
-      turnSpeed: 77.79754
+      turnSpeed: 189.49385
       weaponRotationSpeed: 90
       maxPeople: 492.3598
       maxGems: 294.9065
@@ -10748,7 +10748,7 @@ MonoBehaviour:
       energyRegen: 81.41978
       moveSpeed: 4.5342965
       accelerationCap: 3.01295
-      turnSpeed: 35.95803
+      turnSpeed: 82.3627
       weaponRotationSpeed: 90
       maxPeople: 254.49768
       maxGems: 153.88695
@@ -10910,7 +10910,7 @@ MonoBehaviour:
       energyRegen: 162.65315
       moveSpeed: 6.370346
       accelerationCap: 5.3746643
-      turnSpeed: 88.527466
+      turnSpeed: 207.88203
       weaponRotationSpeed: 90
       maxPeople: 568.4483
       maxGems: 331.22733
@@ -11029,7 +11029,7 @@ MonoBehaviour:
       energyRegen: 83.6676
       moveSpeed: 5.392086
       accelerationCap: 7.266758
-      turnSpeed: 77.33519
+      turnSpeed: 175.17111
       weaponRotationSpeed: 90
       maxPeople: 370.5058
       maxGems: 213.67049
@@ -11171,7 +11171,7 @@ MonoBehaviour:
       energyRegen: 82.72615
       moveSpeed: 5.3807845
       accelerationCap: 4.712748
-      turnSpeed: 71.01465
+      turnSpeed: 165.75473
       weaponRotationSpeed: 90
       maxPeople: 388.3973
       maxGems: 230.16815
@@ -11298,7 +11298,7 @@ MonoBehaviour:
       energyRegen: 165.33202
       moveSpeed: 5.375267
       accelerationCap: 3.209392
-      turnSpeed: 85.36056
+      turnSpeed: 205.37793
       weaponRotationSpeed: 90
       maxPeople: 623.4617
       maxGems: 338.93048
@@ -11397,7 +11397,7 @@ MonoBehaviour:
       energyRegen: 63.70997
       moveSpeed: 4.1166787
       accelerationCap: 4
-      turnSpeed: 52
+      turnSpeed: 120
       weaponRotationSpeed: 0
       maxPeople: 224.63606
       maxGems: 122.49142
@@ -11538,7 +11538,7 @@ MonoBehaviour:
       energyRegen: 108.29522
       moveSpeed: 5.439243
       accelerationCap: 2.7353
-      turnSpeed: 57.6765
+      turnSpeed: 137.353
       weaponRotationSpeed: 90
       maxPeople: 810.8091
       maxGems: 448.41287
@@ -11664,7 +11664,7 @@ MonoBehaviour:
       energyRegen: 59.069427
       moveSpeed: 3.440226
       accelerationCap: 2
-      turnSpeed: 57.864883
+      turnSpeed: 139.66223
       weaponRotationSpeed: 90
       maxPeople: 358.73608
       maxGems: 211.89143
@@ -11825,7 +11825,7 @@ MonoBehaviour:
       energyRegen: 86
       moveSpeed: 4.675
       accelerationCap: 4
-      turnSpeed: 92
+      turnSpeed: 220
       weaponRotationSpeed: 90
       maxPeople: 764.9372
       maxGems: 443.29153
@@ -11914,8 +11914,8 @@ MonoBehaviour:
       energyCap: 403.4292
       energyRegen: 79
       moveSpeed: 4.3454494
-      accelerationCap: 4
-      turnSpeed: 34.3596
+      accelerationCap: 6
+      turnSpeed: 85.899
       weaponRotationSpeed: 0
       maxPeople: 478.2993
       maxGems: 252.19952
@@ -12039,7 +12039,7 @@ MonoBehaviour:
       energyRegen: 65.46313
       moveSpeed: 4.2673907
       accelerationCap: 1.889104
-      turnSpeed: 47.343517
+      turnSpeed: 113.63603
       weaponRotationSpeed: 90
       maxPeople: 319.306
       maxGems: 181.07542
@@ -12148,8 +12148,8 @@ MonoBehaviour:
       energyCap: 435.73544
       energyRegen: 67
       moveSpeed: 4.35
-      accelerationCap: 4
-      turnSpeed: 44
+      accelerationCap: 6
+      turnSpeed: 110
       weaponRotationSpeed: 0
       maxPeople: 362.88254
       maxGems: 208.58835
@@ -12287,8 +12287,8 @@ MonoBehaviour:
       energyCap: 840.4007
       energyRegen: 125.58194
       moveSpeed: 4.820334
-      accelerationCap: 8
-      turnSpeed: 63.551407
+      accelerationCap: 12
+      turnSpeed: 158.87851
       weaponRotationSpeed: 90
       maxPeople: 669.12024
       maxGems: 379.4137
@@ -12424,7 +12424,7 @@ MonoBehaviour:
       energyRegen: 77.60839
       moveSpeed: 5.08995
       accelerationCap: 1.37483
-      turnSpeed: 53.277298
+      turnSpeed: 129.75618
       weaponRotationSpeed: 90
       maxPeople: 387.7129
       maxGems: 225.14182
@@ -12544,7 +12544,7 @@ MonoBehaviour:
       energyRegen: 124.49939
       moveSpeed: 8.223969
       accelerationCap: 2.879228
-      turnSpeed: 39.401894
+      turnSpeed: 91.30669
       weaponRotationSpeed: 90
       maxPeople: 557.73224
       maxGems: 305.1548
@@ -12681,8 +12681,8 @@ MonoBehaviour:
       energyCap: 830.44275
       energyRegen: 111.74042
       moveSpeed: 7.9185834
-      accelerationCap: 7.3773265
-      turnSpeed: 47.289497
+      accelerationCap: 11.0659895
+      turnSpeed: 118.22375
       weaponRotationSpeed: 90
       maxPeople: 647.8782
       maxGems: 374.2141
@@ -12772,7 +12772,7 @@ MonoBehaviour:
       energyRegen: 24.127485
       moveSpeed: 3.970403
       accelerationCap: 2.5805
-      turnSpeed: 60.13577
+      turnSpeed: 143.88815
       weaponRotationSpeed: 90
       maxPeople: 241.84682
       maxGems: 127.897865
@@ -12884,8 +12884,8 @@ MonoBehaviour:
       energyCap: 369.47675
       energyRegen: 53.103237
       moveSpeed: 3.2932882
-      accelerationCap: 3.009896
-      turnSpeed: 48.964584
+      accelerationCap: 4.514844
+      turnSpeed: 122.41147
       weaponRotationSpeed: 90
       maxPeople: 322.18753
       maxGems: 181.45837
@@ -13090,7 +13090,7 @@ MonoBehaviour:
       energyRegen: 181.9592
       moveSpeed: 6.178262
       accelerationCap: 5.187702
-      turnSpeed: 142.89323
+      turnSpeed: 344.26382
       weaponRotationSpeed: 90
       maxPeople: 942.9021
       maxGems: 561.9344
@@ -13235,7 +13235,7 @@ MonoBehaviour:
       energyRegen: 165.45302
       moveSpeed: 5.335486
       accelerationCap: 4.685394
-      turnSpeed: 79.03949
+      turnSpeed: 185.88525
       weaponRotationSpeed: 90
       maxPeople: 867.6757
       maxGems: 472.3626
@@ -13419,7 +13419,7 @@ MonoBehaviour:
       energyRegen: 149.20134
       moveSpeed: 5.347627
       accelerationCap: 2
-      turnSpeed: 118.259995
+      turnSpeed: 290.65002
       weaponRotationSpeed: 90
       maxPeople: 1103.0878
       maxGems: 628.85535
@@ -13561,7 +13561,7 @@ MonoBehaviour:
       energyRegen: 53
       moveSpeed: 4.33
       accelerationCap: 2
-      turnSpeed: 30
+      turnSpeed: 70
       weaponRotationSpeed: 90
       maxPeople: 474.8119
       maxGems: 283.20792
@@ -13700,7 +13700,7 @@ MonoBehaviour:
       energyRegen: 104
       moveSpeed: 4.9875
       accelerationCap: 4
-      turnSpeed: 108
+      turnSpeed: 260
       weaponRotationSpeed: 90
       maxPeople: 426.242
       maxGems: 250.828
@@ -13840,7 +13840,7 @@ MonoBehaviour:
       energyRegen: 101.65411
       moveSpeed: 5.627167
       accelerationCap: 1.8
-      turnSpeed: 99.34775
+      turnSpeed: 243.86937
       weaponRotationSpeed: 90
       maxPeople: 635.9837
       maxGems: 357.32242
@@ -13983,7 +13983,7 @@ MonoBehaviour:
       energyRegen: 72.65704
       moveSpeed: 4.6247115
       accelerationCap: 6.662818
-      turnSpeed: 65.31409
+      turnSpeed: 146.62817
       weaponRotationSpeed: 90
       maxPeople: 572.4517
       maxGems: 314.9678
@@ -14122,7 +14122,7 @@ MonoBehaviour:
       energyRegen: 67.487335
       moveSpeed: 4.6246204
       accelerationCap: 2.194936
-      turnSpeed: 62.974678
+      turnSpeed: 151.94937
       weaponRotationSpeed: 90
       maxPeople: 237.14552
       maxGems: 158.09702
@@ -14257,7 +14257,7 @@ MonoBehaviour:
       energyRegen: 68
       moveSpeed: 4.566524
       accelerationCap: 4
-      turnSpeed: 49.2192
+      turnSpeed: 113.048004
       weaponRotationSpeed: 90
       maxPeople: 590.6641
       maxGems: 353.776
@@ -14371,7 +14371,7 @@ MonoBehaviour:
       energyRegen: 32.46113
       moveSpeed: 3.7726192
       accelerationCap: 1.920828
-      turnSpeed: 47.308098
+      turnSpeed: 113.468185
       weaponRotationSpeed: 90
       maxPeople: 141.02025
       maxGems: 94.0135
@@ -14522,7 +14522,7 @@ MonoBehaviour:
       energyRegen: 123.29788
       moveSpeed: 5.037717
       accelerationCap: 2.804332
-      turnSpeed: 76.595764
+      turnSpeed: 184.47856
       weaponRotationSpeed: 90
       maxPeople: 470.13
       maxGems: 280.0867
@@ -14659,7 +14659,7 @@ MonoBehaviour:
       energyRegen: 89.81947
       moveSpeed: 4.901678
       accelerationCap: 6.5
-      turnSpeed: 105.149414
+      turnSpeed: 246.62352
       weaponRotationSpeed: 90
       maxPeople: 447.2771
       maxGems: 259.5417
@@ -14751,8 +14751,8 @@ MonoBehaviour:
       energyCap: 322.36255
       energyRegen: 53.01761
       moveSpeed: 4.2745967
-      accelerationCap: 4
-      turnSpeed: 28.928505
+      accelerationCap: 6
+      turnSpeed: 72.32126
       weaponRotationSpeed: 0
       maxPeople: 202.2286
       maxGems: 114.81906
@@ -14853,7 +14853,7 @@ MonoBehaviour:
       energyRegen: 49.60457
       moveSpeed: 5.3982096
       accelerationCap: 1.412404
-      turnSpeed: 37.209137
+      turnSpeed: 89.49183
       weaponRotationSpeed: 90
       maxPeople: 295.73346
       maxGems: 163.8223
@@ -14998,7 +14998,7 @@ MonoBehaviour:
       energyRegen: 127.39197
       moveSpeed: 5.224417
       accelerationCap: 5.038836
-      turnSpeed: 110.02164
+      turnSpeed: 262.457
       weaponRotationSpeed: 90
       maxPeople: 426.54126
       maxGems: 251.02757
@@ -15137,7 +15137,7 @@ MonoBehaviour:
       energyRegen: 91.244995
       moveSpeed: 4.6660285
       accelerationCap: 4
-      turnSpeed: 77.8294
+      turnSpeed: 184.5735
       weaponRotationSpeed: 90
       maxPeople: 694.4369
       maxGems: 384.6359
@@ -15280,8 +15280,8 @@ MonoBehaviour:
       energyCap: 789.3686
       energyRegen: 95.20291
       moveSpeed: 5.6365356
-      accelerationCap: 5
-      turnSpeed: 148.28174
+      accelerationCap: 7.5
+      turnSpeed: 370.70435
       weaponRotationSpeed: 90
       maxPeople: 599.30493
       maxGems: 366.2035
@@ -15399,7 +15399,7 @@ MonoBehaviour:
       energyRegen: 82.17598
       moveSpeed: 4.494454
       accelerationCap: 1.472782
-      turnSpeed: 58.476162
+      turnSpeed: 142.50845
       weaponRotationSpeed: 90
       maxPeople: 443.80905
       maxGems: 240.16962
@@ -15532,7 +15532,7 @@ MonoBehaviour:
       energyRegen: 96.33081
       moveSpeed: 5.9892926
       accelerationCap: 1.96973
-      turnSpeed: 56.08992
+      turnSpeed: 135.30048
       weaponRotationSpeed: 90
       maxPeople: 503.6962
       maxGems: 280.09442
@@ -15640,7 +15640,7 @@ MonoBehaviour:
       energyRegen: 78.24257
       moveSpeed: 4.9246974
       accelerationCap: 2.3483
-      turnSpeed: 104.221535
+      turnSpeed: 254.68309
       weaponRotationSpeed: 0
       maxPeople: 300.09042
       maxGems: 166.72696
@@ -15834,7 +15834,7 @@ MonoBehaviour:
     energyRegen: 3
     moveSpeed: 0.5
     accelerationCap: 0
-    turnSpeed: 6
+    turnSpeed: 15
     weaponRotationSpeed: 0
     maxPeople: 6
     maxGems: 4
@@ -15849,7 +15849,7 @@ MonoBehaviour:
     energyCap: 100
     energyRegen: 20
     moveSpeed: 4
-    accelerationCap: 2
+    accelerationCap: 3
     turnSpeed: 0
     weaponRotationSpeed: 0
     maxPeople: 0
@@ -15866,7 +15866,7 @@ MonoBehaviour:
     energyRegen: 5
     moveSpeed: 3
     accelerationCap: 2
-    turnSpeed: 10
+    turnSpeed: 20
     weaponRotationSpeed: 0
     maxPeople: 0
     maxGems: 0
@@ -15882,7 +15882,7 @@ MonoBehaviour:
     energyRegen: 0
     moveSpeed: 0.5
     accelerationCap: 0
-    turnSpeed: 20
+    turnSpeed: 50
     weaponRotationSpeed: 0
     maxPeople: 0
     maxGems: 0

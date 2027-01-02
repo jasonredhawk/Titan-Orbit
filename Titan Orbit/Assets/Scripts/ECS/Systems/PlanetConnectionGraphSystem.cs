@@ -17,8 +17,8 @@ namespace TitanOrbit.ECS
     /// Publishes topology to ECS buffers on <see cref="PlanetConnectionGraphTag"/> and to the
     /// <b>server</b> side of <see cref="PlanetConnectionGraphCache"/> (never the client lists —
     /// host would race and wipe TerritoryTeam / flicker triangles).
-    /// Applies a flat +15% troop-cap bonus per incident edge onto <see cref="PlanetGrowthState"/>,
-    /// including lone edges (four links = +60% of base, not scaled by level). A capture repacks every planet,
+    /// Applies a flat +20% troop-cap bonus per incident edge onto <see cref="PlanetGrowthState"/>,
+    /// including lone edges (four links = +80% of base, not scaled by level). A capture repacks every planet,
     /// and a world that was already full moves its crew to the new CAP + LINK total.
     /// World: ServerSimulation.
     /// </summary>
@@ -333,7 +333,7 @@ namespace TitanOrbit.ECS
         /// <summary>Troops on it after the change.</summary>
         public int Population;
 
-        /// <summary>New link bonus (0.15 × links).</summary>
+        /// <summary>New link bonus (0.20 × links).</summary>
         public float BonusFraction;
 
         /// <summary>Troops that left because the limit shrank, or 0.</summary>

@@ -95,15 +95,15 @@ MonoBehaviour:
       fireRate: 3
       fireRatePerExtraLevel: 0
       rammingPower: 5
-      rammingPowerPerExtraLevel: 0.5
+      rammingPowerPerExtraLevel: 1
       healthCap: 6.3
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 18
-      energyCapPerExtraLevel: 9
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 28
+      energyCapPerExtraLevel: 11
+      energyRegen: 2
+      energyRegenPerExtraLevel: 1
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -343,8 +343,8 @@ MonoBehaviour:
       extraSpeedPercentPerExtraLevel: 0
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
-      turnSpeed: 30
-      turnSpeedPerExtraLevel: 2
+      turnSpeed: 50
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -392,7 +392,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: HyperFalcon_Support
     displayName: Support
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -422,14 +422,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: d180af74a06c6fc4990a9e6a64000255, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: d180af74a06c6fc4990a9e6a64000255, type: 3}
@@ -497,8 +497,8 @@ MonoBehaviour:
       extraSpeedPercentPerExtraLevel: 0
       extraSpeedEnergyDrain: 0
       extraSpeedEnergyDrainPerExtraLevel: 0
-      turnSpeed: 30
-      turnSpeedPerExtraLevel: 2
+      turnSpeed: 50
+      turnSpeedPerExtraLevel: 2.5
       maxGems: 0
       maxGemsPerExtraLevel: 0
       tractorBeamDistance: 0
@@ -546,7 +546,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: HyperFalcon_Tracks
     displayName: Tracks
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -576,14 +576,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: c6576291b33a8b844a4c0580f08284ec, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: c6576291b33a8b844a4c0580f08284ec, type: 3}
@@ -623,7 +623,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: HyperFalcon_Vents
     displayName: Vents
-    statCategories: 01000000
+    statCategories: 0100000004000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -653,14 +653,14 @@ MonoBehaviour:
       extraSpeedEnergyDrainPerExtraLevel: 0
       turnSpeed: 0
       turnSpeedPerExtraLevel: 0
-      maxGems: 0
-      maxGemsPerExtraLevel: 0
+      maxGems: 6
+      maxGemsPerExtraLevel: 3
       tractorBeamDistance: 0
       tractorBeamDistancePerExtraLevel: 0
       tractorBeamPower: 0
       tractorBeamPowerPerExtraLevel: 0
-      maxPeople: 0
-      maxPeoplePerExtraLevel: 0
+      maxPeople: 5
+      maxPeoplePerExtraLevel: 1
     bulletPrefabIndex: -1
     menuPreviewSprite: {fileID: 21300000, guid: 74922e03d804f2f4887df43b1b66033e, type: 3}
     theatricalMenuPreviewSprite: {fileID: 21300000, guid: 74922e03d804f2f4887df43b1b66033e, type: 3}
@@ -700,7 +700,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: HyperFalcon_Wing_1
     displayName: Wing 1
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -716,10 +716,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 6.3
       healthRegen: 0.22500002
       healthRegenPerExtraLevel: 0.225
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 3
+      energyCapPerExtraLevel: 1
+      energyRegen: 1
+      energyRegenPerExtraLevel: 0.5
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -777,7 +777,7 @@ MonoBehaviour:
     propulsionVfxScale: 1
   - componentId: HyperFalcon_Wing_2
     displayName: Wing 2
-    statCategories: 0100000004000000
+    statCategories: 010000000400000002000000
     stats:
       firePower: 0
       firePowerPerExtraLevel: 0
@@ -793,10 +793,10 @@ MonoBehaviour:
       healthCapPerExtraLevel: 8.1
       healthRegen: 0.28928575
       healthRegenPerExtraLevel: 0.28928572
-      energyCap: 0
-      energyCapPerExtraLevel: 0
-      energyRegen: 0
-      energyRegenPerExtraLevel: 0
+      energyCap: 4
+      energyCapPerExtraLevel: 1.5
+      energyRegen: 1.5
+      energyRegenPerExtraLevel: 0.55
       moveSpeed: 0
       moveSpeedPerExtraLevel: 0
       accelerationCap: 0
@@ -1054,85 +1054,6 @@ MonoBehaviour:
     chassisId: HyperFalcon_39
     shipName: Hyper Falcon 40
   upgradeTree:
-  - chassisId: HyperFalcon_16
-    upgradeTreeShipName: Hyper Falcon 16
-    prefab: {fileID: 3291292398803739974, guid: f30e9f35a225a7246bfa1433ee328e82, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 37e55dc98152ace4a8c1c4050b66259f, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ef743b6d0bfcf7c4d8329fb2fb1bc2db, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 90b62fa4523479841bc41ac2bac2b581, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 83ff29d3623b65b498f7eb5f373d65c2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 37e55dc98152ace4a8c1c4050b66259f, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: ef743b6d0bfcf7c4d8329fb2fb1bc2db, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 90b62fa4523479841bc41ac2bac2b581, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 83ff29d3623b65b498f7eb5f373d65c2, type: 3}
-    minHomePlanetLevel: 1
-    powerScore: 286.6056
-    powerScoreAtMaxLevel: 389.25052
-    powerScoreBreakdown:
-      offense: 93.5
-      defense: 44.362106
-      energy: 57
-      mobility: 54.690002
-      capacity: 105.69348
-      firePower: 7.5
-      bulletSpeed: 25
-      fireRate: 6
-      sustainedDps: 11.25
-      rammingPower: 11
-      healthCap: 42.57331
-      healthRegen: 1.7887944
-      energyCap: 54
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 34
-      gemCap: 69.52258
-      peopleCap: 36.1709
-    powerScoreBreakdownAtShipLevel:
-      offense: 93.5
-      defense: 44.362106
-      energy: 57
-      mobility: 54.690002
-      capacity: 105.69348
-      firePower: 7.5
-      bulletSpeed: 25
-      fireRate: 6
-      sustainedDps: 11.25
-      rammingPower: 11
-      healthCap: 42.57331
-      healthRegen: 1.7887944
-      energyCap: 54
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 34
-      gemCap: 69.52258
-      peopleCap: 36.1709
-    lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_14
     upgradeTreeShipName: Hyper Falcon 14
     prefab: {fileID: 6431040843001023359, guid: b467109ddd3d9824eb2be5d19469da5f, type: 3}
@@ -1170,47 +1091,284 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: 5ba981744064e4f45b6d870095b9ca14, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 346.60263
-    powerScoreAtMaxLevel: 684.8421
+    minHomePlanetLevel: 1
+    powerScore: 385.27747
+    powerScoreAtMaxLevel: 510.26382
     powerScoreBreakdown:
-      offense: 107
+      offense: 105.451996
       defense: 37.651352
-      energy: 135.5497
-      mobility: 21.512323
+      energy: 162.46742
+      mobility: 20.245037
       capacity: 107.53998
       firePower: 15
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 12
       sustainedDps: 33.75
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 36.133152
       healthRegen: 1.5181996
-      energyCap: 129.6462
-      energyRegen: 5.903508
-      moveSpeed: 4.752324
+      energyCap: 149.75282
+      energyRegen: 12.714598
+      moveSpeed: 3.4850376
       turnSpeed: 14
       gemCap: 67.95179
       peopleCap: 39.588184
     powerScoreBreakdownAtShipLevel:
-      offense: 116
-      defense: 62.054867
-      energy: 176.46928
-      mobility: 21.541842
-      capacity: 147.29129
-      firePower: 18
-      bulletSpeed: 26
+      offense: 105.451996
+      defense: 37.651352
+      energy: 162.46742
+      mobility: 20.245037
+      capacity: 107.53998
+      firePower: 15
+      bulletSpeed: 28.7
       fireRate: 12
-      sustainedDps: 40.5
+      sustainedDps: 33.75
       rammingPower: 12
-      healthCap: 59.552654
-      healthRegen: 2.5022123
-      energyCap: 169.58186
-      energyRegen: 6.887426
-      moveSpeed: 4.7818418
+      healthCap: 36.133152
+      healthRegen: 1.5181996
+      energyCap: 149.75282
+      energyRegen: 12.714598
+      moveSpeed: 3.4850376
       turnSpeed: 14
-      gemCap: 98.802864
-      peopleCap: 48.48843
+      gemCap: 67.95179
+      peopleCap: 39.588184
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_16
+    upgradeTreeShipName: Hyper Falcon 16
+    prefab: {fileID: 3291292398803739974, guid: f30e9f35a225a7246bfa1433ee328e82, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 37e55dc98152ace4a8c1c4050b66259f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ef743b6d0bfcf7c4d8329fb2fb1bc2db, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 90b62fa4523479841bc41ac2bac2b581, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 83ff29d3623b65b498f7eb5f373d65c2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 38a6c1df1c6a7dd458086f50c944c3f5, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 37e55dc98152ace4a8c1c4050b66259f, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: ef743b6d0bfcf7c4d8329fb2fb1bc2db, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 90b62fa4523479841bc41ac2bac2b581, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 83ff29d3623b65b498f7eb5f373d65c2, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 340.73895
+    powerScoreAtMaxLevel: 689.7887
+    powerScoreBreakdown:
+      offense: 91.951996
+      defense: 44.362106
+      energy: 80.46809
+      mobility: 72.81
+      capacity: 113.03874
+      firePower: 7.5
+      bulletSpeed: 28.7
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 12
+      healthCap: 42.57331
+      healthRegen: 1.7887944
+      energyCap: 73.98304
+      energyRegen: 6.4850497
+      moveSpeed: 7.92
+      turnSpeed: 55
+      gemCap: 74.1617
+      peopleCap: 38.87705
+    powerScoreBreakdownAtShipLevel:
+      offense: 100.032
+      defense: 75.67582
+      energy: 108.16699
+      mobility: 78.5
+      capacity: 161.2127
+      firePower: 9
+      bulletSpeed: 29.848
+      fireRate: 6
+      sustainedDps: 13.5
+      rammingPower: 14
+      healthCap: 72.624374
+      healthRegen: 3.051444
+      energyCap: 98.53072
+      energyRegen: 9.636266
+      moveSpeed: 7.92
+      turnSpeed: 60
+      gemCap: 112.26234
+      peopleCap: 48.950375
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_26
+    upgradeTreeShipName: Hyper Falcon 27
+    prefab: {fileID: 4026155475119613285, guid: 0f6f6d7657a46524fa07f4e0bd37bab8, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 83a36beb524b7c9498d092d180465ec0, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a613e5e214f5e394fb435b39f9bf36bb, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: ef06ed535d2b1e842b78baadbadc5c34, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4f82155da4c54d34794c116929a7dbb2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 83a36beb524b7c9498d092d180465ec0, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: a613e5e214f5e394fb435b39f9bf36bb, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: ef06ed535d2b1e842b78baadbadc5c34, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 4f82155da4c54d34794c116929a7dbb2, type: 3}
+    minHomePlanetLevel: 2
+    powerScore: 416.44913
+    powerScoreAtMaxLevel: 877.4265
+    powerScoreBreakdown:
+      offense: 91.951996
+      defense: 58.60266
+      energy: 118.64939
+      mobility: 65.95382
+      capacity: 142.83824
+      firePower: 7.5
+      bulletSpeed: 28.7
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 12
+      healthCap: 56.23965
+      healthRegen: 2.3630104
+      energyCap: 103.5155
+      energyRegen: 15.133885
+      moveSpeed: 3.9088168
+      turnSpeed: 52.5
+      gemCap: 93.160995
+      peopleCap: 49.67725
+    powerScoreBreakdownAtShipLevel:
+      offense: 100.032
+      defense: 101.3911
+      energy: 158.0345
+      mobility: 68.84708
+      capacity: 207.61224
+      firePower: 9
+      bulletSpeed: 29.848
+      fireRate: 6
+      sustainedDps: 13.5
+      rammingPower: 14
+      healthCap: 97.30275
+      healthRegen: 4.088351
+      energyCap: 137.2895
+      energyRegen: 20.744995
+      moveSpeed: 3.9570744
+      turnSpeed: 55
+      gemCap: 143.7415
+      peopleCap: 63.87075
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_28
+    upgradeTreeShipName: Hyper Falcon 29
+    prefab: {fileID: 6669698113847076527, guid: 54791535a2946204c842caf310e8443b, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a2f5f8c1379a2794f825db5bce3175bf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 1531bf2402cc852448229a18c5532184, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: e4286b0ec1796d046bf0ea7a76209a62, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: db9b98f8fd008d64dad50a3dd894ad76, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: a2f5f8c1379a2794f825db5bce3175bf, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 1531bf2402cc852448229a18c5532184, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: e4286b0ec1796d046bf0ea7a76209a62, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: db9b98f8fd008d64dad50a3dd894ad76, type: 3}
+    minHomePlanetLevel: 3
+    powerScore: 297.32706
+    powerScoreAtMaxLevel: 797.1225
+    powerScoreBreakdown:
+      offense: 83.432175
+      defense: 31.614613
+      energy: 93.32251
+      mobility: 58.53654
+      capacity: 84.77042
+      firePower: 6.89202
+      bulletSpeed: 26.280401
+      fireRate: 5.513616
+      sustainedDps: 11.25
+      rammingPower: 10.054464
+      healthCap: 30.33983
+      healthRegen: 1.2747827
+      energyCap: 83.1082
+      energyRegen: 10.214309
+      moveSpeed: 2.4020221
+      turnSpeed: 47.687115
+      gemCap: 54.481384
+      peopleCap: 30.289032
+    powerScoreBreakdownAtShipLevel:
+      offense: 97.771805
+      defense: 76.73631
+      energy: 155.26413
+      mobility: 74.776535
+      capacity: 155.54608
+      firePower: 9.6488285
+      bulletSpeed: 28.204157
+      fireRate: 5.513616
+      sustainedDps: 15.75
+      rammingPower: 13.405952
+      healthCap: 73.642105
+      healthRegen: 3.0942059
+      energyCap: 137.25858
+      energyRegen: 18.005547
+      moveSpeed: 2.4613311
+      turnSpeed: 61.905647
+      gemCap: 110.39979
+      peopleCap: 45.146294
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_22
     upgradeTreeShipName: Hyper Falcon 23
@@ -1249,47 +1407,47 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: c39f9c776f27b9143ba6a9c2175541d7, type: 3}
-    minHomePlanetLevel: 2
-    powerScore: 311.76172
-    powerScoreAtMaxLevel: 646.514
+    minHomePlanetLevel: 3
+    powerScore: 376.35132
+    powerScoreAtMaxLevel: 1025.9204
     powerScoreBreakdown:
-      offense: 93.5
+      offense: 91.951996
       defense: 48.63725
-      energy: 87
-      mobility: 37.7775
-      capacity: 109.514465
+      energy: 114.43559
+      mobility: 52.2315
+      capacity: 128.51447
       firePower: 7.5
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 6
       sustainedDps: 11.25
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 46.67607
       healthRegen: 1.9611795
-      energyCap: 80
-      energyRegen: 7
-      moveSpeed: 4.8600006
-      turnSpeed: 25.5
-      gemCap: 70.15526
-      peopleCap: 39.35921
+      energyCap: 100.35921
+      energyRegen: 14.076382
+      moveSpeed: 3.5640001
+      turnSpeed: 41.25
+      gemCap: 82.15526
+      peopleCap: 46.35921
     powerScoreBreakdownAtShipLevel:
-      offense: 101
-      defense: 81.73021
-      energy: 115
-      mobility: 41.355
-      capacity: 153.02893
-      firePower: 9
-      bulletSpeed: 26
+      offense: 108.112
+      defense: 114.82318
+      energy: 189.28677
+      mobility: 60.8545
+      capacity: 231.5434
+      firePower: 10.5
+      bulletSpeed: 30.996
       fireRate: 6
-      sustainedDps: 13.5
-      rammingPower: 12
-      healthCap: 78.43464
-      healthRegen: 3.2955732
-      energyCap: 106
-      energyRegen: 9
-      moveSpeed: 4.9200006
-      turnSpeed: 28.5
-      gemCap: 104.31052
-      peopleCap: 48.718422
+      sustainedDps: 15.75
+      rammingPower: 16
+      healthCap: 110.193214
+      healthRegen: 4.6299667
+      energyCap: 165.07764
+      energyRegen: 24.20914
+      moveSpeed: 3.6519997
+      turnSpeed: 48.75
+      gemCap: 162.46577
+      peopleCap: 69.07763
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_17
     upgradeTreeShipName: Hyper Falcon 17
@@ -1329,125 +1487,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: fd11f932d86c1a748b5bcbe9a39dc723, type: 3}
     minHomePlanetLevel: 3
-    powerScore: 338.0057
-    powerScoreAtMaxLevel: 846.36414
+    powerScore: 404.43832
+    powerScoreAtMaxLevel: 987.8234
     powerScoreBreakdown:
-      offense: 106.93822
+      offense: 105.39021
       defense: 35.20015
-      energy: 136
-      mobility: 37.617367
-      capacity: 89.326385
+      energy: 159.10745
+      mobility: 52.017105
+      capacity: 106.60603
       firePower: 13.926685
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 13.011532
       sustainedDps: 33.75
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 33.78079
       healthRegen: 1.4193609
-      energyCap: 130
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 25.39919
-      gemCap: 54.884254
-      peopleCap: 34.442127
+      energyCap: 147.32764
+      energyRegen: 11.779812
+      moveSpeed: 3.542
+      turnSpeed: 41.08693
+      gemCap: 65.593994
+      peopleCap: 41.012043
     powerScoreBreakdownAtShipLevel:
-      offense: 124.50889
+      offense: 124.12089
       defense: 77.57036
-      energy: 218
-      mobility: 44.684555
-      capacity: 147.06326
+      energy: 253.68544
+      mobility: 60.562366
+      capacity: 176.90224
       firePower: 19.497356
-      bulletSpeed: 27
+      bulletSpeed: 30.996
       fireRate: 13.011532
       sustainedDps: 47.25
-      rammingPower: 13
+      rammingPower: 16
       healthCap: 74.44252
       healthRegen: 3.127837
-      energyCap: 210
-      energyRegen: 8
-      moveSpeed: 4.89
-      turnSpeed: 31.375471
-      gemCap: 99.47376
-      peopleCap: 47.589504
-    lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_26
-    upgradeTreeShipName: Hyper Falcon 27
-    prefab: {fileID: 4026155475119613285, guid: 0f6f6d7657a46524fa07f4e0bd37bab8, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 83a36beb524b7c9498d092d180465ec0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a613e5e214f5e394fb435b39f9bf36bb, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: ef06ed535d2b1e842b78baadbadc5c34, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 4f82155da4c54d34794c116929a7dbb2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 880206ed012ce0f4bae7f55fcc89b77f, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 83a36beb524b7c9498d092d180465ec0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: a613e5e214f5e394fb435b39f9bf36bb, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: ef06ed535d2b1e842b78baadbadc5c34, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 4f82155da4c54d34794c116929a7dbb2, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 336.3756
-    powerScoreAtMaxLevel: 964.7344
-    powerScoreBreakdown:
-      offense: 93.5
-      defense: 58.60266
-      energy: 90.19276
-      mobility: 46.875206
-      capacity: 114
-      firePower: 7.5
-      bulletSpeed: 25
-      fireRate: 6
-      sustainedDps: 11.25
-      rammingPower: 11
-      healthCap: 56.23965
-      healthRegen: 2.3630104
-      energyCap: 82.5155
-      energyRegen: 7.677251
-      moveSpeed: 5.330205
-      turnSpeed: 32
-      gemCap: 74
-      peopleCap: 40
-    powerScoreBreakdownAtShipLevel:
-      offense: 108.5
-      defense: 144.17953
-      energy: 148.12775
-      mobility: 51.696815
-      capacity: 210
-      firePower: 10.5
-      bulletSpeed: 27
-      fireRate: 6
-      sustainedDps: 15.75
-      rammingPower: 13
-      healthCap: 138.36584
-      healthRegen: 5.81369
-      energyCap: 136.06349
-      energyRegen: 12.06425
-      moveSpeed: 5.4618154
-      turnSpeed: 36
-      gemCap: 150
-      peopleCap: 60
+      energyCap: 235.68817
+      energyRegen: 17.997272
+      moveSpeed: 3.5859997
+      turnSpeed: 48.55728
+      gemCap: 119.60299
+      peopleCap: 57.299248
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_12
     upgradeTreeShipName: Hyper Falcon 12
@@ -1486,126 +1565,47 @@ MonoBehaviour:
     - variantName: Purple
       team: 5
       sprite: {fileID: 21300000, guid: af671e0985ee13a43b8053977dea693f, type: 3}
-    minHomePlanetLevel: 3
-    powerScore: 354.08905
-    powerScoreAtMaxLevel: 1062.4789
+    minHomePlanetLevel: 4
+    powerScore: 435.4059
+    powerScoreAtMaxLevel: 1623.8818
     powerScoreBreakdown:
-      offense: 100.25
+      offense: 98.701996
       defense: 61.461273
-      energy: 102.33711
-      mobility: 36.85851
-      capacity: 119.42602
+      energy: 131.66302
+      mobility: 52.657463
+      capacity: 146.17047
       firePower: 11.25
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 9
       sustainedDps: 22.5
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 58.982998
       healthRegen: 2.4782772
-      energyCap: 97.81106
-      energyRegen: 4.5260534
-      moveSpeed: 3.1423743
-      turnSpeed: 25.969824
-      gemCap: 77.94081
-      peopleCap: 41.485207
+      energyCap: 119.674965
+      energyRegen: 11.988054
+      moveSpeed: 2.3044078
+      turnSpeed: 42.606743
+      gemCap: 95.98505
+      peopleCap: 50.18543
     powerScoreBreakdownAtShipLevel:
-      offense: 116.75
-      defense: 153.88026
-      energy: 169.26868
-      mobility: 40.742302
-      capacity: 226.27806
-      firePower: 15.75
-      bulletSpeed: 27
+      offense: 125.192
+      defense: 200.08975
+      energy: 266.32617
+      mobility: 59.66945
+      capacity: 357.1416
+      firePower: 18
+      bulletSpeed: 32.144
       fireRate: 9
-      sustainedDps: 31.5
-      rammingPower: 13
-      healthCap: 147.67542
-      healthRegen: 6.2048492
-      energyCap: 162.15631
-      energyRegen: 7.1123695
-      moveSpeed: 3.2199636
-      turnSpeed: 29.216053
-      gemCap: 161.82245
-      peopleCap: 64.45561
-    lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_28
-    upgradeTreeShipName: Hyper Falcon 29
-    prefab: {fileID: 6669698113847076527, guid: 54791535a2946204c842caf310e8443b, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a2f5f8c1379a2794f825db5bce3175bf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 1531bf2402cc852448229a18c5532184, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: e4286b0ec1796d046bf0ea7a76209a62, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: db9b98f8fd008d64dad50a3dd894ad76, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 4b21a19b068a81c4aa93f80d430c3b2a, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a2f5f8c1379a2794f825db5bce3175bf, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 1531bf2402cc852448229a18c5532184, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: e4286b0ec1796d046bf0ea7a76209a62, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: db9b98f8fd008d64dad50a3dd894ad76, type: 3}
-    minHomePlanetLevel: 4
-    powerScore: 255.70045
-    powerScoreAtMaxLevel: 890.015
-    powerScoreBreakdown:
-      offense: 84.947754
-      defense: 31.614613
-      energy: 71.86348
-      mobility: 41.757008
-      capacity: 84.77042
-      firePower: 6.89202
-      bulletSpeed: 22.892336
-      fireRate: 5.513616
-      sustainedDps: 11.25
-      rammingPower: 9.216593
-      healthCap: 30.33983
-      healthRegen: 1.2747827
-      energyCap: 67.145706
-      energyRegen: 4.717776
-      moveSpeed: 3.2754848
-      turnSpeed: 30.03412
-      gemCap: 54.481384
-      peopleCap: 30.289032
-    powerScoreBreakdownAtShipLevel:
-      offense: 105.13743
-      defense: 99.29715
-      energy: 141.70508
-      mobility: 61.883797
-      capacity: 190.93393
-      firePower: 11.027232
-      bulletSpeed: 25.405952
-      fireRate: 5.513616
-      sustainedDps: 18
-      rammingPower: 11.730208
-      healthCap: 95.293236
-      healthRegen: 4.0039177
-      energyCap: 132.9435
-      energyRegen: 8.761584
-      moveSpeed: 3.396799
-      turnSpeed: 47.09636
-      gemCap: 138.35901
-      peopleCap: 52.57492
+      sustainedDps: 36
+      rammingPower: 18
+      healthCap: 192.02162
+      healthRegen: 8.068135
+      energyCap: 239.78458
+      energyRegen: 26.541605
+      moveSpeed: 2.3897562
+      turnSpeed: 48.69342
+      gemCap: 259.8273
+      peopleCap: 97.3143
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_18
     upgradeTreeShipName: Hyper Falcon 19
@@ -1645,204 +1645,204 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: becda46fc9773534fafc7d4f1e2448b7, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 330.28986
-    powerScoreAtMaxLevel: 1228.0905
+    powerScore: 386.78928
+    powerScoreAtMaxLevel: 1399.7615
     powerScoreBreakdown:
-      offense: 102.15994
+      offense: 101.52092
       defense: 47.713108
-      energy: 93.438095
-      mobility: 33.388657
-      capacity: 124.11321
+      energy: 124.23327
+      mobility: 46.19266
+      capacity: 133.02515
       firePower: 7.7473407
-      bulletSpeed: 26.94815
+      bulletSpeed: 30.936478
       fireRate: 7.026353
       sustainedDps: 11.25
-      rammingPower: 12.8127
+      rammingPower: 14.948151
       healthCap: 45.789192
       healthRegen: 1.9239154
-      energyCap: 87.438095
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 21.99728
-      gemCap: 79.43007
-      peopleCap: 44.683144
+      energyCap: 110.17309
+      energyRegen: 14.060181
+      moveSpeed: 3.542
+      turnSpeed: 36.089287
+      gemCap: 85.058655
+      peopleCap: 47.966484
     powerScoreBreakdownAtShipLevel:
-      offense: 140.35565
+      offense: 144.3997
       defense: 147.5299
-      energy: 193.09525
-      mobility: 38.31462
-      capacity: 290.32584
+      energy: 259.78345
+      mobility: 52.12575
+      capacity: 310.49493
       firePower: 14.31765
-      bulletSpeed: 33.3545
+      bulletSpeed: 38.290966
       fireRate: 7.026353
       sustainedDps: 18
-      rammingPower: 19.21905
+      rammingPower: 27.760849
       healthCap: 141.58112
       healthRegen: 5.948786
-      energyCap: 184.09525
-      energyRegen: 9
-      moveSpeed: 4.92
-      turnSpeed: 26.121769
-      gemCap: 205.65675
-      peopleCap: 84.669075
+      energyCap: 231.00345
+      energyRegen: 28.779995
+      moveSpeed: 3.6079998
+      turnSpeed: 41.2449
+      gemCap: 219.72823
+      peopleCap: 90.766716
     lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_19
-    upgradeTreeShipName: Hyper Falcon 20
-    prefab: {fileID: 5184615716735559179, guid: 5de2350b4bc3f544d881e40ab46c76bf, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
+  - chassisId: HyperFalcon_11
+    upgradeTreeShipName: Hyper Falcon 11
+    prefab: {fileID: 9077878636187395866, guid: 87f60087839a46445a8ed1d801bcee36, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
+      sprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: db5b4e6f14056dd4ab51614d209d10e2, type: 3}
+      sprite: {fileID: 21300000, guid: a2edb2c759c61c64b856796a76b71945, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2de2c6e295f09ce4fbe572392e2589c2, type: 3}
+      sprite: {fileID: 21300000, guid: 9341b46af481f9441b9ae2416336fcea, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: 74c96418a6809094aaaf72a0ecb3c936, type: 3}
+      sprite: {fileID: 21300000, guid: 7ffae2c6de316cc40830927d99c29f3d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 152456564f58c3746805a3bb5d297771, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
+      sprite: {fileID: 21300000, guid: 7db27f705e1f52742acbc61087c07184, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
+      sprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: db5b4e6f14056dd4ab51614d209d10e2, type: 3}
+      sprite: {fileID: 21300000, guid: a2edb2c759c61c64b856796a76b71945, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 2de2c6e295f09ce4fbe572392e2589c2, type: 3}
+      sprite: {fileID: 21300000, guid: 9341b46af481f9441b9ae2416336fcea, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: 74c96418a6809094aaaf72a0ecb3c936, type: 3}
+      sprite: {fileID: 21300000, guid: 7ffae2c6de316cc40830927d99c29f3d, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 152456564f58c3746805a3bb5d297771, type: 3}
+      sprite: {fileID: 21300000, guid: 7db27f705e1f52742acbc61087c07184, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 309.48538
-    powerScoreAtMaxLevel: 1142.0029
+    powerScore: 404.79953
+    powerScoreAtMaxLevel: 1425.6042
     powerScoreBreakdown:
-      offense: 98.25
-      defense: 42.248573
-      energy: 66
-      mobility: 56.52121
-      capacity: 118
-      firePower: 8.25
-      bulletSpeed: 26
+      offense: 91.951996
+      defense: 53.811737
+      energy: 115.416
+      mobility: 70.46315
+      capacity: 135.2923
+      firePower: 7.5
+      bulletSpeed: 28.7
       fireRate: 6
       sustainedDps: 11.25
       rammingPower: 12
-      healthCap: 40.545002
-      healthRegen: 1.7035714
-      energyCap: 63
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 35.5618
-      gemCap: 76
-      peopleCap: 42
+      healthCap: 51.64191
+      healthRegen: 2.169828
+      energyCap: 101
+      energyRegen: 14.415999
+      moveSpeed: 3.5640001
+      turnSpeed: 56.765507
+      gemCap: 87.71922
+      peopleCap: 47.573074
     powerScoreBreakdownAtShipLevel:
-      offense: 135
-      defense: 130.73143
-      energy: 147
-      mobility: 76.08483
-      capacity: 274
-      firePower: 15
-      bulletSpeed: 32
+      offense: 116.192
+      defense: 168.61407
+      energy: 230.634
+      mobility: 93.69257
+      capacity: 310.1692
+      firePower: 12
+      bulletSpeed: 32.144
       fireRate: 6
       sustainedDps: 18
       rammingPower: 18
-      healthCap: 125.46001
-      healthRegen: 5.271429
-      energyCap: 144
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 52.247192
-      gemCap: 196
-      peopleCap: 78
+      healthCap: 161.81512
+      healthRegen: 6.798955
+      energyCap: 200
+      energyRegen: 30.634
+      moveSpeed: 3.6959999
+      turnSpeed: 77.06202
+      gemCap: 224.87689
+      peopleCap: 85.2923
     lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_37
-    upgradeTreeShipName: Hyper Falcon 38
-    prefab: {fileID: 9127035269459822782, guid: 3fc920a710b0f9b438fb97fcad5e6aa4, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+  - chassisId: HyperFalcon_15
+    upgradeTreeShipName: Hyper Falcon 15
+    prefab: {fileID: 8844493127646110690, guid: 64e0de8c10047bb42ba2aa2259899152, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+      sprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6c44c5692c888d541bb4e0721b466a0b, type: 3}
+      sprite: {fileID: 21300000, guid: 1cf091019ff30fb4389b772dfc8f94e0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 94bd54c0036359b408f2c3d08d99a4c1, type: 3}
+      sprite: {fileID: 21300000, guid: b4c362fabfbb03d41ac8dd706d2f2b1f, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: 6de76b31de51c754dbd83b993807a8f4, type: 3}
+      sprite: {fileID: 21300000, guid: 29e7c4b905cb60b47a0af95767edbceb, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 55397df9cc010ea449e5c50e1b0899c2, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+      sprite: {fileID: 21300000, guid: 04ae4a19eea5c4e43a8049f856716871, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+      sprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 6c44c5692c888d541bb4e0721b466a0b, type: 3}
+      sprite: {fileID: 21300000, guid: 1cf091019ff30fb4389b772dfc8f94e0, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 94bd54c0036359b408f2c3d08d99a4c1, type: 3}
+      sprite: {fileID: 21300000, guid: b4c362fabfbb03d41ac8dd706d2f2b1f, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: 6de76b31de51c754dbd83b993807a8f4, type: 3}
+      sprite: {fileID: 21300000, guid: 29e7c4b905cb60b47a0af95767edbceb, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 55397df9cc010ea449e5c50e1b0899c2, type: 3}
+      sprite: {fileID: 21300000, guid: 04ae4a19eea5c4e43a8049f856716871, type: 3}
     minHomePlanetLevel: 4
-    powerScore: 392.21155
-    powerScoreAtMaxLevel: 1621.104
+    powerScore: 423.81354
+    powerScoreAtMaxLevel: 1496.2963
     powerScoreBreakdown:
-      offense: 99.05896
-      defense: 80.57506
-      energy: 84.84534
-      mobility: 48.72
-      capacity: 150.34116
-      firePower: 7.8951864
-      bulletSpeed: 26.36998
-      fireRate: 6.316149
-      sustainedDps: 11.25
-      rammingPower: 12.159213
-      healthCap: 77.326065
-      healthRegen: 3.248994
-      energyCap: 78.84534
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 34
-      gemCap: 103.43333
-      peopleCap: 46.907833
+      offense: 98.701996
+      defense: 53.12639
+      energy: 143.72139
+      mobility: 51.77563
+      capacity: 131.11426
+      firePower: 11.25
+      bulletSpeed: 28.7
+      fireRate: 9
+      sustainedDps: 22.5
+      rammingPower: 12
+      healthCap: 50.984196
+      healthRegen: 2.142193
+      energyCap: 129.07852
+      energyRegen: 14.642873
+      moveSpeed: 4.638603
+      turnSpeed: 40.012882
+      gemCap: 85.026825
+      peopleCap: 46.087437
     powerScoreBreakdownAtShipLevel:
-      offense: 123.06066
-      defense: 271.14996
-      energy: 156.69067
-      mobility: 62.879997
-      capacity: 390.7187
-      firePower: 12.632298
-      bulletSpeed: 29.686129
-      fireRate: 6.316149
-      sustainedDps: 18
-      rammingPower: 15.475363
-      healthCap: 260.2165
-      healthRegen: 10.933465
-      energyCap: 147.69067
-      energyRegen: 9
-      moveSpeed: 4.92
-      turnSpeed: 46
-      gemCap: 299.41034
-      peopleCap: 91.30834
+      offense: 125.192
+      defense: 170.53915
+      energy: 272.36554
+      mobility: 69.54241
+      capacity: 310.15802
+      firePower: 18
+      bulletSpeed: 32.144
+      fireRate: 9
+      sustainedDps: 36
+      rammingPower: 18
+      healthCap: 163.66258
+      healthRegen: 6.8765793
+      energyCap: 244.56598
+      energyRegen: 27.799555
+      moveSpeed: 4.7250366
+      turnSpeed: 55.549217
+      gemCap: 224.56708
+      peopleCap: 85.59096
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_06
     upgradeTreeShipName: Hyper Falcon 6
@@ -1882,204 +1882,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 256e048dd949d2a4db02830eb1aae822, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 291.1477
-    powerScoreAtMaxLevel: 1344.406
+    powerScore: 376.7727
+    powerScoreAtMaxLevel: 1737.3586
     powerScoreBreakdown:
-      offense: 64.46074
+      offense: 63.02274
       defense: 56.437714
-      energy: 72.15
-      mobility: 64.731
-      capacity: 82
+      energy: 91.7292
+      mobility: 91.335
+      capacity: 118.799995
       firePower: 4.8244185
-      bulletSpeed: 17.849998
+      bulletSpeed: 20.491798
       fireRate: 4.9363217
       sustainedDps: 11.25
-      rammingPower: 4.95
+      rammingPower: 5.4
       healthCap: 54.162
       healthRegen: 2.2757146
-      energyCap: 65.15
-      energyRegen: 7
-      moveSpeed: 4.8600006
-      turnSpeed: 46.600002
-      gemCap: 55.899998
-      peopleCap: 26.1
+      energyCap: 79.200005
+      energyRegen: 12.5292
+      moveSpeed: 3.5640001
+      turnSpeed: 74.5
+      gemCap: 80.799995
+      peopleCap: 38
     powerScoreBreakdownAtShipLevel:
-      offense: 83.52028
+      offense: 82.50147
       defense: 231.49028
-      energy: 164.35
-      mobility: 100.615
-      capacity: 239.2
+      energy: 217.988
+      mobility: 134.755
+      capacity: 370.4
       firePower: 8.683954
-      bulletSpeed: 19.65
+      bulletSpeed: 22.558199
       fireRate: 4.9363217
       sustainedDps: 20.25
-      rammingPower: 6.75
+      rammingPower: 9
       healthCap: 222.15599
       healthRegen: 9.334286
-      energyCap: 149.35
-      energyRegen: 15
-      moveSpeed: 5.1000004
-      turnSpeed: 77
-      gemCap: 182.7
-      peopleCap: 56.5
-    lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_11
-    upgradeTreeShipName: Hyper Falcon 11
-    prefab: {fileID: 9077878636187395866, guid: 87f60087839a46445a8ed1d801bcee36, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a2edb2c759c61c64b856796a76b71945, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 9341b46af481f9441b9ae2416336fcea, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 7ffae2c6de316cc40830927d99c29f3d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7db27f705e1f52742acbc61087c07184, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: 51a7d8a8b6bd07b44b3d196f05631bce, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: a2edb2c759c61c64b856796a76b71945, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 9341b46af481f9441b9ae2416336fcea, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 7ffae2c6de316cc40830927d99c29f3d, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 7db27f705e1f52742acbc61087c07184, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 331.33414
-    powerScoreAtMaxLevel: 1443.2428
-    powerScoreBreakdown:
-      offense: 93.5
-      defense: 53.811737
-      energy: 87
-      mobility: 50.406044
-      capacity: 114
-      firePower: 7.5
-      bulletSpeed: 25
-      fireRate: 6
-      sustainedDps: 11.25
-      rammingPower: 11
-      healthCap: 51.64191
-      healthRegen: 2.169828
-      energyCap: 80
-      energyRegen: 7
-      moveSpeed: 4.8600006
-      turnSpeed: 35.412403
-      gemCap: 74
-      peopleCap: 40
-    powerScoreBreakdownAtShipLevel:
-      offense: 123.5
-      defense: 206.88155
-      energy: 199
-      mobility: 76.03022
-      capacity: 306
-      firePower: 13.5
-      bulletSpeed: 29
-      fireRate: 6
-      sustainedDps: 20.25
-      rammingPower: 15
-      healthCap: 198.53955
-      healthRegen: 8.341997
-      energyCap: 184
-      energyRegen: 15
-      moveSpeed: 5.1000004
-      turnSpeed: 57.06202
-      gemCap: 226
-      peopleCap: 80
-    lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_15
-    upgradeTreeShipName: Hyper Falcon 15
-    prefab: {fileID: 8844493127646110690, guid: 64e0de8c10047bb42ba2aa2259899152, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 1cf091019ff30fb4389b772dfc8f94e0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: b4c362fabfbb03d41ac8dd706d2f2b1f, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 29e7c4b905cb60b47a0af95767edbceb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 04ae4a19eea5c4e43a8049f856716871, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: a6bfeed6684c4ee4fa3b7c28c913809c, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 1cf091019ff30fb4389b772dfc8f94e0, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: b4c362fabfbb03d41ac8dd706d2f2b1f, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 29e7c4b905cb60b47a0af95767edbceb, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 04ae4a19eea5c4e43a8049f856716871, type: 3}
-    minHomePlanetLevel: 5
-    powerScore: 351.36182
-    powerScoreAtMaxLevel: 1486.0343
-    powerScoreBreakdown:
-      offense: 100.25
-      defense: 53.12639
-      energy: 117.6688
-      mobility: 38.492996
-      capacity: 102.6138
-      firePower: 11.25
-      bulletSpeed: 25
-      fireRate: 9
-      sustainedDps: 22.5
-      rammingPower: 11
-      healthCap: 50.984196
-      healthRegen: 2.142193
-      energyCap: 109.8112
-      energyRegen: 7.8575997
-      moveSpeed: 6.3253684
-      turnSpeed: 25.043484
-      gemCap: 66.07916
-      peopleCap: 36.534634
-    powerScoreBreakdownAtShipLevel:
-      offense: 133.25
-      defense: 209.67677
-      energy: 251.8608
-      mobility: 58.080933
-      capacity: 274.81174
-      firePower: 20.25
-      bulletSpeed: 29
-      fireRate: 9
-      sustainedDps: 40.5
-      rammingPower: 15
-      healthCap: 201.22206
-      healthRegen: 8.454708
-      energyCap: 238.7648
-      energyRegen: 13.096
-      moveSpeed: 6.4825206
-      turnSpeed: 41.615578
-      gemCap: 202.23752
-      peopleCap: 72.57422
+      energyCap: 186.40001
+      energyRegen: 31.587997
+      moveSpeed: 3.74
+      turnSpeed: 112.5
+      gemCap: 278.4
+      peopleCap: 92
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_08
     upgradeTreeShipName: Hyper Falcon 8
@@ -2119,125 +1961,283 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 6828c90cecb4a894286bef9922dd2d54, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 327.1553
-    powerScoreAtMaxLevel: 1508.0687
+    powerScore: 401.06406
+    powerScoreAtMaxLevel: 1773.8302
     powerScoreBreakdown:
-      offense: 87.09655
+      offense: 85.59855
       defense: 52.013577
-      energy: 92.399994
-      mobility: 51.688744
-      capacity: 105.2
+      energy: 117.74629
+      mobility: 73.65095
+      capacity: 121
       firePower: 9.196432
-      bulletSpeed: 21.75
+      bulletSpeed: 24.969
       fireRate: 9.400116
       sustainedDps: 22.500002
-      rammingPower: 8.25
+      rammingPower: 9
       healthCap: 49.916256
       healthRegen: 2.0973215
-      energyCap: 88.549995
-      energyRegen: 3.85
-      moveSpeed: 2.6730003
-      turnSpeed: 38.199993
-      gemCap: 69.899994
-      peopleCap: 35.3
+      energyCap: 107.299995
+      energyRegen: 10.4463
+      moveSpeed: 1.9602002
+      turnSpeed: 60.874996
+      gemCap: 80.4
+      peopleCap: 40.6
     powerScoreBreakdownAtShipLevel:
-      offense: 114.45369
+      offense: 114.41169
       defense: 207.93472
-      energy: 213.4
-      mobility: 83.24375
-      capacity: 302
+      energy: 280.7515
+      mobility: 111.87075
+      capacity: 354.6
       firePower: 16.553576
-      bulletSpeed: 24.75
+      bulletSpeed: 28.413
       fireRate: 9.400116
       sustainedDps: 40.500004
-      rammingPower: 11.25
+      rammingPower: 15
       healthCap: 199.55026
       healthRegen: 8.384464
-      energyCap: 205.15
-      energyRegen: 8.25
-      moveSpeed: 2.8049998
-      turnSpeed: 65
-      gemCap: 225.5
-      peopleCap: 76.5
+      energyCap: 252.9
+      energyRegen: 27.851498
+      moveSpeed: 2.057
+      turnSpeed: 94.375
+      gemCap: 263.6
+      peopleCap: 91
     lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_25
-    upgradeTreeShipName: Hyper Falcon 26
-    prefab: {fileID: 1055186101455756137, guid: fbd2e50d3d479ba449a8311410ce25ae, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+  - chassisId: HyperFalcon_19
+    upgradeTreeShipName: Hyper Falcon 20
+    prefab: {fileID: 5184615716735559179, guid: 5de2350b4bc3f544d881e40ab46c76bf, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
     teamMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+      sprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 33f5d305d73df1844a9a6dd8e4bc6b0e, type: 3}
+      sprite: {fileID: 21300000, guid: db5b4e6f14056dd4ab51614d209d10e2, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 46fd421fc254b5c4e96fd2d9006118fd, type: 3}
+      sprite: {fileID: 21300000, guid: 2de2c6e295f09ce4fbe572392e2589c2, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: a559e8b5f5b21354d92b0de41dd9709f, type: 3}
+      sprite: {fileID: 21300000, guid: 74c96418a6809094aaaf72a0ecb3c936, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 6fd328ed73fb91040a06323d5c1c3558, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+      sprite: {fileID: 21300000, guid: 152456564f58c3746805a3bb5d297771, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
     teamTheatricalMenuPreviewSprites:
     - variantName: Red
       team: 1
-      sprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+      sprite: {fileID: 21300000, guid: 1b0ac585ffb09634982d3cb900525d45, type: 3}
     - variantName: Blue
       team: 2
-      sprite: {fileID: 21300000, guid: 33f5d305d73df1844a9a6dd8e4bc6b0e, type: 3}
+      sprite: {fileID: 21300000, guid: db5b4e6f14056dd4ab51614d209d10e2, type: 3}
     - variantName: Green
       team: 3
-      sprite: {fileID: 21300000, guid: 46fd421fc254b5c4e96fd2d9006118fd, type: 3}
+      sprite: {fileID: 21300000, guid: 2de2c6e295f09ce4fbe572392e2589c2, type: 3}
     - variantName: Gold
       team: 4
-      sprite: {fileID: 21300000, guid: a559e8b5f5b21354d92b0de41dd9709f, type: 3}
+      sprite: {fileID: 21300000, guid: 74c96418a6809094aaaf72a0ecb3c936, type: 3}
     - variantName: Purple
       team: 5
-      sprite: {fileID: 21300000, guid: 6fd328ed73fb91040a06323d5c1c3558, type: 3}
+      sprite: {fileID: 21300000, guid: 152456564f58c3746805a3bb5d297771, type: 3}
     minHomePlanetLevel: 5
-    powerScore: 363.53253
-    powerScoreAtMaxLevel: 1632.4755
+    powerScore: 358.19183
+    powerScoreAtMaxLevel: 1545.2316
     powerScoreBreakdown:
-      offense: 97.81596
-      defense: 55.867554
-      energy: 111.00494
-      mobility: 51.31142
-      capacity: 111.4021
-      firePower: 11.076963
-      bulletSpeed: 24.400143
-      fireRate: 8.861571
-      sustainedDps: 22.5
-      rammingPower: 10.492428
-      healthCap: 53.61483
-      healthRegen: 2.252724
-      energyCap: 104.308334
-      energyRegen: 6.6965995
-      moveSpeed: 5.3907633
-      turnSpeed: 35.731903
-      gemCap: 73.68601
-      peopleCap: 37.71609
+      offense: 97.565994
+      defense: 42.248573
+      energy: 91.973
+      mobility: 75.03166
+      capacity: 118
+      firePower: 8.25
+      bulletSpeed: 29.848
+      fireRate: 6
+      sustainedDps: 11.25
+      rammingPower: 14
+      healthCap: 40.545002
+      healthRegen: 1.7035714
+      energyCap: 84.5
+      energyRegen: 7.4729996
+      moveSpeed: 7.92
+      turnSpeed: 56.952248
+      gemCap: 76
+      peopleCap: 42
     powerScoreBreakdownAtShipLevel:
-      offense: 129.93924
-      defense: 225.90489
-      energy: 239.66579
-      mobility: 78.327965
-      capacity: 328.35056
-      firePower: 19.938534
-      bulletSpeed: 28.215569
-      fireRate: 8.861571
-      sustainedDps: 40.5
-      rammingPower: 14.307856
-      healthCap: 216.79582
-      healthRegen: 9.109067
-      energyCap: 228.50479
-      energyRegen: 11.160999
-      moveSpeed: 5.524695
-      turnSpeed: 58.659508
-      gemCap: 245.32588
-      peopleCap: 83.02468
+      offense: 152.342
+      defense: 160.22572
+      energy: 245.025
+      mobility: 106.67829
+      capacity: 326
+      firePower: 17.25
+      bulletSpeed: 39.032
+      fireRate: 6
+      sustainedDps: 20.25
+      rammingPower: 30
+      healthCap: 153.76501
+      healthRegen: 6.4607143
+      energyCap: 222.5
+      energyRegen: 22.525
+      moveSpeed: 7.92
+      turnSpeed: 84.76124
+      gemCap: 236
+      peopleCap: 90
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_31
+    upgradeTreeShipName: Hyper Falcon 32
+    prefab: {fileID: 3336377244239477529, guid: ee173eab3a318aa4799948b45aa2505e, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 4b144fa3cce246e41b9d973bf385ace1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7746e472974cb40469d1bec8a6b9cc7f, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 1ed70c2ea4ae6654db3bbf2e946a147f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1883ab3f2fe81f948824ebde0e484e86, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 4b144fa3cce246e41b9d973bf385ace1, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 7746e472974cb40469d1bec8a6b9cc7f, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 1ed70c2ea4ae6654db3bbf2e946a147f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 1883ab3f2fe81f948824ebde0e484e86, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 423.16565
+    powerScoreAtMaxLevel: 1954.8717
+    powerScoreBreakdown:
+      offense: 86.697
+      defense: 63.683704
+      energy: 112.1676
+      mobility: 71.299
+      capacity: 147.79276
+      firePower: 7.125
+      bulletSpeed: 27.2076
+      fireRate: 5.7
+      sustainedDps: 11.25
+      rammingPower: 10.8
+      healthCap: 61.115814
+      healthRegen: 2.5678914
+      energyCap: 97.9
+      energyRegen: 14.267599
+      moveSpeed: 3.5640001
+      turnSpeed: 57.5
+      gemCap: 97.51565
+      peopleCap: 50.277103
+    powerScoreBreakdownAtShipLevel:
+      offense: 116.77139
+      defense: 256.098
+      energy: 264.846
+      mobility: 105.615
+      capacity: 437.59836
+      firePower: 12.825
+      bulletSpeed: 31.340399
+      fireRate: 5.7
+      sustainedDps: 20.25
+      rammingPower: 18
+      healthCap: 245.77145
+      healthRegen: 10.32653
+      energyCap: 228.7
+      energyRegen: 36.145996
+      moveSpeed: 3.74
+      turnSpeed: 87.5
+      gemCap: 322.46985
+      peopleCap: 115.1285
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_37
+    upgradeTreeShipName: Hyper Falcon 38
+    prefab: {fileID: 9127035269459822782, guid: 3fc920a710b0f9b438fb97fcad5e6aa4, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6c44c5692c888d541bb4e0721b466a0b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 94bd54c0036359b408f2c3d08d99a4c1, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 6de76b31de51c754dbd83b993807a8f4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 55397df9cc010ea449e5c50e1b0899c2, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 51aa62aa8cc6f1a4989e8d3588d48df1, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 6c44c5692c888d541bb4e0721b466a0b, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 94bd54c0036359b408f2c3d08d99a4c1, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: 6de76b31de51c754dbd83b993807a8f4, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 55397df9cc010ea449e5c50e1b0899c2, type: 3}
+    minHomePlanetLevel: 5
+    powerScore: 477.73138
+    powerScoreAtMaxLevel: 2320.728
+    powerScoreBreakdown:
+      offense: 97.48988
+      defense: 80.57506
+      energy: 121.50037
+      mobility: 68.432
+      capacity: 175.5912
+      firePower: 7.8951864
+      bulletSpeed: 30.272738
+      fireRate: 6.316149
+      sustainedDps: 11.25
+      rammingPower: 13.264596
+      healthCap: 77.326065
+      healthRegen: 3.248994
+      energyCap: 105.48857
+      energyRegen: 16.011795
+      moveSpeed: 3.542
+      turnSpeed: 55
+      gemCap: 119.38072
+      peopleCap: 56.210484
+    powerScoreBreakdownAtShipLevel:
+      offense: 132.17636
+      defense: 334.67493
+      energy: 286.76535
+      mobility: 91.28
+      capacity: 538.621
+      firePower: 14.211336
+      bulletSpeed: 35.348656
+      fireRate: 6.316149
+      sustainedDps: 20.25
+      rammingPower: 22.10766
+      healthCap: 321.17996
+      healthRegen: 13.494954
+      energyCap: 243.64
+      energyRegen: 43.12534
+      moveSpeed: 3.6299999
+      turnSpeed: 75
+      gemCap: 412.57822
+      peopleCap: 126.04278
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_13
     upgradeTreeShipName: Hyper Falcon 13
@@ -2277,46 +2277,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 0e06eae78d759814b8d61fbc4c40c842, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 326.23148
-    powerScoreAtMaxLevel: 1365.1078
+    powerScore: 401.69254
+    powerScoreAtMaxLevel: 1767.0692
     powerScoreBreakdown:
-      offense: 100.25
+      offense: 98.701996
       defense: 38.74071
-      energy: 120.1069
-      mobility: 55.325943
-      capacity: 75.292
+      energy: 140.5506
+      mobility: 75.52702
+      capacity: 106.25421
       firePower: 11.25
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 9
       sustainedDps: 22.5
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 37.178585
       healthRegen: 1.5621254
-      energyCap: 111.72685
-      energyRegen: 8.38005
-      moveSpeed: 6.7459407
-      turnSpeed: 38
-      gemCap: 45.33024
-      peopleCap: 29.96176
+      energyCap: 127.133575
+      energyRegen: 13.417024
+      moveSpeed: 4.947023
+      turnSpeed: 60
+      gemCap: 66.92969
+      peopleCap: 39.324524
     powerScoreBreakdownAtShipLevel:
-      offense: 141.5
+      offense: 142.85199
       defense: 170.7247
-      energy: 290.02377
-      mobility: 102.43544
-      capacity: 175.1008
+      energy: 332.7018
+      mobility: 132.58066
+      capacity: 321.22018
       firePower: 22.5
-      bulletSpeed: 30
+      bulletSpeed: 34.44
       fireRate: 9
       sustainedDps: 45
-      rammingPower: 16
+      rammingPower: 22
       healthCap: 163.84064
       healthRegen: 6.8840594
-      energyCap: 274.66034
-      energyRegen: 15.363425
-      moveSpeed: 6.955442
-      turnSpeed: 78
-      gemCap: 120.88064
-      peopleCap: 54.22016
+      energyCap: 304.32547
+      energyRegen: 28.376352
+      moveSpeed: 5.100657
+      turnSpeed: 110
+      gemCap: 228.84799
+      peopleCap: 92.3722
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_29
     upgradeTreeShipName: Hyper Falcon 30
@@ -2356,125 +2356,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: a22e049611e562d46856a1de2d11d05c, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 320.83014
-    powerScoreAtMaxLevel: 1598.3721
+    powerScore: 403.73984
+    powerScoreAtMaxLevel: 2017.281
     powerScoreBreakdown:
-      offense: 91.614426
+      offense: 90.098854
       defense: 48.7432
-      energy: 104.62254
-      mobility: 53.41
-      capacity: 83.41422
+      energy: 125.870285
+      mobility: 74.122
+      capacity: 116.803955
       firePower: 9.892863
-      bulletSpeed: 22.892336
+      bulletSpeed: 26.280401
       fireRate: 9.179451
       sustainedDps: 22.500002
-      rammingPower: 9.216593
+      rammingPower: 10.054464
       healthCap: 46.77775
       healthRegen: 1.9654515
-      energyCap: 98.62254
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 38
-      gemCap: 53.523426
-      peopleCap: 29.890797
+      energyCap: 114.37949
+      energyRegen: 11.490793
+      moveSpeed: 3.542
+      turnSpeed: 60
+      gemCap: 76.03273
+      peopleCap: 40.77122
     powerScoreBreakdownAtShipLevel:
-      offense: 128.26472
+      offense: 128.94876
       defense: 232.47327
-      energy: 257.32678
-      mobility: 100.46
-      capacity: 257.15106
+      energy: 316.24988
+      mobility: 131.132
+      capacity: 395.57178
       firePower: 19.785727
-      bulletSpeed: 27.081696
+      bulletSpeed: 31.089787
       fireRate: 9.179451
       sustainedDps: 45.000004
-      rammingPower: 13.405952
+      rammingPower: 18.433186
       healthCap: 223.09935
       healthRegen: 9.373922
-      energyCap: 246.32678
-      energyRegen: 11
-      moveSpeed: 4.9800005
-      turnSpeed: 78
-      gemCap: 190.73189
-      peopleCap: 66.41917
-    lockedInUpgradeTree: 0
-  - chassisId: HyperFalcon_31
-    upgradeTreeShipName: Hyper Falcon 32
-    prefab: {fileID: 3336377244239477529, guid: ee173eab3a318aa4799948b45aa2505e, type: 3}
-    menuPreviewSprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
-    teamMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 4b144fa3cce246e41b9d973bf385ace1, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 7746e472974cb40469d1bec8a6b9cc7f, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 1ed70c2ea4ae6654db3bbf2e946a147f, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1883ab3f2fe81f948824ebde0e484e86, type: 3}
-    theatricalMenuPreviewSprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
-    teamTheatricalMenuPreviewSprites:
-    - variantName: Red
-      team: 1
-      sprite: {fileID: 21300000, guid: c00ac9ed815f3cc49a341e1e95ecb949, type: 3}
-    - variantName: Blue
-      team: 2
-      sprite: {fileID: 21300000, guid: 4b144fa3cce246e41b9d973bf385ace1, type: 3}
-    - variantName: Green
-      team: 3
-      sprite: {fileID: 21300000, guid: 7746e472974cb40469d1bec8a6b9cc7f, type: 3}
-    - variantName: Gold
-      team: 4
-      sprite: {fileID: 21300000, guid: 1ed70c2ea4ae6654db3bbf2e946a147f, type: 3}
-    - variantName: Purple
-      team: 5
-      sprite: {fileID: 21300000, guid: 1883ab3f2fe81f948824ebde0e484e86, type: 3}
-    minHomePlanetLevel: 6
-    powerScore: 337.3937
-    powerScoreAtMaxLevel: 1839.543
-    powerScoreBreakdown:
-      offense: 88.225
-      defense: 63.683704
-      energy: 84.3
-      mobility: 51.095
-      capacity: 113.6
-      firePower: 7.125
-      bulletSpeed: 23.699999
-      fireRate: 5.7
-      sustainedDps: 11.25
-      rammingPower: 9.9
-      healthCap: 61.115814
-      healthRegen: 2.5678914
-      energyCap: 77.3
-      energyRegen: 7
-      moveSpeed: 4.8600006
-      turnSpeed: 36
-      gemCap: 74.6
-      peopleCap: 39
-    powerScoreBreakdownAtShipLevel:
-      offense: 123.35
-      defense: 304.20154
-      energy: 219.79999
-      mobility: 86.57
-      capacity: 371.6
-      firePower: 14.25
-      bulletSpeed: 28.199999
-      fireRate: 5.7
-      sustainedDps: 22.5
-      rammingPower: 14.4
-      healthCap: 291.93536
-      healthRegen: 12.26619
-      energyCap: 202.79999
-      energyRegen: 17
-      moveSpeed: 5.1600003
-      turnSpeed: 66
-      gemCap: 277.6
-      peopleCap: 94
+      energyCap: 287.31958
+      energyRegen: 28.930304
+      moveSpeed: 3.652
+      turnSpeed: 110
+      gemCap: 292.01443
+      peopleCap: 103.557335
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_20
     upgradeTreeShipName: Hyper Falcon 21
@@ -2514,46 +2435,125 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 2ffe0a0732120724eafa9fcff33dcab3, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 350.40903
-    powerScoreAtMaxLevel: 1720.3588
+    powerScore: 424.17075
+    powerScoreAtMaxLevel: 2008.0088
     powerScoreBreakdown:
-      offense: 100.21318
+      offense: 98.66518
       defense: 48.37214
-      energy: 109
-      mobility: 53.41
-      capacity: 106.331894
+      energy: 135.72472
+      mobility: 74.122
+      capacity: 125.331894
       firePower: 10.72741
-      bulletSpeed: 25
+      bulletSpeed: 28.7
       fireRate: 9.485766
       sustainedDps: 22.5
-      rammingPower: 11
+      rammingPower: 12
       healthCap: 46.42165
       healthRegen: 1.9504894
-      energyCap: 103
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 38
-      gemCap: 68.541626
-      peopleCap: 37.79027
+      energyCap: 122.84028
+      energyRegen: 12.884442
+      moveSpeed: 3.542
+      turnSpeed: 60
+      gemCap: 80.541626
+      peopleCap: 44.79027
     powerScoreBreakdownAtShipLevel:
-      offense: 140.94058
+      offense: 142.29259
       defense: 217.89212
-      energy: 269
-      mobility: 100.46
-      capacity: 327.49133
+      energy: 343.49075
+      mobility: 131.132
+      capacity: 386.4913
       firePower: 21.45482
-      bulletSpeed: 30
+      bulletSpeed: 34.44
       fireRate: 9.485766
       sustainedDps: 45
-      rammingPower: 16
+      rammingPower: 22
       healthCap: 209.10616
       healthRegen: 8.785972
-      energyCap: 258
-      energyRegen: 11
-      moveSpeed: 4.9800005
-      turnSpeed: 78
-      gemCap: 243.24971
-      peopleCap: 84.24162
+      energyCap: 310.0416
+      energyRegen: 33.449158
+      moveSpeed: 3.652
+      turnSpeed: 110
+      gemCap: 285.2497
+      peopleCap: 101.24161
+    lockedInUpgradeTree: 0
+  - chassisId: HyperFalcon_25
+    upgradeTreeShipName: Hyper Falcon 26
+    prefab: {fileID: 1055186101455756137, guid: fbd2e50d3d479ba449a8311410ce25ae, type: 3}
+    menuPreviewSprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+    teamMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 33f5d305d73df1844a9a6dd8e4bc6b0e, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 46fd421fc254b5c4e96fd2d9006118fd, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: a559e8b5f5b21354d92b0de41dd9709f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 6fd328ed73fb91040a06323d5c1c3558, type: 3}
+    theatricalMenuPreviewSprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+    teamTheatricalMenuPreviewSprites:
+    - variantName: Red
+      team: 1
+      sprite: {fileID: 21300000, guid: 37c87d83b8871664994c1bb3b01823f8, type: 3}
+    - variantName: Blue
+      team: 2
+      sprite: {fileID: 21300000, guid: 33f5d305d73df1844a9a6dd8e4bc6b0e, type: 3}
+    - variantName: Green
+      team: 3
+      sprite: {fileID: 21300000, guid: 46fd421fc254b5c4e96fd2d9006118fd, type: 3}
+    - variantName: Gold
+      team: 4
+      sprite: {fileID: 21300000, guid: a559e8b5f5b21354d92b0de41dd9709f, type: 3}
+    - variantName: Purple
+      team: 5
+      sprite: {fileID: 21300000, guid: 6fd328ed73fb91040a06323d5c1c3558, type: 3}
+    minHomePlanetLevel: 6
+    powerScore: 438.4416
+    powerScoreAtMaxLevel: 2241.088
+    powerScoreBreakdown:
+      offense: 96.27719
+      defense: 55.867554
+      energy: 138.60905
+      mobility: 71.30686
+      capacity: 132.33551
+      firePower: 11.076963
+      bulletSpeed: 28.011364
+      fireRate: 8.861571
+      sustainedDps: 22.5
+      rammingPower: 11.446284
+      healthCap: 53.61483
+      healthRegen: 2.252724
+      energyCap: 124.7287
+      energyRegen: 13.880354
+      moveSpeed: 3.953226
+      turnSpeed: 57.16488
+      gemCap: 87.13606
+      peopleCap: 45.19944
+    powerScoreBreakdownAtShipLevel:
+      offense: 139.13194
+      defense: 268.4142
+      energy: 357.54132
+      mobility: 112.197784
+      capacity: 453.18805
+      firePower: 22.153927
+      bulletSpeed: 33.4865
+      fireRate: 8.861571
+      sustainedDps: 45
+      rammingPower: 20.984854
+      healthCap: 257.59106
+      healthRegen: 10.823153
+      energyCap: 319.7596
+      energyRegen: 37.781708
+      moveSpeed: 4.0759974
+      turnSpeed: 92.989265
+      gemCap: 338.93613
+      peopleCap: 114.25191
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_38
     upgradeTreeShipName: Hyper Falcon 39
@@ -2593,46 +2593,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 171660981bf4c9a47b1c8b3e002eab49, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 373.47327
-    powerScoreAtMaxLevel: 1956.258
+    powerScore: 453.8632
+    powerScoreAtMaxLevel: 2296.866
     powerScoreBreakdown:
-      offense: 111.79169
+      offense: 110.19991
       defense: 60.23548
-      energy: 89.90958
-      mobility: 59.38
-      capacity: 132.81915
+      energy: 119.758064
+      mobility: 78.5
+      capacity: 151.81915
       firePower: 11.336643
-      bulletSpeed: 27.845348
+      bulletSpeed: 31.96646
       fireRate: 10.386887
       sustainedDps: 22.5
-      rammingPower: 13.407603
+      rammingPower: 14.626476
       healthCap: 57.80663
       healthRegen: 2.4288502
-      energyCap: 86.90958
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 38
-      gemCap: 86.56619
-      peopleCap: 46.252953
+      energyCap: 111.53605
+      energyRegen: 8.222016
+      moveSpeed: 7.92
+      turnSpeed: 60
+      gemCap: 98.56619
+      peopleCap: 53.252953
     powerScoreBreakdownAtShipLevel:
-      offense: 157.5058
+      offense: 159.75955
       defense: 277.5849
-      energy: 234.75885
-      mobility: 106.28
-      capacity: 423.14026
+      energy: 327.0361
+      mobility: 135.4
+      capacity: 482.14026
       firePower: 22.673286
-      bulletSpeed: 33.939713
+      bulletSpeed: 38.96279
       fireRate: 10.386887
       sustainedDps: 45
-      rammingPower: 19.501968
+      rammingPower: 26.815207
       healthCap: 266.39197
       healthRegen: 11.192938
-      energyCap: 231.75885
-      energyRegen: 3
-      moveSpeed: 10.8
-      turnSpeed: 78
-      gemCap: 317.50983
-      peopleCap: 105.63042
+      energyCap: 298.57407
+      energyRegen: 28.46204
+      moveSpeed: 7.92
+      turnSpeed: 110
+      gemCap: 359.50983
+      peopleCap: 122.63042
     lockedInUpgradeTree: 0
   - chassisId: HyperFalcon_39
     upgradeTreeShipName: Hyper Falcon 40
@@ -2672,46 +2672,46 @@ MonoBehaviour:
       team: 5
       sprite: {fileID: 21300000, guid: 1c96b11f801db60448b4e5388560759f, type: 3}
     minHomePlanetLevel: 6
-    powerScore: 372.2713
-    powerScoreAtMaxLevel: 2067.271
+    powerScore: 452.49844
+    powerScoreAtMaxLevel: 2443.5522
     powerScoreBreakdown:
-      offense: 91.697754
+      offense: 90.182175
       defense: 64.353516
-      energy: 104.62254
-      mobility: 53.41
-      capacity: 119.24509
+      energy: 133.57744
+      mobility: 74.122
+      capacity: 142.24509
       firePower: 10.64202
-      bulletSpeed: 22.892336
+      bulletSpeed: 26.280401
       fireRate: 8.513617
       sustainedDps: 22.5
-      rammingPower: 9.216593
+      rammingPower: 10.054464
       healthCap: 61.758617
       healthRegen: 2.5948994
-      energyCap: 98.62254
-      energyRegen: 6
-      moveSpeed: 4.8300004
-      turnSpeed: 38
-      gemCap: 81.13616
-      peopleCap: 38.10893
+      energyCap: 119.67701
+      energyRegen: 13.900434
+      moveSpeed: 3.542
+      turnSpeed: 60
+      gemCap: 96.13616
+      peopleCap: 46.10893
     powerScoreBreakdownAtShipLevel:
-      offense: 129.09721
+      offense: 129.78125
       defense: 312.923
-      energy: 257.32678
-      mobility: 100.46
-      capacity: 417.89612
+      energy: 350.83112
+      mobility: 131.132
+      capacity: 500.89612
       firePower: 21.28404
-      bulletSpeed: 27.081696
+      bulletSpeed: 31.089787
       fireRate: 8.513617
       sustainedDps: 45
-      rammingPower: 13.405952
+      rammingPower: 18.433186
       healthCap: 300.30515
       healthRegen: 12.617863
-      energyCap: 246.32678
-      energyRegen: 11
-      moveSpeed: 4.9800005
-      turnSpeed: 78
-      gemCap: 323.02975
-      peopleCap: 94.86637
+      energyCap: 310.75998
+      energyRegen: 40.07115
+      moveSpeed: 3.652
+      turnSpeed: 110
+      gemCap: 383.02975
+      peopleCap: 117.86637
     lockedInUpgradeTree: 0
   teamMaterials:
   - variantName: Red

@@ -86,7 +86,7 @@ namespace TitanOrbit.ECS
                 ref var growth = ref growthState.ValueRW;
 
                 // [TITAN-ORBIT] Max population scales with planet visual size and upgrade level.
-                // ConnectionBonusFraction is 15% of base per incident link, including lone edges.
+                // ConnectionBonusFraction is 20% of base per incident link, including lone edges.
                 // Shared helper keeps server growth and planet world labels on the same formula.
                 float planetSize = math.max(0.5f, transform.ValueRO.Scale);
                 int maxPop = PlanetPopulationMath.GetEffectiveMaxPopulation(

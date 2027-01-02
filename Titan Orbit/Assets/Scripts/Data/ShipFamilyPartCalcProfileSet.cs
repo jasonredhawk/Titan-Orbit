@@ -614,6 +614,34 @@ namespace TitanOrbit.Data
         }
 
         /// <summary>
+        /// Stat categories a part type gives its parts: the Default Categories list on its Part
+        /// Profile. The built-in list is only for a type with no profile or an empty list, which is
+        /// also what the Inspector shows then.
+        /// </summary>
+        /// <param name="partType">Part type, such as Wing.</param>
+        /// <param name="componentId">Optional part name, for the built-in list's Engine or Thruster check.</param>
+        /// <returns>A new list, safe to change.</returns>
+        public List<ShipComponentStatCategory> GetPartTypeCategories(string partType, string componentId = null)
+        {
+            if (TryGetProfile(ShipFamilyPartTypes.Normalize(partType, componentId), out ShipFamilyPartCalcProfile profile)
+                && profile?.defaultCategories != null
+                && profile.defaultCategories.Count > 0)
+            {
+                // [UNITY] The list's + button copies the last row, so a category can be in there twice.
+                var categories = new List<ShipComponentStatCategory>(profile.defaultCategories.Count);
+                for (int i = 0; i < profile.defaultCategories.Count; i++)
+                {
+                    if (!categories.Contains(profile.defaultCategories[i]))
+                        categories.Add(profile.defaultCategories[i]);
+                }
+
+                return categories;
+            }
+
+            return ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(partType, componentId);
+        }
+
+        /// <summary>
         /// Stat categories Recalculate / Scan write for this part. Empty for cosmetics.
         /// </summary>
         public List<ShipComponentStatCategory> GetAuthoringCategories(string componentId)
@@ -622,8 +650,7 @@ namespace TitanOrbit.Data
                 return new List<ShipComponentStatCategory>();
 
             string partType = ResolveAuthoringPartType(componentId);
-            List<ShipComponentStatCategory> categories =
-                ShipFamilyComponentPartKey.InferDefaultStatCategoriesForPartType(partType, componentId);
+            List<ShipComponentStatCategory> categories = GetPartTypeCategories(partType, componentId);
             if (categories == null || categories.Count == 0)
                 categories = ShipFamilyComponentPartKey.InferDefaultStatCategories(componentId);
             if (categories == null)
